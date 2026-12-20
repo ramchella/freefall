@@ -14,7 +14,7 @@ from PIL import Image
 from freefall.config import Config
 from freefall.elements import ElementStore
 from freefall.live import Resolver, make_backend, match_ax
-from freefall.live.agent import QUEUED_AFTER_DENY, LiveAgent, act_failed, voiced
+from freefall.live.agent import QUEUED_AFTER_DENY, WAIT_FOR_USER, LiveAgent, act_failed, voiced
 from freefall.live.base import LiveEvent, Usage, resample_pcm16
 from freefall.live.fake import FakeLiveBackend
 from freefall.live.gemini import GeminiLiveBackend, usage_from
@@ -846,6 +846,7 @@ def test_tool_act_stops_after_a_refused_confirm_on_a_name_that_says_ok():
         agent.refs = {}
         agent.act_lock = asyncio.Lock()
         agent.denials = 0
+        agent.declined_turn = None
         agent.last_act_t = None
         seen = []
 
@@ -873,6 +874,7 @@ def test_tool_act_does_not_stop_after_typing_those_words():
         agent.refs = {}
         agent.act_lock = asyncio.Lock()
         agent.denials = 0
+        agent.declined_turn = None
         agent.last_act_t = None
         seen = []
 
@@ -1125,7 +1127,16 @@ def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch
                 assert all(k != "computer.commands" for k, _ in list(sent._queue))
                 assert not s.acting
                 s.idle()
-                # An act the model sends after the deny is asked about as usual.
+                # A retry with a new call id or a delegated task cannot repeat a partial edit.
+                retry = await s.live.tool_act(['type "hello"'])
+                assert retry["error"] == WAIT_FOR_USER
+                assert (await s.live.tool_task("delegate", "continue"))["error"] == WAIT_FOR_USER
+                # The tail of the old transcript and noise alone cannot resume input.
+                await s.live._on_event(LiveEvent("transcript_in", text="old words", final=True))
+                await s.live._on_event(LiveEvent("activity", active=True))
+                assert (await s.live.tool_act(["press return"]))["error"] == WAIT_FOR_USER
+                await s.live._on_event(LiveEvent("transcript_in", text="new request", final=True))
+                # The new request still needs a new confirmation.
                 await s.live._on_event(
                     LiveEvent("tool_call", call_id="a3", name="act", args={"lines": ["press return"]})
                 )
@@ -1133,6 +1144,32 @@ def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch
                 assert again["confirm_id"] != ask["confirm_id"]
                 await s.stop()
             assert not s.acted
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_repeated_action_after_a_decline_closes_live_without_new_input(monkeypatch):
+    async def run():
+        s, sent = live_confirm_session(monkeypatch)
+        await s.live_start()
+        agent = s.live
+        try:
+            async with asyncio.timeout(5):
+                await agent._on_event(LiveEvent("tool_call", call_id="a", name="act", args={"lines": ["press return"]}))
+                ask = await next_of(sent, "confirm.request")
+                await s.receive(
+                    json.dumps(dict(type="confirm.reply", data=dict(confirm_id=ask["confirm_id"], approved=False)))
+                )
+                await asyncio.gather(*agent.tasks)
+                assert agent.backend.results[-1][1]["note"] == WAIT_FOR_USER
+                await agent._on_event(
+                    LiveEvent("tool_call", call_id="retry", name="act", args={"lines": ['type "Jev"']})
+                )
+                await asyncio.gather(*agent.tasks)
+                assert s.live is None and agent.closed
+                assert not s.acted and all(k != "computer.commands" for k, _ in list(sent._queue))
         finally:
             await s.close()
 

@@ -176,6 +176,7 @@ def diff_box(
     return frac, full
 
 
+WAIT_FOR_USER = "Action canceled. Wait for a new spoken request before acting again."
 QUEUED_AFTER_DENY = "skipped: an earlier action was denied, so this one did not run"
 
 # Outcome words that mean the line did not run. They also appear inside text
@@ -301,6 +302,8 @@ class LiveAgent:
         # Bumped when an act or draw line is denied. A call queued behind the
         # denied one (waiting on act_lock) sees it change and does not run.
         self.denials = 0
+        self.speech_turn = 0
+        self.declined_turn: int | None = None
         self.last_act_t: float | None = None
         self.agent_text = ""
         self.user_text = ""
@@ -486,6 +489,8 @@ class LiveAgent:
                     self._cancelled_calls.add(cid_str)
                     task.cancel()
         elif ev.kind == "transcript_in":
+            if self.declined_turn is not None and self.speech_turn > self.declined_turn and ev.text.strip():
+                self.declined_turn = None
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
             self.trace.append({"t": round(s.clock.now(), 3), "user": self.user_text[-200:]})
             await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
@@ -505,6 +510,7 @@ class LiveAgent:
             self.metrics.speech_events.append((s.clock.now(), ev.active))
             self.trace.append({"t": round(s.clock.now(), 3), "vad": "start" if ev.active else "end"})
             if ev.active:
+                self.speech_turn += 1
                 self.user_text = ""
                 if self.duplex:
                     self.heard_stop = False
@@ -591,6 +597,12 @@ class LiveAgent:
         self.trace.append(
             {"t": round(t0, 3), "ms": round((done - t0) * 1000), "tool": ev.name, "args": ev.args, "result": result}
         )
+        if result.get("error") == WAIT_FOR_USER and self.declined_turn is not None and self.s.live is self:
+            # A provider can keep issuing fresh calls in response to refusals.
+            # Close this Live stream before another tool reply prompts a retry.
+            await self.s.live_stop()
+            await self.s.emit("error", code="live", message="Live stopped after a canceled action was retried.")
+            return
         await self._reply(ev, result)
 
     async def _reply(self, ev: LiveEvent, result: dict) -> None:
@@ -684,6 +696,8 @@ class LiveAgent:
         async with self.act_lock:
             if self.denials != denials:
                 return {"ok": False, "done": done, "error": QUEUED_AFTER_DENY}
+            if self.declined_turn is not None:
+                return {"ok": False, "done": [], "error": WAIT_FOR_USER}
             # One turn for the whole batch: a typed request, an instant
             # command or a delegated task cannot start between two lines
             # (while the next target is looked up) and act in the middle.
@@ -705,7 +719,10 @@ class LiveAgent:
                     if act_failed(status):
                         if act_denied(status):
                             self.denials += 1
-                        return {"ok": False, "done": done, "error": status}
+                        result = {"ok": False, "done": done, "error": status}
+                        if self.declined_turn is not None:
+                            result["note"] = WAIT_FOR_USER
+                        return result
         return {"ok": True, "done": done}
 
     async def tool_draw(self, lines: list[str] | str = ()) -> dict:
@@ -736,6 +753,8 @@ class LiveAgent:
         async with self.act_lock:
             if self.denials != denials:
                 return {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
+            if self.declined_turn is not None:
+                return {"ok": False, "done": [], "error": WAIT_FOR_USER}
             out = await self.s.live_act(ready)
             if any(act_denied(o) for o in out):
                 self.denials += 1
@@ -764,6 +783,8 @@ class LiveAgent:
 
     async def tool_task(self, op: str = "status", text: str = "") -> dict:
         s = self.s
+        if op in ("delegate", "add") and self.declined_turn is not None:
+            return {"ok": False, "error": WAIT_FOR_USER}
         if op == "delegate":
             if not text.strip():
                 return {"ok": False, "error": "delegate needs text"}

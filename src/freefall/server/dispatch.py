@@ -176,6 +176,7 @@ class WireGate(SafetyGate):
             else (verdict.reason if verdict.reason.startswith("the focused element") else "")
         )
         what = f"{cmd.raw} ({target})" if target else describe_command(cmd)
+        agent = getattr(s, "live", None)
         approved = await s.request(
             key,
             "confirm.request",
@@ -185,7 +186,13 @@ class WireGate(SafetyGate):
             summary=what + (" (held: " + ", ".join(sorted(self.held)) + ")" if self.held else ""),
             countdown_s=60,
         )
-        await s.label("Working")
+        if approved is not True and agent is not None and s.live is agent:
+            # The model may retry an entire batch, including successful edits,
+            # after a refusal. Only a new user utterance can resume Live actions.
+            agent.declined_turn = agent.speech_turn
+            await s.label("Paused")
+        else:
+            await s.label("Working")
         return approved is True
 
     async def finalize(self, cmd, v):
