@@ -166,6 +166,22 @@ private func watchState(_ mic: FakeMic) -> AppState {
     #expect(state.overlay.model.labelText == "Microphone unavailable")
 }
 
+@MainActor @Test func stopDiscardsPendingSpeechAndClosesTheMicrophone() throws {
+    for live in [false, true] {
+        let mic = FakeMic()
+        let state = watchState(mic)
+        if live { state.setLive(true) } else { state.startListening() }
+        state.pendingText = ["scroll down"]
+        let session = try #require(state.session)
+        state.wire(session)
+        session.events.stopRequested?()
+        #expect(state.session?.stopped == true)
+        #expect(!state.live && !state.listening && !state.wantsLive)
+        #expect(mic.stops == 1 && state.pendingText.isEmpty)
+        #expect(state.overlay.model.state == .paused)
+    }
+}
+
 // MARK: - Live
 
 @MainActor @Test func liveWarnsRecoversAndWarnsAgainOnANewStall() {

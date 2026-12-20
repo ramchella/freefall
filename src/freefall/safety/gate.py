@@ -38,9 +38,8 @@ word, a credential, payment, identity or recovery stem in any language of
 the lists, digits, or a script it does not cover). The name floor must be
 empty too. Everything else takes the normal path.
 
-`confirmations=False` (the user turned confirmations off) turns every
-`confirm` into `allow`, except quit and close shortcuts (CLOSE_COMBOS),
-which still ask; deny rules still apply.
+A legacy confirmations opt-out applies only to simulated runs. Real execution
+requires an individual answer to each confirmation.
 
 `platform` is the client's OS (session.create; None: the brain's own OS).
 On Windows and Linux, Shift+Delete confirms and ctrl navigation combos skip
@@ -1880,6 +1879,8 @@ class SafetyGate:
         self.levels = levels
         self.confirm = confirm
         self.live = live
+        # Older settings and protocol clients can suppress simulated prompts.
+        # Every real execution requires an answer to a confirmation verdict.
         self.confirmations = confirmations
         self.held: set[str] = set()
         # Typed since the last Return (TYPED_LINE_CAP); updated in finalize.
@@ -2240,8 +2241,7 @@ class SafetyGate:
         # assessed before earlier holds ran is checked again against the keys
         # held now, so `hold cmd` then `press delete` asks like `press
         # cmd+delete` even when both were assessed at once (public #332).
-        # Holding a key does not ask by itself. With confirmations off,
-        # only quit and close shortcuts ask; deny rules still hold.
+        # The current held-key state also applies to simulated commands.
         if v.action == "allow":
             again = self.rule_check(cmd)
             if again is not None and again.action != "allow":
@@ -2261,7 +2261,8 @@ class SafetyGate:
             if closes:
                 # Quit and close shortcuts ask even with confirmations off.
                 return Verdict("confirm", closes, v.risk, v.decision_ms, v.backend)
-            return Verdict("allow", v.reason + " (confirmations off)", v.risk, v.decision_ms, v.backend)
+            if not self.live:
+                return Verdict("allow", v.reason + " (confirmations off)", v.risk, v.decision_ms, v.backend)
         return v
 
     def line_check(self, cmd: Command) -> Verdict | None:

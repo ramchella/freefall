@@ -113,8 +113,7 @@ public struct SessionCreate: Codable, Equatable, Sendable {
     public var target_app: String?
     /// "screen" (whole display) or "app" (Private mode: only target_app's windows).
     public var capture: String?
-    /// false: the user turned confirmations off; the brain asks only before
-    /// quitting an app or closing a window or tab.
+    /// Legacy confirmation preference for simulated runs.
     public var confirmations: Bool?
     /// Optional features this client implements: "ax.query", "live", "voice.out",
     /// "draw" (shapes, ink and the answer card), "draw.visible" (drawings are in the frames).

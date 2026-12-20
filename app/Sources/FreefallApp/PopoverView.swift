@@ -152,6 +152,9 @@ struct PopoverView: View {
                 Text(statusText.0).font(T.caption).foregroundStyle(P.ink2)
             }
             .accessibilityElement(children: .combine)
+            Button("Stop", action: state.stop)
+                .accessibilityLabel("Stop Freefall")
+                .accessibilityHint("Stops tasks and the microphone.")
             Button(action: openSettings) {
                 Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(P.ink2).frame(width: 24, height: 24)
             }
@@ -290,17 +293,7 @@ struct PopoverView: View {
                         Text(t.title).font(T.headline).foregroundStyle(P.ink).lineLimit(1)
                         Spacer()
                         Text(elapsed(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink2)
-                        Button { state.stop() } label: {
-                            HStack(spacing: 4) {
-                                RoundedRectangle(cornerRadius: 1.5).fill(P.cutaway).frame(width: 7, height: 7)
-                                Text("Stop").font(T.label).foregroundStyle(P.ink)
-                            }
-                            .padding(.horizontal, 7).frame(height: 22)
-                            .background(Capsule().fill(P.surface))
-                            .overlay(Capsule().stroke(P.hairlineStrong, lineWidth: 0.5))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Stop task")
+
                     }
                     .padding(.bottom, 8)
                     ZStack(alignment: .topLeading) {

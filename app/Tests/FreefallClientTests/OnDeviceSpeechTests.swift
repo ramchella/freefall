@@ -119,6 +119,19 @@ final class FakeRecognizer: OnDeviceRecognizer {
         #expect(s.talkPCM.isEmpty)  // not kept after use
     }
 
+    @Test func stoppingDiscardsAnOutstandingFallbackTranscript() async throws {
+        let recognizer = FakeRecognizer()
+        let (s, sent, errors) = session(recognizer)
+        talk(s)
+        audioError(s, fallback: true)
+        s.userStop()
+        try await waitFor { !recognizer.heard.isEmpty }
+        #expect(!recognizer.heard.isEmpty)
+        #expect(s.talkPCM.isEmpty)
+        #expect(!sent().contains { $0.type == EventType.inputTextAppend })
+        #expect(errors().isEmpty)
+    }
+
     @Test func whenAppleCannotHearItTheBrainsMessageShows() async throws {
         let (s, sent, errors) = session(FakeRecognizer(result: .failure(OnDeviceSpeechError.nothingHeard)))
         talk(s)

@@ -16,8 +16,7 @@ public struct SessionConfig {
     public var targetApp: String?
     /// `screen` (default): stream the whole display. `app`: Private mode.
     public var captureMode: CaptureMode = .defaultMode
-    /// Ask before sending, deleting, paying or entering credentials. Off: ask
-    /// only before quitting an app or closing a window or tab.
+    /// Legacy confirmation preference for simulated runs.
     public var confirmations = true
     /// How long the confirmation pill waits before answering no. The brain's
     /// countdown is a backstop (it keeps the request open longer); Settings
@@ -28,8 +27,6 @@ public struct SessionConfig {
     /// the reported frontmost app stay limited to that app.
     public var isPrivate: Bool { captureMode.guardsFrames(targetApp: targetApp) }
     public var captureEnabled = true
-    /// Without an overlay (freefall-client), confirmations are answered by this policy.
-    public var autoConfirm: Bool? = nil
     public var staleMs: Double = 1500
     /// The companion flies to each pointer or element action. It flies
     /// alongside the action: the action never waits for it to land.
@@ -96,6 +93,8 @@ public struct SessionEvents {
     public var log: (String) -> Void = { _ in }
     public var connected: (SessionCreated) -> Void = { _ in }
     public var disconnected: (String) -> Void = { _ in }
+    /// The app also owns the microphone and can cancel a pending connection request.
+    public var stopRequested: (() -> Void)?
     public var label: (LabelUpdated) -> Void = { _ in }
     public var task: (TaskUpdated) -> Void = { _ in }
     public var clock: (ClockReport) -> Void = { _ in }
@@ -306,7 +305,7 @@ public final class ClientSession {
             events.log("input tap off for this session")
         }
         connection.connect()
-        overlay?.model.onStop = { [weak self] in self?.userStop() }
+        overlay?.model.onStop = { [weak self] in self?.requestStop() }
         overlay?.model.onLog = { [weak self] line in self?.events.log(line) }
         overlay?.model.onConfirm = { [weak self] id, ok in
             self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
@@ -548,7 +547,7 @@ public final class ClientSession {
     /// Apple's on-device speech tries the copy kept on this Mac. The text goes
     /// to the brain like a typed request; when nothing on this Mac can
     /// transcribe it, the brain's message (which says what to set up) shows.
-    func transcribeOnDevice(_ pcm: Data, after e: ErrorEvent) async {
+    func transcribeOnDevice(_ pcm: Data, after e: ErrorEvent, generation expected: UUID) async {
         let recognizer = config.onDeviceSpeech
         let locale = config.speechLocale
         let choice = await SpeechFallback.choose(brainAsked: e.speech_fallback == true, recognizer: recognizer,
@@ -558,7 +557,10 @@ public final class ClientSession {
             text = try? await recognizer.transcribe(pcm, locale: locale)
         }
         let heard = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        await MainActor.run { self.finishOnDevice(heard, after: e) }
+        await MainActor.run {
+            guard !self.stopped, self.generation == expected else { return }
+            self.finishOnDevice(heard, after: e)
+        }
     }
 
     func finishOnDevice(_ text: String, after e: ErrorEvent) {
@@ -975,7 +977,8 @@ public final class ClientSession {
                 if e.code == "audio", e.speech_fallback == true, config.onDeviceSpeech != nil {
                     let pcm = talk.take()
                     if !pcm.isEmpty {
-                        Task { await self.transcribeOnDevice(pcm, after: e) }
+                        let expected = generation
+                        Task { await self.transcribeOnDevice(pcm, after: e, generation: expected) }
                         return
                     }
                 }
@@ -1021,9 +1024,8 @@ public final class ClientSession {
             o.model.requestConfirm(id: r.confirm_id, summary: r.summary,
                                    countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown))
         } else {
-            let ok = config.autoConfirm ?? false
-            events.log("confirmation \(ok ? "approved" : "denied") by --confirm policy")
-            send(EventType.confirmReply, ConfirmReply(confirmID: r.confirm_id, approved: ok))
+            events.log("Confirmation denied because no confirmation panel is available")
+            send(EventType.confirmReply, ConfirmReply(confirmID: r.confirm_id, approved: false))
         }
     }
 
@@ -1349,16 +1351,18 @@ public final class ClientSession {
         switch d {
         case .ignore: return
         case .interrupt: halt(nack: .userInput)
-        case .killAll:
-            halt(nack: .escape)
-            stopped = true
-            overlay?.model.set(state: .paused, text: "Stopped")
+        case .killAll: requestStop()
         }
+    }
+
+    private func requestStop() {
+        if let stop = events.stopRequested { stop() } else { userStop() }
     }
 
     public func userStop() {
         stopped = true
         halt(nack: .escape)
+        overlay?.model.set(state: .paused, text: "Stopped")
     }
 
     /// Cancel pending work, release held input, tell the brain.
@@ -1376,6 +1380,7 @@ public final class ClientSession {
         inFlight = nil
         busy = false
         generation = UUID()
+        talk.begin(keeping: false)
         let released = work.sync {
             simulation.releaseAll()
             return executor.releaseAll()

@@ -30,7 +30,7 @@ enum Connect {
         cfg.capture.maxFPS = Double(args.options["fps"] ?? "4") ?? 4
         cfg.capture.cropToTarget = !args.flags.contains("full-display")
         cfg.captureEnabled = !args.flags.contains("no-capture")
-        if let c = args.options["confirm"] { cfg.autoConfirm = (c == "yes") }
+        if let c = args.options["confirm"], c != "no" { fail("Use --overlay to review individual confirmations") }
         cfg.flyToTargets = args.flags.contains("overlay")
         if let i = args.options["interrupt-on-input"] { cfg.interruptOnUserInput = (i == "yes") }
         if let t = args.options["pointer-tolerance"] {
@@ -92,7 +92,7 @@ enum Connect {
             if m.kind == "point", let o = overlay {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
                     let tip = o.model.pose.tip
-                    let labels = o.model.ink.filter { $0.shape == "label" }.compactMap(\.text)
+                    let labels = o.drawing.store.items.filter { $0.spec.shape == .label }.compactMap(\.spec.text)
                     log("overlay landed at \(f(tip.x)),\(f(tip.y)) labels \(labels)")
                 }
             }
