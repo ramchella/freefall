@@ -42,6 +42,7 @@ from pathlib import Path
 from .audio.sources import resample
 from .config import Config
 from .console import pad
+from .safety.egress import is_local, stt_is_local
 
 # A person pauses between the two instructions; `say` needs the pause spelled out.
 REQUEST = "Search for Jev, J E V. [[slnc 800]] Then open the second result."
@@ -221,8 +222,9 @@ class Bench:
         if await self.read_label("result-label") != EXPECT_SEARCH:
             raise RuntimeError("calibration failed: FixtureApp did not show the expected search result")
         field = await locate("search-field", in_app_frame=True)
+        search = await locate("search-button", in_app_frame=True)
         second = await locate("result-2", in_app_frame=True)
-        return [f'click {field}\ntype "Jev"\npress enter\n', f'click {second}\ndone "opened the second result"\n']
+        return [f'click {field}\ntype "Jev"\nclick {search}\n', f'click {second}\ndone "opened the second result"\n']
 
     async def start_brain(self) -> None:
         from websockets.asyncio.server import serve
@@ -256,7 +258,7 @@ class Bench:
             "--capture",
             "app",
             "--confirm",
-            "yes",
+            "no",
             "--fps",
             "4",
         ]
@@ -421,9 +423,10 @@ class Bench:
                 r.model_calls = len(turns)
                 r.frames_to_model = len(turns) * self.cfg.frames_per_turn
                 stt_model = self.cfg.stt.split(":", 1)[-1]
-                r.cost_usd = (tin * pm["in_image"] + tout * pm["out_text"]) / 1e6 + len(pcm) / 2 / rate / 60 * (
-                    0.0 if self.cfg.stt.startswith("fake") else STT_PER_MIN.get(stt_model, 0.003)
-                )
+                if not is_local("provider", planner, self.cfg):
+                    r.cost_usd = (tin * pm["in_image"] + tout * pm["out_text"]) / 1e6
+                if not stt_is_local(self.cfg.stt, self.cfg):
+                    r.cost_usd += len(pcm) / 2 / rate / 60 * STT_PER_MIN.get(stt_model, 0.003)
                 r.notes.append(f"planner tokens in={tin} out={tout} turns={len(turns)}")
                 if s.last_error:
                     r.notes.append(f"error {s.last_error}")

@@ -51,7 +51,11 @@ def test_calibration_uses_target_crop_only_for_scripts(monkeypatch, tmp_path):
         calls.append((subcommand, *args))
         if subcommand == "locate":
             ident = args[args.index("--id") + 1]
-            positions = {"search-field": (b"1000 565", b"42 54"), "result-2": (b"940 623", b"28 151")}
+            positions = {
+                "search-field": (b"1000 565", b"42 54"),
+                "search-button": (b"1100 565", b"142 54"),
+                "result-2": (b"940 623", b"28 151"),
+            }
             return StubProcess(positions[ident]["--in-app-frame" in args])
         if subcommand == "read":
             assert args == ("--app", "FixtureApp", "--id", "result-label")
@@ -222,6 +226,7 @@ def test_overlay_client_runs_the_same_client_with_the_companion():
     bench = bench_live.Bench(Config(), freefall=Path("/x/freefall"), fixture=Path("/x/F.app"), out_dir=Path("/x"))
     bench.port = 9
     headless = bench.client_args()
+    assert headless[headless.index("--confirm") + 1] == "no"
     assert "--overlay" not in headless
     assert headless[:4] == [str(Path("/x/freefall")), "connect", "--brain", "ws://127.0.0.1:9"]
     assert bench.client_args("overlay") == headless + ["--overlay"]
