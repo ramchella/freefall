@@ -3,6 +3,14 @@ import Testing
 @testable import FreefallCore
 
 @Suite struct DisclosureTests {
+    @Test func lmStudioUsesTheSelectedModelAndNamesRemoteServers() {
+        #expect(BrainLaunch.spec(provider: "LM Studio", model: "") == "lmstudio:google/gemma-3-4b")
+        #expect(Disclosure.recipients(provider: "LM Studio", liveProvider: nil, openAIKey: false,
+                                     localBaseURL: "http://127.0.0.1:1234/v1").isEmpty)
+        #expect(Disclosure.recipients(provider: "LM Studio", liveProvider: nil, openAIKey: false,
+                                     localBaseURL: "http://gpu-box.lan:1234/v1") == ["the LM Studio server at gpu-box.lan"])
+    }
+
     @Test func firstRunTextNamesTheProvider() {
         #expect(Disclosure.firstRun(recipients: ["OpenAI"])
             == "Freefall sends your screen, your voice and the text of the app you are using to OpenAI, while it is running.")

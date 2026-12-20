@@ -3,6 +3,8 @@
 #
 #   scripts/bundle.sh                  release build, ad-hoc signature
 #   FREEFALL_CONFIG=debug scripts/bundle.sh debug build (faster, smaller disk use)
+#   FREEFALL_DEVELOPMENT_APP=1 FREEFALL_SIGNING=stable scripts/bundle.sh also builds
+#                                      Freefall Development.app with separate macOS privacy grants.
 #   FREEFALL_SIGN_ID="Developer ID Application: Name (TEAMID)" scripts/bundle.sh
 #                                      Developer ID signature with hardened runtime
 #                                      and a secure timestamp (ready to notarize)
@@ -114,7 +116,13 @@ make_app() {
   if [ -n "$icon" ]; then
     cp "$icon" "$app/Contents/Resources/$(basename "$icon")"
   fi
-  if [ "$name" = Freefall ]; then
+  if [ "$name" = "Freefall Development" ]; then
+    for key in CFBundleDisplayName CFBundleName CFBundleExecutable; do
+      plutil -replace "$key" -string "$name" "$app/Contents/Info.plist"
+    done
+    plutil -replace CFBundleIdentifier -string ai.freefall.app.development "$app/Contents/Info.plist"
+  fi
+  if [ "$exe" = FreefallApp ]; then
     # The benchmark's model picks (best overall, best value, best local per
     # provider), read by the app for its defaults and the Models page.
     cp ../src/freefall/model_picks.json "$app/Contents/Resources/model_picks.json"
@@ -131,6 +139,9 @@ make_app() {
 
 mkdir -p "$OUT"
 make_app "Freefall" FreefallApp Resources/Freefall-Info.plist Resources/Freefall.entitlements Resources/AppIcon.icns
+if [ "${FREEFALL_DEVELOPMENT_APP:-0}" = 1 ]; then
+  make_app "Freefall Development" FreefallApp Resources/Freefall-Info.plist Resources/Freefall.entitlements Resources/AppIcon.icns
+fi
 make_app "FixtureApp" FixtureApp Resources/FixtureApp-Info.plist Resources/FixtureApp.entitlements
 # Headless client next to the apps, same signature.
 cp "$BIN/freefall-client" "$OUT/freefall-client"

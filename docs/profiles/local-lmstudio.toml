@@ -1,0 +1,11 @@
+# Start LM Studio on loopback and load this vision-capable model first.
+provider = "lmstudio:google/gemma-3-4b"
+decider = "local"
+stt = "parakeet:v3"
+grounder = ""
+pointer = ""
+confirmations = true
+dry_run = true
+
+[base_urls]
+lmstudio = "http://127.0.0.1:1234/v1"
