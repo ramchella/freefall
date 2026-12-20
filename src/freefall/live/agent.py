@@ -39,10 +39,12 @@ Act with tools as soon as the request is clear, even mid-sentence; harmless step
 
 Tools:
 - act(lines): run Freefall command lines in order, one per item:
-    click @"target"    double @"target"    move @"target"    scroll @"target" 0 5
+    click @"target"    double @"target"    move @"target"    scroll @"target" 0 360
     type "text"        press enter         press {"ctrl" if sys.platform == "win32" else "cmd"}+a       wait 300
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
+  Scroll distances are screenshot pixels. Positive vertical values scroll DOWN to later content; negative values scroll UP. For one page down use roughly 85% of the image height.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
+- scroll_page(direction): when asked to scroll the shared app up or down, use this tool. One call moves one page.
 - find(target): check whether an element exists and where; returns a ref like t1.
 - check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
 - say(text): show a short message on screen (for things the user must read).
@@ -55,6 +57,7 @@ Tools:
 If a tool fails, fix it or tell the user in a few words. If the user corrects you, follow the correction. Spelled letters ("J E V") mean that exact word."""
 
 ACT_LINE_LIMIT = 12
+PAGE_INTERVAL_S = 1.0  # Leave time to see and interrupt consecutive Live page scrolls.
 OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 # Agent voice counts as still playing this long after its estimated end:
 # the client starts playing a little after the audio arrives here.
@@ -77,6 +80,15 @@ TOOLS = [
                 }
             },
             "required": ["lines"],
+        },
+    ),
+    ToolSpec(
+        "scroll_page",
+        "Scroll the privately shared window one page up or down. Prefer this for scrolling the page.",
+        {
+            "type": "object",
+            "properties": {"direction": {"type": "string", "enum": ["up", "down"]}},
+            "required": ["direction"],
         },
     ),
     ToolSpec(
@@ -304,6 +316,7 @@ class LiveAgent:
         self.denials = 0
         self.speech_turn = 0
         self.declined_turn: int | None = None
+        self.last_page_scroll = float("-inf")
         self.last_act_t: float | None = None
         self.agent_text = ""
         self.user_text = ""
@@ -494,8 +507,13 @@ class LiveAgent:
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
             self.trace.append({"t": round(s.clock.now(), 3), "user": self.user_text[-200:]})
             await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
-            if ev.final and self.duplex and is_stop(ev.text):
+            # Some Gemini Live input transcripts are complete punctuated
+            # sentences without a finished flag. Never match a partial prefix.
+            complete = ev.final or (not self.duplex and self.user_text.rstrip().endswith((".", "!", "?")))
+            if complete and is_stop(self.user_text):
                 await self._spoken_stop()
+            elif complete and not self.duplex and self.user_text.strip():
+                self.heard_stop = False
         elif ev.kind == "transcript_out":
             if self.heard_stop:
                 return
@@ -523,6 +541,8 @@ class LiveAgent:
             self.metrics.interrupts += 1
             await s.emit("live.activity", who="agent", active=False, interrupted=True)
         elif ev.kind == "turn_complete":
+            if not self.duplex:
+                self.user_text = ""
             if self.agent_text.strip():
                 self.trace.append({"t": round(s.clock.now(), 3), "agent": self.agent_text[-200:]})
                 await s.emit("live.transcript", role="agent", text=self.agent_text[-400:], final=True)
@@ -569,6 +589,7 @@ class LiveAgent:
         handler = {
             "act": self.tool_act,
             "find": self.tool_find,
+            "scroll_page": self.tool_scroll_page,
             "check": self.tool_check,
             "say": self.tool_say,
             "task": self.tool_task,
@@ -633,8 +654,36 @@ class LiveAgent:
         )
         return {"ok": True, "found": True, "ref": self._ref(f), "label": f.label, "via": f.via}
 
+    async def tool_scroll_page(self, direction: str = "") -> dict:
+        if direction not in ("up", "down"):
+            return {"ok": False, "error": "direction must be up or down"}
+        return await self.tool_act([f"scroll {direction}"])
+
     async def _resolve_line(self, line: str) -> tuple[str | None, str | None]:
         """Replace @"target" / @tN with coordinates. Returns (line, error)."""
+        if line in ("scroll up", "scroll down"):
+            s = self.s
+            if not s.private_capture or not s.target_app or await s.ax_query() is None:
+                return None, "Scroll a named element with act when no private window is available"
+            f = s.ring.newest()
+            if not f or s.ax_frame != [f.width, f.height]:
+                return None, "Waiting for a current window and frame"
+            # Centre of the private capture, only if the native client reports
+            # exactly one target window under that point. Never guess a click.
+            cx, cy = f.width // 2, f.height // 2
+            hits = [
+                r
+                for r in s.ax_windows
+                if len(r) == 4
+                and all(type(v) is int for v in r)
+                and r[0] <= cx < r[0] + r[2]
+                and r[1] <= cy < r[1] + r[3]
+            ]
+            if len(hits) != 1:
+                return None, "Choose a visible scrollable element with act"
+            height = min(hits[0][3], f.height)
+            dy = max(1, round(height * 0.85)) * (1 if line == "scroll down" else -1)
+            return f"scroll {cx} {cy} 0 {dy}", None
         m_verb = _VERB.match(line)
         verb = VERB_ALIASES.get(m_verb.group(1).lower(), m_verb.group(1).lower()) if m_verb else ""
         resolved = line
@@ -709,11 +758,19 @@ class LiveAgent:
                         "error": "busy: another action is running (task stop to cancel it)",
                     }
                 for line in batch:
-                    resolved, err = await self._resolve_line(line.strip())
+                    line = line.strip()
+                    page_scroll = line in ("scroll up", "scroll down")
+                    if page_scroll:
+                        delay = self.last_page_scroll + PAGE_INTERVAL_S - time.monotonic()
+                        if delay > 0:
+                            await asyncio.sleep(delay)
+                    resolved, err = await self._resolve_line(line)
                     if err:
                         return {"ok": False, "done": done, "error": err}
                     out = await self.s.live_act([resolved])
                     status = out[-1] if out else "no result"
+                    if page_scroll and not act_failed(status):
+                        self.last_page_scroll = time.monotonic()
                     done.append(status)
                     self.last_act_t = self.s.clock.now()
                     if act_failed(status):

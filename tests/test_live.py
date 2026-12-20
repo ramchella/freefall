@@ -185,7 +185,7 @@ def test_openai_session_update_has_tools_and_vad():
     from freefall.live import TOOLS
 
     s = b.session_update("sys", TOOLS)["session"]
-    assert {t["name"] for t in s["tools"]} == {"act", "find", "check", "say", "task", "draw"}
+    assert {t["name"] for t in s["tools"]} == {"act", "find", "check", "say", "task", "draw", "scroll_page"}
     assert s["audio"]["input"]["turn_detection"]["interrupt_response"] is True
     assert b.prefers_crops and b.max_fps <= 1
 
@@ -537,6 +537,76 @@ def test_live_agent_end_to_end_with_fake_backend():
     assert acts[0]["done"][0].startswith("click 1036 568")  # search field center
     assert acts[1]["done"][0].startswith("click 952 640")  # second result center
     assert seen and any(t.get("vad") == "end" for t in trace)
+
+
+def test_live_scroll_requires_a_current_private_window_at_the_frame_centre():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            assert not (await agent.tool_scroll_page("down"))["ok"]
+            s.local, s.capture_mode, s.target_app = False, "app", "FixtureApp"
+            s.ax_query = AsyncMock(return_value=[])
+            f = s.ring.newest()
+            s.ax_frame, s.ax_windows = [f.width, f.height], [[0, 0, f.width, f.height]]
+            line, err = await agent._resolve_line("scroll down")
+            assert not err and line == f"scroll {f.width // 2} {f.height // 2} 0 {round(f.height * 0.85)}"
+            s.ax_windows *= 2
+            assert not (await agent.tool_scroll_page("up"))["ok"]
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_spoken_stop_cancels_queued_page_scrolls(monkeypatch):
+    monkeypatch.setattr("freefall.live.agent.PAGE_INTERVAL_S", 10.0)
+
+    async def run():
+        s, _ = local_session()
+        s.local, s.capture_mode, s.target_app = False, "app", "FixtureApp"
+        f = s.ring.newest()
+        s.ax_frame, s.ax_windows = [f.width, f.height], [[0, 0, f.width, f.height]]
+        first_scroll = asyncio.Event()
+
+        async def post(lines):
+            first_scroll.set()
+            return [f"{lines[0]} (ok)"]
+
+        s.live_act = AsyncMock(side_effect=post)
+        await s.live_start()
+        try:
+            agent = s.live
+            for i in range(3):
+                await agent._on_event(
+                    LiveEvent("tool_call", call_id=str(i), name="scroll_page", args={"direction": "down"})
+                )
+            await asyncio.wait_for(first_scroll.wait(), timeout=2)
+            await agent._on_event(LiveEvent("transcript_in", text="Stop.", final=False))
+            assert s.live_act.await_count == 1
+            assert s.status == "Paused"
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_punctuated_live_stop_pauses_even_without_a_final_transcript_flag():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            await agent._on_event(LiveEvent("transcript_in", text="Stop the timer.", final=False))
+            assert not agent.heard_stop
+            await agent._on_event(LiveEvent("turn_complete"))
+            await agent._on_event(LiveEvent("transcript_in", text="Stop.", final=False))
+            assert agent.heard_stop and s.status == "Paused"
+        finally:
+            await s.live_stop()
+
+    asyncio.run(run())
 
 
 def test_act_rejects_raw_coordinates_and_unknown_refs():

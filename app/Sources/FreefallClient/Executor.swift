@@ -363,7 +363,7 @@ public final class Executor {
                 : keysTo != nil && planned.allSatisfy({ Self.isKey($0) || $0.kind == .sleep }) ? "pid-events" : "hid-events"
             return ExecOutcome(ok: true, via: via, postedAt: t, planned: planned, cursor: cursor)
         case .background:
-            return background(cmd, planned: planned, planHeld: planHeld, cursor: cursor, selection: selection)
+            return background(cmd, mapping: mapping, planned: planned, planHeld: planHeld, cursor: cursor, selection: selection)
         }
     }
 
@@ -409,7 +409,7 @@ public final class Executor {
         }
     }
 
-    func background(_ cmd: Command, planned: [OSEvent], planHeld: HeldState, cursor: CGPoint?, selection: SelectedAll?) -> ExecOutcome {
+    func background(_ cmd: Command, mapping: Mapping?, planned: [OSEvent], planHeld: HeldState, cursor: CGPoint?, selection: SelectedAll?) -> ExecOutcome {
         func fail(_ why: String) -> ExecOutcome { ExecOutcome(ok: false, error: why, via: "none", planned: planned, cursor: cursor) }
 
         switch cmd {
@@ -440,6 +440,10 @@ public final class Executor {
 
         // AX first.
         switch preferAX ? cmd : .wait(ms: 0) {
+        case .scroll(_, _, 0, let dy) where dy != 0 && planHeld.isEmpty:
+            if let p = cursor, let delta = mapping?.scaleDelta(0, Double(dy)).1,
+               let hit = app.elementOrDeepest(at: p),
+               let out = axScroll(hit, pid: pid, delta: delta, planned: planned, cursor: p) { return out }
         case .click(_, _, let button, let count) where button == .left && count == 1:
             if let p = cursor, let hit = app.elementOrDeepest(at: p) {
                 if let out = axClick(hit, planned: planned, cursor: p) { return out }
@@ -474,6 +478,36 @@ public final class Executor {
         var observed: [String: String] = ["pid": String(pid)]
         if let f = app.focused { observed.merge(f.summary.mapValues { $0 }, uniquingKeysWith: { a, _ in a }) }
         return ExecOutcome(ok: true, via: planned.isEmpty ? "noop" : "pid-events", postedAt: t, observed: observed, planned: planned, cursor: cursor)
+    }
+
+    /// A wheel posted to an inactive process can be acknowledged while its
+    /// NSScrollView stays still. Use the native scrollbar and document extent
+    /// when the target exposes both in accessibility coordinates.
+    func axScroll(_ hit: AXNode, pid: pid_t, delta: Double, planned: [OSEvent], cursor: CGPoint) -> ExecOutcome? {
+        var node: AXNode? = hit
+        for _ in 0..<24 {
+            guard let current = node, current.pid == pid else { return nil }
+            if current.role == "AXScrollArea" {
+                guard let viewport = current.frame, viewport.contains(cursor),
+                      let extent = current.attr("AXContentSize"), CFGetTypeID(extent) == AXValueGetTypeID(),
+                      AXValueGetType(extent as! AXValue) == .cgSize,
+                      let element = current.attr(kAXVerticalScrollBarAttribute),
+                      CFGetTypeID(element) == AXUIElementGetTypeID() else { return nil }
+                var size = CGSize.zero
+                guard AXValueGetValue(extent as! AXValue, .cgSize, &size), size.height.isFinite,
+                      size.height > viewport.height else { return nil }
+                let bar = AXNode(element as! AXUIElement)
+                guard bar.pid == pid, bar.role == "AXScrollBar", bar.isSettable(kAXValueAttribute),
+                      let value = bar.attr(kAXValueAttribute) as? NSNumber,
+                      (0...1).contains(value.doubleValue) else { return nil }
+                let next = min(1, max(0, value.doubleValue + delta / (size.height - viewport.height)))
+                let t = clock.now()
+                guard bar.set(kAXValueAttribute, NSNumber(value: next)) else { return nil }
+                return ExecOutcome(ok: true, via: "ax-scroll", postedAt: t, planned: planned, cursor: cursor)
+            }
+            node = current.parent
+        }
+        return nil
     }
 
     /// Press a button-like element, or focus a text element.

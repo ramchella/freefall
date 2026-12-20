@@ -1,0 +1,8 @@
+# The native client chooses capture scope and execution mode.
+provider = "gemini:gemini-3.1-flash-lite"
+live_provider = "gemini-live:gemini-live-1"
+decider = "local"
+stt = "off"
+grounder = ""
+pointer = ""
+confirmations = true
