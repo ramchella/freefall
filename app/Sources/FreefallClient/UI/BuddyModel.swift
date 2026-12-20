@@ -107,6 +107,7 @@ public final class BuddyModel: ObservableObject {
     /// Global frame of the visible pill (for click routing), set by the view.
     public var pillRect: CGRect?
     public var onStop: (() -> Void)?
+    public var onConfirmDecision: ((String, String) -> Void)?
     public var onConfirm: ((String, Bool) -> Void)?
 
     var flight: Flight?
@@ -148,6 +149,7 @@ public final class BuddyModel: ObservableObject {
             // on the reply. Leaving the waiting state answers no.
             confirm = nil
             cancelPreview()  // the previewed line will not run
+            onConfirmDecision?(c.id, "state_changed_\(s.rawValue)")
             onConfirm?(c.id, false)
         }
     }
@@ -208,6 +210,7 @@ public final class BuddyModel: ObservableObject {
         }
         confirm = nil
         if !approved { cancelPreview() }  // declined or timed out: the previewed line will not run
+        onConfirmDecision?(c.id, approved ? "approved_\(source.rawValue)" : c.remaining(at: clock()) <= 0 ? "expired" : "declined_\(source.rawValue)")
         onConfirm?(c.id, approved)
         set(state: approved ? .working : .idle)
     }

@@ -28,6 +28,7 @@ public enum EventType {
     // brain -> client
     public static let liveState = "live.state"
     public static let liveTranscript = "live.transcript"
+    public static let liveDiagnostic = "live.diagnostic"
     public static let liveActivity = "live.activity"
     public static let axQuery = "ax.query"
     public static let sessionCreated = "session.created"
@@ -235,6 +236,16 @@ public struct LiveTranscript: Codable, Equatable, Sendable {
     public var final: Bool?
 }
 
+public struct LiveDiagnostic: Codable, Equatable, Sendable {
+    public var stage: String
+    public var tool: String?
+    public var outcome: String?
+    public var ms: Int?
+    public var audio_ms: Int?
+    public var dropped_chunks: Int?
+    public var frames_sent: Int?
+}
+
 public struct LiveActivity: Codable, Equatable, Sendable {
     public var who: String  // user | agent
     public var active: Bool
@@ -431,6 +442,7 @@ public struct ClientState: Codable, Equatable, Sendable {
     public var ax_focus: Focus?
     /// While the app holds every frame (a password field it cannot hide,
     /// or no Accessibility access): the reason, and since when (session clock).
+    public var voice_diagnostics: Bool? = nil
     public var frames_held: String? = nil
     public var frames_held_since: Double? = nil
     public init(held: [String], frontmostApp: String?, pointerX: Double, pointerY: Double, axFocus: (role: String, title: String)? = nil,

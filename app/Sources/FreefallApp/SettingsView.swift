@@ -21,6 +21,7 @@ struct SettingsView: View {
     }
 
     @ObservedObject var state: AppState
+    var close: () -> Void = {}
     @ViewState var pane: Pane? = .general
     @StateObject var mic = MicrophonePermission()
     @StateObject var appNotes = AppNotesModel()
@@ -58,9 +59,13 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .toggleStyle(CanopySwitch())
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text((pane ?? .general).rawValue).font(T.title).foregroundStyle(P.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20).padding(.top, 14)
+                HStack {
+                    Text((pane ?? .general).rawValue).font(T.title).foregroundStyle(P.ink)
+                    Spacer()
+                    Button("Done", action: close).keyboardShortcut(.cancelAction)
+                        .accessibilityHint("Closes Settings. Changes are saved automatically.")
+                }
+                .padding(.horizontal, 20).padding(.top, 14)
             }
         }
         .tint(P.canopy)
@@ -69,7 +74,13 @@ struct SettingsView: View {
 
     var general: some View {
         Form {
-            Section(header: FormHeader("Behaviour")) {
+            Section(header: FormHeader("Controls")) {
+                Toggle(isOn: $state.driveConsent) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Allow Drive mode")
+                        Text("Drive uses your real mouse and keyboard. Press Esc twice to stop.").font(T.callout).foregroundStyle(P.ink2)
+                    }
+                }
                 LabeledContent("Input mode") {
                     ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent).frame(width: 320)
                 }
@@ -110,8 +121,6 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
             startupSection
-            safetySection
-            brainSection
             Section(header: FormHeader("Setup")) {
                 LabeledContent("Onboarding") {
                     Button("Run onboarding again") { state.runOnboarding() }
@@ -128,12 +137,6 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }
                     Text("How long a confirmation waits. If you don't choose Now, Freefall does not do it.").font(T.callout).foregroundStyle(P.ink2)
-                }
-            }
-            Toggle(isOn: $state.driveConsent) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Allow Drive mode")
-                    Text("Drive uses your real mouse and keyboard. Press Esc twice to stop.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             LabeledContent("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
@@ -349,6 +352,16 @@ struct SettingsView: View {
 
     var voice: some View {
         Form {
+            Section(header: FormHeader("Voice diagnostics")) {
+                Toggle("Log voice diagnostics", isOn: $state.voiceLogging)
+                Text("Records microphone levels, recognition, model timing and action results on this Mac.")
+                    .font(T.callout)
+                Toggle("Include recognized words in the log", isOn: $state.logRecognizedSpeech)
+                    .disabled(!state.voiceLogging)
+                Button("Show voice log in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([state.voiceTrace.url])
+                }.disabled(!FileManager.default.fileExists(atPath: state.voiceTrace.url.path) && !state.voiceLogging)
+            }
             Section(header: FormHeader("Voice")) {
                 Picker("Microphone", selection: Binding(get: { state.companion.microphoneUID ?? "" },
                                                         set: { state.companion.microphoneUID = $0.isEmpty ? nil : $0 })) {

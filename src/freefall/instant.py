@@ -144,6 +144,29 @@ def is_browser(app: str | None) -> bool:
     return name in _BROWSER_NAMES or bool(_BROWSER_FAMILY.match(name))
 
 
+def browser_voice_key(text: str, *, app: str | None, platform: str | None, mode: str) -> str | None:
+    """One unambiguous spoken navigation command in a named browser."""
+    if not is_browser(app):
+        return None
+    phrase = text.strip().casefold().rstrip(".!?").strip().removesuffix(" in the browser")
+    if phrase in ("scroll down", "scroll up") and mode == "background" and resolve_platform(platform) == "macos":
+        return "press pagedown" if phrase == "scroll down" else "press pageup"
+    if phrase in (
+        "go back",
+        "go forward",
+        "open a new tab",
+        "new tab",
+        "next tab",
+        "previous tab",
+        "switch to the next tab",
+        "switch to the previous tab",
+    ):
+        intent = match(phrase, app=app, platform=platform)
+        if intent is not None and intent.kind == "press":
+            return "press " + "+".join(intent.keys)
+    return None
+
+
 def _shortcut_keys(name: str, platform: str | None) -> tuple[str, ...]:
     mac = resolve_platform(platform) == "macos"
     if name == "back":

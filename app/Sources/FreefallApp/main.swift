@@ -400,6 +400,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func show(_ name: String) {
         popover.performClose(nil)
+        if name == "settings" { commandPanel?.close() }
         if let w = windows[name] {
             w.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -420,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 enum AppWindows {
     static func make(_ name: String, state: AppState, onboardingDone: @escaping () -> Void = {}) -> NSWindow {
         let view: AnyView
+        weak var settingsWindow: NSWindow?
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
         var title = "Freefall"
         switch name {
@@ -433,9 +435,8 @@ enum AppWindows {
             view = AnyView(OnboardingView(state: state, flow: flow, finish: onboardingDone))
             style.insert(.fullSizeContentView)
         case "settings":
-            view = AnyView(SettingsView(state: state))
-            title = "Settings"
-            style.insert(.fullSizeContentView)
+            view = AnyView(SettingsView(state: state, close: { settingsWindow?.performClose(nil) }))
+            title = "Freefall Settings"
         case "history":
             view = AnyView(HistoryView(state: state))
             title = "History"
@@ -448,13 +449,14 @@ enum AppWindows {
         }
         let host = NSHostingController(rootView: view)
         let w = NSWindow(contentViewController: host)
+        if name == "settings" { settingsWindow = w }
         w.styleMask = style
         w.title = title
         if name == "onboarding" {
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
         }
-        if name == "settings" || name == "history" {
+        if name == "history" {
             // Quiet chrome like the mock: no visible title, content runs under the bar.
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true

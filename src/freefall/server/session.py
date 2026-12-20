@@ -625,8 +625,10 @@ class Session:
         downloaded on this computer is tried next. If that fails too, the
         error tells the app (`speech_fallback`), which can use Apple's
         on-device speech. Nothing is sent anywhere on the fallback path."""
+        started = time.monotonic()
+        selected = self.cfg.stt
         try:
-            return await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
+            text = await make_stt(selected, self.cfg).transcribe(pcm, 24000)
         except AudioTooLong:
             raise
         except Exception as exc:
@@ -637,9 +639,18 @@ class Session:
                 f"push to talk: {self.cfg.stt} could not transcribe ({type(exc).__name__}); using {spec} on this computer"
             )
             try:
-                return await make_stt(spec, self.cfg).transcribe(pcm, 24000)
+                text = await make_stt(spec, self.cfg).transcribe(pcm, 24000)
+                selected = spec
             except Exception:
                 raise exc from None
+        if self.state.get("voice_diagnostics") is True:
+            await self.emit(
+                "live.diagnostic",
+                stage="push_to_talk_recognized",
+                outcome=selected if is_local(selected) else "configured_service",
+                ms=round((time.monotonic() - started) * 1000),
+            )
+        return text
 
     async def heard(self, text: str) -> None:
         """A transcript the app made on device after this brain could not
@@ -824,6 +835,7 @@ class Session:
                 self.state.pop("ax_focus", None)
                 # The same for the front app's bundle id: a report without
                 # it (another app in front in Private mode) is unknown.
+                self.state.pop("voice_diagnostics", None)
                 self.state.pop("frontmost_bundle", None)
                 self.state.update(d)
                 self.state_t = time.monotonic()
@@ -1361,7 +1373,14 @@ class Session:
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
-                lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                shortcut = (
+                    instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode)
+                    if self.private_capture
+                    else None
+                )
+                lines = (
+                    [shortcut] if shortcut else instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                )
                 await self.publish_tasks()
                 await b.raw(lines)
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
@@ -1595,7 +1614,7 @@ class Session:
         finally:
             self.acting, self.acting_owner = False, None
 
-    async def live_act(self, lines):
+    async def live_act(self, lines, *, named_click=None):
         """Live tool `act`: the same path as MCP act (safety gate, modes).
 
         Takes the one acting turn before the first await. Otherwise a typed
@@ -1614,7 +1633,10 @@ class Session:
                 return [self.held_message()]
             await self.fresh()
             try:
-                return await self.brain().raw(lines)
+                brain = self.brain()
+                if named_click:
+                    return await brain.raw(lines, named_click=named_click)
+                return await brain.raw(lines)
             finally:
                 await self.label("Listening")
 

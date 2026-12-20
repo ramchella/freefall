@@ -501,13 +501,60 @@ public final class Executor {
                       let value = bar.attr(kAXValueAttribute) as? NSNumber,
                       (0...1).contains(value.doubleValue) else { return nil }
                 let next = min(1, max(0, value.doubleValue + delta / (size.height - viewport.height)))
+                var observed = ["scroll_before": value.stringValue, "scroll_target": String(next)]
+                if delta != 0 && next == value.doubleValue {
+                    let edge = delta < 0 ? "top" : "bottom"
+                    observed["scroll_edge"] = edge
+                    observed["scroll_after"] = value.stringValue
+                    return ExecOutcome(ok: false, error: "scroll_boundary: already at the \(edge)", via: "ax-scroll",
+                                       observed: observed, planned: planned, cursor: cursor)
+                }
                 let t = clock.now()
                 guard bar.set(kAXValueAttribute, NSNumber(value: next)) else { return nil }
-                return ExecOutcome(ok: true, via: "ax-scroll", postedAt: t, planned: planned, cursor: cursor)
+                observed["scroll_after"] = (bar.attr(kAXValueAttribute) as? NSNumber)?.stringValue
+                return ExecOutcome(ok: true, via: "ax-scroll", postedAt: t, observed: observed, planned: planned, cursor: cursor)
             }
             node = current.parent
         }
         return nil
+    }
+
+    /// Web controls can support keyboard activation while omitting AXPress.
+    /// Verify the actual focused element before sending a key to the bound PID.
+    private func activateWebControl(_ node: AXNode, cursor: CGPoint?) -> ExecOutcome? {
+        guard mode == .background, held.isEmpty, targetApp != nil, node.enabled,
+              node.role == "AXButton" || node.role == "AXLink",
+              !node.actions.contains(kAXPressAction) else { return nil }
+        var ancestor = node.parent
+        for _ in 0..<24 {
+            guard let current = ancestor else { return nil }
+            if current.role == "AXWebArea" { break }
+            ancestor = current.parent
+        }
+        guard ancestor?.role == "AXWebArea", let bound = ProcessIdentity.of(node.pid) else { return nil }
+        let app = AXNode.application(pid: node.pid)
+        func focused() -> Bool {
+            ProcessIdentity.stillBound(bound, current: ProcessIdentity.of(node.pid)) &&
+                app.focused.map { CFEqual($0.element, node.element) } == true
+        }
+        guard node.set(kAXFocusedAttribute, kCFBooleanTrue) else { return nil }
+        // Chromium applies the AX focus asynchronously.
+        for _ in 0..<8 {
+            if focused() { break }
+            usleep(10_000)
+        }
+        let key = node.role == "AXLink" ? "return" : "space"
+        var keyState = HeldState()
+        guard focused(), let events = try? EventPlanner.plan(.press(keys: [key]), mapping: nil, held: &keyState) else {
+            return ExecOutcome(ok: false, error: "ax_focus_failed", via: "ax-key", cursor: cursor)
+        }
+        let posted = clock.now()
+        do {
+            try postAll(events, to: .process(node.pid), beforeKey: focused)
+            return ExecOutcome(ok: true, via: "ax-key", postedAt: posted, planned: events, cursor: cursor)
+        } catch {
+            return ExecOutcome(ok: false, error: "web_activation_failed", via: "ax-key", planned: events, cursor: cursor)
+        }
     }
 
     /// Press a button-like element, or focus a text element.
@@ -528,6 +575,7 @@ public final class Executor {
                 guard n.perform(kAXPressAction) else { return nil }
                 return ExecOutcome(ok: true, via: "ax-press", postedAt: t, observed: n.summary, planned: planned, cursor: cursor)
             }
+            if let outcome = activateWebControl(n, cursor: cursor) { return outcome }
             node = n.parent
         }
         return nil
@@ -989,6 +1037,7 @@ public final class Executor {
             } else if node.actions.contains(kAXPressAction), node.perform(kAXPressAction) {
                 return ExecOutcome(ok: true, via: "ax-press", postedAt: t, observed: node.summary, cursor: center)
             }
+            if !axOnly, let outcome = activateWebControl(node, cursor: center) { return outcome }
             return atCenter(.click(x: 0, y: 0, button: .left, count: 1))
         case .focusElement:
             if focus() { return ExecOutcome(ok: true, via: "ax-focus", postedAt: t, observed: node.summary, cursor: center) }

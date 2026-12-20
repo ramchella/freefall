@@ -149,3 +149,12 @@ def test_the_config_wins_only_on_the_same_company(tmp_path, app, config, wins):
     cfg = load_config(config_file(tmp_path, f'provider = "{config}"\n'), app_provider=app)
     assert cfg.provider == (config if wins else app)
     assert ("on another service" in cfg.provider_note) is not wins
+
+
+def test_app_gemini_vision_fallback_respects_explicit_grounder(tmp_path, monkeypatch):
+    monkeypatch.delenv("FREEFALL_GROUNDER", raising=False)
+    planner = "gemini:gemini-3.1-flash-lite"
+    path = config_file(tmp_path, "")
+    assert load_config(path, app_provider=planner).grounder == planner
+    path.write_text('grounder = ""\n')
+    assert load_config(path, app_provider=planner).grounder == ""

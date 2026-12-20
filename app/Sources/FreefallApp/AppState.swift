@@ -330,6 +330,17 @@ final class AppState: ObservableObject {
     @Published var label: BuddyState = .idle
     @Published var tasks: [TaskRecord] = []
     @Published var draft = ""
+    let voiceTrace = VoiceTrace()
+    @Published var voiceLogging = false {
+        didSet {
+            defaults.set(voiceLogging, forKey: "voiceLogging")
+            voiceTrace.enabled = voiceLogging
+            session?.voiceDiagnostics = voiceLogging
+        }
+    }
+    @Published var logRecognizedSpeech = false {
+        didSet { defaults.set(logRecognizedSpeech, forKey: "logRecognizedSpeech") }
+    }
     @Published var listening = false
     @Published var live = false
     @Published var liveDetail: String?
@@ -524,6 +535,9 @@ final class AppState: ObservableObject {
             d.set(consent.stored, forKey: "disclosureRecipients")
             d.removeObject(forKey: "disclosureAccepted")
         }
+        voiceLogging = d.object(forKey: "voiceLogging") as? Bool ?? (Bundle.main.bundleIdentifier == "ai.freefall.app.development")
+        logRecognizedSpeech = d.bool(forKey: "logRecognizedSpeech")
+        voiceTrace.enabled = voiceLogging
         if talkMoved { talkMovedNote = SystemShortcuts.movedNote() }
         Theme.Buddy.speed = cursorSpeed  // didSet does not run in init
         overlay.drawing.setVisibleToModel(drawingsVisible)
@@ -938,6 +952,41 @@ final class AppState: ObservableObject {
     /// What the app does with a session's events. Separate from opening it,
     /// so tests can drive a session that never connects anywhere.
     func wire(_ s: ClientSession) {
+        s.voiceDiagnostics = voiceLogging
+        s.events.liveDiagnostic = { [weak self] event in
+            var fields: [String: String] = [:]
+            fields["tool"] = event.tool
+            fields["outcome"] = event.outcome
+            fields["duration_ms"] = event.ms.map(String.init)
+            fields["audio_ms"] = event.audio_ms.map(String.init)
+            fields["dropped_chunks"] = event.dropped_chunks.map(String.init)
+            fields["frames_sent"] = event.frames_sent.map(String.init)
+            self?.voiceTrace.record(event.stage, fields)
+        }
+        s.events.liveActivity = { [weak self] a in
+            self?.voiceTrace.record("voice_activity", ["who": a.who, "active": String(a.active), "interrupted": String(a.interrupted == true)])
+        }
+        s.events.liveTranscript = { [weak self] t in
+            guard let self, self.voiceLogging else { return }
+            var fields = ["role": t.role, "characters": String(t.text.count), "final": String(t.final == true)]
+            if t.role == "user" {
+                let words = t.text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines))
+                switch words {
+                case "open a new tab", "open new tab", "new tab": fields["intent"] = "new tab"
+                case "scroll down", "scroll up", "stop": fields["intent"] = words
+                default: fields["intent"] = "other"
+                }
+                if self.logRecognizedSpeech { fields["recognized"] = String(t.text.prefix(500)) }
+            }
+            self.voiceTrace.record("transcript", fields)
+        }
+        s.events.confirmDecision = { [weak self] id, decision in
+            self?.voiceTrace.record("confirmation", ["id": id, "decision": decision])
+        }
+        s.events.safety = { [weak self] evt, finished in
+            if finished { self?.voiceTrace.record("safety", ["outcome": evt.outcome ?? "unknown", "withdrawn": String(evt.withdrawn == true)]) }
+        }
+
         s.events.stopRequested = { [weak self, weak s] in
             guard let self, let s, self.session === s else { return }
             self.stop()
@@ -945,6 +994,9 @@ final class AppState: ObservableObject {
         s.events.connected = { [weak self, weak s] created in
             guard let self, let s, self.session === s else { return }
             self.status = .connected
+            self.voiceTrace.record("connected", ["session": created.session, "mode": self.effectiveMode.rawValue,
+                                                 "capture": self.captureMode.rawValue, "private_app": self.sharedApp ?? "",
+                                                 "planner": created.provider ?? "unknown"])
             self.brainSession = created.session
             self.brainReportsVoiceLocal = created.voice_local
             self.brainReportsDecider = created.decider
@@ -991,6 +1043,7 @@ final class AppState: ObservableObject {
             // a session refused before it opened (Drive without Input
             // Monitoring) would only fail again.
             let lost = self.status == .connected || self.reconnectAttempt > 0
+            self.voiceTrace.record("disconnected")
             self.status = .unreachable(why)
             self.failPending(why)
             if self.live { self.endLive(notify: false) }
@@ -998,30 +1051,64 @@ final class AppState: ObservableObject {
         }
         s.events.liveState = { [weak self, weak s] l in
             guard let self, let s, self.session === s else { return }
+            var fields = ["on": String(l.on), "provider": l.provider ?? "", "failed": String(l.error != nil)]
+            if let error = l.error {
+                fields["reason"] = CompanionNotice.error(code: "live", message: error).short
+            }
+            self.voiceTrace.record("live_state", fields)
             self.liveDetail = l.error ?? l.provider.map { "\($0.split(separator: ":").last ?? "") · \(Int((l.fps ?? 1).rounded())) fps" }
             if !l.on && self.live { self.endLive(notify: false) }
+            if let error = l.error { self.notify(.error(code: "live", message: error), state: .error) }
         }
         s.events.say = { [weak self] text in
             self?.demoSaid = text
             self?.showAnswer(text)
         }
-        s.events.label = { [weak self] l in self?.label = BuddyState(label: l.label) }
+        s.events.label = { [weak self] l in
+            self?.voiceTrace.record("state", ["label": l.label])
+            self?.label = BuddyState(label: l.label)
+        }
         // The companion shows the brain's resting Listening only while the
         // mic is open; the stall stop (`checkMicrophoneAudio`) closes it too.
         s.microphoneOpen = { [weak self] in self.map { $0.listening || $0.live } ?? false }
         s.events.task = { [weak self] t in self?.taskUpdated(t) }
         s.events.commandDone = { [weak self] c, out in
             if c.line.hasPrefix("type ") { self?.insertFinished(ok: out.ok, dryRun: c.mode == InputMode.dryRun.rawValue) }
+            var fields = ["id": c.cmd_id, "verb": String(c.line.prefix(while: { !$0.isWhitespace }).prefix(30)),
+                          "mode": c.mode ?? "", "via": out.via, "ok": String(out.ok)]
+            if let error = out.error {
+                let category = String(error.prefix(while: { $0.isLetter || $0 == "_" }))
+                fields["reason"] = ["no_target_app", "target_changed", "stale_target", "no_frame_mapping",
+                                    "off_target_window", "target_not_front", "ax_focus_failed", "element_disabled",
+                                    "scroll_boundary"].contains(category) ? category : "execution_failed"
+            }
+            if ["press cmd+t", "press command+t", "press ctrl+t"].contains(c.line.lowercased()) {
+                fields["shortcut"] = "new_tab"
+            }
+            for key in ["scroll_before", "scroll_after", "scroll_target", "scroll_edge"] {
+                fields[key] = out.observed[key]
+            }
+            if let edge = fields["scroll_edge"] { self?.showAnswer("Already at the \(edge) of the page.") }
+            self?.voiceTrace.record("native_action", fields)
             self?.commandDone(c, out)
         }
         s.events.error = { [weak self] e in
+            self?.voiceTrace.record("error", ["code": e.code])
             if e.code == "insert" || e.code == "bad_event" { self?.insertFinished(ok: false, dryRun: false) }
             // The overlay shows the short line (ClientSession); when that
             // line could not say it all, the card has the whole reason.
             let n = CompanionNotice.error(code: e.code, message: e.message)
             if n.full != n.short { self?.showProblem(n.full) }
         }
-        s.events.clock = { [weak self] c in self?.clock(c) }
+        s.events.clock = { [weak self] c in
+            if let self, self.voiceLogging {
+                var fields = ["id": c.cmd_id]
+                if let value = c.disp { fields["dispatch_ms"] = String(value) }
+                if let value = c.app { fields["app_ms"] = String(value) }
+                self.voiceTrace.record("command_timing", fields)
+            }
+            self?.clock(c)
+        }
         s.events.log = { NSLog("Freefall: %@", $0) }
     }
 
@@ -1173,6 +1260,7 @@ final class AppState: ObservableObject {
     }
 
     func stop() {
+        voiceTrace.record("stop_requested")
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         wantsLive = false
         endLive(notify: true)
@@ -1200,6 +1288,9 @@ final class AppState: ObservableObject {
     /// Starts the watchdog for one capture run and wires the mic callbacks to
     /// that run's generation, so a late callback from an earlier run is ignored.
     private func beginAudioCapture(requiresLive: Bool) {
+        voiceTrace.resetLevels()
+        voiceTrace.record("microphone_requested", ["input": chosenMicrophone.map { String($0) } ?? "system_default",
+                                                    "mode": requiresLive ? "live" : "push_to_talk"])
         audioWarningShowing = false
         audioWatchLock.lock()
         audioGeneration &+= 1
@@ -1209,6 +1300,7 @@ final class AppState: ObservableObject {
         mic.onLevel = { [weak self] lv in
             DispatchQueue.main.async {
                 guard let self, self.audioGeneration == gen else { return }
+                self.voiceTrace.level(lv, now: self.audioClock())
                 self.overlay.model.setMicLevel(lv)
             }
         }
@@ -1228,6 +1320,7 @@ final class AppState: ObservableObject {
     }
 
     private func endAudioCapture() {
+        voiceTrace.record("microphone_closed")
         stopAudioWatch?()
         stopAudioWatch = nil
         audioWarningShowing = false
@@ -1255,7 +1348,8 @@ final class AppState: ObservableObject {
     /// the agent's own Thinking or Working.
     private var pillShowsMicState: Bool {
         let m = overlay.model
-        return m.state == .idle || m.state == .listening || (m.state == .error && m.labelText == Self.noAudioWarning)
+        return m.state == .idle || m.state == .listening || (m.state == .thinking && m.labelText == "Connecting Live")
+            || (m.state == .error && m.labelText == Self.noAudioWarning)
     }
 
     private func clearAudioWarning() {
@@ -1309,11 +1403,13 @@ final class AppState: ObservableObject {
     /// the screen and acts through the same safety gate and modes.
     func setLive(_ on: Bool) {
         if on == live { return }
+        voiceTrace.record("live_requested", ["on": String(on), "model": liveProvider])
         if !on { wantsLive = false; endLive(notify: true); return }
         // Live streams the mic to its model: refused while the voice stays on
         // this Mac (the brain refuses it too), before asking for any consent.
         if voiceKeptLocal || voiceStaysLocal {
             wantsLive = false
+            voiceTrace.record("live_refused", ["reason": "local_speech_selected"])
             notify(.liveRefused(model: LocalSpeechModel.named(speechModel), whisperServer: voiceLocal), state: .error)
             return
         }
@@ -1336,7 +1432,7 @@ final class AppState: ObservableObject {
         live = true
         liveDetail = "Starting"
         if let session, status == .connected { session.startLive(provider: LiveProviders.forApp(liveProvider)) } else if status != .connecting { connect() }
-        overlay.model.set(state: .listening)
+        overlay.model.set(state: .thinking, text: "Connecting Live")
     }
 
     func endLive(notify: Bool) {

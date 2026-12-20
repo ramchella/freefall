@@ -86,6 +86,7 @@ struct PopoverView: View {
         case .connecting: return ("Connecting", P.hold)
         case .unreachable: return ("Not reachable", P.cutaway)
         case .connected:
+            if state.live && state.liveDetail == "Starting" { return ("Connecting Live", P.hold) }
             let s = state.menuBarActivity.displayLabel
             return s == .idle ? ("Ready", P.landed) : (s.word, s.dot)
         }
@@ -155,11 +156,6 @@ struct PopoverView: View {
             Button("Stop", action: state.stop)
                 .accessibilityLabel("Stop Freefall")
                 .accessibilityHint("Stops tasks and the microphone.")
-            Button(action: openSettings) {
-                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(P.ink2).frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
         }
     }
 
@@ -252,10 +248,9 @@ struct PopoverView: View {
     var mode: some View {
         VStack(alignment: .leading, spacing: 7) {
             liveToggle.padding(.bottom, 3)
-            ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent)
             Text(BrainLaunch.provider(named: state.provider).scripted && state.mode != .guide
                  ? "The Demo model always runs as a dry run (or Guide): it plans and clicks nothing."
-                 : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
+                 : state.mode.title + " · " + state.mode.note).font(T.callout).foregroundStyle(P.ink2)
                 .animation(Theme.Motion.snappy, value: state.mode)
         }
     }

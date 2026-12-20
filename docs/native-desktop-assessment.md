@@ -157,3 +157,64 @@ For this checkout, [start-gemini-live.command](../app/scripts/start-gemini-live.
 3. Add a Windows desktop voice and consent surface against the existing protocol. Cover selectable microphone, local STT, spoken replies, overlay annotations, Narrator announcements, keyboard-free activation and an independent stop. Validate Windows 10 capture and the installed Windows launcher. [Windows 10 capture report](https://github.com/walidboulanouar/freefall/issues/2538) · [Launcher report](https://github.com/walidboulanouar/freefall/issues/2555)
 4. Profile late first actions by stage and repeat on an idle machine. Keep the local recognizer warm. Compare local model sizes and visual grounding only on tasks AX cannot resolve. Measure GPU use, whole-system memory pressure and battery impact alongside correctness.
 5. Build the fork's MSI on Windows and install it on a clean machine. Run signed-in and elevated foreground cases, mixed-DPI capture, narrator-driven confirmation and emergency stop on a real interactive desktop. Windows desktop testing remains pending at the user's direction.
+
+## Diagnosing a Mac voice request
+
+In Settings → Voice, turn on **Log voice diagnostics**, then wait for
+**Listening** before speaking. **Show voice log in Finder** opens the local
+trace. The development installation writes
+`~/Library/Logs/Freefall Development/voice.jsonl`. Logging includes
+timestamps, the selected application, microphone levels, audio delivered
+to the provider, recognized command categories, tool durations and native
+action outcomes. Match a native command to its timing record using its ID.
+A native scroll bar can also supply normalized positions before and after a
+scroll. Other applications may only acknowledge that an input was posted.
+
+Full recognized words are a separate opt-in. The file is owner-readable
+and owner-writable, rotates at approximately 1 MiB and retains one previous
+file. Audio recordings and screenshots are excluded from this log.
+
+## Mac settings and runtime audit, 20 December 2026
+
+The signed development installation used the native Swift client, a Python
+engine started and authenticated by that client on loopback, and private
+capture of Google Chrome for Testing. The client reported Accessibility,
+Microphone and Screen Recording granted after replacement of the bundle.
+The regular installation had its own Settings window open during testing.
+The development command box now has one Settings button. Settings → General
+contains **Allow Drive mode** beside **Input mode**. **Done** closes Settings.
+The development client successfully connected in Drive and was returned to
+Background for the browser trial.
+
+| Stage | What ran on this Mac | Check |
+| --- | --- | --- |
+| Hands-free microphone and recognition | Native 24 kHz microphone capture and Gemini Live | The original preferred Live model returned a quota error on multiple connections. The saved development preference now picks `gemini-live:gemini-4-live`. It accepted audio and returned recognized requests and tool calls. |
+| Planner | `gemini:gemini-3.1-flash-lite` | The app-owned engine reported this planner. Its Freefall adapter returned the requested marker in 1.31 s. Simple Live actions use the Live tool path directly. |
+| Visual target lookup | macOS Accessibility first, with Gemini vision as a fallback | On two synthetic screenshots, the standard Gemini planner put both coordinates inside the target. The previous computer-use grounder missed both in that run. The app-managed default for this planner now uses the tested adapter. An explicit grounder selection takes precedence. |
+| Push-to-talk | Downloaded Parakeet v3, selected automatically when hosted STT lacks its key | The installed app's Talk-button trial logged `parakeet:v3` and 3,146 ms for transcription on a cold request. The resulting browser scroll moved the page. Whisper Small also transcribed the same clip independently. |
+| Local vision and alternate models | LM Studio serving Gemma 3 4B on loopback | Gemma identified a red test image. Its visual grounding result was the image center on both displaced-target tests. Qwen 3.5 0.8B was present in LM Studio's library. Canary Flash and Whisper Turbo were absent. These alternatives were outside the active Live path. |
+| Safety and input | Local safety checker, native AX, and process-targeted keyboard events | Logs exposed confirmations, timeouts and the native execution route. The optional Dexter pointer was unconfigured. |
+| Spoken replies | macOS system voice selected in Settings | Spoken reply playback varies with the separate Live voice option. Intelligibility and speaker-to-microphone echo remain unmeasured. |
+
+### Installed browser checks
+
+The end-to-end trial played synthesized speech into the installed app's selected
+audio input. An independent observer read the disposable page's offset, form
+values, tab visibility and history. The system microphone was restored for
+the human trial. Timings below run from the start of test audio to the first
+observed effect and include the words themselves.
+
+| Request | Independent observation |
+| --- | --- |
+| Scroll down, then scroll up | Offset changed 0 → 517 → 0 pixels. One native command ran per utterance. First effects took 2.25 s and 2.51 s. |
+| Click the Count button once | Counter advanced 2 → 3. Native Accessibility focus followed by a process-targeted Space activated the browser button. |
+| Focus a field and type | The named field received focus. One trial inserted “blue sky.” Another request to type “purple kite” expired at confirmation and inserted nothing. Unattended typing is therefore conditional. |
+| Click Details, then go back | The URL gained the test fragment. On the navigation retest, Back removed the fragment and restored offset 1,518 → 517. |
+| Open a new tab, then switch back | Tab count increased by one and the original page became visible again. |
+| Spoken Stop | Freefall reported Paused and kept Live listening for another request. |
+| Stop Freefall button | The client closed the microphone and ended Live. |
+
+The synthetic trials are repeatable checks of the installed audio-to-action
+path. Recognition accuracy across speakers, website coverage, and comparative
+performance require separate measurements. Interactive
+Windows testing and packaging of this branch remain pending.

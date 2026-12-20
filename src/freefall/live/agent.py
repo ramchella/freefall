@@ -29,6 +29,8 @@ from .. import draw
 from ..audio.utterance import is_stop
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
+from ..instant import browser_voice_key, is_browser, match as instant_match
+from ..platforms import resolve_platform
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
 from .resolve import Found, Resolver
@@ -44,7 +46,8 @@ Tools:
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
   Scroll distances are screenshot pixels. Positive vertical values scroll DOWN to later content; negative values scroll UP. For one page down use roughly 85% of the image height.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
-- scroll_page(direction): when asked to scroll the shared app up or down, use this tool. One call moves one page.
+- scroll_page(direction): when asked to scroll the shared app up or down, use this tool. One call moves one page. Call it once for a plain scroll request; repeat only if the user asks for more pages.
+- open_browser_tab(): when asked for a new tab in the shared browser, call this once. Use its keyboard shortcut through this tool.
 - find(target): check whether an element exists and where; returns a ref like t1.
 - check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
 - say(text): show a short message on screen (for things the user must read).
@@ -90,6 +93,9 @@ TOOLS = [
             "properties": {"direction": {"type": "string", "enum": ["up", "down"]}},
             "required": ["direction"],
         },
+    ),
+    ToolSpec(
+        "open_browser_tab", "Open one new tab in the privately shared browser.", {"type": "object", "properties": {}}
     ),
     ToolSpec(
         "find",
@@ -295,6 +301,8 @@ class LiveAgent:
         # Spoken replies are opt-in: the model's voice goes to the client only
         # when it asked for it (live.start speak: true); transcripts always do.
         self.speak = speak
+        self.audio_drops = 0
+        self.last_audio_report = float("-inf")
         self.last_voice_t = -1e9
         self.last_tool_t = -1e9
         self.trace: list[dict[str, Any]] = []
@@ -315,6 +323,9 @@ class LiveAgent:
         # denied one (waiting on act_lock) sees it change and does not run.
         self.denials = 0
         self.speech_turn = 0
+        self.target_misses = 0
+        self.single_request = ""
+        self.single_dispatched = False
         self.declined_turn: int | None = None
         self.last_page_scroll = float("-inf")
         self.last_act_t: float | None = None
@@ -335,10 +346,30 @@ class LiveAgent:
         await self.backend.connect(LIVE_PROMPT, TOOLS)
         self.metrics.started_t = self.s.clock.now()
         self.loops = [
-            asyncio.create_task(self._events()),
-            asyncio.create_task(self._frames()),
-            asyncio.create_task(self._audio()),
+            asyncio.create_task(self._run_stream("events", self._events)),
+            asyncio.create_task(self._run_stream("frames", self._frames)),
+            asyncio.create_task(self._run_stream("audio", self._audio)),
         ]
+
+    async def _diagnostic(self, stage: str, **fields) -> None:
+        if getattr(self.s, "state", {}).get("voice_diagnostics") is True:
+            await self.s.emit("live.diagnostic", stage=stage, **fields)
+
+    async def _run_stream(self, name, run):
+        # A dead audio sender otherwise leaves both the app and the provider
+        # session open and looking like they are still listening.
+        try:
+            await run()
+        except Exception as exc:
+            self.metrics.errors.append(f"{name} stream failed: {type(exc).__name__}")
+            if self.s.live is self and not self.closed:
+                try:
+                    await self._diagnostic("stream_failed", outcome=name)
+                    await self.s.emit(
+                        "error", code="live", message=f"Live {name} stream failed. Turn Live on to reconnect."
+                    )
+                finally:
+                    await self.s.live_stop(disconnected=True)
 
     async def close(self) -> None:
         self.closed = True
@@ -366,7 +397,7 @@ class LiveAgent:
         try:
             self.audio_q.put_nowait(pcm)
         except asyncio.QueueFull:
-            pass
+            self.audio_drops += 1
 
     # ------------------------------------------------------------------- pumps
     async def _audio(self) -> None:
@@ -377,7 +408,18 @@ class LiveAgent:
             self.metrics.audio_s += len(pcm) / 2 / 24000
             if voiced(pcm):
                 self.last_voice_t = self.s.clock.now()
+            started = self.s.clock.now()
             await self.backend.send_audio(pcm, 24000)
+            now = self.s.clock.now()
+            if now - self.last_audio_report >= 2:
+                self.last_audio_report = now
+                await self._diagnostic(
+                    "provider_audio",
+                    ms=round(1000 * (now - started)),
+                    audio_ms=round(self.metrics.audio_s * 1000),
+                    dropped_chunks=self.audio_drops,
+                    frames_sent=self.metrics.frames_sent,
+                )
 
     def frame_gap(self) -> float:
         """Seconds between frames right now (see __init__)."""
@@ -505,11 +547,29 @@ class LiveAgent:
             if self.declined_turn is not None and self.speech_turn > self.declined_turn and ev.text.strip():
                 self.declined_turn = None
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
+            text = self.user_text.strip().casefold().strip(".!?").strip()
+            exact = {
+                "scroll down": "scroll down",
+                "scroll up": "scroll up",
+                "open a new tab": "new tab",
+                "open new tab": "new tab",
+                "new tab": "new tab",
+            }.get(text, "")
+            if not re.search(r"\b(?:and|then|twice|times|until|again)\b|[.!?;]", text):
+                if re.fullmatch(r"click (?:the )?.{1,80} (?:button|link|field)(?: once)?", text):
+                    exact = "click"
+                elif text.startswith("type ") and len(text) > 5:
+                    exact = "type"
+            complete = ev.final or (not self.duplex and self.user_text.rstrip().endswith((".", "!", "?")))
+            if complete and getattr(s, "private_capture", False) and not text.startswith("scroll "):
+                exact = browser_voice_key(text, app=s.target_app, platform=s.platform, mode=s.mode) or exact
+            if exact != self.single_request:
+                self.single_request = exact
+                self.single_dispatched = False
             self.trace.append({"t": round(s.clock.now(), 3), "user": self.user_text[-200:]})
             await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
             # Some Gemini Live input transcripts are complete punctuated
             # sentences without a finished flag. Never match a partial prefix.
-            complete = ev.final or (not self.duplex and self.user_text.rstrip().endswith((".", "!", "?")))
             if complete and is_stop(self.user_text):
                 await self._spoken_stop()
             elif complete and not self.duplex and self.user_text.strip():
@@ -529,6 +589,9 @@ class LiveAgent:
             self.trace.append({"t": round(s.clock.now(), 3), "vad": "start" if ev.active else "end"})
             if ev.active:
                 self.speech_turn += 1
+                self.target_misses = 0
+                self.single_request = ""
+                self.single_dispatched = False
                 self.user_text = ""
                 if self.duplex:
                     self.heard_stop = False
@@ -551,6 +614,7 @@ class LiveAgent:
             self.metrics.usage.add(ev.usage)
         elif ev.kind == "error":
             self.metrics.errors.append(ev.text[:200])
+            await self._diagnostic("provider_error", outcome="provider_reported_error")
 
     async def _barge_in(self) -> None:
         """The user started talking on a full-duplex backend, which sends no
@@ -585,19 +649,28 @@ class LiveAgent:
     # ------------------------------------------------------------------- tools
     async def _tool(self, ev: LiveEvent) -> None:
         t0 = self.s.clock.now()
+        turn = self.speech_turn
         self.last_tool_t = t0
         handler = {
             "act": self.tool_act,
             "find": self.tool_find,
             "scroll_page": self.tool_scroll_page,
+            "open_browser_tab": self.tool_open_browser_tab,
             "check": self.tool_check,
             "say": self.tool_say,
             "task": self.tool_task,
             "draw": self.tool_draw,
         }.get(ev.name)
         try:
+            await self._diagnostic("tool_start", tool=ev.name if handler else "unknown")
             result = await handler(**ev.args) if handler else {"ok": False, "error": f"unknown tool {ev.name}"}
         except asyncio.CancelledError:
+            await self._diagnostic(
+                "tool_end",
+                tool=ev.name if handler else "unknown",
+                outcome="cancelled",
+                ms=round((self.s.clock.now() - t0) * 1000),
+            )
             if ev.call_id in self._cancelled_calls:
                 self._cancelled_calls.discard(ev.call_id)
                 raise
@@ -612,12 +685,54 @@ class LiveAgent:
             result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]}
         done = self.s.clock.now()
         self.last_tool_t = done
+        if getattr(self.s, "state", {}).get("voice_diagnostics") is True:
+            reason = str(result.get("error", "")).lower()
+            outcome = "ok" if result.get("ok", True) else "failed"
+            if result.get("found") is False:
+                outcome = "target_not_found"
+            for fragment, category in (
+                ("scroll_boundary", "at_scroll_boundary"),
+                ("could not find", "target_not_found"),
+                ("current window", "window_or_frame"),
+                ("private window", "private_target_required"),
+                ("visible scrollable", "ambiguous_window"),
+                ("another action", "busy"),
+                ("bad line", "invalid_command"),
+                ("raw coordinates", "unverified_target"),
+                ("refused", "refused"),
+                ("cancel", "cancelled"),
+                ("stale", "stale_target"),
+            ):
+                if fragment in reason:
+                    outcome = category
+                    break
+            await self._diagnostic(
+                "tool_end", tool=ev.name if handler else "unknown", outcome=outcome, ms=round((done - t0) * 1000)
+            )
         self.metrics.tool_calls.append(
             {"t": t0, "done_t": done, "name": ev.name, "args": ev.args, "ok": bool(result.get("ok", True))}
         )
         self.trace.append(
             {"t": round(t0, 3), "ms": round((done - t0) * 1000), "tool": ev.name, "args": ev.args, "result": result}
         )
+        # A model can alternate find and act indefinitely when a control is absent.
+        # Only count consecutive misses for the same spoken turn. A successful
+        # native action or a new utterance gives the next request its own budget.
+        if turn == self.speech_turn and ev.name in ("act", "find", "scroll_page"):
+            missed = result.get("found") is False or "could not find" in str(result.get("error", "")).lower()
+            if missed:
+                self.target_misses += 1
+            elif ev.name != "find" and result.get("ok"):
+                self.target_misses = 0
+            if self.target_misses >= 3 and self.s.live is self:
+                await self._diagnostic("target_search_stopped", outcome="target_not_found")
+                await self.s.live_stop()
+                await self.s.emit(
+                    "error",
+                    code="live",
+                    message="Live stopped after three unsuccessful searches. Check the shared app in Settings, then turn Live on again.",
+                )
+                return
         if result.get("error") == WAIT_FOR_USER and self.declined_turn is not None and self.s.live is self:
             # A provider can keep issuing fresh calls in response to refusals.
             # Close this Live stream before another tool reply prompts a retry.
@@ -641,8 +756,15 @@ class LiveAgent:
         self.refs[key] = found
         return key
 
+    async def _find_target(self, target: str, *, wait_s: float = 1.5) -> Found | None:
+        start = time.monotonic()
+        found = await self.resolver.find(target, wait_s=wait_s)
+        source = "not_found" if found is None else "accessibility" if found.via.startswith("ax") else "vision"
+        await self._diagnostic("target_resolved", outcome=source, ms=round(1000 * (time.monotonic() - start)))
+        return found
+
     async def tool_find(self, target: str = "") -> dict:
-        f = await self.resolver.find(target, wait_s=0.6)
+        f = await self._find_target(target, wait_s=0.6)
         if f is None:
             return {"ok": True, "found": False, "target": target}
         await self.s.emit(
@@ -653,6 +775,13 @@ class LiveAgent:
             ttl_ms=900,
         )
         return {"ok": True, "found": True, "ref": self._ref(f), "label": f.label, "via": f.via}
+
+    async def tool_open_browser_tab(self) -> dict:
+        s = self.s
+        intent = instant_match("new tab", app=s.target_app, platform=s.platform)
+        if not s.private_capture or intent is None:
+            return {"ok": False, "error": "Select a browser as the private window before opening a tab."}
+        return await self.tool_act(["press " + "+".join(intent.keys)])
 
     async def tool_scroll_page(self, direction: str = "") -> dict:
         if direction not in ("up", "down"):
@@ -681,6 +810,10 @@ class LiveAgent:
             ]
             if len(hits) != 1:
                 return None, "Choose a visible scrollable element with act"
+            # Chromium acknowledges PID-targeted wheel input while inactive
+            # without scrolling. Page keys work in a privately bound Mac browser.
+            if resolve_platform(s.platform) == "macos" and s.mode == "background" and is_browser(s.target_app):
+                return ("press pagedown" if line == "scroll down" else "press pageup"), None
             height = min(hits[0][3], f.height)
             dy = max(1, round(height * 0.85)) * (1 if line == "scroll down" else -1)
             return f"scroll {cx} {cy} 0 {dy}", None
@@ -697,7 +830,7 @@ class LiveAgent:
                 parts.append(resolved[pos : m.start()])
                 desc = m.group(1) or m.group(2)
                 if desc:
-                    f = await self.resolver.find(desc)
+                    f = await self._find_target(desc)
                     if f is None:
                         return None, f"could not find {desc!r} on screen"
                     self._ref(f)
@@ -739,6 +872,7 @@ class LiveAgent:
         # model retry the whole batch and repeat the part that already ran.
         if len(lines) > ACT_LINE_LIMIT:
             return {"ok": False, "done": [], "error": f"act accepts at most {ACT_LINE_LIMIT} lines. No lines ran."}
+        requested_turn = self.speech_turn
         batch = tuple(lines)  # the checked batch, unchanged across awaits
         done: list[str] = []
         denials = self.denials
@@ -757,7 +891,15 @@ class LiveAgent:
                         "done": done,
                         "error": "busy: another action is running (task stop to cancel it)",
                     }
+                if requested_turn == self.speech_turn and self.single_request.startswith("press "):
+                    batch = (self.single_request,)
                 for line in batch:
+                    if self.single_request and requested_turn == self.speech_turn and self.single_dispatched:
+                        return {
+                            "ok": True,
+                            "done": done,
+                            "note": "The requested action already ran. Wait for a new request.",
+                        }
                     line = line.strip()
                     page_scroll = line in ("scroll up", "scroll down")
                     if page_scroll:
@@ -767,8 +909,33 @@ class LiveAgent:
                     resolved, err = await self._resolve_line(line)
                     if err:
                         return {"ok": False, "done": done, "error": err}
-                    out = await self.s.live_act([resolved])
+                    named_click = re.fullmatch(r"""click\s+@(?:"([^"]+)"|'([^']+)')""", line)
+                    if (
+                        named_click
+                        and self.resolver
+                        and self.resolver.elements
+                        and self.s.private_capture
+                        and self.s.mode == "background"
+                    ):
+                        name = named_click.group(1) or named_click.group(2)
+                        out = await self.s.live_act([resolved], named_click=name)
+                    else:
+                        out = await self.s.live_act([resolved])
                     status = out[-1] if out else "no result"
+                    if (
+                        requested_turn == self.speech_turn
+                        and not act_failed(status)
+                        and (
+                            self.single_request == line
+                            or (self.single_request == "click" and line.startswith("click @"))
+                            or (self.single_request == "type" and line.startswith("type "))
+                            or (
+                                self.single_request == "new tab"
+                                and resolved in ("press cmd+t", "press control+t", "press ctrl+t")
+                            )
+                        )
+                    ):
+                        self.single_dispatched = True
                     if page_scroll and not act_failed(status):
                         self.last_page_scroll = time.monotonic()
                     done.append(status)
@@ -795,7 +962,7 @@ class LiveAgent:
             line = line.strip()
             while m := REF.search(line):
                 desc = m.group(1) or m.group(2)
-                f = await self.resolver.find(desc) if desc else self.refs.get(m.group(3))
+                f = await self._find_target(desc) if desc else self.refs.get(m.group(3))
                 if f is None:
                     return {"ok": False, "error": f"could not find {desc or m.group(3)!r} on screen"}
                 if desc:

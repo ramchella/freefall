@@ -185,7 +185,16 @@ def test_openai_session_update_has_tools_and_vad():
     from freefall.live import TOOLS
 
     s = b.session_update("sys", TOOLS)["session"]
-    assert {t["name"] for t in s["tools"]} == {"act", "find", "check", "say", "task", "draw", "scroll_page"}
+    assert {t["name"] for t in s["tools"]} == {
+        "act",
+        "find",
+        "check",
+        "say",
+        "task",
+        "draw",
+        "scroll_page",
+        "open_browser_tab",
+    }
     assert s["audio"]["input"]["turn_detection"]["interrupt_response"] is True
     assert b.prefers_crops and b.max_fps <= 1
 
@@ -381,6 +390,51 @@ def test_live_start_keeps_a_command_started_during_connect(monkeypatch):
     asyncio.run(run())
 
 
+def test_voice_diagnostics_follow_client_toggle_and_omit_tool_arguments():
+    async def run():
+        s, _ = local_session()
+        s.emit = AsyncMock()
+        await s.live_start()
+        try:
+            ev = LiveEvent("tool_call", name="say", args={"text": "private-test-phrase"}, call_id="first")
+            await s.live._tool(ev)
+
+            def diagnostics():
+                return [c.kwargs for c in s.emit.await_args_list if c.args == ("live.diagnostic",)]
+
+            assert not diagnostics()
+            await s.receive(json.dumps({"type": "client.state", "data": {"voice_diagnostics": True}}))
+            await s.live._tool(ev)
+            assert [d["stage"] for d in diagnostics()] == ["tool_start", "tool_end"]
+            assert "private-test-phrase" not in str(diagnostics())
+            await s.receive(json.dumps({"type": "client.state", "data": {}}))
+            await s.live._tool(ev)
+            assert len(diagnostics()) == 2
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_failed_live_audio_stream_closes_the_microphone_session():
+    async def run():
+        s, _ = local_session()
+        s.state["voice_diagnostics"] = True
+        s.emit = AsyncMock()
+        await s.live_start()
+        agent = s.live
+        agent.backend.send_audio = AsyncMock(side_effect=OSError("private exception details"))
+        agent.feed_audio(silence(0.04))
+        await asyncio.wait_for(asyncio.gather(*agent.loops, return_exceptions=True), 2)
+        assert s.live is None
+        s.emit.assert_any_await("live.diagnostic", stage="stream_failed", outcome="audio")
+        assert any(c.args == ("live.state",) and c.kwargs.get("on") is False for c in s.emit.await_args_list)
+        assert "private exception details" not in str(s.emit.await_args_list)
+        await s.close()
+
+    asyncio.run(run())
+
+
 def test_provider_disconnect_releases_live_session_for_restart():
     async def run():
         s, _ = local_session()
@@ -556,6 +610,75 @@ def test_live_scroll_requires_a_current_private_window_at_the_frame_centre():
             assert not (await agent.tool_scroll_page("up"))["ok"]
         finally:
             await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_live_browser_shortcuts_stay_in_the_shared_browser():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            s.local, s.capture_mode, s.target_app = False, "app", "Google Chrome for Testing"
+            s.platform, s.mode = "macos", "background"
+            s.ax_query = AsyncMock(return_value=[])
+            f = s.ring.newest()
+            s.ax_frame, s.ax_windows = [f.width, f.height], [[0, 0, f.width, f.height]]
+            assert await agent._resolve_line("scroll up") == ("press pageup", None)
+            agent.tool_act = AsyncMock(return_value={"ok": True})
+            for platform, key in (("macos", "cmd+t"), ("windows", "control+t")):
+                s.platform = platform
+                assert (await agent.tool_open_browser_tab())["ok"]
+                agent.tool_act.assert_awaited_with(["press " + key])
+            s.target_app = "FixtureApp"
+            assert not (await agent.tool_open_browser_tab())["ok"]
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_one_spoken_page_request_runs_once_until_the_next_utterance():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            agent._resolve_line = AsyncMock(return_value=("press pagedown", None))
+            s.live_act = AsyncMock(return_value=["press pagedown (ok)"])
+            for count in (1, 2):
+                await agent._on_event(LiveEvent("activity", active=True))
+                await agent._on_event(LiveEvent("transcript_in", text="Scroll down.", final=True))
+                await agent.tool_scroll_page("down")
+                await agent._on_event(LiveEvent("turn_complete"))
+                await agent.tool_scroll_page("down")
+                assert s.live_act.await_count == count
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_live_stops_repeated_target_searches_with_an_explanation():
+    async def run():
+        s, _ = local_session()
+        s.emit = AsyncMock()
+        await s.live_start()
+        try:
+            agent = s.live
+            agent.tool_find = AsyncMock(return_value={"ok": True, "found": False})
+            ev = LiveEvent("tool_call", name="find", args={"target": "absent"})
+            await agent._tool(ev)
+            await agent._on_event(LiveEvent("activity", active=True))
+            await agent._tool(ev)
+            await agent._tool(ev)
+            assert s.live is agent
+            await agent._tool(ev)
+            assert s.live is None
+            assert any("three unsuccessful searches" in c.kwargs.get("message", "") for c in s.emit.await_args_list)
+        finally:
+            await s.close()
 
     asyncio.run(run())
 
@@ -911,13 +1034,7 @@ def test_a_repeat_guard_skip_counts_as_not_run():
 def test_tool_act_stops_after_a_refused_confirm_on_a_name_that_says_ok():
     async def run(name):
         s, _ = local_session()
-        agent = LiveAgent.__new__(LiveAgent)
-        agent.s = s
-        agent.refs = {}
-        agent.act_lock = asyncio.Lock()
-        agent.denials = 0
-        agent.declined_turn = None
-        agent.last_act_t = None
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
         seen = []
 
         async def live_act(lines):
@@ -939,13 +1056,7 @@ def test_tool_act_stops_after_a_refused_confirm_on_a_name_that_says_ok():
 def test_tool_act_does_not_stop_after_typing_those_words():
     async def run():
         s, _ = local_session()
-        agent = LiveAgent.__new__(LiveAgent)
-        agent.s = s
-        agent.refs = {}
-        agent.act_lock = asyncio.Lock()
-        agent.denials = 0
-        agent.declined_turn = None
-        agent.last_act_t = None
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
         seen = []
 
         async def live_act(lines):

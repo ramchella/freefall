@@ -1710,13 +1710,15 @@ def serve_notes(cfg: Config) -> list[str]:
         notes.append(f"speech-to-text {cfg.stt} has no key, using deepseek:asr")
         cfg.stt = "deepseek:asr"
     if not _vendor_has_key(cfg, cfg.stt):
-        # As the checker above: a speech-to-text without its key is never
-        # reported in session.created as a company the app must name (public
-        # #1250), and push to talk says to pick a speech model instead.
-        notes.append(
-            f"speech-to-text {cfg.stt} has no key, so push to talk is off until you pick a speech model "
-            "on this computer or give it its key"
-        )
+        from .audio.local_speech import downloaded
+
+        fallback = downloaded()
+        if fallback:
+            notes.append(f"speech-to-text {cfg.stt} has no key; push to talk will use downloaded {fallback}")
+        else:
+            notes.append(
+                f"speech-to-text {cfg.stt} has no key, so push to talk is off until a speech model is available"
+            )
         cfg.stt = "off"
     from_app = os.environ.get(APP_KEYS_ENV)
     key_vendor = _key_vendor(cfg.provider)

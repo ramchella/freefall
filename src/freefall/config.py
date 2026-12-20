@@ -584,6 +584,10 @@ def load_config(
     if app_provider and not (overrides or {}).get("provider"):
         _app_provider(cfg, app_provider, "provider" in named)
         named.add("provider")
+        # Use the selected Gemini vision planner for coordinate fallback unless
+        # the user explicitly configured another grounder (including AX only).
+        if cfg.provider == "gemini:gemini-3.1-flash-lite" and "grounder" not in named:
+            cfg.grounder = cfg.provider
     cfg.named = frozenset(named)
     # Path("") is the current directory. Only store notes, tasks or logs
     # there if the user chose it explicitly (e.g. ".").

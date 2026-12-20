@@ -659,13 +659,25 @@ class SessionBrain(Brain):
         await self.report_updates()
         return result
 
-    async def raw(self, lines):
+    async def raw(self, lines, *, named_click=None):
         frame = self.ring.newest()
         if not frame or not lines:
             raise ValueError("need a frame and at least one command")
         # The table read for this frame, as a planner turn waits for it
         # (BrainLoop._turn): the client sends it just after the frame.
         table = await self.elements.wait_for(frame.seq, frame.width, frame.height) if self.elements else None
+        if named_click and table and len(lines) == 1:
+            from ..live.resolve import BUTTON_ROLES, TEXT_ROLES, match_ax
+
+            # Keep the native handle only when the fresh table and the resolved
+            # click agree on the named control and the exact screen position.
+            match = match_ax(named_click, list(table.elements.values()), threshold=0.9)
+            if match:
+                el, _ = match
+                x, y = el["x"] + el["w"] // 2, el["y"] + el["h"] // 2
+                if el["role"] in TEXT_ROLES | BUTTON_ROLES and lines[0] == f"click {x} {y}":
+                    number = next(n for n, item in table.elements.items() if item is el)
+                    lines = [f"press #{number}"]
         commands = [parse_line(line, width=frame.width, height=frame.height, elements=table) for line in lines]
         if any(not isinstance(c, Command) or "\n" in line or "\r" in line for c, line in zip(commands, lines)):
             raise ValueError("invalid command batch")

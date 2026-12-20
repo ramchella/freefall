@@ -85,3 +85,13 @@ confirmation and client acknowledgment. An unresolved step passes the
 original request and progress to the configured planner. A denial, a stop
 or an uncertain acknowledgment ends the run. Guide never acts. Clients
 without this capability keep the ordinary task flow.
+
+## Voice diagnostics
+
+A client can opt in with `client.state.voice_diagnostics: true`. During
+Live sessions the engine then sends `live.diagnostic` events for audio
+delivery, dropped chunks, video frames, tool calls, outcomes and elapsed
+time. A push-to-talk transcription can report the local recognizer and its
+duration through the same event. Each new client state must renew the opt-in. These events carry
+counts and categories. They omit audio, images, transcript text and tool
+arguments. Clients can ignore the optional event.

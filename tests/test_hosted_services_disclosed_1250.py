@@ -95,6 +95,7 @@ def test_the_apps_brain_without_an_openai_key_reports_no_openai_job(env, capsys)
     # The default app setup: a hosted planner that is not OpenAI, its key from
     # the Keychain, no OpenAI key saved. Nothing may name OpenAI, or the saved
     # consent would never cover what session.created reports.
+    env.setattr("freefall.audio.local_speech.downloaded", lambda: None)
     env.delenv("OPENAI_API_KEY")
     env.delenv("ANTHROPIC_API_KEY")
     env.setenv("OPENROUTER_API_KEY", "sk-or-test-not-real")
