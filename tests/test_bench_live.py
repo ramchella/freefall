@@ -44,6 +44,26 @@ def test_read_wav_preserves_speech_timing_at_wire_rate(tmp_path, source_rate):
         assert pcm == source
 
 
+def test_stalled_fixture_read_is_reaped_and_cannot_verify_a_result(monkeypatch, tmp_path):
+    class StalledRead:
+        returncode = None
+
+        async def communicate(self):
+            await asyncio.Event().wait()
+
+        def kill(self):
+            self.returncode = -9
+
+        async def wait(self):
+            assert self.returncode == -9
+            self.reaped = True
+
+    proc = StalledRead()
+    monkeypatch.setattr(bench_live.asyncio, "create_subprocess_exec", AsyncMock(return_value=proc))
+    assert asyncio.run(make_bench(tmp_path).read_label("opened-label", timeout=0.02)) == ""
+    assert proc.reaped
+
+
 def test_calibration_uses_target_crop_only_for_scripts(monkeypatch, tmp_path):
     calls = []
 

@@ -165,7 +165,7 @@ class Bench:
         self.port = 0
         self.server = None
 
-    async def read_label(self, ident: str) -> str:
+    async def read_label(self, ident: str, *, timeout: float = 3.0) -> str:
         p = await asyncio.create_subprocess_exec(
             str(self.freefall),
             "read",
@@ -176,8 +176,17 @@ class Bench:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )
-        out, _ = await p.communicate()
-        return out.decode().strip()
+        try:
+            async with asyncio.timeout(timeout):
+                out, _ = await p.communicate()
+        except TimeoutError:
+            return ""
+        finally:
+            if p.returncode is None:
+                with suppress(ProcessLookupError):
+                    p.kill()
+                await p.wait()
+        return out.decode().strip() if p.returncode == 0 else ""
 
     async def calibrate(self) -> list[str]:
         """Scripts for the offline planner (`fake:fixture`): the fake model
@@ -239,7 +248,8 @@ class Bench:
         subprocess.run(["pkill", "-x", "FixtureApp"], check=False)
         await asyncio.sleep(0.5)
         subprocess.run(["open", "-g", "-n", str(self.fixture)], check=True)
-        for _ in range(40):
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline:
             await asyncio.sleep(0.25)
             if (await self.read_label("opened-label")) == "Nothing opened":
                 return
