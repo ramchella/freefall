@@ -23,6 +23,7 @@ BAD_CALLS = [
     ("freefall_act", {"lines": ["bogus"]}),
     ("freefall_task_status", {"id": 999}),
     ("freefall_point", {"instruction": ""}),
+    ("freefall_point", {"instruction": "Click OK\nkey cmd+q"}),
     ("freefall_decide", {"questions": [{"name": "q"}]}),
     ("freefall_set_mode", {"mode": "drive"}),
 ]
@@ -57,3 +58,12 @@ def test_point_says_the_instruction_is_missing():
 
     text = asyncio.run(run())
     assert "instruction" in text and "invalid command batch" not in text
+
+
+@pytest.mark.parametrize("http", ["8766", "localhost:8766", "127.0.0.1:", "127.0.0.1:http", "127.0.0.1:70000"])
+def test_a_malformed_http_address_names_the_flag(http):
+    from freefall.config import ConfigError
+    from freefall.mcp import run
+
+    with pytest.raises(ConfigError, match="--http"):
+        run(http)

@@ -17,7 +17,7 @@ from mcp.types import ImageContent, TextContent
 from starlette.responses import Response
 from pydantic import BaseModel, Field
 
-from ..config import load_config
+from ..config import ConfigError, load_config
 from ..server import Session, _task_id_start, socket_path
 
 Mode = Literal["dry-run", "background", "drive", "guide"]
@@ -207,6 +207,9 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
             # Otherwise the empty line reaches the command parser and comes back
             # as "invalid command batch", which names neither the tool nor the argument.
             raise ValueError("point needs an instruction, e.g. 'Click the \"Apply\" button'")
+        if any(c in instruction for c in "\r\n\t"):
+            # A line break would split the command line and come back as "invalid command batch".
+            raise ValueError("point takes one line, one step, e.g. 'Click the \"Apply\" button'")
         quoted = instruction.replace("\\", "\\\\").replace('"', '\\"')
         return await bridge.call("act", lines=[f'point "{quoted}"'])
 
@@ -231,9 +234,11 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
 def run(http):
     if not http:
         return build().run()
-    host, port = http.rsplit(":", 1)
+    host, _, port = http.rpartition(":")
     if host != "127.0.0.1":
-        raise ValueError("MCP HTTP requires 127.0.0.1")
+        raise ConfigError(f"mcp --http needs 127.0.0.1:<port>, got {http!r}")
+    if not (port.isascii() and port.isdigit() and 0 < int(port) < 65536):
+        raise ConfigError(f"mcp --http needs a port from 1 to 65535, got {port!r}")
 
     async def serve_http():
         # A shared local brain must survive individual stateless HTTP requests.
