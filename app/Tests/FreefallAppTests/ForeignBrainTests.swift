@@ -20,6 +20,21 @@ import Testing
     #expect(state.brainNote == why)
 }
 
+/// A brain someone else started held the port only for a while (a test run's
+/// brain): the app retries, and its own brain starts once the port is free.
+@MainActor
+@Test func aPassingForeignListenerIsRetriedUntilOurBrainStarts() {
+    let state = onboardingState()
+    state.autoStartBrain = true
+    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    var outcomes: [BrainProcess.Outcome] = [.alreadyRunning, .alreadyRunning]
+    var calls = 0
+    state.ensureBrain = { _, done in calls += 1; done(outcomes.isEmpty ? .failed("stop here") : outcomes.removeFirst()) }
+    state.scheduleReconnect = { _, work in work.perform() }
+    state.connect()
+    #expect(calls >= 3)  // retried past the clash, until our own start was tried
+}
+
 /// Auto-start on and a local address, but the brain the app started is not
 /// running (it exited, or ensure reported it started and it died): no
 /// session without the owner proof.
