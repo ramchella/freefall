@@ -90,6 +90,24 @@ final class FakeInputs: AudioInputListing {
         #expect(done.first?.error == "mode_unavailable")
     }
 
+    /// Insert waits ~350 ms for focus to go back to the other app. A Stop (or
+    /// Esc twice) in that time cancels it, even if input resumed since.
+    @MainActor @Test(arguments: [false, true])
+    func aStopCancelsAnInsertStillWaitingForFocus(doubleEscape: Bool) {
+        let s = ClientSession(config: SessionConfig())
+        var sent: [Envelope] = []
+        s.connection.sentTap = { sent.append($0) }
+        let old = s.prepareInsert("Old")
+        if doubleEscape { s.userInput(.killAll) } else { s.userStop() }
+        s.resumeInput()
+        #expect(old() == nil)
+        #expect(!s.insertPending && sent.map(\.type) == [EventType.inputNack])
+        let fresh = s.prepareInsert("Fresh")
+        #expect(fresh() == true)
+        #expect(sent.map(\.type) == [EventType.inputNack, EventType.answerInsert])
+        #expect(sent.last?.data["text"]?.string == "Fresh")
+    }
+
     @Test func copyKeepsTheExactAnswer() {
         let pb = FakePasteboard()
         #expect(AnswerActions.copy("  Line one\nLine two \n", to: pb))
