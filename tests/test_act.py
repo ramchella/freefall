@@ -291,6 +291,26 @@ def test_live_typing_stops_on_esc_twice_during_the_last_chunk():
     assert backend.posted[-1].key == "shift" and not executor.held.keys
 
 
+def test_wait_stops_as_soon_as_the_kill_switch_trips_and_lets_go_of_held_keys():
+    # A 10 s wait used to sleep through Esc twice with an earlier hold still down
+    # (upstream #1328). Fake input only: nothing is posted to the OS.
+    ks = KillSwitch()
+    backend = DryRunBackend()
+    executor = Executor(backend, SessionClock(), ks, live=True)
+
+    async def go():
+        await executor.execute(parse_line("hold shift"), None)
+        task = asyncio.create_task(executor.execute(parse_line("wait 10000"), None))
+        await asyncio.sleep(0.1)
+        ks.trigger("test")
+        return await asyncio.wait_for(task, 2)
+
+    result = asyncio.run(go())
+    assert result.error == "stopped by kill switch" and not result.injected
+    assert [e.kind for e in backend.posted] == ["key_down", "key_up"]
+    assert not executor.held.keys
+
+
 def test_executor_dry_run_records_and_honours_killswitch():
     async def go():
         ks = KillSwitch()

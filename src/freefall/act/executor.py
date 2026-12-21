@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Callable
@@ -108,7 +109,15 @@ class Executor:
                 res.error = "stopped by kill switch"
                 break
             if ev.kind == "sleep":
-                await asyncio.sleep(ev.ms / 1000.0)
+                # `wait` can be 10 s. Esc twice must cut it short, or a key
+                # held by an earlier line stays down until the wait ends.
+                # Short slices keep it cancellable (no blocked thread).
+                end = time.monotonic() + ev.ms / 1000.0
+                while not self.killswitch.stopped and (left := end - time.monotonic()) > 0:
+                    await asyncio.sleep(min(left, 0.05))
+                if self.killswitch.stopped:
+                    res.error = "stopped by kill switch"
+                    break
                 continue
             if self.live and prev is not None and prev.kind == "mouse_move" and ev.kind == "mouse_down":
                 await asyncio.sleep(0.015)  # let the target see hover before the press
