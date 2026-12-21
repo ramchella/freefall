@@ -9,6 +9,8 @@
 //! and counts as the user's, which is the safe side. Background mode posts
 //! window messages that never pass through these hooks.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use freefall_client_core::safety::{UserEvent, UserEventKind};
 
 pub const WM_KEYDOWN: u32 = 0x0100;
@@ -55,6 +57,61 @@ pub fn hooks_lost(t: f64) -> [UserEvent; 2] {
         t,
     };
     [esc(t), esc(t + 0.01)]
+}
+
+/// Whether the hook thread still sees the user's input, shared between the
+/// hook thread and the session. Losing the hooks is sticky until a fresh
+/// monitor starts: typing keeps seeing input (`u64::MAX`) after the session
+/// was told once (Esc twice). A WM_QUIT the monitor did not post (any program
+/// can post one to the hook thread) counts as lost too, never as a clean stop.
+pub struct HookHealth {
+    lost: AtomicBool,
+    reported: AtomicBool,
+    stopping: AtomicBool,
+}
+
+impl HookHealth {
+    pub const fn new() -> HookHealth {
+        HookHealth {
+            lost: AtomicBool::new(false),
+            reported: AtomicBool::new(false),
+            stopping: AtomicBool::new(false),
+        }
+    }
+    /// A fresh monitor is starting: no earlier loss carries over.
+    pub fn reset(&self) {
+        self.stopping.store(false, Ordering::SeqCst);
+        self.reported.store(false, Ordering::SeqCst);
+        self.lost.store(false, Ordering::SeqCst);
+    }
+    /// The monitor is ending its own hook loop (before it posts WM_QUIT).
+    pub fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+    }
+    /// The hook loop ended: lost unless the monitor asked it to end.
+    pub fn loop_ended(&self, how: Pumped) {
+        if how == Pumped::Failed || !self.stopping.load(Ordering::SeqCst) {
+            self.lost.store(true, Ordering::SeqCst);
+        }
+    }
+    /// The user-input count, or `u64::MAX` while the hooks are lost.
+    pub fn user_input_count(&self, count: u64) -> u64 {
+        if self.lost.load(Ordering::SeqCst) {
+            u64::MAX
+        } else {
+            count
+        }
+    }
+    /// True once per loss: the session hears Esc twice a single time.
+    pub fn take_lost_report(&self) -> bool {
+        self.lost.load(Ordering::SeqCst) && !self.reported.swap(true, Ordering::SeqCst)
+    }
+}
+
+impl Default for HookHealth {
+    fn default() -> Self {
+        HookHealth::new()
+    }
 }
 
 /// Input that stops a typed line in drive mode: a key or button press or a
@@ -128,6 +185,38 @@ mod tests {
         let mut a = InputArbiter::new();
         let d: Vec<Decision> = hooks_lost(5.0).into_iter().map(|e| a.observe(e, false)).collect();
         assert_eq!(d.last(), Some(&Decision::KillAll), "losing the hooks stops the session");
+    }
+
+    #[test]
+    fn lost_hooks_stay_lost_after_the_session_is_told_until_a_fresh_start() {
+        // upstream #1333: drain() used to clear the loss, so typing stopped
+        // seeing it after the first drain while the hooks were still gone.
+        let h = HookHealth::new();
+        assert_eq!(h.user_input_count(3), 3);
+        assert!(!h.take_lost_report());
+        h.loop_ended(Pumped::Failed);
+        assert!(h.take_lost_report(), "the session hears Esc twice");
+        assert!(!h.take_lost_report(), "only once per loss");
+        assert_eq!(h.user_input_count(3), u64::MAX, "typing keeps stopping");
+        h.reset();
+        assert_eq!(h.user_input_count(3), 3, "a fresh monitor starts clean");
+        assert!(!h.take_lost_report());
+    }
+
+    #[test]
+    fn a_quit_the_monitor_did_not_post_counts_as_lost_hooks() {
+        // upstream #803: a stray WM_QUIT ended the hook loop silently, so Esc
+        // twice and takeovers were no longer seen and nothing stopped.
+        let h = HookHealth::new();
+        h.loop_ended(Pumped::Quit);
+        assert!(h.take_lost_report());
+        assert_eq!(h.user_input_count(0), u64::MAX);
+        // The monitor's own shutdown is a clean stop.
+        h.reset();
+        h.stop();
+        h.loop_ended(Pumped::Quit);
+        assert!(!h.take_lost_report());
+        assert_eq!(h.user_input_count(0), 0);
     }
 
     #[test]
