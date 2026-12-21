@@ -274,7 +274,7 @@ def load_keys(path: Path | None = None) -> list[bytes]:
     for e in entries:
         raw = e.get("ed25519") if isinstance(e, dict) else None
         try:
-            key = base64.b64decode(raw or "", validate=True)
+            key = base64.b64decode(raw if isinstance(raw, str) else "", validate=True)
         except (binascii.Error, ValueError):
             key = b""
         if len(key) != 32:

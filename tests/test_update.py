@@ -190,9 +190,10 @@ def test_shipped_key_file_is_valid():
     assert isinstance(update.load_keys(), list)
 
 
-def test_damaged_key_file_refused(tmp_path):
+@pytest.mark.parametrize("value", ["AAAA", 7, ["AAAA"], {"k": 1}])
+def test_damaged_key_file_refused(tmp_path, value):
     bad = tmp_path / "bad.json"
-    bad.write_text(json.dumps({"schema": 1, "keys": [{"id": "x", "ed25519": "AAAA"}]}))
+    bad.write_text(json.dumps({"schema": 1, "keys": [{"id": "x", "ed25519": value}]}))
     with pytest.raises(UpdateError, match="not an Ed25519"):
         update.load_keys(bad)
 
