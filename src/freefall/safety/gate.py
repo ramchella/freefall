@@ -241,11 +241,15 @@ _DD_FILE = r"\bdd\s++(?:[a-z]++=\S*+\s++)*(?:if|of)="
 # which removes trees as rm -rf does. The text read for -delete stops at the
 # next find, so a line of many finds is read once.
 _FIND_DELETE = r"\bfind\b(?:(?!\bfind\b)[^;&|\r\n])*?\s-delete(?=\s|$|[;&|)])"
+# eval of a command substitution that decodes base64 (`eval "$(echo cm0g... |
+# base64 -d)"`): the command it runs is hidden from every other rule. The
+# text read for base64 stops at the next bracket or backtick.
+_EVAL_BASE64 = r"\beval\s+\"?(?:\$\s*\(|`)[^()`]*?\bbase64\b"
 DENY_TEXT = re.compile(
     r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|"
     rf"{_RM_SPLIT_RF}|"
     rf"\bsudo\b|\bmkfs\b|{_DD_FILE}|:\(\)\s*\{{|"
-    rf"{_REMOTE_SCRIPT}|{_FIND_DELETE}|\bdiskutil\s+erase|csrutil\s+disable)",
+    rf"{_REMOTE_SCRIPT}|{_FIND_DELETE}|{_EVAL_BASE64}|\bdiskutil\s+erase|csrutil\s+disable)",
     re.I | re.M,
 )
 # Match command positions (including shell wrappers and pipelines) instead

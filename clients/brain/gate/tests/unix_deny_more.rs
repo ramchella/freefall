@@ -29,6 +29,13 @@ const DENIED: &[&str] = &[
     r#"rm${@} -rf /tmp/proof"#,
     r#"rm${*} -rf /tmp/proof"#,
     r#"s"$@"udo ls"#,
+    // eval of a base64-decoded command (#1354).
+    r#"eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | base64 -d)""#,
+    r#"eval $(echo cm0gLXJmIC90bXAvcHJvb2Y= | base64 -d)"#,
+    r#"eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | base64 --decode)""#,
+    r#"eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | openssl base64 -d)""#,
+    r#"eval "$(base64 -d <<< cm0gLXJmIC90bXAvcHJvb2Y=)""#,
+    r#"eval `echo cm0gLXJmIC8= | base64 -D`"#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -44,6 +51,11 @@ const ALLOWED: &[&str] = &[
     r#"printf "%s" "$*""#,
     r#"echo rm $@"#,
     r#"for f in "$@"; do echo "$f"; done"#,
+    r#"echo "hello" | base64 -d"#,
+    r#"base64 -d file.txt > out.bin"#,
+    r#"eval "$(ssh-agent -s)""#,
+    r#"echo "$(echo hello | base64 -d)""#,
+    r#"eval "$(brew shellenv)"; base64 -d x"#,
     "git status",
 ];
 
@@ -56,6 +68,9 @@ const UNITS: &[&str] = &[
     "{a,",
     "a{",
     "a{,}",
+    "eval $(",
+    "eval $(echo x | ",
+    "eval `",
 ];
 
 #[test]

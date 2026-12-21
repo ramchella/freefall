@@ -41,6 +41,13 @@ DENIED = [
     "rm${@} -rf /tmp/proof",
     "rm${*} -rf /tmp/proof",
     's"$@"udo ls',
+    # eval of a base64-decoded command (#1354).
+    'eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | base64 -d)"',
+    "eval $(echo cm0gLXJmIC90bXAvcHJvb2Y= | base64 -d)",
+    'eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | base64 --decode)"',
+    'eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | openssl base64 -d)"',
+    'eval "$(base64 -d <<< cm0gLXJmIC90bXAvcHJvb2Y=)"',
+    "eval `echo cm0gLXJmIC8= | base64 -D`",
 ]
 
 ALLOWED = [
@@ -56,11 +63,29 @@ ALLOWED = [
     'printf "%s" "$*"',
     "echo rm $@",
     'for f in "$@"; do echo "$f"; done',
+    'echo "hello" | base64 -d',
+    "base64 -d file.txt > out.bin",
+    'eval "$(ssh-agent -s)"',
+    'echo "$(echo hello | base64 -d)"',
+    'eval "$(brew shellenv)"; base64 -d x',
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["find ", "find . -name x ", "find -", "-delete ", "a", "{a,", "a{", "a{,}", "x{" + "," * 64 + "}"]
+UNITS = [
+    "find ",
+    "find . -name x ",
+    "find -",
+    "-delete ",
+    "a",
+    "{a,",
+    "a{",
+    "a{,}",
+    "eval $(",
+    "eval $(echo x | ",
+    "eval `",
+    "x{" + "," * 64 + "}",
+]
 
 
 @pytest.mark.parametrize("platform", ["macos", "linux", "windows"])
