@@ -115,3 +115,28 @@ private func step(_ id: String, _ line: String) -> Step {
     #expect(closed[1] == done)
     #expect(TaskBook.activeIndex(session: "s_new", in: [killed]) == nil)
 }
+
+/// Upstream #1032: Now shows only the connected session's running task.
+@MainActor
+@Test func currentTaskIgnoresUnfinishedRunsFromPreviousSessions() throws {
+    let suite = "ai.freefall.app.current-task-tests-\(UUID().uuidString)"
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    let state = AppState(store: store)
+    let old = TaskRecord(id: "old", run: "s_a/1", title: "Interrupted", state: "active", started: Date(), mode: "guide")
+    let legacy = TaskRecord(id: "1", title: "Legacy", state: "active", started: Date(), mode: "guide")
+    state.tasks = [old, legacy]
+    state.status = .connected
+    state.brainSession = nil
+    #expect(state.current == nil)
+    state.brainSession = "s_a"
+    #expect(state.current?.id == old.id)
+    state.status = .unreachable("disconnected")
+    #expect(state.current == nil)
+    state.brainSession = "s_b"
+    state.status = .connected
+    #expect(state.current == nil)
+    TaskBook.update(TaskUpdated(taskID: "1", state: "active", title: "New"),
+                    session: state.brainSession, mode: "guide", in: &state.tasks)
+    #expect(state.current?.run == "s_b/1")
+}

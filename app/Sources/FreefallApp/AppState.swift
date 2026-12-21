@@ -767,7 +767,14 @@ final class AppState: ObservableObject {
         return "\(p.name) needs a key. Paste it in Settings > Models."
     }
 
-    var current: TaskRecord? { TaskBook.activeIndex(session: brainSession, in: tasks).map { tasks[$0] } }
+    /// The running task of the connected brain session. History can still
+    /// say "active" for a run of an earlier session (a disconnect, or a quit
+    /// mid-task); that run is never shown under Now, where Stop cannot reach it.
+    var current: TaskRecord? {
+        guard status == .connected, let brainSession,
+              let i = TaskBook.activeIndex(session: brainSession, in: tasks) else { return nil }
+        return tasks[i]
+    }
     var recent: [TaskRecord] { Array(tasks.filter { $0.state != "active" }.prefix(3)) }
 
     // MARK: - Session

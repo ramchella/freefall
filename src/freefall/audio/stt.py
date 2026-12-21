@@ -180,6 +180,13 @@ class GeminiTranscription:
         self._key = api_key
         self.base_url = base_url
         self.language = normalize_language(language)
+        # Gemini 4 models think by default and count those tokens against
+        # maxOutputTokens: with no thinkingConfig and a 256-token cap a
+        # transcription came back empty (upstream #552). Ask for the lowest
+        # level, as the planner does, and leave room for it.
+        from ..providers.gemini import default_thinking
+
+        self._thinking = default_thinking(self.model)
         self.last_ms = 0.0
 
     @property
@@ -195,29 +202,42 @@ class GeminiTranscription:
     async def transcribe(self, pcm: bytes, rate: int) -> str:
         if self.key_missing:
             raise MissingSTTKey(self.name)
+        from ..providers.gemini import output_budget
+
         audio_b64 = base64.b64encode(pcm_to_wav(pcm, rate)).decode("ascii")
-        payload = {
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [
-                        {"inline_data": {"mime_type": "audio/wav", "data": audio_b64}},
-                        {"text": self.prompt},
-                    ],
-                }
-            ],
-            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 256},
-        }
-        t0 = time.perf_counter()
-        resp = await client(self.base_url).post(
-            f"{self.base_url}/models/{self.model}:generateContent",
-            headers={"x-goog-api-key": self._key, "content-type": "application/json"},
-            json=payload,
-            timeout=httpx.Timeout(30.0),
-        )
-        self.last_ms = (time.perf_counter() - t0) * 1000
-        if resp.status_code >= 400:
-            raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
+        while True:
+            thinking = self._thinking
+            gen: dict = {"temperature": 0.0, "maxOutputTokens": output_budget(256, thinking)}
+            if thinking:
+                gen["thinkingConfig"] = dict(thinking)
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {"inline_data": {"mime_type": "audio/wav", "data": audio_b64}},
+                            {"text": self.prompt},
+                        ],
+                    }
+                ],
+                "generationConfig": gen,
+            }
+            t0 = time.perf_counter()
+            resp = await client(self.base_url).post(
+                f"{self.base_url}/models/{self.model}:generateContent",
+                headers={"x-goog-api-key": self._key, "content-type": "application/json"},
+                json=payload,
+                timeout=httpx.Timeout(30.0),
+            )
+            self.last_ms = (time.perf_counter() - t0) * 1000
+            if resp.status_code == 400 and thinking:
+                # A model that rejects thinkingConfig: retry once without it
+                # and remember, as the planner's Gemini provider does.
+                self._thinking = None
+                continue
+            if resp.status_code >= 400:
+                raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
+            break
         try:
             result = resp.json()
         except ValueError:

@@ -38,7 +38,7 @@ fn company(vendor: &str) -> Option<&'static str> {
         "openai" | "openai-responses" | "openai-realtime" | "realtime" | "openai-decisions" | "decisions"
         | "chatgpt" | "codex" => "OpenAI",
         "anthropic" | "claude" => "Anthropic",
-        "gemini" | "google" | "gemini-live" | "gemini-computer-use" => "Google",
+        "gemini" | "google" | "gemini-live" | "gemini-duplex" | "gemini-decision" | "gemini-computer-use" => "Google",
         "deepseek" => "DeepSeek",
         "dashscope" | "qwen" | "qwen-omni" => "Alibaba Cloud",
         "vercel" => "Vercel",
@@ -434,6 +434,21 @@ mod tests {
             assert_eq!(recipient(local, &none), None, "{local}");
         }
         assert_eq!(recipient("someco:model", &none).as_deref(), Some("someco"));
+    }
+
+    #[test]
+    fn every_google_backed_spec_is_named_google() {
+        // gemini-decision and gemini-duplex used to fall through to the raw
+        // vendor id, so consent asked again for a company already accepted.
+        for spec in [
+            "gemini-decision:gemini-decision-2",
+            "gemini-duplex:gemini-live-duplex-1",
+            "gemini:gemini-3.1-flash-lite",
+            "gemini-live:gemini-live-2",
+            "gemini-computer-use:gemini-3.1-flash-lite",
+        ] {
+            assert_eq!(recipient(spec, &none).as_deref(), Some("Google"), "{spec}");
+        }
     }
 
     #[test]

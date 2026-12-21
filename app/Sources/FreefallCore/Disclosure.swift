@@ -13,7 +13,7 @@ public enum Disclosure {
         case "openai-decisions", "decisions": return "OpenAI"  // the safety check's Decisions API
         case "chatgpt", "codex": return "OpenAI"  // ChatGPT plan: screenshots go to OpenAI through the Codex CLI
         case "anthropic", "claude": return "Anthropic"
-        case "gemini", "google", "gemini-live", "gemini-duplex", "gemini-computer-use": return "Google"
+        case "gemini", "google", "gemini-live", "gemini-duplex", "gemini-decision", "gemini-computer-use": return "Google"
         case "deepseek": return "DeepSeek"
         case "dashscope", "qwen", "qwen-omni": return "Alibaba Cloud"
         case "vercel": return "Vercel"
@@ -162,7 +162,9 @@ public enum Disclosure {
     static func configValue(section wanted: String, key wantedKey: String, configText: String?) -> String? {
         guard let text = configText else { return nil }
         var section = ""
-        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        // "\r\n" is one Character in Swift, so splitting on "\n" alone would read
+        // a CRLF file (which the brain's tomllib accepts) as a single line.
+        for raw in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
             let line = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
             let t = line.trimmingCharacters(in: .whitespaces)
             if t.hasPrefix("[") { section = t.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")); continue }
