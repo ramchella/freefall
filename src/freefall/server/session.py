@@ -961,20 +961,25 @@ class Session:
         )
 
     def describe_mcp(self, t):
-        """`describe` plus `outcome`, for MCP clients only (the app's
+        """`describe` plus `outcome`, for MCP and Live only (the app's
         task.updated schema stays as it is): how a finished task ended.
         "needs_input" when its last run ended on a question to the user (a
         say line, public #1164): the caller should bring the question back,
         not read the task as done. "completed", "stopped", and None while it
         is active or queued. state, notes and task_id are unchanged."""
         d = self.describe(t)
-        if d["state"] == "stopped":
-            d["outcome"] = "stopped"
-        elif d["state"] == "done":
-            d["outcome"] = "needs_input" if t.id in self.asked else "completed"
-        else:
-            d["outcome"] = None
+        d["outcome"] = self.task_outcome(t.id, d["state"])
         return d
+
+    def task_outcome(self, task_id, state):
+        """How a task ended, for MCP and Live: "needs_input" when its last run
+        ended on a planner question (public #1164), "completed", "stopped",
+        or None while it is active or queued. Never inferred from the text."""
+        if state == "stopped":
+            return "stopped"
+        if state == "done":
+            return "needs_input" if task_id in self.asked else "completed"
+        return None
 
     async def publish_tasks(self, completed=None, candidate=None):
         if self.ws is None:
