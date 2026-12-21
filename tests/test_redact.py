@@ -215,3 +215,205 @@ def test_ollama_api_key_is_scrubbed_from_provider_errors(mock, monkeypatch):
     mock(lambda r: httpx.Response(401, json={"error": {"message": f"bad key {odd_ollama}"}}))
     err = fail_with(get_provider("ollama:llava", Config()))
     assert odd_ollama not in err and MARK in err
+
+
+# A PEM private key block, assembled from parts so no literal in the tree looks
+# like a credential (upstream #1384). A Google service-account JSON and an SSH
+# key both carry one, and a gateway that echoes the request body puts the whole
+# block in an error message that the brain then shows and logs.
+PEM_BODY = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj"
+
+
+def _pem(kind: str = "PRIVATE KEY", close: bool = True) -> str:
+    head, tail = "-----BEGIN ", "-----"
+    lines = [head + kind + tail, PEM_BODY]
+    if close:
+        lines.append("-----END " + kind + tail)
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "PRIVATE KEY",
+        "RSA PRIVATE KEY",
+        "EC PRIVATE KEY",
+        "OPENSSH PRIVATE KEY",
+        "ENCRYPTED PRIVATE KEY",
+        "PGP PRIVATE KEY BLOCK",
+    ],
+)
+def test_pem_private_key_block_is_scrubbed(kind):
+    out = redact(f"provider rejected the request: {_pem(kind)} (status 401)")
+    assert "BEGIN" not in out and PEM_BODY not in out
+    assert out == f"provider rejected the request: {MARK} (status 401)"
+
+
+def test_pem_block_without_its_footer_is_scrubbed_to_the_end():
+    # A truncated error body: a half-key is still a key, so fail closed.
+    out = redact(f"bad key: {_pem(close=False)}\nMOREBODY")
+    assert out == "bad key: " + MARK
+
+
+def test_pem_block_inside_json_with_escaped_newlines_is_scrubbed():
+    block = _pem().replace("\n", "\\n")
+    out = redact(json.dumps({"error": "invalid_grant", "key": block}))
+    assert PEM_BODY not in out and "invalid_grant" in out
+
+
+def test_private_key_words_without_a_block_are_left_alone():
+    for text in (
+        "PRIVATE KEY is not a phrase we use",
+        "the private key file is missing",
+        "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END PUBLIC KEY-----",
+    ):
+        assert redact(text) == text
+
+
+def test_short_proxy_password_is_scrubbed_outside_a_url(monkeypatch):
+    # upstream #2074, #2115, #2150: the key length floor hid nothing under 8
+    # characters, but a proxy password is a known credential.
+    short = "abc" + "123"
+    monkeypatch.setenv("HTTPS_PROXY", f"http://user:{short}@127.0.0.1:9")
+    assert redact(f"proxy auth failed for password {short} retry") == f"proxy auth failed for password {MARK} retry"
+    # Only where it stands alone: words that contain it stay readable.
+    assert redact(f"x{short}y and {short}4 stay") == f"x{short}y and {short}4 stay"
+
+
+def test_short_proxy_password_with_punctuation_ends_is_scrubbed(monkeypatch):
+    short = "!" + "pw" + "@"
+    monkeypatch.setenv("HTTPS_PROXY", "http://user:" + "%21pw%40" + "@127.0.0.1:9")
+    out = redact(f"auth failed:{short}retry")
+    assert out == f"auth failed:{MARK}retry"
+
+
+def test_short_extra_values_and_key_envs_keep_the_floor(monkeypatch):
+    # Key values under 8 characters are not keys and would scrub ordinary words.
+    monkeypatch.setenv("SOME_API_KEY", "retry")
+    assert redact("please retry", ("please",)) == "please retry"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "password=correcthorsebatterystaple",
+        '{"password": "correcthorsebatterystaple"}',
+        "?password=correcthorsebatterystaple&user=ana",
+        "Account password: correcthorsebatterystaple",
+        "DB_PASSWORD=correcthorsebatterystaple",
+        '{"client_secret": "correcthorsebatterystaple"}',
+        "refresh_token=correcthorsebatterystaple",
+        "X-Auth-Token: correcthorsebatterystaple",
+        "Private-Token: correcthorsebatterystaple",
+        "auth_token=correcthorsebatterystaple",
+        '{"secret_key": "correcthorsebatterystaple"}',
+        "AWS_SECRET_ACCESS_KEY=correcthorsebatterystaple",
+        "AWS_SESSION_TOKEN=correcthorsebatterystaple",
+        "Cookie: session=correcthorsebatterystaple; theme=dark",
+        "Set-Cookie: sid=correcthorsebatterystaple; HttpOnly",
+    ],
+)
+def test_a_labelled_credential_is_scrubbed_by_its_label(text):
+    # upstream #1447: a password made of words is not random-looking, so only
+    # its label marks it as a credential.
+    out = redact(text)
+    assert "correcthorsebatterystaple" not in out and MARK in out
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"refresh_token": "opaque-value", "error": "invalid_grant"}',
+        "{'client_secret': 'opaque-value', 'error': 'invalid_grant'}",
+        '{"id_token": "opaque-value"}',
+        "id_token=opaque-value&error=invalid_grant",
+        "?error=invalid_grant&refreshToken=opaque-value",
+        "error=invalid_grant&CLIENT-SECRET=opaque-value",
+        "access_token=opaque-value&error=invalid_grant",
+    ],
+)
+def test_oauth_error_fields_are_scrubbed(body):
+    # upstream #1711: OAuth token endpoints echo opaque tokens and secrets.
+    assert redact(body) == body.replace("opaque-value", MARK)
+
+
+def test_quoted_client_secret_is_scrubbed_whole_and_keeps_adjacent_fields():
+    body = json.dumps({"client_secret": 'opaque & "quoted" value', "status": 401})
+    assert json.loads(redact(body)) == {"client_secret": MARK, "status": 401}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password is too short",
+        "refresh_token_expires_in=3600&invalid_token=invalid_grant",
+        "cookie: none",
+    ],
+)
+def test_credential_labels_alone_leave_the_text_readable(text):
+    assert redact(text) == text
+
+
+def test_a_cookie_header_keeps_the_header_name():
+    assert redact("Cookie: session=correcthorsebatterystaple") == f"Cookie: {MARK}"
+
+
+def test_bearer_and_basic_tokens_with_colons_are_scrubbed_whole():
+    # upstream #213: an id:secret gateway token or Basic user:pass.
+    short_prefix = "v1" + ":" + "super" + "secret999"
+    assert redact(f"Authorization: Bearer {short_prefix} (401)") == f"Authorization: Bearer {MARK} (401)"
+    long_prefix = "key12345" + ":" + "tail" + "secret999"
+    assert redact(f"Authorization: Bearer {long_prefix}") == f"Authorization: Bearer {MARK}"
+    basic_pair = "alice" + ":" + "pass" + "word999"
+    assert redact(f"Authorization: Basic {basic_pair}") == f"Authorization: Basic {MARK}"
+
+
+@pytest.mark.parametrize(
+    "benign", ["Basic usage: run", "Bearer 12:30:45", "Bearer 12:30:45Z", "Basic 09:15", "Bearer error: 401"]
+)
+def test_ordinary_text_after_bearer_and_basic_is_kept(benign):
+    assert redact(benign) == benign
+
+
+def test_single_quoted_python_dict_headers_are_scrubbed():
+    # upstream #213: repr() of a dict or httpx headers quotes with "'".
+    sec = "abc" + "def" + "1234567890"
+    api_hdr = redact(f"{{'x-api-key': '{sec}', 'host': 'api.example.com'}}")
+    assert api_hdr == f"{{'x-api-key': '{MARK}', 'host': 'api.example.com'}}"
+    tok_hdr = redact(f"{{'Authorization': 'Token {sec}', 'host': 'api.example.com'}}")
+    assert tok_hdr == f"{{'Authorization': 'Token {MARK}', 'host': 'api.example.com'}}"
+    custom_hdr = redact(f"{{'Authorization': 'CustomScheme {sec}', 'host': 'api.example.com'}}")
+    assert sec not in custom_hdr and "'host': 'api.example.com'" in custom_hdr
+
+
+def test_url_fragment_secrets_are_scrubbed_and_a_hash_ends_a_query_secret():
+    sec = "frag" + "token" + "987654"
+    assert f"#key={MARK}&state=ok" in redact(f"https://example.com/cb#key={sec}&state=ok")
+    assert f"?key={MARK}#section" in redact(f"https://example.com/v1?key={sec}#section")
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "ghp_" + "A" * 36,  # GitHub classic PAT
+        "github_pat_" + "A" * 22 + "_" + "B" * 59,  # GitHub fine-grained PAT
+        "GOCSPX-" + "A" * 28,  # Google OAuth client secret
+        "AKIA" + "A" * 16,  # AWS access key id
+        "glpat-" + "A" * 20,  # GitLab PAT
+        "npm_" + "A" * 36,  # npm token
+        "pypi-" + "A" * 50,  # PyPI token
+        "dckr_pat_" + "A" * 27,  # Docker Hub token
+    ],
+)
+def test_distinctive_credential_shapes_are_scrubbed(secret):
+    # Upstream #261. Synthetic shapes assembled at runtime, so no literal
+    # token-shaped string sits in the source for secret scanners.
+    out = redact(f"upstream said bad credential {secret} (401)")
+    assert secret not in out
+    assert "upstream said bad credential" in out and "(401)" in out
+    assert MARK in out
+
+
+def test_ordinary_text_near_credential_prefixes_is_kept():
+    text = "npm_install failed; see github_pat docs and the AKIA prefix list"
+    assert redact(text) == text

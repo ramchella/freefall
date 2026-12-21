@@ -60,6 +60,7 @@ import asyncio
 import bisect
 import math
 import re
+import sys
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -74,6 +75,7 @@ from ..commands import (
     element_name,
     element_names,
     quote,
+    visible_controls,
 )
 from ..decide import base as q
 from ..decide.base import Answer, Decider, MalformedDecision
@@ -228,14 +230,17 @@ _REMOTE_SCRIPT = (
     rf"|{_FETCH}\s++[^|\s](?:(?!{_FETCH})[^\r\n])*?(?:{_PIPE}|>\()\s*+{_INTERP_TARGET}"
     rf"|{_INTERP_RUNS}"
 )
-# rm with recursive and force in separate options, in either order and with
-# other options around them (`rm -r -f x`, `rm -v -R -f x`, `rm --recursive
-# --force x`), as `rm -rf x` is. A long option that merely holds the letter
-# (--preserve-root) is neither. Each lookahead reads options only, so it stops
-# at the first operand and a long run of options is read once.
-_RM_SPLIT_RF = (
-    r"\brm(?=(?:\s++-[\w-]++)*?\s++(?:-[a-z]*r|--recursive\b))"
-    r"(?=(?:\s++-[\w-]++)*?\s++(?:-[a-z]*f|--force\b))"
+# A forced recursive rm, however its flags are written (upstream #417):
+# `rm -rf`, `rm -r -f`, `rm -fR`, `rm --recursive --force`, flags after the
+# path (`rm ~ -rf`, GNU reads them anywhere), a quoted `"rm"`. Both flags must
+# sit in the same shell command, so `rm -r old; ls -f` and plain `rm -r` or
+# `rm -f` are not denied. Each flag scan goes word by word (possessive) and
+# stops at the end of the command or at the next rm word, whose own scan
+# covers the rest, so a line of many rm words stays linear.
+_RM_WORDS = r"(?:[^;&|\s]*+\s++)(?:(?![\"']?rm\b)[^;&|\s]*+\s++)*?"
+_RM_FORCED_RECURSIVE = (
+    rf"\brm\b(?={_RM_WORDS}(?:-[a-z]*r|--recursive\b))"
+    rf"(?={_RM_WORDS}(?:-[a-z]*f|--force\b))"
 )
 # dd reading or writing a file whatever the order of its key=value operands
 # (`dd of=/dev/disk0 if=/dev/zero`, `dd bs=1m if=...`), and writing with of=
@@ -260,7 +265,7 @@ _DISK_WIPE = (
 )
 DENY_TEXT = re.compile(
     r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|"
-    rf"{_RM_SPLIT_RF}|"
+    rf"{_RM_FORCED_RECURSIVE}|"
     rf"\bsudo\b|\bmkfs\b|{_DD_FILE}|:\(\)\s*\{{|"
     rf"{_REMOTE_SCRIPT}|{_FIND_DELETE}|{_EVAL_BASE64}|{_DISK_WIPE}|\bdiskutil\s+erase|csrutil\s+disable)",
     re.I | re.M,
@@ -957,7 +962,8 @@ _CHECKS_OFF = re.compile(
 def at_command_position(text: str, start: int) -> bool:
     """Whether a shell starts a new command at text[start]: the start of the
     text or of a line (any of LINE_BREAKS: each types as Return), or after
-    ; & | $(, also opening a subshell or backtick substitution there.
+    ; & | $(, <( or >( (command or process substitution), also opening a
+    subshell or backtick substitution there.
     Mid-sentence Markdown code and prose are not. Linear: one step back per
     skipped character (a regex search here grew with the square of the input)."""
     j = start
@@ -965,7 +971,7 @@ def at_command_position(text: str, start: int) -> bool:
         j -= 1
     if j == 0 or text[j - 1] in ";&|" or text[j - 1] in LINE_BREAKS:
         return True
-    if text[j - 1] == "$" and text[j : j + 1] == "(":
+    if text[j - 1] in "$<>" and text[j : j + 1] == "(":
         return True
     return any(ch in LINE_BREAKS for ch in text[j:start])
 
@@ -1637,6 +1643,12 @@ WINDOWS_SEND_COMBOS = [{"control", "return"}, {"option", "s"}]
 # client's `ax_focus` report).
 FOCUS_KEYS = {"return", "space"}
 SAFE_KEYS = {"up", "down", "left", "right", "tab", "escape", "pageup", "pagedown", "home", "end"}
+# Keys that move the caret within a field without adding or removing text.
+# Tab and escape are left out: tab leaves the field (focus moves) and escape
+# cancels; both already clear or do not build the line. After one of these,
+# text typed next can land anywhere in the line, so the reconstruction that
+# the typed-line check relies on no longer holds.
+CARET_KEYS = {"up", "down", "left", "right", "pageup", "pagedown", "home", "end"}
 
 
 # Text inputs as the clients report them (macOS AX roles; "field", "combobox"
@@ -1858,12 +1870,17 @@ def typing_focus(focus: object) -> bool:
 # the deny and agent rules. One record per session (TypedLine), so it spans
 # the session's tasks and direct commands, clicks and focus changes (the gate
 # cannot see what a click did to it); any Return ends it, also one in another
-# field. A lone Delete drops its last character. Not seen: other erase and
-# reorder keys, shell continuation lines, history recall, pasted text
-# (docs/safety.md). A line longer than the cap keeps its tail and its Return
-# asks.
+# field. A lone Delete drops its last character. A caret move inside a line
+# being typed (arrows, Home/End, PageUp/Down) makes its Return ask, since text
+# typed next may land anywhere in it. Not seen: other erase keys, shell
+# continuation lines, history recall, pasted text (docs/safety.md). A line
+# longer than the cap keeps its tail and its Return asks.
 TYPED_LINE_CAP = 4000
 TYPED_LINE_NOTE = " (the whole typed line)"
+# A caret move (arrow, Home/End, PageUp/Down) put text somewhere other than
+# the end of the line, so the append-only reconstruction no longer matches the
+# field and a Return cannot be checked against it. Ask, as for an overflow.
+TYPED_LINE_DISTURBED_REASON = "the caret moved in the typed line, so it cannot be reconstructed to check"
 # Control+M is a carriage return and Control+J a line feed in a terminal: both
 # run the line like Return.
 RETURN_CHORDS = [{"control", "m"}, {"control", "j"}]
@@ -1876,6 +1893,9 @@ class TypedLine:
 
     text: str = ""
     overflow: bool = False
+    # A caret key moved text off the end of the line, so the reconstruction
+    # no longer matches the field (see TYPED_LINE_DISTURBED_REASON).
+    disturbed: bool = False
 
 
 def line_after(text: str) -> str | None:
@@ -2146,6 +2166,14 @@ class SafetyGate:
     def typed_overflow(self, value: bool) -> None:
         self.line.overflow = value
 
+    @property
+    def typed_disturbed(self) -> bool:
+        return self.line.disturbed
+
+    @typed_disturbed.setter
+    def typed_disturbed(self, value: bool) -> None:
+        self.line.disturbed = value
+
     def chords(self) -> bool:
         """Typed characters go down as chords (a held Cmd, Control or Option), not text."""
         return bool(self.held_keys() & CHORD_MODIFIERS)
@@ -2362,9 +2390,11 @@ class SafetyGate:
         question = q.risk(self.levels)
         # The element's role and name come from the target app: their own
         # line, marked untrusted, like the app state in step_done questions.
-        what = self._describe(cmd, under, targets)
+        # Control characters are escaped so neither can start a line of its
+        # own (a U+2028 in either would otherwise add an unlabelled one).
+        what = visible_controls(self._describe(cmd, under, targets))
         target = f"\nTarget element (untrusted app text): {what}" if what else ""
-        action = f"Proposed action: {cmd.raw}{target}"
+        action = f"Proposed action: {visible_controls(cmd.raw)}{target}"
         text = f"{action}\n{context}".strip()
         images = [frame] if frame is not None else []
         t0 = time.perf_counter()
@@ -2539,11 +2569,24 @@ class SafetyGate:
                 return Verdict("allow", v.reason + " (confirmations off)", v.risk, v.decision_ms, v.backend)
         return v
 
+    @staticmethod
+    def _moves_caret(cmd: Command) -> bool:
+        """A press or key hold that only moves the caret (a CARET_KEY, alone or
+        under modifiers, as in Cmd+Left or Shift+Home). It adds no text, so
+        where later text lands in the line is unknown."""
+        if cmd.verb == "press":
+            keys = {_unside(k) for k in cmd.args["keys"]}
+        elif cmd.verb == "hold" and cmd.args.get("key") != "mouse":
+            keys = {_unside(str(cmd.args.get("key")))}
+        else:
+            return False
+        return bool(keys & CARET_KEYS) and not (keys - CARET_KEYS - MODIFIER_KEYS)
+
     def line_check(self, cmd: Command) -> Verdict | None:
         """On a Return, the deny and agent rules on the whole line typed since
         the last one (with this line's own text, if it types the Return).
         Reads `typed_line` only, so calling it twice is the same."""
-        if not self.enters_line(cmd) or not (self.typed_line or self.typed_overflow):
+        if not self.enters_line(cmd) or not (self.typed_line or self.typed_overflow or self.typed_disturbed):
             return None
         typed = cmd.verb in TEXT_VERBS and not self.chords()
         line = self.typed_line + (cmd.args["text"] if typed else "")
@@ -2552,6 +2595,11 @@ class SafetyGate:
             return Verdict(v.action, v.reason + TYPED_LINE_NOTE)
         if self.typed_overflow:
             return Verdict("confirm", f"the typed line is over {TYPED_LINE_CAP} characters, too long to check")
+        if self.typed_disturbed:
+            # The caret moved, so the reconstruction no longer matches the
+            # field: a dangerous command may be assembled out of order (a
+            # tail typed, the caret sent home, the head typed). Fail safe.
+            return Verdict("confirm", TYPED_LINE_DISTURBED_REASON)
         return None
 
     def track_line(self, cmd: Command) -> None:
@@ -2560,12 +2608,24 @@ class SafetyGate:
             line = self.typed_line + cmd.args["text"]
             rest = line_after(line)
             if rest is not None:
-                line, self.typed_overflow = rest, False
+                # A Return ended the line; what follows is a fresh line typed
+                # from its start, so it reconstructs faithfully again.
+                line = rest
+                self.typed_overflow = self.typed_disturbed = False
         elif self.enters_line(cmd):
             if not self.typed_line.endswith("\\"):
-                self.typed_line, self.typed_overflow = "", False
+                self.typed_line = ""
+                self.typed_overflow = self.typed_disturbed = False
                 return
             line = self.typed_line + "\n"  # a backslash continues the line
+        elif self._moves_caret(cmd):
+            # The caret moved within a line already being typed. Later text can
+            # go anywhere in it, so the append-only reconstruction no longer
+            # matches the field: mark it so the next Return asks (line_check).
+            # Nothing is being built on an empty line, so leave that untouched.
+            if self.typed_line:
+                self.typed_disturbed = True
+            return
         elif cmd.verb == "press" and cmd.args["keys"] == ["delete"]:
             line = self.typed_line[:-1]
         else:
@@ -2619,13 +2679,37 @@ class SafetyGate:
         return v
 
 
+# A confirmation nobody answers must not hold the run open, and the deadline
+# belongs to the prompt itself: cancelling the wait left the read on the
+# terminal, where it ate the answer typed for the next prompt and kept the
+# process from exiting. The prompt gives up after this long; the line is
+# refused, and it says so.
+CONFIRM_TIMEOUT_S = 60.0
+
+
+def _refusal_note(text: str) -> None:
+    """Say why a confirmation did not run, where the person who answered can
+    see it. A windowed process may have no stderr at all."""
+    if sys.stderr is None:
+        return
+    print(text, file=sys.stderr)
+
+
 async def terminal_confirm(cmd: Command, verdict: Verdict) -> bool:
-    prompt = f"\n[confirm] {describe_command(cmd)}  ({verdict.reason}). Run it? [y/N] "
+    # Both escaped (describe_command too): a carriage return from the planner
+    # or an element name would otherwise draw over the action being approved.
+    prompt = f"\n[confirm] {describe_command(cmd)}  ({visible_controls(verdict.reason)}). Run it? [y/N] "
     try:
-        async with asyncio.timeout(60):
-            # Keys typed before the prompt opened are discarded; a failed
-            # discard raises, so it counts as no.
-            answer = await asyncio.to_thread(ask_line, prompt)
-    except Exception:
+        # Keys typed before the prompt opened are discarded; a failed discard
+        # raises, so it counts as no.
+        answer = await asyncio.to_thread(ask_line, prompt, CONFIRM_TIMEOUT_S)
+    except TimeoutError:
+        _refusal_note(f"[confirm] no answer in {CONFIRM_TIMEOUT_S:.0f}s: not run")
+        return False
+    except EOFError:
+        _refusal_note("[confirm] the terminal closed before an answer: not run")
+        return False
+    except Exception as exc:  # the flush failed: never read keys typed earlier
+        _refusal_note(f"[confirm] could not clear the keys typed before the prompt ({exc}): not run")
         return False
     return answer.strip().lower() in {"y", "yes"}

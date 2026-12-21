@@ -35,6 +35,7 @@ Prose lines that do not start with a verb are ignored (kept in `LineParser.prose
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Union
 
@@ -185,11 +186,33 @@ def element_text(cmd: "Command") -> str:
     return element_describe(el) if el else ""
 
 
+def visible_controls(text: str) -> str:
+    """`text` with control and format characters and line or paragraph
+    separators written as escapes (`\\r`, `\\u2028`), for what a person or
+    the risk decider reads. The planner's line and an app's element names
+    can hold them: a carriage return would draw over the action in the
+    terminal confirmation, a line separator would start a new prompt line."""
+    out = []
+    for ch in text:
+        if unicodedata.category(ch) not in ("Cc", "Cf", "Zl", "Zp"):
+            out.append(ch)
+        elif ch in "\n\r\t":
+            out.append({"\n": "\\n", "\r": "\\r", "\t": "\\t"}[ch])
+        elif ord(ch) <= 0xFF:
+            out.append(f"\\x{ord(ch):02x}")
+        elif ord(ch) <= 0xFFFF:
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(f"\\U{ord(ch):08x}")
+    return "".join(out)
+
+
 def describe_command(cmd: "Command") -> str:
     """The line plus what an element id stands for, for the confirmation pill
-    and logs: `press #12 (button "Send")`."""
+    and logs: `press #12 (button "Send")`. Control characters are escaped
+    (visible_controls)."""
     what = element_text(cmd)
-    return f"{cmd.raw} ({what})" if what else cmd.raw
+    return visible_controls(f"{cmd.raw} ({what})" if what else cmd.raw)
 
 
 @dataclass

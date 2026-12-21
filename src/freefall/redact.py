@@ -26,6 +26,12 @@ _AUTH_SCHEMES = (
     r"(?:Token|ApiKey|API-Key|OAuth|Digest|Negotiate|Hawk|Mutual|HOBA"
     r"|MAC|HMAC|AWS4-HMAC-SHA256|SCRAM-SHA-[0-9]+)"
 )
+# Labels whose value is a credential whatever it looks like (see _PATTERNS).
+_CREDENTIAL_LABELS = (
+    r"(?:password|passwd|client[_-]?secret|(?:access|refresh|id|auth|session)[_-]?token"
+    r"|private[_-]?key|secret[_-]?key|x-auth-token|private-token"
+    r"|aws_access_key_id|aws_secret_access_key|aws_session_token)"
+)
 # redact() looks at this much of a text and drops the rest: errors are cut to
 # a few hundred characters by every caller, and a provider's whole error body
 # must not cost the brain seconds.
@@ -45,42 +51,82 @@ def _scrub_url_credentials(match: re.Match[str]) -> str:
     at = token.rfind("@")
     if at < start + 3:
         return token
+    userinfo = token[start + 3 : at]
+    if "/" in userinfo and ":" not in userinfo:
+        return token  # "https://h/users/@alice": an "@" in the path, no user:pass
     return token[:start] + "://" + MARK + token[at:]
 
 
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    # Bearer/Basic <id>:<secret> (a gateway token, Basic user:pass): the whole
+    # pair goes, not only a prefix of 6+ characters before the ":" (upstream
+    # #213). A clock time ("Bearer 12:30:45") and a label ("Basic usage: run",
+    # nothing right after the ":") are not tokens.
+    (
+        re.compile(
+            r"\b(Bearer|Basic)\s+(?!\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?(?![A-Za-z0-9._~+/=:\-]))"
+            r"(?=[A-Za-z0-9._~+/=:\-]{6,})[A-Za-z0-9._~+/=\-]*:[A-Za-z0-9._~+/=:\-]*[A-Za-z0-9._~+/=\-]",
+            re.I,
+        ),
+        r"\1 " + MARK,
+    ),
     # Authorization: Bearer <token>, Basic <token>
     (re.compile(r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]{6,}", re.I), r"\1 " + MARK),
     # Authorization: <scheme> <token> — scrub the token, keep the scheme word, so
     # the value pattern below cannot eat the scheme and leave the token plain.
-    (re.compile(r"(authorization\"?\s*[:=]\s*\"?" + _AUTH_SCHEMES + r"\s+)[^\s\"',;&}]{6,}", re.I), r"\1" + MARK),
+    # A Python dict or repr quotes with "'": {'Authorization': 'Token ...'}.
+    (re.compile(r"(authorization[\"']?\s*[:=]\s*[\"']?" + _AUTH_SCHEMES + r"\s+)[^\s\"',;&}]{6,}", re.I), r"\1" + MARK),
     # Authorization: a scheme not listed above. An unknown scheme cannot be
     # told apart from the token, so nothing of the value survives (checking
     # only the first word let a long scheme be eaten and its token stay).
     (
         re.compile(
-            r"(authorization\"?\s*[:=]\s*\"?)"
-            r"(?!\s*(?:(?:Bearer|Basic)|" + _AUTH_SCHEMES + r")\b)[^\r\n\"']+",
+            r"(authorization[\"']?\s*[:=]\s*[\"']?)"
+            r"(?!\s*[\"']?\s*(?:(?:Bearer|Basic)|" + _AUTH_SCHEMES + r")\b)[^\r\n\"']+",
             re.I,
         ),
         r"\1" + MARK,
     ),
-    # ?key=... &api_key=... &access_token=..., and the signature of a signed
+    # ?key=... &api_key=... #access_token=... (an OAuth implicit-flow fragment),
+    # and the signature of a signed
     # URL (?sig=... in Azure SAS, X-Amz-Signature / X-Goog-Signature): anyone
     # holding a signed URL can use it until it expires.
     (
         re.compile(
-            r"([?&;](?:key|api[_-]?key|apikey|access[_-]?token|token|secret|sig|signature"
+            r"([?&;#](?:key|api[_-]?key|apikey|access[_-]?token|token|secret|sig|signature"
             r"|x-amz-signature|x-amz-security-token|x-amz-credential|x-goog-signature|x-goog-credential)=)"
-            r"[^&\s\"'<>]+",
+            r"[^&#\s\"'<>]+",
             re.I,
         ),
         r"\1" + MARK,
     ),
+    # Labelled credentials outside the key list above (upstream #1447, #1711):
+    # a password is often words and an OAuth refresh token or client secret is
+    # opaque, so neither looks random and neither need be this process's own
+    # key; the label is what makes it a credential. A label must be followed by
+    # ":" or "=" ("the password is too short" is prose), and may carry a prefix
+    # (DB_PASSWORD, MYSQL_PASSWORD) but not be the tail of a longer word
+    # ("invalid_token" holds no id_token). A quoted value is scrubbed to its
+    # closing quote, so a secret holding spaces, "&" or escaped quotes goes whole.
+    (
+        re.compile(
+            r"((?<![A-Za-z0-9])" + _CREDENTIAL_LABELS + r"[\"']?\s*[:=]\s*([\"']))(?:\\.|(?!\2)[^\\\r\n])+(?=\2)",
+            re.I,
+        ),
+        r"\1" + MARK,
+    ),
+    (
+        re.compile(r"((?<![A-Za-z0-9])" + _CREDENTIAL_LABELS + r"[\"']?\s*[:=]\s*[\"']?)[^\s\"',;&}]{6,}", re.I),
+        r"\1" + MARK,
+    ),
+    # Cookie: ... and Set-Cookie: ...: a session cookie is a credential, and a
+    # gateway that echoes request headers puts it in the error text. A value
+    # under 8 characters ("cookie: none") is left alone.
+    (re.compile(r"(\b(?:set-cookie|cookie)[\"']?\s*:\s*[\"']?)[^\r\n\"']{8,}", re.I), r"\1" + MARK),
     # api-key: ..., x-api-key=..., "api_key": "...", Authorization: <raw token>
     (
         re.compile(
-            r"((?:x-goog-api-key|x-api-key|api[_-]?key|access[_-]?token|authorization)\"?\s*[:=]\s*\"?)"
+            r"((?:x-goog-api-key|x-api-key|api[_-]?key|access[_-]?token|authorization)[\"']?\s*[:=]\s*[\"']?)"
             r"(?!Bearer\b|Basic\b|" + _AUTH_SCHEMES + r"\b)[^\s\"',;&}]{6,}",
             re.I,
         ),
@@ -107,7 +153,61 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), MARK),
     # JWTs: three base64url segments, the first carrying the {"alg"... header (eyJ...)
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}"), MARK),
+    # Credentials with distinctive prefixes that gateways and logs echo back
+    # (upstream #261): GitHub (classic and fine-grained), Google OAuth client
+    # secrets, AWS access key ids, GitLab, npm, PyPI and Docker Hub tokens.
+    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,})"), MARK),
+    (re.compile(r"\bGOCSPX-[A-Za-z0-9_-]{28,}"), MARK),
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), MARK),
+    (re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"), MARK),
+    (re.compile(r"\bnpm_[A-Za-z0-9]{36,}\b"), MARK),
+    (re.compile(r"\bpypi-[A-Za-z0-9_-]{20,}"), MARK),
+    (re.compile(r"\bdckr_(?:pat|oat)_[A-Za-z0-9_-]{27,}"), MARK),
 ]
+
+
+# A PEM private key block: a Google service-account JSON, an SSH key or a .p8
+# echoed back in an error body. It is multi-line, so no token pattern reaches
+# it, and the base64 body is the key itself. The header names the kind (RSA,
+# EC, OPENSSH, ENCRYPTED, PGP ... BLOCK), so both delimiters are matched by
+# shape rather than by one fixed string.
+_PEM_HEAD = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
+_PEM_FOOT = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
+
+
+def _scrub_pem(text: str) -> str:
+    """Every PEM private key block replaced by MARK, in one linear pass.
+
+    A block runs from a BEGIN header to the first END footer after it. A header
+    with no footer after it (an error body cut off mid-key) is scrubbed to the
+    end of the text, because a half-key is still a key. Header and footer
+    positions are found once each and the pieces are joined, so an error body
+    full of headers and no footers cannot make the scan quadratic.
+    """
+    if "PRIVATE KEY" not in text:
+        return text
+    heads = [m.start() for m in _PEM_HEAD.finditer(text)]
+    if not heads:
+        return text
+    ends = [m.end() for m in _PEM_FOOT.finditer(text)]
+    out: list[str] = []
+    pos = 0
+    e = 0
+    for h in heads:
+        if h < pos:
+            continue  # inside a block already scrubbed
+        while e < len(ends) and ends[e] <= h:
+            e += 1
+        out.append(text[pos:h])
+        out.append(MARK)
+        if e < len(ends):
+            pos = ends[e]
+            e += 1
+        else:
+            pos = len(text)  # no footer: everything after the header goes
+            break
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def remember_env(name: str) -> None:
@@ -152,6 +252,14 @@ def proxy_passwords() -> list[str]:
     return sorted(out)
 
 
+def _standalone(value: str) -> re.Pattern[str]:
+    """`value` not inside a longer run of letters and digits. An end that is
+    punctuation needs no boundary: it cannot be part of a word."""
+    head = r"(?<![A-Za-z0-9])" if value[0].isalnum() else ""
+    tail = r"(?![A-Za-z0-9])" if value[-1].isalnum() else ""
+    return re.compile(head + re.escape(value) + tail)
+
+
 def redact(text: str, extra: tuple[str, ...] | list[str] = ()) -> str:
     """`text` with configured key values, the passwords of the proxies in use,
     `extra` values, URL credentials and token shapes scrubbed."""
@@ -160,13 +268,25 @@ def redact(text: str, extra: tuple[str, ...] | list[str] = ()) -> str:
     text = text[:MAX_SCAN]
     # Longest first across ALL sources: replacing a short prefix value first
     # would leave the tail of a longer secret it prefixes visible.
-    candidates = (*proxy_passwords(), *extra)
+    proxies = proxy_passwords()
+    # A proxy password is a known credential, not a guess, so the length floor
+    # for keys does not apply (upstream #2074). A short one is scrubbed where it
+    # stands alone, so "abc" does not eat the middle of every "abcdef".
+    short = {p for p in proxies if p and len(p) < _MIN_SECRET_LEN}
+    candidates = (*proxies, *extra)
     values = sorted(
-        {*configured_secrets(), *(v for v in candidates if v and len(v) >= _MIN_SECRET_LEN)}, key=len, reverse=True
+        {*configured_secrets(), *(v for v in candidates if v and len(v) >= _MIN_SECRET_LEN), *short},
+        key=len,
+        reverse=True,
     )
     for value in values:
-        if value in text:
+        if value not in text:
+            continue
+        if value in short:
+            text = _standalone(value).sub(MARK, text)
+        else:
             text = text.replace(value, MARK)
+    text = _scrub_pem(text)
     if "://" in text:
         text = _TOKEN.sub(_scrub_url_credentials, text)
     for pattern, repl in _PATTERNS:
@@ -260,7 +380,7 @@ def redact_provider_text(text: str, extra: tuple[str, ...] | list[str] = ()) -> 
 # A URL runs to the next space or quote. Parentheses belong to it ("/v1/x(y)"
 # is one path) except the closing ones it did not open, which close the text
 # around it: "(see https://h/x)" keeps its ")".
-_URL = re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s'\"<>]+")
+_URL = re.compile(r"(?<![A-Za-z0-9+.\-])[A-Za-z][A-Za-z0-9+.\-]*://[^\s'\"<>]+")
 
 
 def _url_end(url: str) -> int:
@@ -304,8 +424,11 @@ def _url_origin(match: re.Match[str]) -> str:
         # The tail is outside the URL but may hold another one after a ")".
         tail = _URL.sub(_url_origin, tail) if "://" in tail else tail
     scheme_end = url.find("://")
-    at = url.rfind("@")
-    if at > scheme_end:  # user:password@ (already scrubbed by redact) is dropped
+    # user:password@ (already scrubbed by redact) is dropped; an "@" in the
+    # path ("https://h/users/@alice") is not userinfo, so look only in the authority.
+    authority_end = min((j for j in (url.find(c, scheme_end + 3) for c in "/?#") if j >= 0), default=len(url))
+    at = url.rfind("@", scheme_end + 3, authority_end)
+    if at > scheme_end:
         url = url[: scheme_end + 3] + url[at + 1 :]
     try:
         parts = urlsplit(url)
@@ -315,6 +438,8 @@ def _url_origin(match: re.Match[str]) -> str:
         return "[url]" + tail
     if not host:
         return "[url]" + tail
+    if ":" in host:  # urlsplit drops an IPv6 literal's brackets; "::1:8080" names no host
+        host = f"[{host}]"
     rest = "/…" if parts.path.strip("/") or parts.query or parts.fragment else ""
     return f"{parts.scheme}://{host}{f':{port}' if port else ''}{rest}{tail}"
 

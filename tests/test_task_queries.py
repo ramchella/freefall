@@ -43,3 +43,13 @@ def test_summary_fetches_only_unfinished_tasks_in_id_order(tmp_path):
         fetched.clear()
         assert store.summary() == "none"
         assert not fetched
+
+
+def test_an_on_disk_store_indexes_notes_by_task(tmp_path):
+    # Only the in-memory store had the index, so the CLI's tasks.sqlite scanned
+    # every note on each read (upstream #2272).
+    with closing(TaskStore(tmp_path / "tasks.sqlite")) as store:
+        plan = store.db.execute("EXPLAIN QUERY PLAN SELECT text FROM notes WHERE task_id=? ORDER BY id DESC LIMIT 10", (1,)).fetchall()
+    assert any("notes_by_task" in row[-1] for row in plan), plan
+    with closing(TaskStore(tmp_path / "tasks.sqlite")) as store:  # reopening an indexed store works
+        assert store.notes(1) == []

@@ -3,6 +3,7 @@ that app, stay capped, can be turned off, and never weaken safety."""
 
 import asyncio
 import json
+import os
 import sys
 
 import pytest
@@ -110,6 +111,56 @@ def test_a_hand_edited_file_is_trimmed_to_the_caps(store):
     assert notes["App 0"] == ["a", "d", "e", "f", "g"]
 
 
+def crowded_file(store):
+    """A hand-edited file past both caps, with entries the reader skips."""
+    store.path.parent.mkdir(parents=True)
+    apps = {f"App {i}": [f"note {i}"] for i in range(MAX_APPS + 3)}
+    apps["App 0"] = [f"line {j}" for j in range(MAX_LINES + 2)]
+    apps["App 1"] = ["one", 7, "two\nlines"]
+    store.path.write_text(json.dumps({"version": 1, "apps": apps}), encoding="utf-8")
+    return apps
+
+
+def stored_apps(store):
+    return json.loads(store.path.read_text(encoding="utf-8"))["apps"]
+
+
+def test_editing_a_hand_edited_file_keeps_what_the_caps_hide(store):
+    # The caps decide what the model is shown, not what the file keeps: an
+    # add or remove used to write back the capped view, deleting every app
+    # past MAX_APPS and every note past MAX_LINES.
+    apps = crowded_file(store)
+    assert store.add("app 1", "three") == ("App 1", ["one", "three"])
+    apps["App 1"].append("three")
+    assert stored_apps(store) == apps
+    assert store.remove("App 2") == "App 2"
+    del apps["App 2"]
+    assert stored_apps(store) == apps
+    assert len(store.all()) == MAX_APPS and store.all()["App 0"] == [f"line {j}" for j in range(MAX_LINES)]
+
+
+def test_the_caps_still_refuse_on_a_hand_edited_file(store):
+    crowded_file(store)
+    before = store.path.read_bytes()
+    with pytest.raises(AppNotesError, match="at most"):
+        store.add("New app", "note")
+    with pytest.raises(AppNotesError, match="at most"):
+        store.add(f"App {MAX_APPS + 1}", "note")  # in the file, but past the cap: never shown
+    with pytest.raises(AppNotesError, match=f"already has {MAX_LINES} notes"):
+        store.add("App 0", "one more")
+    assert store.remove(f"App {MAX_APPS + 1}") is None
+    assert store.path.read_bytes() == before
+
+
+def test_an_entry_that_is_not_a_list_of_notes_is_named_not_replaced(store):
+    store.path.parent.mkdir(parents=True)
+    content = json.dumps({"version": 1, "apps": {"Mail": "Sign with Sam"}})
+    store.path.write_text(content, encoding="utf-8")
+    with pytest.raises(AppNotesError, match="Mail .* is not a list of notes"):
+        store.add("Mail", MAIL_NOTE)
+    assert store.path.read_text(encoding="utf-8") == content
+
+
 def test_a_broken_file_means_no_notes_and_is_never_overwritten(store):
     store.path.parent.mkdir(parents=True)
     store.path.write_text("{not json", encoding="utf-8")
@@ -117,6 +168,68 @@ def test_a_broken_file_means_no_notes_and_is_never_overwritten(store):
     with pytest.raises(AppNotesError, match="cannot read"):
         store.add("Mail", MAIL_NOTE)
     assert store.path.read_text(encoding="utf-8") == "{not json"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'{"apps":{"Mail":["first"],"Mail":["second"]}}',
+        rb'{"apps":{"Mail":["first"],"M\u0061il":["second"]}}',
+        b'{"apps":{"Mail":["first"]},"apps":{"Mail":["second"]}}',
+        b'{"version":2,"version":1,"apps":{"Mail":["first"]}}',
+    ],
+)
+def test_a_key_written_twice_refuses_the_file_instead_of_dropping_notes(store, content):
+    # json keeps only the last of two equal keys; the next edit (even for
+    # another app) then saved the reduced table and deleted the first notes.
+    store.path.parent.mkdir(parents=True)
+    store.path.write_bytes(content)
+    with pytest.raises(AppNotesError, match="cannot read.*twice"):
+        store.add("Calendar", "New note")
+    with pytest.raises(AppNotesError, match="cannot read.*twice"):
+        store.remove("Mail")
+    assert store.path.read_bytes() == content
+    assert store.for_app("Mail") is None
+    store.clear()
+    assert not store.path.exists()
+
+
+def test_the_same_key_in_different_objects_is_fine(store):
+    store.add("apps", "First")
+    assert store.add("version", "Second") == ("version", ["Second"])
+    assert store.all() == {"apps": ["First"], "version": ["Second"]}
+
+
+def test_the_new_notes_reach_the_disk_before_they_replace_the_file(store, monkeypatch):
+    # Without a flush the rename can reach the disk before the bytes, and a
+    # power cut then leaves an empty notes file.
+    import freefall.app_notes as app_notes
+
+    events = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd):
+        events.append(("fsync", os.fstat(fd).st_size))
+        real_fsync(fd)
+
+    def replace(src, dst):
+        events.append(("replace", os.path.getsize(src)))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(app_notes.os, "fsync", fsync)
+    monkeypatch.setattr(app_notes.os, "replace", replace)
+    store.add("Mail", MAIL_NOTE)
+    size = store.path.stat().st_size
+    assert events == [("fsync", size), ("replace", size)]
+
+
+@pytest.mark.parametrize("content", ["", "  \n"])
+def test_a_file_a_crash_left_empty_reads_as_no_notes_and_is_written_again(store, content):
+    store.path.parent.mkdir(parents=True)
+    store.path.write_text(content, encoding="utf-8")
+    assert store.all() == {} and store.for_app("Mail") is None
+    assert store.add("Mail", MAIL_NOTE) == ("Mail", [MAIL_NOTE])
+    assert AppNotes(store.path).all() == {"Mail": [MAIL_NOTE]}
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
@@ -532,7 +645,7 @@ def test_other_permission_errors_are_not_retried(tmp_path, monkeypatch):
         raise PermissionError(13, "Permission denied")  # no winerror: not a sharing violation
 
     monkeypatch.setattr(module.os, "replace", denied)
-    with pytest.raises(PermissionError):
+    with pytest.raises(AppNotesError, match="Permission denied"):
         AppNotes.in_data_dir(tmp_path).add("Mail", "Sign with Sam")
     assert len(calls) == 1 and not list(tmp_path.glob("*.tmp"))
 
@@ -553,3 +666,27 @@ def test_versionless_app_notes_can_still_be_edited(store):
     store.path.write_text(json.dumps({"apps": {"Mail": ["First"]}}), encoding="utf-8")
 
     assert store.add("Mail", "Second") == ("Mail", ["First", "Second"])
+
+
+def test_app_key_strips_one_suffix_before_lowercasing():
+    # upstream #1842: a final capital sigma lowers differently before ".app".
+    assert app_key("ΦΩΣ.app") == app_key("ΦΩΣ")
+    # upstream #1987: two suffixes are a different app, not Mail.
+    assert app_key("Mail.exe.app") == "mail.exe" != app_key("Mail")
+    assert app_key("NOTEPAD.EXE") == app_key("Notepad")
+
+
+def test_a_notes_file_saved_with_a_utf8_bom_is_read(store):
+    # upstream #443: Windows PowerShell 5.1 writes UTF-8 with a BOM.
+    store.path.parent.mkdir(parents=True)
+    store.path.write_bytes(b"\xef\xbb\xbf" + json.dumps({"version": 1, "apps": {"Mail": ["Sign"]}}).encode())
+    assert store.all() == {"Mail": ["Sign"]}
+
+
+def test_a_data_folder_that_is_a_file_is_a_plain_error(tmp_path):
+    # upstream #457, #1874: an OSError while changing notes was a traceback.
+    (tmp_path / "data").write_text("not a folder")
+    store = AppNotes.in_data_dir(tmp_path / "data")
+    for change in (lambda: store.add("Mail", "Sign"), lambda: store.remove("Mail"), store.clear):
+        with pytest.raises(AppNotesError, match="cannot change"):
+            change()

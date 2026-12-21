@@ -129,6 +129,27 @@ def test_an_unwritable_home_refuses_with_a_plain_message(tmp_path, monkeypatch, 
     assert "home folder is writable" in err and "Traceback" not in err
 
 
+def test_a_lock_file_left_read_only_is_named_not_the_home_folder(tmp_path, monkeypatch):
+    """The lock file is there but opening it is refused: name that file, not
+    the home folder (upstream #1939)."""
+    lock = tmp_path / acting.FILE_NAME
+    lock.write_text("")
+    monkeypatch.setattr(acting, "lock_path", lambda: lock)
+    real_open = os.open
+
+    def read_only(path, flags, *args, **kwargs):
+        if os.fspath(path) == str(lock) and flags & os.O_RDWR:
+            raise PermissionError(13, "Permission denied", str(lock))
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", read_only)
+    with pytest.raises(acting.LockUnavailable) as refused:
+        with acting.acting():
+            pass
+    text = str(refused.value)
+    assert str(lock) in text and "remove that file" in text and "home folder" not in text, text
+
+
 def test_insert_says_another_agent_is_acting():
     from test_server import client, send, until
 

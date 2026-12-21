@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from ..private_dirs import make_private_dirs
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -24,6 +25,8 @@ CREATE TABLE IF NOT EXISTS notes (
   text TEXT NOT NULL,
   created REAL NOT NULL
 );
+-- Every turn reads one task's notes; the rowid already orders them by id.
+CREATE INDEX IF NOT EXISTS notes_by_task ON notes(task_id);
 CREATE TABLE IF NOT EXISTS history (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   task_id INTEGER,
@@ -53,7 +56,7 @@ class TaskStore:
         in_memory = str(path) == ":memory:"
         if not in_memory:
             # Private like the brain's control socket, which shares this folder.
-            Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            make_private_dirs(Path(path).parent)
             if sys.platform != "win32":
                 # Task text is what the user typed or said: the store is
                 # owner-only even when the folder was made 0755 by something
@@ -69,9 +72,6 @@ class TaskStore:
             raise
         self.session = session
         self.next_id = next_id
-        if in_memory:
-            # Sessions publish notes for every task. The rowid already orders each task's notes by id.
-            self.db.execute("CREATE INDEX notes_by_task ON notes(task_id)")
 
     def close(self) -> None:
         self.db.close()

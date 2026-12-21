@@ -235,3 +235,16 @@ def test_the_rule_stays_fast_at_the_type_cap(unit):
     # one. A real regression is a backtracking blowup that takes seconds, so
     # 50 ms catches it without failing on a busy runner.
     assert best < 0.05, (unit, best)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cat <(freefall run --live --yes-live)",
+        "tee >(freefall run --live --yes-live)",
+    ],
+)
+def test_process_substitution_starts_a_command(monkeypatch, text):
+    # bash runs the command inside <( ) or >( ) like $( ): refuse it, do not just ask.
+    assert starts_freefall_agent(text) == "deny"
+    assert verdict(monkeypatch, typed(text), confirmations=False) == "deny"

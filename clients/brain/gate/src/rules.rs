@@ -876,7 +876,7 @@ mod tests {
             ("echo 'a$'; \"${x:-$'\\x73'udo}\" ls", Action::Deny),
             ("\"${x:-$'\\x73'}\"udo ls", Action::Confirm),
             ("echo 'a$' ${x:-a #} ; $'\\x73'udo ls", Action::Deny),
-            ("\"${x:-$'\\x72'm}\" -rf /", Action::Confirm),
+            ("\"${x:-$'\\x72'm}\" -rf /", Action::Deny),
             ("cat <<E\n5$'\nE\n$'\\x73'udo ls", Action::Deny),
             ("cat <<E\n5$' $( $'\\x73'udo ls )\nE", Action::Deny),
             ("echo $\"$'\" \"$($'\\x73'udo ls)\"", Action::Deny),

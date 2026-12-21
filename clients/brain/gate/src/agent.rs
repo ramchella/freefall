@@ -103,8 +103,8 @@ fn mask_quoted(text: &str) -> Result<String, fancy_regex::Error> {
 
 /// `at_command_position`: whether a shell starts a new command at byte
 /// offset `start`: the start of the text or of a line (any of `LINE_BREAKS`),
-/// or after `; & | $(`, also opening a subshell or backtick substitution
-/// there. Mid-sentence Markdown code and prose are not. Linear.
+/// or after `; & | $(`, `<(` or `>(` (command or process substitution),
+/// also opening a subshell or backtick substitution there. Mid-sentence Markdown code and prose are not. Linear.
 pub fn at_command_position(text: &str, start: usize) -> bool {
     let mut j = start;
     while let Some(prev) = text[..j].chars().next_back() {
@@ -120,7 +120,7 @@ pub fn at_command_position(text: &str, start: usize) -> bool {
     if matches!(prev, ';' | '&' | '|') || LINE_BREAKS.contains(&prev) {
         return true;
     }
-    if prev == '$' && text[j..].starts_with('(') {
+    if matches!(prev, '$' | '<' | '>') && text[j..].starts_with('(') {
         return true;
     }
     text[j..start].chars().any(|c| LINE_BREAKS.contains(&c))
@@ -194,6 +194,8 @@ mod tests {
         "```\nfreefall run --live --yes-live\n```",
         "    freefall run --live --yes-live",
         "x=$(freefall run --live --yes-live --text hi)",
+        "cat <(freefall run --live --yes-live)",
+        "tee >(freefall run --live --yes-live)",
         r#"& "D:\tools\freefall\bin\freefall.exe" run --live --yes-live --text hi"#,
         r#"& "D:\Program Files\Freefall\freefall.exe" run --live --yes-live --text hi"#,
         r#""C:\Program Files\Freefall\brain\python\python.exe" -I -B -m freefall.cli run --live --yes-live"#,

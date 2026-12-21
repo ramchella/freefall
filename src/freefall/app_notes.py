@@ -16,6 +16,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from .private_dirs import make_private_dirs
 
 try:
     import fcntl
@@ -76,10 +77,12 @@ def app_key(name: str) -> str:
     """How app names are compared: case, spaces and a trailing .app or .exe
     do not matter ("Mail", "mail.app"). Matching is exact otherwise, so notes
     for "Mail" never reach "Mailspring"."""
-    key = name.strip().lower()
-    for suffix in (".app", ".exe"):
-        key = key.removesuffix(suffix)
-    return key.strip()
+    key = name.strip()
+    # One suffix only ("Mail.exe.app" is not Mail), and stripped before
+    # lowercasing: a final capital sigma lowers to "ς" only at the end.
+    if key[-4:].lower() in (".app", ".exe"):
+        key = key[:-4]
+    return key.lower().strip()
 
 
 def shown_name_hint(app: str, running) -> str | None:
@@ -115,6 +118,19 @@ def _check_line(line: str) -> str:
     return line
 
 
+def _one_of_each(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """json keeps the last of two equal keys and drops the first without a
+    word. In a hand-edited notes file that loses notes, and the next edit
+    (even for another app) would save the reduced table over the file. So the
+    file is refused instead, like any other one that cannot be read."""
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"{key!r} is written twice")
+        out[key] = value
+    return out
+
+
 class AppNotes:
     def __init__(self, path: str | Path):
         self.path = Path(path).expanduser()
@@ -124,10 +140,16 @@ class AppNotes:
         return cls(Path(data_dir).expanduser() / FILE_NAME)
 
     # ------------------------------------------------------------------ read
-    def _read(self) -> dict[str, list[str]]:
-        """The stored notes; raises AppNotesError when the file is unreadable."""
+    def _load(self) -> dict:
+        """The apps table exactly as the file holds it ({} without a file);
+        raises AppNotesError when the file is unreadable."""
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            text = self.path.read_text(encoding="utf-8-sig")  # PowerShell 5.1 writes a BOM
+            # An empty file (a power cut during an unflushed write can leave
+            # one) holds no notes; the next change writes it whole again.
+            # A file with content that does not parse is still refused and
+            # never overwritten: notes may be in it.
+            raw = json.loads(text, object_pairs_hook=_one_of_each) if text.strip() else {"apps": {}}
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as exc:
@@ -138,13 +160,19 @@ class AppNotes:
         version = raw.get("version", 1)
         if type(version) is not int or version != 1:
             raise AppNotesError(f"cannot read {self.path}: unsupported app-notes version")
-        # The file can be edited by hand: keep only what the caps allow.
-        out: dict[str, list[str]] = {}
-        for name, lines in apps.items():
+        return apps
+
+    @staticmethod
+    def _shown(apps: dict) -> dict[str, tuple[str, list[str]]]:
+        """What the caps let through, by app name: (the app's key in the
+        file, its notes). The file can be edited by hand, so it may hold
+        more apps, more notes or entries that are not notes at all."""
+        out: dict[str, tuple[str, list[str]]] = {}
+        for key, lines in apps.items():
             if len(out) >= MAX_APPS or not isinstance(lines, list):
                 continue
             try:
-                name = _check_app(name)
+                name = _check_app(key)
             except AppNotesError:
                 continue
             kept = []
@@ -154,8 +182,13 @@ class AppNotes:
                 except AppNotesError:
                     continue
             if kept:
-                out[name] = kept[:MAX_LINES]
+                out[name] = (key, kept[:MAX_LINES])
         return out
+
+    def _read(self) -> dict[str, list[str]]:
+        """The stored notes, capped; raises AppNotesError when the file is
+        unreadable."""
+        return {name: lines for name, (_, lines) in self._shown(self._load()).items()}
 
     def all(self) -> dict[str, list[str]]:
         return self._read()
@@ -182,9 +215,19 @@ class AppNotes:
         an exclusive lock on a lock file next to the notes for the whole
         read-modify-write, flock on macOS and Linux and msvcrt.locking on
         Windows. Writes go through a unique temp file and an atomic replace,
-        so a reader never sees half a file."""
+        so a reader never sees half a file. A storage OSError (also one from
+        the change inside) is an AppNotesError: a plain message for the CLI
+        and an object for --json, not a traceback."""
+        try:
+            with self._lock_file():
+                yield
+        except OSError as exc:
+            raise AppNotesError(f"cannot change {self.path}: {exc}") from exc
+
+    @contextmanager
+    def _lock_file(self):
         # Private like the rest of the data folder (tasks, control endpoint).
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        make_private_dirs(self.path.parent)
         fd = os.open(self.path.with_name(self.path.name + ".lock"), os.O_CREAT | os.O_RDWR, 0o600)
         try:
             if fcntl is not None:
@@ -202,8 +245,9 @@ class AppNotes:
         finally:
             os.close(fd)  # closing releases a flock
 
-    def _write(self, notes: dict[str, list[str]]) -> None:
-        """Replace the file atomically. Call with the lock held."""
+    def _write(self, notes: dict) -> None:
+        """Replace the file atomically, its new bytes flushed to the disk
+        first. Call with the lock held."""
         if not notes:
             self._unlink()
             return
@@ -212,6 +256,10 @@ class AppNotes:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:  # mkstemp makes it 0600
                 json.dump({"version": 1, "apps": notes}, fh, ensure_ascii=False, indent=2)
+                # On the disk before the rename: otherwise the rename can land
+                # first and a power cut leaves an empty notes file.
+                fh.flush()
+                os.fsync(fh.fileno())
             _while_shared(lambda: os.replace(tmp, self.path))
         except BaseException:
             Path(tmp).unlink(missing_ok=True)
@@ -225,37 +273,47 @@ class AppNotes:
 
     def add(self, app: str, line: str) -> tuple[str, list[str]]:
         """Append one note for `app`; returns the app's stored name (as first
-        added, so "mail.app" adds to "Mail") and its notes."""
+        added, so "mail.app" adds to "Mail") and its notes.
+
+        The caps are checked on what the reader shows, but the change is made
+        to the file's own table: writing back the capped view would delete
+        whatever a hand-edited file holds past the caps."""
         app, line = _check_app(app), _check_line(line)
         with self._locked():
-            notes = self._read()
-            stored = next((a for a in notes if app_key(a) == app_key(app)), None)
+            apps = self._load()
+            shown = self._shown(apps)
+            stored = next((a for a in shown if app_key(a) == app_key(app)), None)
             if stored is None:
-                if len(notes) >= MAX_APPS:
+                if len(shown) >= MAX_APPS:
                     raise AppNotesError(f"notes are kept for at most {MAX_APPS} apps; remove one first")
-                stored, notes[app] = app, []
-            if line in notes[stored]:
+                stored, key, lines = app, app, []
+                if key in apps and not isinstance(apps[key], list):
+                    raise AppNotesError(f"{key} in {self.path} is not a list of notes; fix or remove it")
+            else:
+                key, lines = shown[stored]
+            if line in lines:
                 # Exact text only (case counts). Two equal notes add nothing,
                 # and a list that names one note twice confuses the screen.
                 raise AppNotesError(f"{stored} already has that note")
-            if len(notes[stored]) >= MAX_LINES:
+            if len(lines) >= MAX_LINES:
                 raise AppNotesError(f"{stored} already has {MAX_LINES} notes; remove some first")
-            notes[stored].append(line)
-            self._write(notes)
-        return stored, notes[stored]
+            apps[key] = [*apps.get(key, []), line]
+            self._write(apps)
+        return stored, [*lines, line]
 
     def remove(self, app: str) -> str | None:
         """Forget every note for `app`; returns its stored name, or None when
-        it had none."""
+        it had none. Every other entry in the file is kept as written."""
         if not app_key(app):
             return None
         with self._locked():
-            notes = self._read()
-            stored = next((a for a in notes if app_key(a) == app_key(app)), None)
+            apps = self._load()
+            shown = self._shown(apps)
+            stored = next((a for a in shown if app_key(a) == app_key(app)), None)
             if stored is None:
                 return None
-            del notes[stored]
-            self._write(notes)
+            del apps[shown[stored][0]]
+            self._write(apps)
         return stored
 
     def clear(self) -> None:

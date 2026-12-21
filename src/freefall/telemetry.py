@@ -7,8 +7,10 @@ sizes and timestamps. Typed text is stored, so treat runs/ as private.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import sys
 import time
 import uuid
 from codecs import BOM_UTF8
@@ -17,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .clock import SessionClock
+from .private_dirs import make_private_dirs
 
 
 class Telemetry:
@@ -28,24 +31,59 @@ class Telemetry:
         self._fh = None
         if enabled:
             d = Path(runs_dir)
-            # Typed text lands here: a new runs dir and every log are owner-only.
-            # An existing dir keeps the mode its owner gave it.
-            d.mkdir(mode=0o700, parents=True, exist_ok=True)
-            self.path = d / f"{self.session_id}.jsonl"
-            fd = os.open(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
-            self._fh = os.fdopen(fd, "a", encoding="utf-8")
+            try:
+                # Typed text lands here: a new runs dir and every log are owner-only.
+                # An existing dir keeps the mode its owner gave it.
+                make_private_dirs(d)
+                path = d / f"{self.session_id}.jsonl"
+                fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+                self._fh = os.fdopen(fd, "a", encoding="utf-8")
+                self.path = path
+            except OSError:
+                # A log that cannot be written must not end the session: the
+                # app starts the brain with cwd "/", where the default relative
+                # "runs" cannot be created, and every connection failed in Session().
+                # Fixed text: the Mac "Copy a report" keeps `warning:` lines, so
+                # no folder path or OS error text goes into a report.
+                print(
+                    "warning: session log off. Check the log folder's permissions and free disk space.",
+                    file=sys.stderr,
+                )
+                self.enabled = False
 
     def event(self, type_: str, **fields: Any) -> None:
         if not self._fh:
             return
         rec = {"t": round(self.clock.now(), 4), "type": type_, **fields}
-        self._fh.write(json.dumps(rec, default=str) + "\n")
-        self._fh.flush()
+        line = json.dumps(rec, default=str) + "\n"
+        try:
+            self._fh.write(line)
+            self._fh.flush()
+        except OSError as exc:
+            # The run log only records the session: a full disk or a lost
+            # folder must not end the task it describes. Stop writing for good,
+            # so the file keeps every whole record before this one and at most
+            # an unterminated last line, and say so once (the path, no record).
+            fh, self._fh = self._fh, None
+            with contextlib.suppress(OSError):
+                fh.close()
+            self._warn("stopped: cannot write", exc)
 
     def close(self) -> None:
-        if self._fh:
-            self._fh.close()
-            self._fh = None
+        fh, self._fh = self._fh, None
+        if not fh:
+            return
+        try:
+            fh.close()
+        except OSError as exc:
+            # Every record was already flushed, but some systems (a network
+            # drive, a disk removed at the end) report a delayed write error
+            # only here. The session's outcome stands: say so once.
+            self._warn("may be incomplete: cannot close", exc)
+
+    def _warn(self, what: str, exc: OSError) -> None:
+        with contextlib.suppress(OSError):  # a stderr that is gone too
+            print(f"run log {what} {self.path}: {exc.strerror or exc}", file=sys.stderr, flush=True)
 
 
 class RunRecordError(ValueError):

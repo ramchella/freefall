@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 from urllib.parse import urljoin, urlsplit
+from .private_dirs import make_private_dirs
 
 # The public repo the releases come from. scripts/export_public.py rewrites
 # it to the repo named by --repo-url.
@@ -504,7 +505,7 @@ def download(
     out_dir = Path(to_dir)
     final = out_dir / a.name
     try:
-        out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        make_private_dirs(out_dir)
         fd, part = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=out_dir)
     except OSError as exc:
         raise UpdateError(_save_words(out_dir, exc)) from None

@@ -195,3 +195,29 @@ def test_without_verification_only_for_a_done_claim():
     assert (
         failure_message(claim) == "Task ended without verification: model said done but step_done returned no verdict"
     )
+
+
+@pytest.mark.parametrize(
+    "url, shown",
+    [
+        ("http://[::1]:11434/v1/chat?key=abc", "http://[::1]:11434/…"),
+        ("https://[2001:db8::1]/v1", "https://[2001:db8::1]/…"),
+        ("http://127.0.0.1:11434/v1", "http://127.0.0.1:11434/…"),
+    ],
+)
+def test_error_text_keeps_the_brackets_of_an_ipv6_host(url, shown):
+    # Without them "http://::1:11434" cannot be told from host plus port (upstream #2429).
+    assert error_text(RuntimeError(f"cannot reach {url} now")) == f"RuntimeError: cannot reach {shown} now"
+
+
+@pytest.mark.parametrize("prefix", ["访问", "接続先", "접속"])
+def test_error_text_cuts_a_url_glued_to_cjk_text(prefix):
+    # A Unicode \b saw no word boundary there, so path and query showed (upstream #1652).
+    exc = ValueError(f"{prefix}https://service.example/v1/teams/alpha?region=cn timeout")
+    assert error_text(exc) == f"ValueError: {prefix}https://service.example/… timeout"
+
+
+def test_error_text_keeps_the_host_when_the_path_holds_an_at_sign():
+    # Cutting at the path's "@" named "alice" as the host (upstream #1976).
+    text = error_text(RuntimeError("denied for https://example.org/users/@alice/profile"))
+    assert text == "RuntimeError: denied for https://example.org/…"
