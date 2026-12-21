@@ -67,7 +67,7 @@ pub mod ev {
     pub const HANDSFREE_STATE: &str = "handsfree.state";
 }
 
-pub const CLIENT_TO_BRAIN: [&str; 20] = [
+pub const CLIENT_TO_BRAIN: [&str; 21] = [
     ev::SESSION_CREATE,
     ev::INPUT_TEXT_APPEND,
     ev::INPUT_AUDIO_END,
@@ -90,7 +90,7 @@ pub const CLIENT_TO_BRAIN: [&str; 20] = [
     ev::DRAW_EVENT,
     ev::HANDSFREE_SET,
 ];
-pub const BRAIN_TO_CLIENT: [&str; 17] = [
+pub const BRAIN_TO_CLIENT: [&str; 18] = [
     ev::SESSION_CREATED,
     ev::LABEL_UPDATED,
     ev::COMMANDS,

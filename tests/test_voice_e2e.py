@@ -281,6 +281,13 @@ def wire(cfg, body, monkeypatch):
     from freefall.server.session import HEADER
 
     planner = FakeProvider("scripted", SCRIPT)
+
+    async def confirm_done(*_a, **_k):
+        # With the offline decider the planner answers the done check
+        # (providers.base.verify_visible, 09b5b9d): the fixture shows it.
+        yield "YES"
+
+    planner.stream_answer = confirm_done
     monkeypatch.setattr("freefall.server.session.get_provider", lambda *_a, **_k: planner)
     buf = io.BytesIO()
     Image.new("RGB", (320, 200), "white").save(buf, "JPEG")
