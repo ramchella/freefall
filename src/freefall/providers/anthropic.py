@@ -81,8 +81,12 @@ class AnthropicProvider:
                 self.timing.input_tokens = usage.get("input_tokens")
             elif kind == "message_delta":
                 self.timing.output_tokens = ev.get("usage", {}).get("output_tokens")
-                if (ev.get("delta") or {}).get("stop_reason") == "max_tokens":
+                stop = (ev.get("delta") or {}).get("stop_reason")
+                if stop == "max_tokens":
                     self.timing.truncated = True
+                elif stop == "refusal":
+                    # A streaming classifier stopped the reply part way.
+                    self.timing.finished = False
             elif kind == "error":
                 raise ProviderError(f"Anthropic error: {ev.get('error', {}).get('type', 'unknown')}")
             elif kind == "message_stop":

@@ -1948,6 +1948,20 @@ class Brain:
                         f"Your reply was cut off at the token limit, so its last line {cut[:80]!r} did not run. "
                         "Resend that command, and keep replies shorter."
                     )
+                elif (
+                    getattr(getattr(self.provider, "timing", None), "finished", None) is False
+                    and parser.buffer.strip()
+                ):
+                    # The stream stopped before the model finished (a dropped
+                    # connection, a content filter): the same half line.
+                    cut = parser.buffer.strip()
+                    parser.buffer = ""
+                    self.print(f"reply ended early: {cut[:80]!r} did not run")
+                    self._log("reply_ended_early", turn=turn, raw=cut)
+                    self.feedback.append(
+                        f"Your reply ended before it was finished, so its last line {cut[:80]!r} did not run. "
+                        "Resend that command if it is still needed."
+                    )
                 else:
                     handle(parser.flush(), self.clock.now(), line_start)
             queue.put_nowait(None)

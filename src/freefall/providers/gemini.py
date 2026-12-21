@@ -141,8 +141,13 @@ class GeminiProvider:
                                 if not yielded:
                                     yielded = not retried or not text.isspace()
                                 yield text
-                        if cand.get("finishReason") == "MAX_TOKENS":
+                        reason = cand.get("finishReason")
+                        if reason == "MAX_TOKENS":
                             self.timing.truncated = True
+                        if isinstance(reason, str) and reason:
+                            # Only STOP is the model finishing; SAFETY,
+                            # RECITATION, OTHER... cut the reply off.
+                            self.timing.finished = reason == "STOP" and self.timing.finished is not False
                     usage = ev.get("usageMetadata")
                     if usage:
                         self.timing.input_tokens = usage.get("promptTokenCount")
@@ -153,6 +158,9 @@ class GeminiProvider:
                     self.timing = StreamTiming()
                     continue
                 raise
+            if self.timing.finished is None:
+                # No finishReason: the stream stopped on the way.
+                self.timing.finished = False
             if retried and yielded:
                 self.thinking = None
             self.timing.mark_done()

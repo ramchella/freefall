@@ -18,6 +18,22 @@ OLLAMA_PORT = 11434
 # reads `think`. Ollama ignores fields it does not know, so both are sent and
 # whichever this Ollama version reads takes effect.
 OLLAMA_THINK_OFF = {"reasoning_effort": "none", "think": False}
+# Stop reasons that end a reply before the model finished writing it. The
+# token limit (`length`) is reported as truncated.
+CUT_REASONS = frozenset({"length", "content_filter", "insufficient_system_resource"})
+
+
+def finish_reason(choice: dict) -> str | None:
+    """The choice's stop reason; None for none or a placeholder ("", false)."""
+    reason = choice.get("finish_reason")
+    return reason if isinstance(reason, str) and reason else None
+
+
+def mark_finished(timing: StreamTiming, reasons: set[str]) -> None:
+    """Whether the reply ended because the model finished: a normal stop
+    reason, or [DONE] when the server sends no reason. A stream that just
+    stops (no reason, no [DONE]) was cut off on the way."""
+    timing.finished = not (reasons & CUT_REASONS) if reasons else timing.sse_done
 
 
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
@@ -94,6 +110,7 @@ class OpenAICompatibleProvider:
         if not self.base_url:
             raise ProviderError(f"no base URL for {self.vendor}")
         self.timing = StreamTiming()
+        reasons: set[str] = set()
         async for ev in sse_json(
             f"{self.base_url}/chat/completions",
             headers=self.headers(),
@@ -111,12 +128,16 @@ class OpenAICompatibleProvider:
                 if text:
                     self.timing.mark_token()
                     yield text
-                if choice.get("finish_reason") == "length":
+                reason = finish_reason(choice)
+                if reason:
+                    reasons.add(reason)
+                if reason == "length":
                     self.timing.truncated = True
             usage = ev.get("usage")
             if usage:
                 self.timing.input_tokens = usage.get("prompt_tokens")
                 self.timing.output_tokens = usage.get("completion_tokens")
+        mark_finished(self.timing, reasons)
         self.timing.mark_done()
 
 

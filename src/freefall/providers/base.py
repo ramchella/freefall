@@ -173,6 +173,15 @@ class StreamTiming:
     # The reply stopped at the output token limit (max_tokens): its last
     # line may be cut in the middle, so the loop does not run it.
     truncated: bool = False
+    # Whether the server said the reply ended because the model finished.
+    # False when the stream just stopped (a dropped connection, a proxy that
+    # hung up: no stop reason and no [DONE]) or the model stopped for another
+    # reason (a content filter, Gemini SAFETY, an Anthropic refusal): like a
+    # cut at the limit, its last line may be half written, so the loop does
+    # not run it. None: this adapter does not report it.
+    finished: bool | None = None
+    # A Chat Completions server sent `data: [DONE]` (set by _http.sse_json).
+    sse_done: bool = False
 
     def mark_headers(self) -> None:
         if self.headers_at is None:
