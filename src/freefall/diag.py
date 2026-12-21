@@ -58,6 +58,10 @@ from typing import Any
 # (session id, turn) while a coroutine works for an older turn (Diag.for_turn).
 _TURN: contextvars.ContextVar[tuple[str, str | None] | None] = contextvars.ContextVar("freefall_diag_turn", default=None)
 STUCK_AFTER_S = float(os.environ.get("FREEFALL_DIAG_STUCK_S", "6"))
+# An approval waits on the user, not on Freefall: it counts as stuck only past
+# the pill's default countdown (30 s), so a person thinking for 7 s is not
+# logged as a stall (final sanity run: four "stuck" records, all approvals).
+APPROVAL_STUCK_S = float(os.environ.get("FREEFALL_DIAG_APPROVAL_STUCK_S", "35"))
 MEDIA_SUMMARY_S = 5.0
 _SETTINGS = Path.home() / "Library/Application Support/Freefall/diagnostics.json"
 
@@ -536,13 +540,18 @@ class Diag:
             "status_label": self.status(),
         }
 
+    @staticmethod
+    def stalled(snap: dict) -> bool:
+        limit = APPROVAL_STUCK_S if snap.get("waiting_for") == "approval" else STUCK_AFTER_S
+        return snap["waited_ms"] >= limit * 1000
+
     async def _watchdog(self) -> None:
         while True:
             await asyncio.sleep(1.0)
             if not self.enabled:
                 continue
             snap = self.snapshot()
-            if not snap or snap["waited_ms"] < STUCK_AFTER_S * 1000:
+            if not snap or not self.stalled(snap):
                 continue
             key = (self.turn, snap["waiting_for"], snap["last_stage"])
             if key in self.stuck_reported:

@@ -150,6 +150,15 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 # word right after it: `point "instruction"` is text and stays verbatim.
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
+# `click "Reply"`: a target named without its @ (Gemini wrote it after an
+# approval, and the line was refused as "not a command").
+_BARE_TARGET = re.compile(r"""^(click|double click|double|scroll|move|inspect)\s+("[^"]+"|'[^']+')(\s.*)?$""", re.IGNORECASE)
+
+
+def with_target_ref(line: str) -> str:
+    """`click "Reply"` -> `click @"Reply"`; any other line unchanged."""
+    m = _BARE_TARGET.match(line)
+    return f"{m.group(1)} @{m.group(2)}{m.group(3) or ''}" if m else line
 
 
 @dataclass
@@ -938,9 +947,26 @@ class LiveAgent:
         if turn == self.speech_turn and ev.name in ("act", "find", "scroll_page"):
             error = str(result.get("error", "")).lower()
             off_target = "off_target_window" in error
+            shared = self.s.target_app if getattr(self.s, "private_capture", False) else None
             if off_target:
-                result["note"] = "Another window covers the target. If asked to open the app, open it by name before retrying."
-            missed = result.get("found") is False or "could not find" in error or off_target
+                # With one shared app nothing else can be opened: "open it by
+                # name" sent the model into a loop of refused opens (final
+                # sanity run: 30 calls in 2.5 minutes).
+                result["note"] = (
+                    f"Another window covers {shared}. Do not open other apps; tell the user what covers it."
+                    if shared else
+                    "Another window covers the target. If asked to open the app, open it by name before retrying."
+                )
+            elif "off_target_app" in error and shared:
+                result["note"] = f"Only {shared} is shared, and it is already open. Do not open apps; act in it."
+            # Any line that did not run counts (not found, covered, another
+            # app, not in front, stale), except the user's or the gate's no,
+            # which has its own stop (declined_turn).
+            failed = (
+                ev.name == "act" and result.get("ok") is False and bool(error)
+                and not act_denied(error) and error != WAIT_FOR_USER.lower()
+            )
+            missed = result.get("found") is False or "could not find" in error or off_target or failed
             if missed:
                 self.target_misses += 1
             elif ev.name != "find" and result.get("ok"):
@@ -972,10 +998,12 @@ class LiveAgent:
         self.refs[key] = found
         return key
 
-    async def _find_target(self, target: str, *, wait_s: float = 1.5) -> Found | None:
+    async def _find_target(self, target: str, *, wait_s: float = 1.5, scroll: bool = False) -> Found | None:
         start = time.monotonic()
         if self.visual_retry == (self.speech_turn, target.casefold()):
             found = await self.resolver.find_visually(target)
+        elif scroll:
+            found = await self.resolver.find(target, wait_s=wait_s, scroll=True)
         else:
             found = await self.resolver.find(target, wait_s=wait_s)
         if found is not None:
@@ -1064,7 +1092,21 @@ class LiveAgent:
                 and resolve_platform(s.platform) == "macos"
                 and is_browser(s.target_app)
             )
-            if private_browser or (not s.private_capture and is_browser(s.ax_app or "")):
+            # Drive with the shared browser in front: the wheel at the window
+            # centre lands on whatever scrolls there, and a nested pane under
+            # it (a changelog, a chat list) takes the page's scroll (final
+            # sanity run: "go back to the top" moved the pane, never the page).
+            # Page keys scroll the page, unless focus is in a form control,
+            # where they would move the caret instead.
+            drive_browser = (
+                s.private_capture
+                and s.mode == "drive"
+                and resolve_platform(s.platform) == "macos"
+                and is_browser(s.target_app)
+                and s.state.get("frontmost_app") == s.target_app
+                and not s.focus_in_control()
+            )
+            if private_browser or drive_browser or (not s.private_capture and is_browser(s.ax_app or "")):
                 return ("press pagedown" if line == "scroll down" else "press pageup"), None
             height = min(hits[0][3], f.height)
             dy = max(1, round(height * 0.85)) * (1 if line == "scroll down" else -1)
@@ -1082,7 +1124,7 @@ class LiveAgent:
                 parts.append(resolved[pos : m.start()])
                 desc = m.group(1) or m.group(2)
                 if desc:
-                    f = await self._find_target(desc)
+                    f = await self._find_target(desc, scroll=verb == "scroll")
                     if f is None:
                         return None, f"could not find {desc!r} on screen"
                     self._ref(f)
@@ -1157,7 +1199,7 @@ class LiveAgent:
                             "done": done,
                             "note": "The requested action already ran. Wait for a new request.",
                         }
-                    line = line.strip()
+                    line = with_target_ref(line.strip())
                     typed_key = None
                     if line.startswith("type "):
                         # The same text already typed for this spoken request: never again

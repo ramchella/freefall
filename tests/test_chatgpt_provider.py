@@ -904,3 +904,17 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
         f"\nDONE CHECK: {len(cmds)} dry-run command(s) {[c['line'] for c in cmds]}, "
         f"{len(safety)} safety check(s) allow, final state {final['state']}"
     )
+
+
+def test_a_verdict_with_a_reason_still_counts():
+    """Final sanity run: an unparsed verdict left a sent reply unconfirmed."""
+    from freefall.providers.base import visible_verdict
+
+    assert visible_verdict("YES") == "yes"
+    assert visible_verdict("Yes.") == "yes"
+    assert visible_verdict("Yes, the reply shows in the thread.") == "yes"
+    assert visible_verdict("**No** - the compose box is still open") == "no"
+    assert visible_verdict("UNKNOWN") is None
+    assert visible_verdict("Not visible") is None
+    assert visible_verdict("Yesterday's message is open") is None
+    assert visible_verdict("yes\nclick 10 10") is None  # never a verdict from commands

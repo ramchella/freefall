@@ -155,6 +155,28 @@ def score_candidate(target_words: list[str], roles: set[str] | None, c: dict) ->
     return min(s, 1.0)
 
 
+SCROLLERS = {"AXGroup", "AXScrollArea", "AXList", "AXOutline", "AXTable"}
+
+
+def match_scroller(target: str, candidates: list[dict]) -> tuple[dict, float] | None:
+    """The named container to scroll for a description: the best-matching
+    pane, region or list, and of equal matches the innermost (smallest), which
+    is the one that scrolls ("Changelog pane" inside the "Changelog" section).
+    A heading of the same name is no scroll target: the wheel there moves the
+    page. None when no named container matches."""
+    toks = [t for t in words(target) if t not in STOP and t not in ORDINALS and t not in ROLE_WORDS]
+    if not toks:
+        return None
+    boxes = [c for c in candidates if c.get("role") in SCROLLERS and (c.get("label") or c.get("title"))]
+    scored = [(score_candidate(toks, None, c), c) for c in boxes]
+    scored = [(s, c) for s, c in scored if s >= 0.5]
+    if not scored:
+        return None
+    best = max(s for s, _ in scored)
+    winners = [c for s, c in scored if s == best]
+    return min(winners, key=lambda c: c.get("w", 0) * c.get("h", 0)), best
+
+
 def match_ax(
     target: str, candidates: list[dict], threshold: float = 0.5, *, require_unique: bool = False
 ) -> tuple[dict, float] | None:
@@ -367,9 +389,10 @@ class Resolver:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def find(self, target: str, *, wait_s: float = 1.5) -> Found | None:
+    async def find(self, target: str, *, wait_s: float = 1.5, scroll: bool = False) -> Found | None:
         """AX first (retrying briefly: the element may be about to appear),
-        then the grounder."""
+        then the grounder. `scroll`: a named pane or list is preferred, the
+        innermost one, over a heading or label that shares its name."""
         t0 = time.perf_counter()
         deadline = t0 + wait_s
         cands: list[dict] | None = None
@@ -380,7 +403,8 @@ class Resolver:
             cands = await self.ax_query()
             if cands is None:  # client cannot answer AX queries
                 break
-            m = match_ax(target, cands, require_unique=self.grounder is not None)
+            m = match_scroller(target, cands) if scroll else None
+            m = m or match_ax(target, cands, require_unique=self.grounder is not None)
             if m:
                 c, s = m
                 self.stats["ax"] += 1

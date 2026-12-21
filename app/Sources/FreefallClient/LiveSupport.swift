@@ -13,6 +13,13 @@ public enum AXSearch {
     static let roles: Set<String> = AXNode.textRoles.union(AXNode.pressRoles).union([
         "AXStaticText", "AXCell", "AXRow", "AXImage", "AXLink", "AXDisclosureTriangle",
     ])
+    /// Containers listed only when the page or app names them (aria-label,
+    /// title): a scrolling pane, a region, a list. Without them "scroll the
+    /// changelog" matched only the heading above the pane, and a scroll there
+    /// moved the page (final sanity run). Unnamed layout groups stay out, and
+    /// at most `containerLimit` per table, so controls are never crowded out.
+    static let containerRoles: Set<String> = ["AXGroup", "AXScrollArea", "AXList", "AXOutline", "AXTable"]
+    static let containerLimit = 40
 
     /// The app AX may read. With a target set, only that target: the process
     /// instance the capture is bound to (pid plus start time) when there is
@@ -72,7 +79,7 @@ public enum AXSearch {
         // in (a popover in a "Delete account?" dialog window), as it would
         // have had walked from its window: the gate reads it.
         stack += transient.reversed().map { ($0.node, "", ElementContext.inheritedDialogText($0.node), $0.layer, true) }
-        var seen = 0
+        var seen = 0, containers = 0
         while let (n, ancestor, dialog, inherited, isRoot) = stack.popLast(), seen < maxNodes, out.count < limit {
             seen += 1
             // An open container is walked once, from its own entry: not again
@@ -83,7 +90,8 @@ public enum AXSearch {
             if isSecure(role: role, subrole: subrole) { continue }  // and nothing under it
             let layer = ElementContext.layer(role: role, subrole: subrole) ?? inherited
             let title = n.title, label = n.label
-            if roles.contains(role), let f = n.frame, f.width > 1, f.height > 1,
+            let namedContainer = containerRoles.contains(role) && !(title.isEmpty && label.isEmpty) && containers < containerLimit
+            if roles.contains(role) || namedContainer, let f = n.frame, f.width > 1, f.height > 1,
                let p0 = m.toShot(f.minX, f.minY), let p1 = m.toShot(min(f.maxX, m.display.x + m.display.widthPt - 0.5),
                                                                      min(f.maxY, m.display.y + m.display.heightPt - 0.5))
             {
@@ -94,6 +102,7 @@ public enum AXSearch {
                 let named = !(title.isEmpty && label.isEmpty && id.isEmpty && placeholder.isEmpty && value.isEmpty)
                 if named || n.isText || ElementContext.listsUnnamed(pressable: AXNode.pressRoles.contains(role), help: help, ancestor: ancestor) {
                     let unnamed = title.isEmpty && label.isEmpty && placeholder.isEmpty && help.isEmpty && id.isEmpty
+                    if namedContainer && !roles.contains(role) { containers += 1 }
                     out.append((n, AXElementInfo(role: reportedRole(role: role, subrole: subrole), title: title.nilIfEmpty, label: label.nilIfEmpty, placeholder: placeholder.nilIfEmpty,
                                                  id: id.nilIfEmpty, value: value.nilIfEmpty,
                                                  x: p0.x, y: p0.y, w: max(1, p1.x - p0.x), h: max(1, p1.y - p0.y),

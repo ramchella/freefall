@@ -683,6 +683,17 @@ def test_live_browser_shortcuts_stay_in_the_shared_browser():
             f = s.ring.newest()
             s.ax_frame, s.ax_windows = [f.width, f.height], [[0, 0, f.width, f.height]]
             assert await agent._resolve_line("scroll up") == ("press pageup", None)
+            # Drive with the shared browser in front: page keys, not a wheel at the
+            # window centre that a nested pane there would take (final sanity run).
+            s.mode = "drive"
+            s.state["frontmost_app"] = "Google Chrome for Testing"
+            assert await agent._resolve_line("scroll up") == ("press pageup", None)
+            s.state["ax_focus"] = {"role": "AXTextArea"}  # keys would move the caret
+            assert (await agent._resolve_line("scroll up"))[0].startswith("scroll ")
+            s.state.pop("ax_focus")
+            s.state["frontmost_app"] = "Finder"  # keys would go to another app
+            assert (await agent._resolve_line("scroll up"))[0].startswith("scroll ")
+            s.mode = "background"
             agent.tool_act = AsyncMock(return_value={"ok": True})
             for platform, key in (("macos", "cmd+t"), ("windows", "control+t")):
                 s.platform = platform
@@ -1795,3 +1806,63 @@ def test_live_never_types_the_same_text_twice_for_one_spoken_request():
     assert first["ok"] and again["ok"] and later["ok"]
     assert "already typed" in again.get("note", "")
     assert seen == ['type "The blue layout is easier to read."'] * 2, seen
+
+
+def test_live_pauses_after_repeated_refused_actions_of_any_kind():
+    """Final sanity run: refused opens and 'not in front' errors never counted,
+    so the model retried for 2.5 minutes; the off-window note told it to open apps."""
+    async def run():
+        s, _ = local_session()
+        s.emit = AsyncMock()
+        await s.live_start()
+        try:
+            agent = s.live
+            s.local, s.capture_mode, s.target_app = False, "app", "Google Chrome for Testing"
+            replies = [
+                {"ok": False, "done": [], "error": 'click 5 5 (error: off_target_window: blocked by another app\'s window)'},
+                {"ok": False, "done": [], "error": 'open "Chrome" (error: off_target_app)'},
+                {"ok": False, "done": [], "error": 'type "x" (error: target_not_front: the shared app is not in front)'},
+            ]
+            agent.tool_act = AsyncMock(side_effect=replies)
+            sent = []
+            agent._reply = AsyncMock(side_effect=lambda ev, result: sent.append(result))
+            ev = LiveEvent("tool_call", name="act", args={"lines": ["click @t1"]})
+            for _ in replies:
+                await agent._tool(ev)
+            assert "Do not open other apps" in sent[0]["note"]
+            assert "Only Google Chrome for Testing is shared" in sent[1]["note"]
+            assert agent.declined_turn == agent.speech_turn  # paused after three
+            assert "Wait for the user" in sent[2]["note"]
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_a_target_named_without_its_at_sign_is_still_a_target():
+    from freefall.live.agent import with_target_ref
+
+    assert with_target_ref('click "Reply"') == 'click @"Reply"'
+    assert with_target_ref('scroll "Changelog" 0 300') == 'scroll @"Changelog" 0 300'
+    assert with_target_ref('click @"Reply"') == 'click @"Reply"'
+    assert with_target_ref('type "Reply"') == 'type "Reply"'  # text, never a target
+    assert with_target_ref("click 10 20") == "click 10 20"
+
+
+def test_scrolling_a_named_pane_targets_the_pane_not_its_heading():
+    """Final sanity run: "scroll the changelog" matched the heading above the
+    pane (or nothing), and the wheel there moved the page."""
+    from freefall.live.resolve import match_ax, match_scroller
+
+    cands = [
+        {"role": "AXStaticText", "value": "Changelog (scrolls on its own)", "x": 141, "y": 690, "w": 248, "h": 21},
+        {"role": "AXGroup", "label": "Changelog", "x": 120, "y": 671, "w": 1020, "h": 249},
+        {"role": "AXGroup", "label": "Changelog pane", "x": 141, "y": 722, "w": 978, "h": 195},
+        {"role": "AXButton", "title": "Send", "x": 10, "y": 10, "w": 40, "h": 20},
+    ]
+    c, _ = match_scroller("Changelog", cands)
+    assert c["label"] == "Changelog pane"  # the innermost: the one that scrolls
+    assert match_scroller("Send", cands) is None  # a button is never a scroller
+    assert match_scroller("the", cands) is None
+    # A click keeps preferring the control or text over a container of that name.
+    assert match_ax("Changelog", cands)[0]["role"] == "AXStaticText"

@@ -287,8 +287,24 @@ def failure_message(result) -> str:
     elif result.status == "stopped":
         text = "Task stopped" + (f": {result.summary}" if result.summary and result.summary != "stopped" else "")
     else:
-        text = "Task ended without verification" + (f": {reason}" if reason else "")
+        text = unverified_message(reason)
     return text[:300]
+
+
+def unverified_message(reason: str) -> str:
+    """A model said done and the screen did not confirm it, in plain words.
+    The loop's reasons name internals (step_done, p=0.20); the user is told
+    what was or was not seen. Final sanity run: a reply that was approved and
+    sent showed "model said done but step_done returned no verdict"."""
+    if "returned no verdict" in reason:
+        return "Done, but not confirmed on screen: the check could not tell from the screenshot"
+    if "held the screen" in reason:
+        return "Done, but not confirmed on screen: the app held the screen until the deadline"
+    if "changed nothing on screen" in reason:
+        return "Not confirmed: the last action changed nothing on screen"
+    if "step_done p=" in reason:
+        return "Not confirmed: the screen does not show the task as done"
+    return "Task ended without verification" + (f": {reason}" if reason else "")
 
 
 def acting_code(exc: AgentActing) -> str:

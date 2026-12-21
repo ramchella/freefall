@@ -214,5 +214,15 @@ async def verify_visible(provider: Provider, question: str, frame: Frame) -> str
     ]
     stream = getattr(provider, "stream_answer", provider.stream)
     text = "".join([chunk async for chunk in stream(messages, images=[frame], max_tokens=80)])
-    answer = text.strip().lower().rstrip(".")
-    return answer if answer in ("yes", "no") else None
+    return visible_verdict(text)
+
+
+def visible_verdict(text: str) -> str | None:
+    """YES/NO from a verifier reply, also when the model adds a reason
+    ("Yes, the reply shows in the thread."). Only a one-line reply counts, so
+    an answer in commands is never read as a verdict; anything else is unknown."""
+    lines = text.strip().splitlines()
+    if len(lines) != 1:
+        return None
+    m = re.fullmatch(r"\W*(yes|no)\b\**(?:\s*[.,:;!\-\u2014]\s*.*)?", lines[0].strip(), re.IGNORECASE)
+    return m.group(1).lower() if m else None
