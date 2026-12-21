@@ -1,0 +1,56 @@
+[
+ {
+  "cid": "C19-076",
+  "title": "Tests: pass when run as root or on a machine without IPv6",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1900",
+    "category": "tests-only",
+    "finding": "test_a_folder_that_cannot_be_written_is_reported fails as root (root writes through 0500), and the [::1] proxy case fails with OSError on hosts without IPv6.",
+    "severity": "none",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_doctor_data_folder.py:79-83 no geteuid()==0 skip; tests/test_pointer.py:636 only [::1] case with no IPv6 guard"
+   }
+  ]
+ },
+ {
+  "cid": "C19-080",
+  "title": "test(elements): enable acknowledged actions test on Windows",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-630",
+    "category": "tests-only",
+    "finding": "test_acknowledged_actions_keep_frame_decision_post_and_ack_marks is skipped on win32 for a unix socket, but test_elements already uses ws_test_server (TCP on Windows), so the skip is stale.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community confirmed on Windows)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_elements.py:518 still has skipif(sys.platform == 'win32'); import sys at :9"
+   }
+  ]
+ },
+ {
+  "cid": "C19-083",
+  "title": "Verify the updater requests a private download folder on every platform",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-366",
+    "category": "tests-only",
+    "finding": "Updater download test only asserts the 0o700 folder mode on POSIX; on Windows nothing checks that the updater requests a private folder mode.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_update.py:224 'if sys.platform != \"win32\"' skips mode check; production src/freefall/update.py:484 already mkdir(mode=0o700) so coverage gap only"
+   }
+  ]
+ }
+]

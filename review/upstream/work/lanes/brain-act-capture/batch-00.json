@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C00-006",
+  "title": "Windows absolute pointer coordinate normalization off by one pixel (pixel centre mapping)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1316",
+    "category": "bug",
+    "finding": "Windows normalize_absolute maps pixel 0..span-1 to 0..65535 and receives pixel centres, so about half of clicks land one pixel right/below and edge points can land on the adjacent monitor.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/windows.py:97-106 still uses round((value-origin)*65535/(span-1)); Windows decodes origin + n*span//65536"
+   },
+   {
+    "id": "pr-281",
+    "category": "bug",
+    "finding": "Windows absolute pointer encoding maps pixel centre (959.5,539.5) on 1920x1080 to 32768, which decodes to (960,540), one pixel off.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/windows.py:97-106 unchanged formula round(v*65535/(span-1)); duplicate of pr-1316"
+   }
+  ]
+ },
+ {
+  "cid": "C00-007",
+  "title": "Windows CLI live: answering terminal confirmation leaves terminal in foreground, so approved keyboard line types into the terminal (no refocus off macOS)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2145",
+    "category": "bug",
+    "finding": "Windows CLI live confirmations have no foreground-window tracking, so an approved keyboard line can type into the terminal that showed the prompt instead of the target app (#1834).",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, reviewer requested stale-HWND decline; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/focus.py:144-145 make_front_app() returns None off darwin; ADOPT_NEVER in brain/loop.py:91-99 has only macOS bundle ids (no consent.exe etc.)"
+   },
+   {
+    "id": "issue-1834",
+    "category": "bug",
+    "finding": "In the Windows CLI with --live, the user answers the terminal [y/N] confirmation by focusing the terminal. The confirmed type then goes to the terminal instead of the target app, and the run still reports done.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open; related PRs #2145/#2152/#2394 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/gate.py:2348-2357 terminal_confirm asks in the terminal and does not restore focus to the target. cli.py:981 wires it in. The fork's native focus verification is in the Live and app paths, not the Windows CLI act path. Windows runtime check pending."
+   },
+   {
+    "id": "pr-1193",
+    "category": "bug",
+    "finding": "On Windows, after a terminal confirm prompt the approved keyboard line goes to the terminal because make_front_app() returns None off macOS, so no refocus/read-back happens.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer found same-process window mix-up and requested HWND-exact targeting",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/focus.py:144-145 `return MacFrontApp() if sys.platform == \"darwin\" else None`"
+   }
+  ]
+ },
+ {
+  "cid": "C00-036",
+  "title": "Refuse a Windows pointer line when its display moved since the frame, and let go in place -- Windows pointer lines and release_all drag-back use the frame's display coordinates even if the display was unplugged/moved/resized since capture, landing on an",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1660",
+    "category": "bug",
+    "finding": "Windows pointer lines and release_all drag-back use the frame's display coordinates even if the display was unplugged/moved/resized since capture, landing on another screen.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No live_displays / send-time display check in src/freefall/act/executor.py or cli.py; narrow race window between capture and send"
+   }
+  ]
+ },
+ {
+  "cid": "C00-037",
+  "title": "Stop a long Windows type when another window takes the foreground -- On Windows a long 'type' continues into another window if it takes the foreground mid-line, because chunks are sent without re-checking the foreground.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1325",
+    "category": "bug",
+    "finding": "On Windows a long 'type' continues into another window if it takes the foreground mid-line, because chunks are sent without re-checking the foreground.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No 'foreground' hook in src/freefall/act/executor.py or cli.py; no win_focus.py. Fork's native focus verification (09b5b9d) is in the macOS app path, not the Windows Python CLI"
+   }
+  ]
+ }
+]

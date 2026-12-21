@@ -1,0 +1,103 @@
+[
+ {
+  "cid": "C08-020",
+  "title": "brain/safety: The gate's typed-line reconstruction only appends, so typing a command's tail, pressing Home/arrow, then typing the head (e.g. 'do ls', Home, 'su') lets Return run sudo ls / rm -rf / unchecked.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2229",
+    "category": "security",
+    "finding": "The gate's typed-line reconstruction only appends, so typing a command's tail, pressing Home/arrow, then typing the head (e.g. 'do ls', Home, 'su') lets Return run sudo ls / rm -rf / unchecked.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_gate_typed_line.py harness locally: ['type \"do ls\"','press home','type \"su\"','press return'] -> all allow; [' -rf /', home, 'rm', return] -> all allow; in-order su+do ls -> deny. No caret handling in gate.py typed-line code."
+   }
+  ]
+ },
+ {
+  "cid": "C08-024",
+  "title": "brain/safety: at_command_position does not treat process substitution <(...)/>(...) as a command start, so a typed 'cat <(freefall run --live --yes-live)' is only confirmed (runs when confirmations off) instead of den...",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-954",
+    "category": "security",
+    "finding": "at_command_position does not treat process substitution <(...)/>(...) as a command start, so a typed 'cat <(freefall run --live --yes-live)' is only confirmed (runs when confirmations off) instead of denied.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "safety/gate.py:780-793 skips '(' then checks only ;&| , line breaks and '$(' ; '<(' / '>(' not handled"
+   }
+  ]
+ },
+ {
+  "cid": "C08-026",
+  "title": "brain/safety: With the brain on Windows and a macOS client, normalize_key maps 'delete' to 'forwarddelete' by brain platform, so the gate's macOS {cmd,delete} confirm combos never match and cmd+delete runs without ask...",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-511",
+    "category": "bug",
+    "finding": "With the brain on Windows and a macOS client, normalize_key maps 'delete' to 'forwarddelete' by brain platform, so the gate's macOS {cmd,delete} confirm combos never match and cmd+delete runs without asking.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "act/keys.py:176 `if sys.platform == \"win32\" and k == \"delete\": return \"forwarddelete\"`; gate.py:1423 CONFIRM_COMBOS only {cmd,delete}; no key_name() mapping in gate"
+   }
+  ]
+ },
+ {
+  "cid": "C00-000",
+  "title": "ChatGPT plan provider: Windows ownership check needs os.getuid and codex discovery fails, so provider is disabled on Windows",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1324",
+    "category": "bug",
+    "finding": "On Windows the chatgpt:/codex: plan provider is always disabled because ownership_issue() needs os.getuid; PR adds a Win32 DACL owner check and Windows codex discovery.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer asked for an extensionless-npm-stub lookup test",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:189 `if not hasattr(os, \"getuid\")` returns an issue; _safe_owner uses st_uid/os.getuid (l.205); tests/conftest.py still skips test_chatgpt_provider on Windows"
+   },
+   {
+    "id": "pr-1948",
+    "category": "bug",
+    "finding": "On Windows the chatgpt: plan provider is gated off entirely (ownership_issue fails without os.getuid, find_codex returns None); PR adds Windows ownership/discovery for codex.exe/.cmd.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; tested on real Windows by a contributor, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:187-205 POSIX-only ownership check; accounts.find returns None when chatgpt.ownership_issue()"
+   }
+  ]
+ },
+ {
+  "cid": "C00-052",
+  "title": "Keep ~/.freefall private when a subfolder is made first (umask 0002) -- mkdir(mode=0o700, parents=True) gives umask mode to created parents, so under umask 0002 ~/.freefall becomes 0775 (e.g. via chatgpt workdir/catalog/models) and ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1750",
+    "category": "bug",
+    "finding": "mkdir(mode=0o700, parents=True) gives umask mode to created parents, so under umask 0002 ~/.freefall becomes 0775 (e.g. via chatgpt workdir/catalog/models) and socket_path then refuses to start the brain.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:779, telemetry.py:33, tasks/__init__.py:54, update.py:484 mkdir(mode=0o700,parents=True); catalog.py:209 and local_speech.py:252 plain mkdir(parents=True); server/__init__.py:35-44 refuses group-writable dir; no private_dirs helper"
+   }
+  ]
+ }
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C04-021",
+  "title": "displays: refuse a display that does not exist and name every failure",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1563",
+    "category": "bug",
+    "finding": "pick_display clamps an out-of-range --display index to the last display and treats negative indexes as 'under cursor', capturing (and in live mode clicking on) a screen the user did not choose; display-layer failures are not CaptureError.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/displays.py:79 displays[min(index, len(displays)) - 1]; index<0 falls to cursor path; :21 CGGetActiveDisplayList err -> [] -> 'asleep or locked'"
+   }
+  ]
+ },
+ {
+  "cid": "C04-023",
+  "title": "Report a stalled screen grab as capture loss so the CLI stops and releases held input",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1429",
+    "category": "bug",
+    "finding": "A screen grab that blocks forever (mss has no timeout) is never reported as capture loss, so the CLI keeps planning on an old frame and held keys stay down.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/capturer.py:84-95 only exceptions trigger on_capture_lost; MSSBackend.grab (backends.py:123) has no timeout (SCK has 5s _wait). Also Linux"
+   }
+  ]
+ },
+ {
+  "cid": "C04-027",
+  "title": "Stop Windows capture when the picked display moved or was disconnected",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1431",
+    "category": "bug",
+    "finding": "Python CLI on Windows keeps grabbing the start-time display rectangle after that monitor is moved, resized or unplugged, so frames are wrong and clicks map off-screen onto another monitor.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/backends.py:123-129 MSSBackend.grab uses the DisplayGeometry picked at start; no live layout check"
+   }
+  ]
+ },
+ {
+  "cid": "C04-028",
+  "title": "Stop Windows capture when the monitor list is incomplete",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-306",
+    "category": "bug",
+    "finding": "Windows list_displays silently skips a monitor whose GetMonitorInfoW fails, renumbering the rest so --display N or cursor selection picks the wrong monitor.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by community reviewer, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/displays_win.py:58-60 'if not user32.GetMonitorInfoW(...): return True' skips the monitor"
+   }
+  ]
+ }
+]

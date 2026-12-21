@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C06-078",
+  "title": "MCP: task ids from the bridge's own session never repeat",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1993",
+    "category": "bug",
+    "finding": "The MCP bridge's own local fallback Session uses a TaskStore counting from 1, so after the app answers once (or the MCP process restarts) a new local task reuses an old id.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; reporter retested positively, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:108 `self.local = Session(load_config())` with no next_id counter; Bridge.__init__ has only self.local"
+   }
+  ]
+ },
+ {
+  "cid": "C04-000",
+  "title": "Catalog cache: non-finite/out-of-range fetched_at accepted, Catalog.date then raises",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-538",
+    "category": "bug",
+    "finding": "A cached catalog with NaN/inf/out-of-range fetched_at is accepted by _read_cache and Catalog.date then raises ValueError (e.g. on the stale-cache path during an outage).",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:189 float(data['fetched_at']) unchecked; Catalog('x',[],float('nan'),'').date raises ValueError in venv"
+   },
+   {
+    "id": "pr-2296",
+    "category": "bug",
+    "finding": "catalog._read_cache accepts a fetched_at of NaN/inf/huge ms timestamp, and Catalog.date then raises (OverflowError/ValueError/OSError) as a traceback in 'freefall models'.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:189 float(data['fetched_at']) unchecked; :66 datetime.fromtimestamp in Catalog.date. Requires a corrupted cache file"
+   }
+  ]
+ },
+ {
+  "cid": "C04-034",
+  "title": "fix(catalog): keep the last good cache when a refresh parses to nothing",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-2172",
+    "category": "bug",
+    "finding": "A refresh whose every entry is malformed parses to [] and overwrites the last good cache file with an empty list (PR's claim that _read_cache then rejects it is wrong: all([]) is True, the cache just becomes empty).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py load() writes _write_cache(path,t,models) for any parse result incl. []"
+   },
+   {
+    "id": "pr-508",
+    "category": "bug",
+    "finding": "One row with a non-object architecture/modalities makes catalog.parse raise AttributeError (uncaught, crashes freefall models) and an all-invalid refresh replaces the good cache.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "venv: parse('openrouter',{'data':[{'id':'a','architecture':'x'}]}) -> AttributeError; parse only catches TypeError/ValueError, load only CatalogError/httpx.HTTPError"
+   }
+  ]
+ },
+ {
+  "cid": "C05-034",
+  "title": "doctor: unlistable runs/data folder crashes with PermissionError traceback",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1868",
+    "category": "bug",
+    "finding": "doctor crashes with a PermissionError traceback when runs/ or the data folder cannot be listed instead of printing a problem line.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, community reviewer requested test changes",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:164 runs.iterdir() unguarded; stores() notes.exists()/is_dir() unguarded; report() does not catch OSError"
+   }
+  ]
+ }
+]

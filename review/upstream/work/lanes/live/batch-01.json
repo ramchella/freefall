@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C06-051",
+  "title": "Live: keep duplex tool replies when the user speaks before dispatch or during a send",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1786",
+    "category": "bug",
+    "finding": "Gemini Duplex: a tool call batched with start of user speech, or a replay after reconnect, can lose the interruption reply or run actions after the user spoke (e.g. press tab then press up).",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed by contributors; no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Large (+324) change to agent.py duplex replay/interrupt caching; local agent has its own repeat handling (tests/test_stream_repeats.py, currently failing on declined_turn) - needs tracing"
+   }
+  ]
+ },
+ {
+  "cid": "C06-052",
+  "title": "Live: keep stop transcripts and tool calls batched with a duplex handshake",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1721",
+    "category": "bug",
+    "finding": "Gemini Interactions _await_created returns on interaction.created/connected and drops later events in the same envelope (e.g. a 'Stop.' transcript), and sends can reach a reconnecting socket before the server acknowledges it.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/interactions.py:206-212 'for ev in self._decode(raw)' returns at created/connected, remaining events never appended to _pending; _reconnect sets _ws via _open() before ack while _send only waits for _ws not None (:254-263)"
+   }
+  ]
+ },
+ {
+  "cid": "C06-060",
+  "title": "live: count the digit ordinals past \"6th\"",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2295",
+    "category": "bug",
+    "finding": "ORDINALS lacks '7th'..'10th', so '7th result' silently resolves to the best (first) match instead of row 7.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #1784",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/resolve.py:64 '6th': 6 then words only up to 'tenth' (:68); no '7th'-'10th' keys"
+   },
+   {
+    "id": "pr-1784",
+    "category": "bug",
+    "finding": "Adds 7th-10th numeric ordinals while distinguishing positional ordinals from ordinals inside control names (e.g. '7th Avenue').",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/resolve.py:64-68 ORDINALS has no 7th-10th digit keys; PR is large (+317) resolver rework"
+   }
+  ]
+ },
+ {
+  "cid": "C06-061",
+  "title": "Require the requested number when Live matches a control by name",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-710",
+    "category": "bug",
+    "finding": "Live AX matcher prefix-matches numbers ('123' matches 'Invoice 1234', 'Report 13' accepted for 'Report 12'), acting on the wrong numbered control.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "resolve.py:141-143 startswith prefix match applies to numeric words; no exact-number requirement"
+   }
+  ]
+ }
+]

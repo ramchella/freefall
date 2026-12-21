@@ -1,0 +1,121 @@
+[
+ {
+  "cid": "C16-020",
+  "title": "Mac executor: web link opens in default browser instead of task-opened browser",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2640",
+    "category": "bug",
+    "finding": "In Drive, 'open Safari' then 'open <https url>' sends the page to the default browser instead of the browser the task just opened.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (moved from #2612)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "applies_cleanly=True; no openedApp/isBrowser in Executor.swift; .link(url, browser) gets a browser only with a target app (Executor.swift ~800, 906); otherwise ws.open(url) default handler"
+   },
+   {
+    "id": "pr-2612",
+    "category": "bug",
+    "finding": "Same as #2640: web link opens in default browser rather than the browser opened earlier in the task.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "closed by author; superseded by #2640",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "identical diff to pr-2640; no openedApp tracking in local Executor/ClientSession"
+   }
+  ]
+ },
+ {
+  "cid": "C16-030",
+  "title": "fix(app): release mic on stop, yield focus on confirm, clamp popover, unique Hotkey IDs",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-199",
+    "category": "bug",
+    "finding": "Bundle: mic stays held after push-to-talk stop, Freefall keeps focus after approving a confirmation, popover can spawn off-screen near the notch, hotkey IDs collide.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked to split and keep current panel/hotkey logic",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Hotkey IDs already filtered (main.swift:515-523) and command box clamps to visibleFrame (main.swift:170-254); MicStreamer.stop (Audio.swift:212) still only removeTap+engine.stop (no reset/recreate) - mic indicator claim unverified; confirm-approval focus yield not present (BuddyModel.answerConfirm) but need to check whether pill is non-activating"
+   }
+  ]
+ },
+ {
+  "cid": "C16-037",
+  "title": "fix(macos): improve Background-mode Return delivery for web browsers",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-625",
+    "category": "bug",
+    "finding": "Background-mode Return in browser address bars/web inputs (notably Firefox) often fails because kAXConfirmAction lives on the parent AXComboBox and pid-posted Return events carry no unicode '\\r'.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked to limit unicode change to process-targeted events and distinguish missing vs failed confirm action",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Executor.swift:758-770 axPress checks only the focused element's actions, no ancestor walk; EventPoster.swift:130-137 keyDown sets no unicode string. Needs browser repro to confirm"
+   }
+  ]
+ },
+ {
+  "cid": "C16-044",
+  "title": "macOS: bypass system proxies for loopback brain sockets and invalidate URLSession on close",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1926",
+    "category": "bug",
+    "finding": "BrainConnection uses a plain ephemeral URLSession so loopback ws:// brain traffic goes through system HTTP/SOCKS proxies, and close() never invalidates the session (delegate retain cycle, leak per reconnect, stale callbacks).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; review asked for reconnect test, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/BrainConnection.swift:13 `URLSession(configuration: .ephemeral, delegate: self...)` with no proxy override; close() :28-31 only cancels task, never invalidateAndCancel"
+   }
+  ]
+ },
+ {
+  "cid": "C16-062",
+  "title": "Fix Mac display tracking, Live replies and interrupted Drive sessions",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1445",
+    "category": "bug",
+    "finding": "Whole-screen capture stays on the display where the session started instead of following the front window across monitors; also Live reply rendering, Live planner routing, retire tasks on session end, signing reuse.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "ClientSession.swift:502 picks display containing the pointer at capture start only; no display switching code. Live routing part likely overlaps fork 09b5b9d (Live routes through selected desktop models). Multi-part PR; multi-monitor behaviour not reproducible quickly."
+   }
+  ]
+ },
+ {
+  "cid": "C16-071",
+  "title": "macOS: prefer the main period key when Pinyin only maps keypad decimal",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-376",
+    "category": "bug",
+    "finding": "With Pinyin active, the ASCII fallback merge only fills missing keys, so '.' resolves to keypad decimal (65) instead of main period (47), sending the wrong key for shortcuts like cmd+period.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "KeyboardLayout.swift:122-125 merges ascii table only where next[k] == nil; no mergingASCII"
+   }
+  ]
+ }
+]

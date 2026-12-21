@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C10-016",
+  "title": "Rust client element revalidation ignores context (row ID, dialog text), acting on a changed element",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2635",
+    "category": "bug",
+    "finding": "Numbered element press/type/focus still fires when a different list item now occupies the same row slot, since the enclosing row ID is not part of the revalidation.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.rs:664-681 `same` compares role/title/label/placeholder/id/bounds only, no parent row id"
+   },
+   {
+    "id": "pr-2609",
+    "category": "bug",
+    "finding": "Element revalidation ignores the enclosing dialog text, so an OK button is pressed after 'Open document?' changes to 'Discard changes?'.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.rs:664-681 `same` closure omits AxElement.dialog (protocol lib.rs:301)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-057",
+  "title": "clients/core: Instant 'press backspace' is normalized to internal 'delete', which a Windows brain/client reinterprets as forward Delete; punctuation chords like Ctr",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-280",
+    "category": "bug",
+    "finding": "Instant 'press backspace' is normalized to internal 'delete', which a Windows brain/client reinterprets as forward Delete; punctuation chords like Ctrl++ / Ctrl+. are mangled.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; does not apply cleanly",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/act/keys.py:126 backspace->delete and :176 win32 delete->forwarddelete; instant.py:382-385 replaces '+' with space before parse_combo (drops Ctrl++)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-065",
+  "title": "clients/core: Rust Client::handle queues every computer.commands delivery with no seen-id guard, so a batch delivered twice (replay/retry) posts input twice; macOS ",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1381",
+    "category": "bug",
+    "finding": "Rust Client::handle queues every computer.commands delivery with no seen-id guard, so a batch delivered twice (replay/retry) posts input twice; macOS has SeenCommands.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:425-428 Commands => queue.extend(...) with no id dedupe; no seen set in session.rs. Whether the brain ever redelivers is unproven (defence-in-depth parity with macOS)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-075",
+  "title": "clients/core: Rust element re-validation ignores the field value, so a numbered `type #N` insert into a field whose text changed since capture (1 -> 10) can produce",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2621",
+    "category": "bug",
+    "finding": "Rust element re-validation ignores the field value, so a numbered `type #N` insert into a field whose text changed since capture (1 -> 10) can produce the wrong value (100).",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:664-682 `same` closure compares title/label/placeholder/id and rect only, not value"
+   }
+  ]
+ }
+]

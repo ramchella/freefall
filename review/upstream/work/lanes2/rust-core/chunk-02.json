@@ -1,0 +1,290 @@
+[
+ {
+  "cid": "C10-074",
+  "title": "clients/core: When Windows/Linux input hooks are lost the client stops by posting synthetic Esc presses, so the CLI reports 'stopped: Esc pressed twice' for a stop ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1357",
+    "category": "bug",
+    "finding": "When Windows/Linux input hooks are lost the client stops by posting synthetic Esc presses, so the CLI reports 'stopped: Esc pressed twice' for a stop the user never made.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no stop_reason / monitor-loss tag in clients/core/src (grep empty); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C10-079",
+  "title": "clients/core: After Esc twice the Rust Client keeps its stopped latch for the session's life and has no resume_input, so an embedding host must reconnect before run",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1198",
+    "category": "bug",
+    "finding": "After Esc twice the Rust Client keeps its stopped latch for the session's life and has no resume_input, so an embedding host must reconnect before running another task (macOS ClientSession.resumeInput clears it).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; reviewer raised a failed-send edge case",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:524-525 refuses every command once stopped; no resume_input in clients/core/src; CLI runner exits after stop so only embedders are affected"
+   }
+  ]
+ },
+ {
+  "cid": "C10-080",
+  "title": "clients/core: Rust client task timeout error ('timed out before the task ended') does not name the client limit or the --seconds flag, and --seconds 0 with --text s",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2354",
+    "category": "bug",
+    "finding": "Rust client task timeout error ('timed out before the task ended') does not name the client limit or the --seconds flag, and --seconds 0 with --text silently submits nothing.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community testers confirmed)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:92 TASK_TIMEOUT const unchanged; diff applies cleanly, not present"
+   }
+  ]
+ },
+ {
+  "cid": "C10-083",
+  "title": "clients/core: freefall-windows/freefall-linux --help prints usage to stderr and exits 2, and USAGE lacks the program name.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1123",
+    "category": "bug",
+    "finding": "freefall-windows/freefall-linux --help prints usage to stderr and exits 2, and USAGE lacks the program name.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:59 `\"--help\" | \"-h\" => return Err(USAGE.into())`; :85 USAGE starts 'usage: --fake'"
+   }
+  ]
+ },
+ {
+  "cid": "C10-084",
+  "title": "clients/core: Rust media decoder accepts PCM16 audio payloads with an odd byte count.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2483",
+    "category": "bug",
+    "finding": "Rust media decoder accepts PCM16 audio payloads with an odd byte count.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/media.rs:37-48 decode() has no payload-length parity check; only caller is a synthetic test"
+   }
+  ]
+ },
+ {
+  "cid": "C10-087",
+  "title": "clients/core: Rust client wait_for_task drops brain error events other than missing_key/dry_run_only, so a failed task exits with a bare 'task stopped' instead of t",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1932",
+    "category": "bug",
+    "finding": "Rust client wait_for_task drops brain error events other than missing_key/dry_run_only, so a failed task exits with a bare 'task stopped' instead of the brain's reason.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community reviewer noted a stale test expectation",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:351 'stopped' => Err(\"task stopped\"); :357 only REFUSED_REQUEST errors surfaced"
+   }
+  ]
+ },
+ {
+  "cid": "C10-091",
+  "title": "clients/core: Rust Background clients refresh frames only once per second, delaying the next planning turn after a successful action.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-549",
+    "category": "perf",
+    "finding": "Rust Background clients refresh frames only once per second, delaying the next planning turn after a successful action.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "runner.rs:365 capture only when >=1s since last frame"
+   }
+  ]
+ },
+ {
+  "cid": "C10-097",
+  "title": "clients/core: owner.rs probe test releases a loopback port then probes it expecting Nothing, racing any process that grabs the freed port (flaky Other vs Nothing).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2431",
+    "category": "tests-only",
+    "finding": "owner.rs probe test releases a loopback port then probes it expecting Nothing, racing any process that grabs the freed port (flaky Other vs Nothing).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/owner.rs ~L346 `let empty = TcpListener::bind(\"127.0.0.1:0\")...local_addr()` dropped then listener(empty) asserted Nothing; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C10-099",
+  "title": "clients/core: Rust client drops the transport on receiving a WebSocket Close before flushing tungstenite's queued close reply, so the brain never gets the close ack",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2592",
+    "category": "bug",
+    "finding": "Rust client drops the transport on receiving a WebSocket Close before flushing tungstenite's queued close reply, so the brain never gets the close acknowledgment.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:259-261 returns Incoming::Closed on Message::Close without flushing the queued reply"
+   }
+  ]
+ },
+ {
+  "cid": "C10-100",
+  "title": "clients/core: Rust client WebSocket uses tungstenite defaults (64 MiB max message) instead of matching the brain's 8 MiB cap, so a loopback peer can force a large a",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1042",
+    "category": "security",
+    "finding": "Rust client WebSocket uses tungstenite defaults (64 MiB max message) instead of matching the brain's 8 MiB cap, so a loopback peer can force a large allocation.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:231 tungstenite::client::client(url, pipe) with no WebSocketConfig; brain caps at max_size=8<<20 (server/__init__.py:291)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-103",
+  "title": "clients/core: Brain's session.created greeting hard-codes brain='freefall/0.2' while the package is 0.3.0, misleading diagnostics.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1947",
+    "category": "bug",
+    "finding": "Brain's session.created greeting hard-codes brain='freefall/0.2' while the package is 0.3.0, misleading diagnostics.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community-verified backward compatible, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:501 brain=\"freefall/0.2\"; pyproject.toml:7 version 0.3.0; clients/core/tests/brain_e2e.rs:120 asserts old string"
+   }
+  ]
+ },
+ {
+  "cid": "C10-105",
+  "title": "clients/core: Windows MSI client with no planner key shows the screen-sharing consent prompt and starts capture before the brain refuses the request for a missing k",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2588",
+    "category": "bug",
+    "finding": "Windows MSI client with no planner key shows the screen-sharing consent prompt and starts capture before the brain refuses the request for a missing key.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no planner.key capability in clients/core/src or src/freefall/server/session.py; diff does not apply cleanly (protocol divergence)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-066",
+  "title": "clients/core: Rust element_table fully sorts up to 3000 eligible nodes and clones dialog text per candidate before truncating to 150; PR partitions at the cap.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2095",
+    "category": "perf",
+    "finding": "Rust element_table fully sorts up to 3000 eligible nodes and clones dialog text per candidate before truncating to 150; PR partitions at the cap.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/privacy.rs:301-305 found.sort_by_key then take(MAX_ELEMENTS); dialog.map(str::to_string) per node; microsecond-level gain only"
+   }
+  ]
+ },
+ {
+  "cid": "C10-068",
+  "title": "clients/core: Rust protocol envelope serializes every payload through serde_json::to_value before writing, an extra tree walk per message.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-731",
+    "category": "perf",
+    "finding": "Rust protocol envelope serializes every payload through serde_json::to_value before writing, an extra tree walk per message.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:487 data: serde_json::to_value(data); sub-millisecond gain, changes field order"
+   }
+  ]
+ },
+ {
+  "cid": "C10-069",
+  "title": "clients/core: Rust client copies each JPEG into a second buffer to prepend the 13-byte media header; PR reserves header space in the Windows encoder to avoid the co",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-744",
+    "category": "perf",
+    "finding": "Rust client copies each JPEG into a second buffer to prepend the 13-byte media header; PR reserves header space in the Windows encoder to avoid the copy.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/media.rs:29 Vec::with_capacity(HEADER_BYTES + payload.len()) copy still present; memory-only optimisation"
+   }
+  ]
+ },
+ {
+  "cid": "C10-070",
+  "title": "clients/core: Rust capture enumerates OS windows every frame even in full-screen mode where only Private mode uses them, and rebuilds/clones element tables.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-410",
+    "category": "perf",
+    "finding": "Rust capture enumerates OS windows every frame even in full-screen mode where only Private mode uses them, and rebuilds/clones element tables.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:303 self.b.capture.windows() called unconditionally; unchanged-table reuse partly exists (:357 last_table compare)"
+   }
+  ]
+ }
+]

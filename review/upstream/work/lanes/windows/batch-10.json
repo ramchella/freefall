@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C12-073",
+  "title": "Check that the installed Windows brain and client connect",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2021",
+    "category": "build-ci",
+    "finding": "MSI check does not verify the installed brain and client can actually connect; adds a fake-model loopback handshake check and always uninstalls.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open; ported to a contributor's fork, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/check_installed_brain.py absent; clients/windows/packaging/check-msi.ps1 only checks files/PATH (lines 68-89), no loopback run (already has finally for uninstall)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-083",
+  "title": "Windows e2e: moving the mouse while the agent holds a key takes over",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-489",
+    "category": "tests-only",
+    "finding": "Adds a real-desktop Windows e2e test that mouse movement while the agent holds a key triggers takeover and releases the key.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no moving_the_mouse/takeover test in clients/windows/tests/e2e_windows.rs; test-only, Windows desktop needed to run"
+   }
+  ]
+ },
+ {
+  "cid": "C12-091",
+  "title": "Average exact 2\u00d72 blocks directly in the Windows frame scaler",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-689",
+    "category": "perf",
+    "finding": "Windows frame scaler: fast path averaging exact 2x2 blocks when a 4K frame halves to the 1920 cap (about 2x faster resize).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/frame.rs:20-28 fit()/downscale have no exact-half shortcut; patch applies cleanly; perf only, Windows runtime unverifiable here"
+   }
+  ]
+ },
+ {
+  "cid": "C13-007",
+  "title": "Windows uia::locate clones candidate subtrees into owned AxNodes, O(tree size) allocations per lookup",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-707",
+    "category": "perf",
+    "finding": "Windows uia::locate clones each candidate element subtree and builds an owned AxNode per node, making lookup O(tree size) allocations.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/uia.rs:218-224 still to_ax(&UiaElement{children: Vec::new(), ..e.clone()}); patch applies cleanly; perf only"
+   }
+  ]
+ }
+]

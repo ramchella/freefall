@@ -1,0 +1,172 @@
+{
+ "items": [
+  {
+   "id": "pr-531",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallApp/UpdateController.swift:76-81 taskRunning uses menuBarActivity.isActive, not the raw label; AppState.swift:122-124 isActive = microphoneOpen || thinking/working/waiting (Listening with mic closed is not active); AppState.swift:637-639 microphoneOpen = listening || live."
+  },
+  {
+   "id": "pr-533",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "AppState.swift:72-84 TaskBook.retainingHistory keeps this session's active/queued + newest 200 others; applied on every task update (AppState.swift:69, the only insert path at :66) and on save (AppState.swift:1676). 736c8378 is an ancestor of HEAD."
+  },
+  {
+   "id": "pr-536",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallApp/HistoryView.swift:15-22 searchTerm trims .whitespacesAndNewlines and filter() treats an empty trimmed term as no filter; empty-state text also uses the trimmed term (:52)."
+  },
+  {
+   "id": "pr-541",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "ClientSession.swift:135-140 acceptsTakeover includes `planning` (set from Thinking/Working label at :952); halt() at :1413-1436 sends input.nack when interruptPlan even with no cmd ids; brain stops on computer.input.nack (src/freefall/server/session.py:864-867). Tests app/Tests/FreefallClientTests/PlanningTakeoverTests.swift (stopPendingPlanningBeforeTheFirstCommand). e9277459 ancestor."
+  },
+  {
+   "id": "pr-60",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/server/__init__.py:35-43 socket_path mkdir(0o700) and tightens a 0755 dir it owns before the 0700 check; src/freefall/tasks/__init__.py:54 mkdir(mode=0o700); src/freefall/cli.py:1264-1268 EOFError -> 'aborted: no terminal...' return 2; app/scripts/test.sh:17,22 CLT_LIB rpath."
+  },
+  {
+   "id": "pr-61",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Onboarding permissions page rewritten: OnboardingView.swift:399-412 granted permissions render permissionDone (:416-430, 'Allowed' tag, no button); per-row 'Not now' button no longer exists; footer primary is 'Continue' (:128-133) and Skip only on agent/voice steps (FreefallCore/Onboarding.swift:116). The 'Not now?' hint shows only while grantedCount < 3. (Claim's 'Next/Allowed' wording at :451 is the un-granted row's tag, but the defect is gone.)"
+  },
+  {
+   "id": "pr-614",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallClient/Executor.swift:329-351: in Private Drive (targetApp + restrictClicksToTarget, set at ClientSession.swift:218) keys go to the target pid and keyGuard checks frontmostPID()==target.pid && targetAlive before each keyDown/unicode chunk (postAll :377 throws TargetLeftFront); result is ok:false targetChanged (:352-355), not success."
+  },
+  {
+   "id": "pr-768",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallApp/OnboardingAgentStep.swift:15-18 manualProviders includes (\"DeepSeek\",\"DeepSeek\"); :226-232 shows keyRow/modelRow for it; BrainLaunch.swift:52 DeepSeek provider with DEEPSEEK_API_KEY; KeyCheck.swift:59 route."
+  },
+  {
+   "id": "pr-77",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallApp/main.swift:133-137 applicationShouldHandleReopen opens command box; :152-161 showCommandBox falls back to floating panel when commandBoxPresentation (:211-218) is not .popover, which accounts for notch (auxiliaryTopLeft/RightArea) and window occlusion via CommandBox.presentation (FreefallCore/CommandBox.swift:17)."
+  },
+  {
+   "id": "pr-780",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Same code as pr-768: OnboardingAgentStep.swift:15-18 includes DeepSeek; key/model rows shown at :226-232."
+  },
+  {
+   "id": "pr-8",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallApp/HistoryView.swift:33-36 detailTask picks only from filter(tasks, matching: query); detail pane (:48-53) uses it, so a filtered-out selection is not shown; empty result shows 'No tasks match your search'."
+  },
+  {
+   "id": "pr-852",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallClient/Capture.swift:236-240 movedDisplay (credits #852), :307-340 followDisplay retargets filter to the new display, :344-347 refreshRegionIfDue calls it; refresh runs from process() (:586) which the quiet-stream watchdog snapshot (:556-581) also drives, so a stalled stream still triggers it. DisplayMoveTests.swift. 8fc22dd0 (v0.3.0) ancestor; PR author confirmed full moves resume on v0.3.0. Half-window return case remains unconfirmed upstream."
+  },
+  {
+   "id": "pr-882",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "ClientSession.swift:355-360 sends owner_nonce/owner_proof (HMAC), :383-392 created() closes with 'Another program answered as the brain' on mismatch before any capture starts (:393-397); a 10s no-answer timeout (:366-372). AppState.swift:905-915 uses ownerConnection token and refuses to fall back to an unproven local brain when auto-start is on. Server side: src/freefall/server/__init__.py:47-56 OWNER_TOKEN_ENV."
+  },
+  {
+   "id": "pr-89",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "e0b2f1be ancestor; AppState.swift TaskRecord.run + TaskBook (run key = session/task, :52-90); tests/test_issue86_background_done.py passes (10 passed) covering background shortcut refusal and done-after-open frontmost check."
+  },
+  {
+   "id": "pr-90",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallClient/Executor.swift:725-755 axType waits for AXValue to settle (waitForAXInsert/didAXInsert :692-706, axTypeSettleTimeout :207) before reporting failure, with normalization of NBSP/newlines (:672), and drops the empty-contenteditable \"\\n\" sentinel (:743). ed95f214 ancestor."
+  },
+  {
+   "id": "issue-1503",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/brain/loop.py:1850-1876 `rejected` flag: later lines of the reply are skipped, logged after_rejected and named in feedback (:1999); tests/test_brain.py -k reject passes (3 passed)."
+  },
+  {
+   "id": "issue-2629",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "inapplicable-to-fork",
+   "evidence": "External impersonation report (fake freefall-desktop/freefall repo), no code path. Fork README (README.md:29-32,58,81) already points only to walidboulanouar/freefall releases; `gh release list -R ramchella/freefall` returns nothing (fork publishes no releases)."
+  },
+  {
+   "id": "issue-264",
+   "verdict": "claim-holds",
+   "finding_valid": "unclear",
+   "disposition": "already-fixed-locally",
+   "evidence": "The two known causes are handled: short tap -> 'No audio: hold the talk keys' (session.py:802-804), overlapping talk -> 'Still transcribing, try again' (:798-801), missing STT key -> specific message (session.py:696-705). Generic 'Invalid event or busy session' remains only for genuine bad events (server/__init__.py:161-175). Reporter's actual cause never confirmed, so residual cause unknown."
+  },
+  {
+   "id": "issue-371",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallCore/Safety.swift:86-90,107-131 InputArbiter ignores untagged flagsChanged whose device-independent modifier state equals lastFlags; InputTap.swift:46,54-56 masks flags with modifierMask. Reporter retested on 0.3.0 with Karabiner: no false takeover. (Settings toggle for interruptOnUserInput is a separate feature request, #1497.)"
+  },
+  {
+   "id": "issue-759",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "app/Sources/FreefallApp/OnboardingAgentStep.swift:17 includes DeepSeek; b015caac (cites #759) is an ancestor of HEAD."
+  },
+  {
+   "id": "issue-965",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/config.py:459-462 list coercion strips entries and drops empties; used for env vars at :578/:582. Verified: _coerce([], 'com.a, com.b ,') -> ['com.a','com.b']."
+  },
+  {
+   "id": "pr-1541",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/cli.py:1844-1846 rejects port outside 0-65535; :1863-1865 reports socket.gaierror. Ran `freefall serve --port 70000` -> 'error: port must be 0-65535, got 70000' rc 2; `--host nonexistent.invalid` -> 'error: cannot listen on nonexistent.invalid:0: ...' rc 2."
+  },
+  {
+   "id": "pr-298",
+   "verdict": "claim-fails-still-broken",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "The slow-move accumulation fix is present (src/freefall/point/gestures.py:104-110; tests/test_gestures.py pass), but the claim that 'other gestures update it too, avoiding the reviewer's regression' is false: the final `else: self.cursor = (x, y)` at gestures.py:111-112 belongs to the whole click/double/right/scroll/move chain, so click, double, right and scroll never update self.cursor (nor does a short hold-release click). Reproduced the reviewer's case on the fork: move(0,0.5)->['move 0 100'], click(0.5,0.5)->['click 150 100'], move(0,0.5)->[] with cursor still (0,100); same for double/right/scroll. The return move is dropped and the pointer stays at the click point."
+  },
+  {
+   "id": "pr-55",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/providers/_http.py:35-59 pool stores (loop, client) per base URL and builds a new client when the loop differs or the client is closed; tests/test_http_client_loops.py passes (4 passed); two asyncio.run calls return distinct clients."
+  }
+ ]
+}

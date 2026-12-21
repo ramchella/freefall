@@ -1,0 +1,14 @@
+{
+  "verdicts": [
+    {"original_sha": "3bcecf937ef8a2dba374b94e2b42154fbfac7704", "decision": "accept", "final_sha": "3bcecf937ef8a2dba374b94e2b42154fbfac7704",
+     "reason": "Real defect (#1387): load() cached an empty parsed list for 24h and fetch() checked MAX_BYTES only after the full body was buffered. Fix is at the right stages: empty answer raises CatalogError so the existing stale-cache path keeps the saved list; fetch streams with a declared-length precheck and a cap checked before each chunk is appended (iter_bytes decodes like .content did). No deps, stays inside catalog.py. It reverses the earlier lane choice in test_catalog_rows.py (318736ef); keeping a stale list over an empty picker is the better product choice and is pinned by the test. Catalog test files pass."},
+    {"original_sha": "0d4ed7ce11a584d8bbc97e75d0ef6a00b1097387", "decision": "accept", "final_sha": "0d4ed7ce11a584d8bbc97e75d0ef6a00b1097387",
+     "reason": "Real defect (#1727/#1730): _service compared raw vendor names although providers.VENDORS maps claude->anthropic, google->gemini, openai-responses->openai, codex->chatgpt to the same module. One-line normalization in _service, aliases limited to same-module pairs; self-hosted vendors stay distinct. Minimal; tests/test_app_provider.py passes."},
+    {"original_sha": "1572b7394001f4419e842ca769e1873662a46eef", "decision": "accept", "final_sha": "1572b7394001f4419e842ca769e1873662a46eef",
+     "reason": "Real defect (#1990): a dangling ~/.config or ~/.config/freefall link read as 'no config' and silently loaded hosted defaults (other provider, data folder, safety settings). Fix only triggers when the nearest existing path component is a dangling symlink/junction; plain missing config still means defaults and ./freefall.toml is exempt. Windows-only reparse-tag check is guarded. Test passes on macOS; Windows junction runtime verification pending."},
+    {"original_sha": "d08a33e40582f524cbefec18c58c32f90f64b7e7", "decision": "accept", "final_sha": "d08a33e40582f524cbefec18c58c32f90f64b7e7",
+     "reason": "Real defect (#1969): Freefall expands only ~, so %LOCALAPPDATA%\\Freefall became a per-cwd relative folder on Windows. Upstream patch refuses (ConfigError with a clear fix) instead of silently expanding; limited to win32, user-named data_dir/runs_dir, and variables that are actually set, so defaults and literal '%x%' folder names are unaffected. Refusal over expansion is the conservative choice (no silent data-folder move). Simulated-platform test passes; Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "d08a33e40582f524cbefec18c58c32f90f64b7e7"
+}

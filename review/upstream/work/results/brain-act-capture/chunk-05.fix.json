@@ -1,0 +1,8 @@
+{"items":[
+{"id":"pr-1910","cid":"C04-022","finding_valid":"valid","disposition":"confirmed-fixed","evidence":"src/freefall/capture/backends.py:32 copied the provider data with bytes(data) and decoded RGBA then converted; now decodes BGRX straight to RGB keeping row stride. New tests/test_sck_capture.py passes; also checked with a real Quartz CGImage (BGRA premultiplied-first, padded rows) -> correct RGB.","fix_commit":"67be6e39"},
+{"id":"pr-1687","cid":"C05-065","finding_valid":"valid","disposition":"confirmed-fixed","evidence":"src/freefall/draw.py:195 called .end() on Optional _SEP.match (mypy error; runtime always matches since _SEP allows empty). Added narrowing assert; tests/test_draw.py passes.","fix_commit":"545646f1"}
+],
+"commits":[
+{"sha":"67be6e39","cids":["C04-022"],"upstream_refs":["#1910"],"user_symptom":"CLI/local-MCP ScreenCaptureKit capture made an extra full-frame copy and RGBA->RGB conversion per screenshot (perf only).","tests_run":"tests/test_sck_capture.py, tests/test_mss_capture.py pass; manual real-Quartz CGImage decode check","fail_before_pass_after":false,"pending_verification":"none"},
+{"sha":"545646f1","cids":["C05-065"],"upstream_refs":["#1687"],"user_symptom":"None (mypy report-only error count).","tests_run":"tests/test_draw.py pass","fail_before_pass_after":false,"pending_verification":"none"}
+]}

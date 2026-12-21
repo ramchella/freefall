@@ -1,0 +1,30 @@
+{
+  "items": [
+    {"id": "pr-1563", "cid": "C04-021", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "displays.py:79 clamped --display N past the end to the last display; negative index fell to the cursor path; CGGetActiveDisplayList error became 'asleep or locked'; Windows failures were bare OSError. Upstream patch applied unchanged (CaptureError moved to capture/errors.py, still exported from capture.backends). tests/test_capture_display_contract.py: 16 pass; Windows-path cases fail on old code. test_windows_display.py, test_mss_capture.py pass. Windows runtime verification pending.",
+     "fix_commit": "289c9314"},
+    {"id": "pr-306", "cid": "C04-028", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "displays_win.py:61-62 skipped a monitor whose GetMonitorInfoW failed, renumbering the rest. Same root cause as #1563; fixed by the #1563 patch (list_displays raises CaptureError naming the unreadable count). test_windows_refuses_when_a_monitor_cannot_be_read fails before, passes after. PR #306's own patch not taken (raises OSError, which callers do not report as capture errors). Windows runtime verification pending.",
+     "fix_commit": "289c9314"},
+    {"id": "pr-1429", "cid": "C04-023", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "capturer.py _run only reported exceptions as capture loss; MSSBackend.grab has no timeout. Upstream watcher patch applied unchanged (CLI-only, GRAB_STALL_S=6 s, reported once). tests/test_capture_stall.py: 2/5 fail on old code (run exits 0, stale click posted), 5/5 pass with fix in 3 repeats alongside test_cli_capture_loss.py. One post-fix run failed under load average ~18; later repeats all passed, so the CLI journey test may be timing sensitive on a saturated host. Windows/Linux runtime verification pending.",
+     "fix_commit": "775c631a"},
+    {"id": "pr-1431", "cid": "C04-027", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "MSSBackend.grab used the start-time DisplayGeometry with no live layout check (fork's executor.live_displays from #1660 only refuses live pointer lines, not stale frames). Upstream patch applied, adapted: enumeration CaptureError (new from #1563) is treated like OSError (decides nothing), with a test case added. tests/test_windows_capture_layout.py fails on old code, passes after; test_mss_capture.py and test_capture_display_contract.py pass. Windows runtime verification pending.",
+     "fix_commit": "77973657"}
+  ],
+  "commits": [
+    {"sha": "289c9314", "cids": ["C04-021", "C04-028"], "upstream_refs": ["#1563", "#306"],
+     "user_symptom": "--display N past the last screen (or negative) silently captured and, live, clicked on another screen; on Windows an unreadable monitor renumbered the rest so the wrong screen was picked; display failures surfaced as raw import/OS errors.",
+     "tests_run": "pytest tests/test_capture_display_contract.py tests/test_windows_display.py tests/test_mss_capture.py", "fail_before_pass_after": true,
+     "pending_verification": "Windows runtime (real multi-monitor GetMonitorInfoW failure)"},
+    {"sha": "775c631a", "cids": ["C04-023"], "upstream_refs": ["#1429"],
+     "user_symptom": "A screen grab that hung kept the run going on an old frame: held keys stayed down and clicks were posted against a stale screen.",
+     "tests_run": "pytest tests/test_capture_stall.py tests/test_cli_capture_loss.py (3 repeats)", "fail_before_pass_after": true,
+     "pending_verification": "Windows/Linux runtime with a real stalled mss grab"},
+    {"sha": "77973657", "cids": ["C04-027"], "upstream_refs": ["#1431"],
+     "user_symptom": "On Windows, after the captured monitor was moved, resized or unplugged, frames showed the wrong pixels and the run kept planning on them.",
+     "tests_run": "pytest tests/test_windows_capture_layout.py tests/test_mss_capture.py tests/test_capture_display_contract.py", "fail_before_pass_after": true,
+     "pending_verification": "Windows runtime (real monitor move/unplug)"}
+  ]
+}

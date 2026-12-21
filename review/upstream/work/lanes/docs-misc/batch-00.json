@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C14-021",
+  "title": "capture: On Windows, when the cursor lies in a gap between monitors, default capture silently picks the first display instead of failing.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-383",
+    "category": "bug",
+    "finding": "On Windows, when the cursor lies in a gap between monitors, default capture silently picks the first display instead of failing.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "capture/displays.py:80-81 `return display_at(x, y, displays) or displays[0]`."
+   }
+  ]
+ },
+ {
+  "cid": "C14-022",
+  "title": "capture: An out-of-range --display N silently clamps to the last display and a negative index follows the cursor, capturing (and acting on) the wrong screen.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-275",
+    "category": "bug",
+    "finding": "An out-of-range --display N silently clamps to the last display and a negative index follows the cursor, capturing (and acting on) the wrong screen.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "capture/displays.py:78-79 `return displays[min(index, len(displays)) - 1]`; index<=0 falls to cursor display."
+   }
+  ]
+ },
+ {
+  "cid": "C14-098",
+  "title": "provider-vercel: Vercel provider emits buffered tool calls as commands even after finish_reason=length/content_filter or an unexpected stream end, and malformed JSON arguments become a bare verb like 'click' or 'done'.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-364",
+    "category": "bug",
+    "finding": "Vercel provider emits buffered tool calls as commands even after finish_reason=length/content_filter or an unexpected stream end, and malformed JSON arguments become a bare verb like 'click' or 'done'.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/vercel.py:124-133 only sets timing.truncated on length then still yields every named call; tool_call_line (46-49) turns JSONDecodeError into {} -> bare verb; timing.truncated not consumed elsewhere"
+   }
+  ]
+ },
+ {
+  "cid": "C14-099",
+  "title": "providers: DeepSeek streams ending with finish_reason 'aborted' or 'insufficient_system_resource' are treated as complete, so the planner may run a truncated last line or report success.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-816",
+    "category": "bug",
+    "finding": "DeepSeek streams ending with finish_reason 'aborted' or 'insufficient_system_resource' are treated as complete, so the planner may run a truncated last line or report success.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/openai_compatible.py:114 only handles finish_reason=='length'; no aborted/insufficient_system_resource handling."
+   }
+  ]
+ }
+]

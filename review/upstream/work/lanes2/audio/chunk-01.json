@@ -1,0 +1,247 @@
+[
+ {
+  "cid": "C01-065",
+  "title": "brain/audio: loopback_url() checks userinfo last and echoes the raw URL (credentials/query tokens) in LocalURLError, and voice_check prints the raw base URL in its",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2356",
+    "category": "security",
+    "finding": "loopback_url() checks userinfo last and echoes the raw URL (credentials/query tokens) in LocalURLError, and voice_check prints the raw base URL in its fix hint.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/stt.py:229-242 errors include {url!r} before the userinfo check at :241; cli.py:708 interpolates ({base})"
+   }
+  ]
+ },
+ {
+  "cid": "C01-066",
+  "title": "brain/audio: STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-644",
+    "category": "bug",
+    "finding": "STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:160,212,380 still bare resp.json(); but voice.py:222-228 catches Exception and reports stt_error with type name (JSONDecodeError), so impact is only a less clear reason"
+   },
+   {
+    "id": "pr-234",
+    "category": "bug",
+    "finding": "OpenAI-style STT treats a 2xx body without a string 'text' ({} / {\"text\":null}) as silence instead of an error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:160 `(resp.json().get('text') or '').strip()` -> '' for {} ; voice.py _final returns silently on empty text"
+   }
+  ]
+ },
+ {
+  "cid": "C01-070",
+  "title": "brain/audio: clean_transcript does not strip fullwidth noise tags like \uff08\u97f3\u697d\uff09 \uff3b\u96d1\u97f3\uff3d \u3010\u62cd\u624b\u3011, so a wordless recording can become a request.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-351",
+    "category": "bug",
+    "finding": "clean_transcript does not strip fullwidth noise tags like \uff08\u97f3\u697d\uff09 \uff3b\u96d1\u97f3\uff3d \u3010\u62cd\u624b\u3011, so a wordless recording can become a request.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:35 _TAGS only ASCII [] () ** and notes; CJK letters inside fullwidth brackets pass the L/N check at :41"
+   }
+  ]
+ },
+ {
+  "cid": "C01-075",
+  "title": "brain/audio: EnergyVAD accepts odd-length PCM16 chunks (misaligning later samples) and does not end an utterance whose pre-roll already exceeds max_utterance_s on ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-982",
+    "category": "bug",
+    "finding": "EnergyVAD accepts odd-length PCM16 chunks (misaligning later samples) and does not end an utterance whose pre-roll already exceeds max_utterance_s on the opening chunk.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "vad.py:70-90 no len(pcm)%2 check, no max-length check in start branch; real sources deliver whole samples and 10-chunk pre-roll rarely reaches 20 s, so edge-case only"
+   }
+  ]
+ },
+ {
+  "cid": "C01-085",
+  "title": "brain/audio: When the whole short request is in the VAD pre-roll, the early transcriber only sees silence and waits the full hangover before starting STT; PR seeds",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1886",
+    "category": "perf",
+    "finding": "When the whole short request is in the VAD pre-roll, the early transcriber only sees silence and waits the full hangover before starting STT; PR seeds it with the VAD's speech decision.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/voice.py:181 EarlyTranscriber(self.stt, rate, noise_db=vad.noise_db) without _heard; no from_vad in early.py"
+   }
+  ]
+ },
+ {
+  "cid": "C01-089",
+  "title": "brain/audio: VoicePipeline._addressed takes min of whatever probabilities the decider returns, so a reply missing addressed_to_agent or intent_complete (or out-of-",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-445",
+    "category": "bug",
+    "finding": "VoicePipeline._addressed takes min of whatever probabilities the decider returns, so a reply missing addressed_to_agent or intent_complete (or out-of-range values) can start a task from a partial and skip the final address check.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/voice.py:103-104 probs=[a.probability ...]; min(probs) with no check each question answered once; structured adapters already validate, so only custom/scripted deciders hit it"
+   }
+  ]
+ },
+ {
+  "cid": "C01-092",
+  "title": "brain/audio: read_wav on a WAV truncated inside its headers raises raw EOFError/wave.Error, so --voice-file reports an empty 'voice input unavailable:' message.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2446",
+    "category": "bug",
+    "finding": "read_wav on a WAV truncated inside its headers raises raw EOFError/wave.Error, so --voice-file reports an empty 'voice input unavailable:' message.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:18 wave.open not wrapped; only post-header truncation raises ValueError"
+   }
+  ]
+ },
+ {
+  "cid": "C01-093",
+  "title": "brain/audio: read_wav accepts a WAV declaring a 0 Hz sample rate; wav_chunks then calls range() with step 0 and resample divides by zero, surfacing internal errors",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1400",
+    "category": "bug",
+    "finding": "read_wav accepts a WAV declaring a 0 Hz sample rate; wav_chunks then calls range() with step 0 and resample divides by zero, surfacing internal errors.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:21 rate = w.getframerate() unchecked; resample() line 53 divides by src; write_wav has the check but read side does not"
+   }
+  ]
+ },
+ {
+  "cid": "C01-009",
+  "title": "brain/audio: read_wav downmixes stereo PCM16 per frame with a slice+sum generator; PR reads L/R pairs from one view for ~2x faster --voice-file loading.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-699",
+    "category": "perf",
+    "finding": "read_wav downmixes stereo PCM16 per frame with a slice+sum generator; PR reads L/R pairs from one view for ~2x faster --voice-file loading.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:32-35 still uses sum(samples[i:i+ch])//ch per frame; optimization only, CLI --voice-file path"
+   }
+  ]
+ },
+ {
+  "cid": "C01-010",
+  "title": "brain/audio: rms_dbfs in the VAD uses a per-sample Python generator; PR uses math.sumprod blocks for ~10-20% faster detection.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-705",
+    "category": "perf",
+    "finding": "rms_dbfs in the VAD uses a per-sample Python generator; PR uses math.sumprod blocks for ~10-20% faster detection.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:27 sum(x*x for x in s); ~2 ms saved per 10 s of audio, low value"
+   }
+  ]
+ },
+ {
+  "cid": "C01-031",
+  "title": "brain/audio: Gemini transcription base64-encodes the WAV to str and lets httpx JSON-escape-scan it; proposes splicing bytes into the JSON once.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-711",
+    "category": "perf",
+    "finding": "Gemini transcription base64-encodes the WAV to str and lets httpx JSON-escape-scan it; proposes splicing bytes into the JSON once.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/stt.py:187 base64...decode('ascii') into JSON body; gain is single-digit ms vs network time"
+   }
+  ]
+ },
+ {
+  "cid": "C01-041",
+  "title": "brain/audio: On-device speech audio prep builds full np.interp grids for 24->16 kHz; proposes exact stride/averaging path for faster prep with identical output.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-704",
+    "category": "perf",
+    "finding": "On-device speech audio prep builds full np.interp grids for 24->16 kHz; proposes exact stride/averaging path for faster prep with identical output.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:361 still uses np.interp over the whole wave; ms-level gain only, not a defect"
+   }
+  ]
+ },
+ {
+  "cid": "C01-071",
+  "title": "brain/audio: heard_speech computes RMS for every 30 ms window even for digital silence (up to ~177 ms for a 120 s muted recording).",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-702",
+    "category": "perf",
+    "finding": "heard_speech computes RMS for every 30 ms window even for digital silence (up to ~177 ms for a 120 s muted recording).",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:29-31 rms_dbfs on every window, no zero-buffer shortcut"
+   }
+  ]
+ }
+]

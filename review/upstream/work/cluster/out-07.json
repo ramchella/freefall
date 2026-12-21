@@ -1,0 +1,718 @@
+{
+ "clusters": [
+  {
+   "title": "bench_report: missing model_frames counted as 0 in before/after comparisons",
+   "members": [
+    "issue-955",
+    "pr-956"
+   ],
+   "note": "Issue and its fix PR: r.get(key,0) averaging of unrecorded frame counts."
+  },
+  {
+   "title": "Frame grounding: draw Set-of-Mark numbered tags on frames sent to the model",
+   "members": [
+    "issue-125",
+    "pr-259"
+   ],
+   "note": "Feature request and its implementing PR."
+  },
+  {
+   "title": "Local planner config: safety decider/STT default to OpenAI via inherited API keys, sending frames off-device",
+   "members": [
+    "issue-1220",
+    "pr-1247",
+    "pr-1250"
+   ],
+   "note": "Issue #1220 plus its two fix PRs (brain decider default and app env key inheritance) for the same egress leak."
+  },
+  {
+   "title": "Gemini adapters: non-dict 'error' field calls .get() and raises AttributeError instead of ProviderError",
+   "members": [
+    "pr-2243",
+    "pr-1398"
+   ],
+   "note": "Same unguarded error-field shape mechanism in Gemini Computer Use and Gemini Live; competing/companion fixes."
+  },
+  {
+   "title": "Gemini thinking fallback retry keeps the small maxOutputTokens budget, returning no visible text",
+   "members": [
+    "issue-2527",
+    "pr-2537"
+   ],
+   "note": "Issue and its fix PR."
+  },
+  {
+   "title": "Gemini Computer Use: magnitude_in_pixels scroll amount rescaled through the 0-999 grid",
+   "members": [
+    "issue-2251",
+    "pr-2325"
+   ],
+   "note": "Issue and the (withdrawn) PR claiming the same rescaling defect."
+  },
+  {
+   "title": "Mac app Local provider: no custom OpenAI-compatible endpoint/model option in Settings",
+   "members": [
+    "issue-1202",
+    "issue-2616"
+   ],
+   "note": "Duplicate feature requests."
+  },
+  {
+   "title": "openai_compatible: hardcoded temperature 0.2 rejected by some models with HTTP 400",
+   "members": [
+    "pr-872",
+    "pr-708"
+   ],
+   "note": "Competing PRs for the same hardcoded-temperature bug."
+  },
+  {
+   "title": "OpenAI Responses hand-rolled SSE loop: empty/keep-alive/split/malformed events error or raise raw KeyError instead of ProviderError",
+   "members": [
+    "pr-231",
+    "pr-656",
+    "pr-2241"
+   ],
+   "note": "All fix the Responses adapter's own SSE event loop handling of empty data lines and unguarded event shapes."
+  },
+  {
+   "title": "OpenRouter: reasoning always disabled, so mandatory-reasoning models fail with HTTP 400 (and fallback is forgotten per task)",
+   "members": [
+    "pr-915",
+    "pr-934",
+    "pr-2532",
+    "issue-423"
+   ],
+   "note": "pr-934/pr-915 competing fixes for the same defect; issue-423 narrowed to it; pr-2532 extends the same fallback across planner instances."
+  },
+  {
+   "title": "acp: planner provider for Agent Client Protocol agents",
+   "members": [
+    "issue-829",
+    "pr-841"
+   ],
+   "note": "Feature request and its implementing PR."
+  },
+  {
+   "title": "cursor: planner provider that refuses until Cursor CLI lockdown is proven",
+   "members": [
+    "pr-778",
+    "pr-777",
+    "issue-769"
+   ],
+   "note": "Proposal plus two competing PRs for the same provider."
+  },
+  {
+   "title": "Provider SSE adapters treat a stream ending without terminal event ([DONE]/message_stop/finish) as complete, executing a cut last line",
+   "members": [
+    "pr-2655",
+    "pr-1970",
+    "pr-7"
+   ],
+   "note": "Same defect: missing terminal-event check lets a dropped stream's partial reply run (pr-7 is the Anthropic instance)."
+  },
+  {
+   "title": "Dedicated hosted-vendor provider adapters instead of openai-compatible (0G, LLMTR, OrcaRouter, Qwen/Doubao/etc., Gnani/Groq)",
+   "members": [
+    "issue-420",
+    "pr-641",
+    "pr-1811",
+    "pr-478",
+    "pr-170",
+    "issue-169",
+    "pr-1011",
+    "pr-976"
+   ],
+   "note": "Pre-linked by triage key; one policy decision on accepting dedicated hosted vendor adapters (pr-976/pr-1811 overlap on Qwen/Doubao, issue-169/pr-170 and issue-420/pr-641 are request+PR pairs)."
+  },
+  {
+   "title": "Backup/fallback planner model on retryable pre-token provider errors",
+   "members": [
+    "issue-137",
+    "pr-809",
+    "pr-1330",
+    "pr-190"
+   ],
+   "note": "Issue #137 and three competing implementations."
+  },
+  {
+   "title": "Agent-CLI subscription planners (Claude Code, Copilot, Pi/Trae, Antigravity) driven through local CLIs",
+   "members": [
+    "pr-1709",
+    "issue-884",
+    "pr-1708",
+    "pr-1267",
+    "pr-791",
+    "pr-896",
+    "issue-1902"
+   ],
+   "note": "Pre-linked group of competing CLI-planner provider PRs and requests; issue-1902 is the Antigravity request that pr-1267 implements."
+  },
+  {
+   "title": "chatgpt: Codex binary trust check unusable on Windows (POSIX getuid/st_mode only, codex.cmd not discovered)",
+   "members": [
+    "pr-2215",
+    "issue-2194",
+    "pr-1785"
+   ],
+   "note": "Issue #2194 plus two competing Windows ACL trust-check PRs."
+  },
+  {
+   "title": "Planner HTTP connections not reused across turns (unread body after terminal event, per-call clients)",
+   "members": [
+    "pr-1587",
+    "pr-1638"
+   ],
+   "note": "Pre-linked; both address lack of connection reuse to provider hosts."
+  },
+  {
+   "title": "Loopback (local model) provider requests routed through HTTP_PROXY env proxies",
+   "members": [
+    "pr-79",
+    "pr-433"
+   ],
+   "note": "Same defect: trust_env on loopback requests; pr-79 in the shared client, pr-433 in the Responses adapter's own client."
+  },
+  {
+   "title": "Pooled httpx provider clients cache the proxy route at creation, ignoring later proxy changes",
+   "members": [
+    "issue-980",
+    "pr-1049"
+   ],
+   "note": "Issue and its fix PR."
+  },
+  {
+   "title": "providers._http.post_json returns resp.json() unguarded, leaking JSONDecodeError instead of ProviderError",
+   "members": [
+    "pr-2136",
+    "pr-643",
+    "pr-2186"
+   ],
+   "note": "Three competing PRs for the same unguarded post_json defect."
+  },
+  {
+   "title": "redact() scans the full body with every pattern before truncating provider error text",
+   "members": [
+    "pr-1424",
+    "pr-1403",
+    "pr-1402"
+   ],
+   "note": "Revisions of the same change."
+  },
+  {
+   "title": "Output-token-limit cutoff (max_tokens/length/MAX_TOKENS) treated as complete, dispatching a half-written last command",
+   "members": [
+    "pr-1588",
+    "pr-470",
+    "pr-1674",
+    "issue-1483",
+    "pr-1484",
+    "pr-770",
+    "pr-722"
+   ],
+   "note": "Issue #1483 and competing per-adapter PRs that all make adapters honor token-limit stop reasons so the truncated tail is not run."
+  },
+  {
+   "title": "SSE reader: leading UTF-8 BOM makes the first data: event be dropped",
+   "members": [
+    "pr-458",
+    "pr-2369"
+   ],
+   "note": "Same BOM-stripping defect in the shared reader and the Responses reader."
+  },
+  {
+   "title": "SSE reader: httpx aiter_lines splits on U+2028/U+2029/NEL, dropping events with raw line separators",
+   "members": [
+    "pr-475",
+    "pr-2167"
+   ],
+   "note": "Competing PRs for the same line-splitting defect."
+  },
+  {
+   "title": "Shared SSE reader treats a stream with no data events (HTML/non-stream 200) as an empty turn and resends the screenshot",
+   "members": [
+    "pr-1482",
+    "pr-1064"
+   ],
+   "note": "Same defect (#1064) and its competing fixes."
+  },
+  {
+   "title": "Gemini Computer Use key_combination splits on '+', losing the plus key (Control++ becomes control)",
+   "members": [
+    "pr-1137",
+    "pr-248"
+   ],
+   "note": "pr-248 bundle includes the same '+' combo-separator bug that pr-1137 fixes."
+  },
+  {
+   "title": "Gemini planner ignores promptFeedback.blockReason, turning a blocked prompt into a silent empty turn",
+   "members": [
+    "pr-232",
+    "pr-995",
+    "pr-2636"
+   ],
+   "note": "Competing PRs fixing the same unhandled blockReason in the Gemini HTTP planner adapter."
+  },
+  {
+   "title": "brain/privacy: FrameGuard.learn() ignores an empty AX window list, so a frame size keeps stale window rects and can pass frames after the target app's windows are gone (privacy guard fails open).",
+   "members": [
+    "pr-667"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/privacy: Privacy mask draws padded window rect through x+w+pad inclusive, blanking one extra column/row so a lit pixel just past the pad boundary passes the guard.",
+   "members": [
+    "pr-1866"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/privacy: Privacy guard compares/unpacks client-supplied rects and boxes before type-checking, so malformed AX rects raise TypeError/ValueError instead of failing closed; bools accepted as sizes.",
+   "members": [
+    "pr-1530"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Malformed Anthropic text deltas raised a raw exception instead of a ProviderError.",
+   "members": [
+    "pr-593"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Anthropic adapter overwrites output_tokens with None when a message_delta omits usage counters, losing token accounting.",
+   "members": [
+    "pr-236"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: User report: Background-mode tasks with claude-haiku fail (Calculator sequence replay, TextEdit typing refused) and end with a generic 'planner returned no text' lacking Anthropic's stop_reason and...",
+   "members": [
+    "issue-2294"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Feature: save a finished task as a routine that replays without the model.",
+   "members": [
+    "issue-138"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: chatgpt._run decodes Codex CLI status output with the locale codec (strict) and unbounded size, so non-ASCII output raises UnicodeDecodeError / mojibake on Windows and endless output is held in mem...",
+   "members": [
+    "pr-1373"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: ChatGPT-plan (Codex) model rejection surfaced as an unreadable 'Model not Found' JSON blob.",
+   "members": [
+    "issue-1492"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: CodexClient.request awaits stdin write/drain outside the RPC deadline and leaves the pending future on cancel, so a stalled Codex child can hang a request indefinitely.",
+   "members": [
+    "pr-446"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: ChatGPT adapter releases buffered chat text as commands when Codex ends a turn as interrupted/incomplete (only 'failed' raises), and uses per-message rather than per-turn deadlines.",
+   "members": [
+    "pr-693"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: A Codex app-server started while signed out was cached, so after `codex login` requests kept failing until restart.",
+   "members": [
+    "pr-1109"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: ChatGPT/Codex provider: pressing Stop while awaiting the turn/start reply sends no turn/interrupt (turn_id unknown), so Codex keeps working on a cancelled request.",
+   "members": [
+    "pr-2443"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: The chatgpt: tool description hardcodes \"user's Mac\" and 'press cmd+t', contradicting the platform-aware prompt on Linux/Windows brains.",
+   "members": [
+    "pr-2517"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: ChatGPT/Codex adapter truncates every output line to 2000 chars, so a type command of 1994-2000 chars loses its closing quote and nothing (or a prefix) is typed.",
+   "members": [
+    "pr-946"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Adds multi-turn CLI chat, opt-in local recall memory and app-specific Guide preferences (+3.6k lines).",
+   "members": [
+    "pr-2097"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Proposal to remove the separate decider model from the default loop to cut latency, folding judgments into the planner and deterministic checks.",
+   "members": [
+    "issue-1795"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Suggestion to explore fine-tuning an open-source decision model for speed.",
+   "members": [
+    "issue-1287"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: doctor says 'No model is reachable' for a keyless openai-compatible: planner on a custom base_url because usable only considers env keys and the three hardcoded local vendors.",
+   "members": [
+    "issue-2453"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Bundle: a 'wait' sleeps through a tripped kill switch with keys held; doctor treats a local Whisper HTTP error as healthy; loopback OpenAI Responses/Jev clients follow HTTP_PROXY (local bearer key ...",
+   "members": [
+    "pr-1328"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Fake provider accepts inf/NaN/negative FREEFALL_FAKE_CHUNK_MS/TTFT_MS, allowing an offline run to wait forever, and errors omit the setting name.",
+   "members": [
+    "pr-233"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Unreadable or non-UTF-8 FREEFALL_FAKE_SCRIPT_FILE leaked a raw traceback without naming the variable.",
+   "members": [
+    "pr-45"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Fake provider reads FREEFALL_FAKE_SCRIPT_FILE as plain utf-8, so a BOM written by Windows PowerShell becomes part of the first verb and that command is silently skipped.",
+   "members": [
+    "pr-305"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini 3.5/3.6 quantize notched-MacBook frame aspect ratios to a 41x26 patch grid, shifting normalized Y clicks up ~3.7%.",
+   "members": [
+    "pr-1635"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Computer Use denormalize_coord divides before multiplying, so float error lands clicks one pixel short (350,145 on 1440x800 -> 503,115 instead of 504,116).",
+   "members": [
+    "pr-2474"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Computer Use scroll_at with missing/invalid x,y silently falls back to the screen centre, scrolling an unintended panel.",
+   "members": [
+    "pr-2531"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Computer Use emits 'press cmd+a' to clear a field on Linux (chosen from brain sys.platform, only win32 gets ctrl+a), which Linux client maps to Super, so old text remains.",
+   "members": [
+    "pr-404"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Computer Use flushes the whole text buffer when a part contains a newline, so 'Ready.\\nWhich re' + 'port?' becomes two wrong say lines and the question is cut.",
+   "members": [
+    "pr-700"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Live: a failed goAway rotation or setup timeout left an un-setup socket open and recv_message() hung instead of raising ProviderError.",
+   "members": [
+    "pr-732"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Cancelling GeminiLiveSession.receive_turn leaves orphan recv/cancel tasks (asyncio.wait does not cancel them on outer cancellation) that can consume the next turn's message, and cancel is not check...",
+   "members": [
+    "pr-738"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Live keeps an old resumption handle after a resumable=false update, so a dropped socket reconnects from a stale checkpoint.",
+   "members": [
+    "pr-484"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Live planner sent only the screenshot, dropping the inspect crop (Image 2) at the 1 fps frame limit.",
+   "members": [
+    "pr-754"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini Live writers poll for a reconnect (100 ms x50, unordered) and can send on the replacement socket before setupComplete, or let a later message overtake a queued tool reply during goAway/drop ...",
+   "members": [
+    "pr-783"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: 'open X' fails when no native app exists; one concrete cause: a dictated trailing period ('Open Amazon.com.') made the domain read as an app name (open_not_found). Also asks for browser fallback an...",
+   "members": [
+    "issue-832"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Request to fill saved Keychain logins without exposing values to the model.",
+   "members": [
+    "issue-151"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: macOS app: switching provider to one not covered by stored disclosure consent stops the brain and returns without showing the disclosure or restarting, leaving no brain until relaunch.",
+   "members": [
+    "issue-2050"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: openai_compatible streams text from every choice (n>1 / interleaved) and passes non-text deltas to the planner without validation.",
+   "members": [
+    "pr-986"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: OpenAI-compatible stream raises 'error: None' on chunks carrying \"error\": null, overwrites usage with None on partial usage chunks, and openrouter.list_models does not strip trailing slash.",
+   "members": [
+    "pr-253"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: OpenAI Responses treats response.incomplete with reason max_output_tokens as a hard error, failing the task instead of running finished lines like other providers' cut-reply path.",
+   "members": [
+    "pr-1921"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: OpenAI Responses adapter raised non-ProviderError for missing key and unsuccessful HTTP replies.",
+   "members": [
+    "pr-6"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Add xAI (Grok) planner provider via the Responses API with XAI_API_KEY.",
+   "members": [
+    "pr-1901"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Adds [anthropic] fast/effort/fallbacks config and makes stop_reason 'refusal' stop the step.",
+   "members": [
+    "pr-2449"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: An HTTP 401/403 whose body quotes 'tool call parsing failed' is classified as an unreadable reply and the screenshot is resent; a body read failure can mask the 403 as a network blip.",
+   "members": [
+    "pr-2674"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Adds bedrock: provider (Claude on Amazon Bedrock Mantle) with a stdlib SigV4 signer.",
+   "members": [
+    "pr-2305"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: A raw ssl.SSLError (bad record MAC) on a model call is not treated as a network blip by blip_delay, so the turn is not retried and the task ends.",
+   "members": [
+    "issue-2049"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: DeepSeek provider reports supports_images=True for deepseek-v4-pro, which is text-only.",
+   "members": [
+    "pr-2457"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Share provider streaming/factory paths and avoid cloning the element table in Rust client send_table (perf/refactor, removes instantiate fallback for private adapters).",
+   "members": [
+    "pr-1021"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Provider errors should name the backend and whether a retry helps; raw httpx ConnectError/ReadTimeout and bare JSONDecodeError escaped adapters.",
+   "members": [
+    "pr-1467"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Adds gemini-cli: provider via signed-in Gemini CLI ACP plus shared plan_cli refactor of chatgpt.",
+   "members": [
+    "pr-2601"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Gemini/Gemini Computer Use retried without thinkingConfig on any error text quoting 'HTTP 400' (e.g. a 429/502 or in-stream error), re-encoding frames and hiding failures.",
+   "members": [
+    "pr-675"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: In-stream busy errors (Anthropic overloaded_error, Gemini/Chat-Completions error code 503) carry no status so the single blip retry never runs; HTTP 529 missing from BLIP_STATUS.",
+   "members": [
+    "pr-2623"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: lmstudio and vllm providers fall back to OPENAI_COMPATIBLE_API_KEY because they have no key_envs entry, so that key is sent as a Bearer token to LM Studio/vLLM (or any base URL configured for them).",
+   "members": [
+    "pr-1903"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Batch of 7 provider/STT error-handling PRs: malformed STT JSON, leading SSE BOM, non-JSON post_json/list_models replies raising raw JSONDecodeError, doctor STT URL traceback, Responses retry hint, ...",
+   "members": [
+    "pr-2362"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Malformed server frames (Anthropic message_start/message_delta/error with non-object fields, Responses delta missing/non-string, Gemini Live send before connect) raise raw AttributeError/KeyError i...",
+   "members": [
+    "pr-1430"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Retry-After in HTTP-date form is ignored, so provider retries fall back to the default delay.",
+   "members": [
+    "pr-2336"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Adds a dedicated TrustedRouter hosted provider.",
+   "members": [
+    "pr-27"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: On Linux with umask 0002 and user-private groups, a home-installed Codex CLI is group-writable and _safe_owner refuses it, so chatgpt: never finds Codex.",
+   "members": [
+    "pr-963"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: The pooled httpx client registry is keyed only by base URL, so a second live event loop replaces the first loop's client, leaking it from aclose_all and forcing recreation.",
+   "members": [
+    "pr-273"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Local Ollama hits the fixed 60 s read timeout on slow CPU/first-load turns; PR adds a configurable read timeout.",
+   "members": [
+    "pr-1236"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Shared SSE reader decoded each data: line alone, losing a JSON object split across multiple data lines.",
+   "members": [
+    "pr-32"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Model requests send User-Agent freefall/0.1 regardless of package version.",
+   "members": [
+    "pr-1967"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: OpenAI Responses top-level 'error' SSE event (message/code at top level) is reported as bare 'OpenAI Responses: error', losing the rate-limit retry hint.",
+   "members": [
+    "pr-871"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Two overlapping OpenRouter streams that both sent reasoning disabled and both got 'reasoning is mandatory': the second loses its retry because the shared reasoning_required flag was already set by ...",
+   "members": [
+    "pr-2473"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: sse_json buffers an SSE event that never terminates without limit, so a broken or hostile endpoint can grow brain memory indefinitely.",
+   "members": [
+    "pr-1365"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Vercel adapter: a streamed tool call with index null or non-numeric raises TypeError/ValueError in int(), discarding every tool call accumulated that turn.",
+   "members": [
+    "pr-2244"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/providers: Vercel adapter reads streamed choices/delta/tool_calls/usage without type checks, so malformed fields raise AttributeError/ValueError instead of ProviderError.",
+   "members": [
+    "pr-1383"
+   ],
+   "note": "single"
+  }
+ ]
+}

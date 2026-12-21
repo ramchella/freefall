@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C13-004",
+  "title": "Windows --private: full executable path matched by file stem only, so the wrong installed copy is bound",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1671",
+    "category": "bug",
+    "finding": "Windows --private with a full executable path only matches the file stem, so with two installed copies of Editor.exe the topmost copy in the other directory is bound and shared.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/winlist.rs:181-195 exe_matches strips the directory from both image path and name (doc comment says a full path matches by stem, so current behaviour is documented, not accidental)"
+   }
+  ]
+ },
+ {
+  "cid": "C13-008",
+  "title": "Windows UIA element table keeps offscreen/scrolled-away controls, long lists exhaust node budget before visible rows",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1591",
+    "category": "bug",
+    "finding": "Windows UIA element table keeps offscreen/scrolled-away controls (e.g. a scrolled link overlapping the address bar, hidden combo options) and a long list can exhaust the 3000-node budget before any visible row.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep -i offscreen clients/windows/src/uia.rs clients/windows/src/win/ax.rs: no matches; ax.rs:52 MAX_NODES=3000 with no visibility filter"
+   }
+  ]
+ },
+ {
+  "cid": "C13-012",
+  "title": "Windows winlist::owner binds a Store-app frame to the first CoreWindow child, may bind the wrong app",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1905",
+    "category": "bug",
+    "finding": "winlist::owner binds a Store-app frame to the first CoreWindow child in enumeration order, so an ambiguous/transient frame may bind the wrong app; PR requires exactly one valid candidate.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/winlist.rs:116-126 still uses .find(...) first CoreWindow with pid != frame pid, no pid/hwnd != 0 check. Ambiguity only simulated by author."
+   }
+  ]
+ },
+ {
+  "cid": "C12-016",
+  "title": "Windows input monitor lost-hook state not fail-safe and hook thread not joined on Drop",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1333",
+    "category": "bug",
+    "finding": "Windows hook monitor drain() clears LOST via swap(false), so user_input_count() stops returning u64::MAX after the first drain even though hooks are gone; Drop also does not join the hook thread.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/monitor.rs:146 `if LOST.swap(false, ...)`; Drop (L156-167) posts WM_QUIT without join. Impact limited: drain emits hooks_lost (Esc-twice) once, which normally stops the session"
+   },
+   {
+    "id": "pr-803",
+    "category": "bug",
+    "finding": "Windows input monitor: an unexpected WM_QUIT ends the hook loop without setting LOST, silently disarming Esc-twice/takeover; global LOST flag can leak to next monitor; Drop does not join hook thread.",
+    "severity": "failed-stop",
+    "platform": "windows",
+    "upstream_outcome": "open, community approvals, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/monitor.rs:123 Pumped::Quit => break (no LOST); :24 static LOST global; Drop :154 only posts WM_QUIT, no join"
+   }
+  ]
+ }
+]

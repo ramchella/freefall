@@ -1,0 +1,143 @@
+[
+ {
+  "cid": "C03-078",
+  "title": "brain/brain: In Guide on a client without draw, a refused `answer` card followed by `done` sets _showed and ends Guide, so the user gets only `done` and no answer.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2391",
+    "category": "bug",
+    "finding": "In Guide on a client without draw, a refused `answer` card followed by `done` sets _showed and ends Guide, so the user gets only `done` and no answer.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1353 any non-refused line (incl. done) sets _showed=True; no _answer_refused tracking; guide finish check at ~2509"
+   }
+  ]
+ },
+ {
+  "cid": "C03-079",
+  "title": "brain/brain: Linux Background mode accepts only element commands, but the planner gets no Linux hint and a single elements-only refusal ends the task instead of becoming recovery feedback.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2117",
+    "category": "bug",
+    "finding": "Linux Background mode accepts only element commands, but the planner gets no Linux hint and a single elements-only refusal ends the task instead of becoming recovery feedback.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer comments on recovery loop (focus refused), no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no LINUX_BACKGROUND_HINT in src/freefall; clients/linux/src/input.rs:81 BACKGROUND_REFUSAL exists; Linux runtime verification not possible on macOS"
+   },
+   {
+    "id": "issue-2113",
+    "category": "bug",
+    "finding": "The background-mode planner hint tells the model to click and press keys, which the Linux client refuses in Background mode, and the first refusal ends the task.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/prompt.py:141-147 BACKGROUND_HINT platform-agnostic ('click inside a window before typing'); clients/linux/src/input.rs:81,97 BACKGROUND_REFUSAL"
+   }
+  ]
+ },
+ {
+  "cid": "C03-080",
+  "title": "brain/brain: Live `task delegate` while a planner job runs returns a bare busy error and drops the request; voice model can also delegate a clipped tail of the sentence.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2639",
+    "category": "bug",
+    "finding": "Live `task delegate` while a planner job runs returns a bare busy error and drops the request; voice model can also delegate a clipped tail of the sentence.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (moved from #2515)",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "live/agent.py:959 still returns 'busy: another action is running'; fork changed Live confirmation/pause flow (079de0b,b04ae70) so queue semantics need careful port; Wikipedia URL hint is a narrow heuristic"
+   },
+   {
+    "id": "pr-2515",
+    "category": "bug",
+    "finding": "Same as #2639: Live delegate during running job is refused as busy and clipped delegate text is used.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "closed by author, moved to #2639; reviewers found stop-race and watcher-exit bugs in the patch",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "same diff as #2639; agent.py:959 busy refusal present"
+   }
+  ]
+ },
+ {
+  "cid": "C03-081",
+  "title": "brain/brain: open_links.SCHEME treats a Windows drive path like C:\\Users\\me as the one-letter scheme 'c:', so 'open \"C:\\...\"' is refused with open_scheme_refused on the instant path and in the planner.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1196",
+    "category": "bug",
+    "finding": "open_links.SCHEME treats a Windows drive path like C:\\Users\\me as the one-letter scheme 'c:', so 'open \"C:\\...\"' is refused with open_scheme_refused on the instant path and in the planner.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer-side reviewer says loosening the refusal is a security decision under review",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/open_links.py:10 SCHEME=^[a-zA-Z][a-zA-Z0-9+.-]*: used at :32,:40 and brain/loop.py:1506; no drive-letter exception. Fixing loosens a safety refusal (local paths can launch programs/UNC), product decision needed"
+   }
+  ]
+ },
+ {
+  "cid": "C03-084",
+  "title": "brain/brain: When the repeat guard skips every action of a turn that ends with `done`, the run can be reported as done although the skipped action never ran.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-936",
+    "category": "bug",
+    "finding": "When the repeat guard skips every action of a turn that ends with `done`, the run can be reported as done although the skipped action never ran.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; contributor reproduced on 67d3757 (#1297)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2522-2575 done path checks _after_repeat only on settle-no-change or low p; high p returns done without checking _repeat_blocked"
+   }
+  ]
+ },
+ {
+  "cid": "C03-085",
+  "title": "brain/brain: An overlapped early step_done that passes the threshold cancels a fully parsed answer+done or clarifying `say` turn before it reaches the user.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2352",
+    "category": "bug",
+    "finding": "An overlapped early step_done that passes the threshold cancels a fully parsed answer+done or clarifying `say` turn before it reaches the user.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers asked to narrow scope",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2440-2448 early p >= threshold cancels turn_task unconditionally"
+   },
+   {
+    "id": "issue-2033",
+    "category": "bug",
+    "finding": "When the early step_done verdict (>=0.8) arrives after a scroll, the loop cancels the already-parsed next planner turn, discarding a complete answer/done or a clarifying question and reporting completed.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; related PRs #2352, #2492 open; scope question unanswered by maintainer",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:2440-2447 cancels turn_task whenever p >= early_done_threshold, with no check for a parsed answer/say held in the turn"
+   }
+  ]
+ }
+]

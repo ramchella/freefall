@@ -1,0 +1,157 @@
+[
+ {
+  "cid": "C06-044",
+  "title": "live: offload frame decode, diff, and crop off the event loop",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2667",
+    "category": "perf",
+    "finding": "Live _frames decodes JPEG, diffs and re-encodes crops synchronously on the asyncio loop (~5.7 ms/1080p frame), delaying audio streaming and tool dispatch.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:475-487 Image.open/convert, diff_box, _crop inline in _frames; no to_thread in agent.py"
+   }
+  ]
+ },
+ {
+  "cid": "C06-047",
+  "title": "Live: send the newest screen change at the next frame slot",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-285",
+    "category": "bug",
+    "finding": "Live frame pump paces from the end of the previous send and lets keepalives bypass pacing, so a change right after a slow send or keepalive is delayed or declined and lost until the next capture.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:463-489: keepalive send_frame ignores last_sent; last_sent = time.monotonic() set after send returns; no JPEG byte-repeat check"
+   }
+  ]
+ },
+ {
+  "cid": "C06-050",
+  "title": "Live: avoid double counting partial or replayed Gemini usage reports",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1792",
+    "category": "bug",
+    "finding": "Gemini Interactions usage deltas double-count when a cumulative report omits a field (baseline resets to 0) and drop final usage carried on interaction.cancelled; malformed counters raise.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/interactions.py:114-115 int(... or 0) missing->0; :411-417 _delta sets _usage_seen=total (resets baseline); :405 cancelled returns closed without usage"
+   }
+  ]
+ },
+ {
+  "cid": "C06-058",
+  "title": "Skip unnecessary label scans and blank target lookups in Live",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-692",
+    "category": "perf",
+    "finding": "Live matcher scans all labels even after a perfect hit, and blank targets go through retries and vision grounding which can produce a point.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "resolve.py:370-397 find() has no blank-target early return; falls to find_visually(target) with grounder"
+   }
+  ]
+ },
+ {
+  "cid": "C06-068",
+  "title": "Realtime: a frame that is not an event object is a named error",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1371",
+    "category": "bug",
+    "finding": "OpenAI Realtime events() crashes with raw AttributeError/JSONDecodeError/TypeError on non-object, non-JSON or null-delta frames instead of a named error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai.py events(): json.loads then ev.get without type check; base64.b64decode(ev.get('delta','')) on None; _run_stream (agent.py:367) stops Live with generic 'events stream failed'"
+   }
+  ]
+ },
+ {
+  "cid": "C06-070",
+  "title": "OpenAI Live can replace the current caption with the previous utterance",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2524",
+    "category": "bug",
+    "finding": "OpenAI Realtime adapter drops transcription item_id, so a late transcript for a previous utterance overwrites/merges into the current Live user caption.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, PR #2529 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/openai.py events(): transcription delta/completed yield transcript_in without item_id; agent.py:584 user_text single caption"
+   },
+   {
+    "id": "pr-2529",
+    "category": "bug",
+    "finding": "OpenAI Live: late input transcription deltas/completions from a superseded speech item get merged into the current user caption.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #2524)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/openai.py:204-207 yields transcript_in for every delta/completed without checking item_id"
+   }
+  ]
+ },
+ {
+  "cid": "C06-071",
+  "title": "Wait for audio and keep Qwen Live screen uploads within the image limit",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1254",
+    "category": "bug",
+    "finding": "Qwen Live sends screen images before any audio and can exceed the 256 KB base64 image limit, violating DashScope client-event rules.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/qwen.py send_frame sends input_image_buffer.append unconditionally, no size check; backend is experimental and CLI-only"
+   }
+  ]
+ },
+ {
+  "cid": "C06-072",
+  "title": "Report a reusable Qwen provider name in Live sessions",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2486",
+    "category": "bug",
+    "finding": "Qwen Live reports provider name 'qwen-realtime:<model>', which the Live provider factory does not accept when copied back into settings.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai.py __init__ name=f'{self.vendor}-realtime:{model}' with vendor='qwen'; live/__init__.py LIVE_VENDORS has no 'qwen-realtime'"
+   }
+  ]
+ }
+]

@@ -1,0 +1,8 @@
+{
+  "verdicts": [
+    {"original_sha": "b2b17f02", "decision": "accept", "final_sha": "b2b17f02",
+     "reason": "Real defect: winlist::window_infos kept Shell_TrayWnd/Progman/WorkerW, so --private explorer could bind the shell's explorer.exe via the always-on-top taskbar and capture/input used shell surfaces. Filtering at window_infos is the right stage (feeds binding, paint_order capture, UIA read, input focus); all core consumers (privacy.rs, session plan_capture, runner private_display) filter by owner==binding, so the change can only share less. No dependency, minimal, adds a diagnostic line. Sanity: winlist tests 26 pass incl. the new one. Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "b2b17f02"
+}

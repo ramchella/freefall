@@ -1,0 +1,25 @@
+diff --git a/app/Sources/FreefallClient/ClientSession.swift b/app/Sources/FreefallClient/ClientSession.swift
+index be417ad0..f8ac64ee 100644
+--- a/app/Sources/FreefallClient/ClientSession.swift
++++ b/app/Sources/FreefallClient/ClientSession.swift
+@@ -771,8 +771,9 @@ public final class ClientSession {
+         }
+         // A session with a target app answers about that target only (in
+         // Private mode, the process the capture is bound to); the query's own
+-        // `app` is ignored.
+-        let target = config.targetApp ?? q.app
++        // `app` is ignored: without a session target the read is the frontmost
++        // app's, never another app the query names (upstream #2274).
++        let target = config.targetApp
+         let bound = config.isPrivate ? capturer?.bound : nil
+         let mapping = latest
+         let t0 = Date()
+@@ -1018,7 +1019,7 @@ public final class ClientSession {
+         s.frontmost_bundle = Self.reportedBundle(
+             Self.reportedFrontmost(name: front?.bundleIdentifier, pid: front?.processIdentifier,
+                                    hasTarget: config.isPrivate, targetPID: targetPID),
+-            frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil))
++            frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil, waitForLaunch: false))
+         s.voice_diagnostics = voiceDiagnostics ? true : nil
+         s.frames_held = framesHeld?.why.rawValue
+         s.frames_held_since = framesHeld?.since

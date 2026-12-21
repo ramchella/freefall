@@ -1,0 +1,49 @@
+{
+  "verdicts": [
+    {
+      "original_sha": "64bbc258",
+      "decision": "accept-with-fixup",
+      "final_sha": "4f39f0d4",
+      "reason": "Defect is real: pick_display clamped with min(index,len) and sent index<=0 to the cursor display. The new tests (5 cases) fail on 1e7e209c and pass on the fix. Fixed at the right stage (pick_display, which run, bench capture and local MCP all call inside their existing 'capture unavailable' handling). No protocol or pin change. Fixup: removed a trailing blank line in tests/test_display_selection.py that failed `ruff format --check` (make lint)."
+    },
+    {
+      "original_sha": "913906e0",
+      "decision": "accept-with-fixup",
+      "final_sha": "2b471aa9",
+      "reason": "Defect is real: on win32 a cursor on no listed display fell back to displays[0]. Windows clips the cursor to the monitor union and both list_displays and cursor_position call ensure_dpi_aware, so a miss means the layout is stale; refusing is safe. Scoped to win32; macOS fallback and explicit --display N unchanged. The 2 new gap tests fail on 64bbc258 and pass on the fix. Fixup: removed an extra blank line (3 instead of 2) that failed ruff format. Windows runtime verification pending."
+    },
+    {
+      "original_sha": "bdecc596",
+      "decision": "accept",
+      "final_sha": "e4652f45",
+      "reason": "Defect is real: the shared OpenAI-compatible adapter ignored 'insufficient_system_resource'/'aborted', so the brain flushed the cut last line. The brain-level test fails on 913906e0 (the cut click ran, and the cut done returned status done) and passes on the fix. The fix belongs in the adapter, which reads finish_reason. Upstream #816 limited it to vendor=='deepseek'. The author widened it to the whole shared adapter. That is acceptable because these finish-reason strings are specific to an interrupted reply, and no other compatible server (OpenRouter, Ollama, LM Studio, vLLM) uses them for a finished one. Vercel overrides stream() and is not affected. OpenRouter's reasoning retry does not match this error. test_providers, test_providers_plus, test_brain and test_openrouter_reasoning pass. ruff check and format are clean."
+    }
+  ],
+  "item_updates": [
+    {
+      "id": "pr-275",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced: tests/test_display_selection.py::test_unavailable_display_number_is_refused[3,99,-1] and ::test_bench_capture_grabs_nothing_for_an_unavailable_display[3,-1] fail on 1e7e209c and pass on 4f39f0d4. Callers (cli.py:940, cli.py:1373, server/session.py:1787) already catch errors from pick_display before any grab. Related suites pass: test_cli_capture_loss, test_server, test_windows_policy, test_doctor_ping, test_report_width, test_app_status, test_voice_local and test_safety_tasks_capture.",
+      "fix_commit": "4f39f0d4"
+    },
+    {
+      "id": "pr-383",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced: test_windows_cursor_off_every_display_refuses_default_capture and test_windows_bench_capture_grabs_nothing_when_the_cursor_is_off_every_display fail on 4f39f0d4's tree (the bench grabbed the primary screen and exited 0) and pass on 2b471aa9. Win32 is simulated by patching displays.sys. Windows runtime verification pending.",
+      "fix_commit": "2b471aa9"
+    },
+    {
+      "id": "pr-364",
+      "disposition": "unconfirmed",
+      "evidence": "Reviewer confirmed the author's reasoning. VercelProvider.request adds `tools` only when tools is non-empty (vercel.py:70). Every stream() caller in the fork passes no tools: brain/loop.py:1843, decide/structured.py:129, live/resolve.py:255, cli.py:298 and providers/base.py:214. So a conforming gateway sends no tool_calls deltas, and the buffered tool-call path at vercel.py:134-137 cannot run. On the text path, brain/loop.py:1939 already handles finish_reason=length. The finding stays unconfirmed until a caller passes tools.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-816",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced: tests/test_providers.py::test_an_interrupted_compatible_stream_does_not_run_its_last_line[insufficient_system_resource-click 40 5] and [aborted-done] fail on 2b471aa9's tree (the cut click ran; the cut done returned status done) and pass on e4652f45.",
+      "fix_commit": "e4652f45"
+    }
+  ],
+  "lane_head": "e4652f45749479b061af2d06722d7c6d6e7a6b80"
+}

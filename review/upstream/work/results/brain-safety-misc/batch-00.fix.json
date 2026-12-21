@@ -1,0 +1,33 @@
+{
+  "items": [
+    {"id": "pr-2481", "cid": "C00-046", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/app_notes.py _load: json.loads with object_pairs_hook=_one_of_each refuses a file with a repeated key; tests/test_app_notes.py::test_a_key_written_twice_refuses_the_file_instead_of_dropping_notes (4 cases) failed on 1e7e209 (add/remove rewrote the reduced table) and pass now; test_the_same_key_in_different_objects_is_fine passes.",
+     "fix_commit": "c8818e68"},
+    {"id": "pr-2292", "cid": "C00-051", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/app_notes.py: add/remove now edit the file's own table from _load() and decide on _shown() (capped view remembering each app's key), so caps still refuse but nothing hidden is deleted; tests/test_app_notes.py::test_editing_a_hand_edited_file_keeps_what_the_caps_hide and test_an_entry_that_is_not_a_list_of_notes_is_named_not_replaced fail on c8818e68 and pass now; test_the_caps_still_refuse_on_a_hand_edited_file passes before and after (refusals unchanged; an app past the cap is not edited, unlike the upstream patch).",
+     "fix_commit": "8b9326ce"},
+    {"id": "pr-1385", "cid": "C00-050", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/app_notes.py _write: flush+os.fsync of the temp file before os.replace; _load reads an empty/whitespace file as no notes. tests/test_app_notes.py::test_the_new_notes_reach_the_disk_before_they_replace_the_file and test_a_file_a_crash_left_empty_reads_as_no_notes_and_is_written_again[2] fail on 8b9326ce and pass now. Directory fsync and stale-temp sweep from the upstream patch intentionally not taken (not needed for the empty-file loss). A real power cut cannot be reproduced here; ordering is asserted.",
+     "fix_commit": "4c2965a6"},
+    {"id": "issue-2301", "cid": "C08-012", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Reproduced on HEAD: describe_command(LineParser.feed('press return\\r[confirm] wait 1 ...\\n')) returned the raw CR; risk prompt with U+2028 split into an unlabelled line. Fixed by commands.visible_controls used in describe_command (src/freefall/commands.py), SafetyGate.risk action/target and terminal_confirm reason (src/freefall/safety/gate.py), WireGate.ask pill summary (src/freefall/server/dispatch.py). tests/test_line_break_sinks.py: 13 cases fail before, all pass after; gate/server/live/commands/lines-parity suites pass.",
+     "fix_commit": "3777c74d"},
+    {"id": "pr-2304", "cid": "C08-012", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Adapted: took the sink escaping (visible_controls in describe_command, risk prompt, app pill; plus terminal prompt reason) but not the parser rejection, which changes the grammar and would require the Rust freefall-lines parser and the parity fixture (generated only in the dev repo, checked by tests/test_lines_parity_fixture.py) to change together; escaping already shows user and decider the whole line. tests/test_gate_round5.py pill assertions updated to the escaped form as in the PR.",
+     "fix_commit": "3777c74d"}
+  ],
+  "commits": [
+    {"sha": "c8818e68", "cids": ["C00-046"], "upstream_refs": ["#2481"],
+     "user_symptom": "A hand-edited app-notes.json naming an app twice silently lost the earlier notes, and the next notes add/remove (even for another app) deleted them from disk.",
+     "tests_run": "tests/test_app_notes.py, tests/test_doctor_data_folder.py", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"},
+    {"sha": "8b9326ce", "cids": ["C00-051"], "upstream_refs": ["#2292"],
+     "user_symptom": "One notes add/remove on a hand-edited file deleted every app past 10 and every note past 5 per app, plus entries the reader skips.",
+     "tests_run": "tests/test_app_notes.py, test_cli_exact_flags.py, test_config_errors.py, test_doctor_data_folder.py, test_storage_paths.py, test_task_note_ack.py, test_task_updates.py", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"},
+    {"sha": "4c2965a6", "cids": ["C00-050"], "upstream_refs": ["#1385"],
+     "user_symptom": "A power cut during a notes write could leave app-notes.json empty, after which every notes command failed and the planner silently got no notes until notes clear.",
+     "tests_run": "tests/test_app_notes.py, test_cli_exact_flags.py, test_config_errors.py, test_doctor_data_folder.py, test_storage_paths.py", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending; real power-loss durability not reproducible, fsync ordering asserted"},
+    {"sha": "3777c74d", "cids": ["C08-012"], "upstream_refs": ["#2301", "#2304"],
+     "user_symptom": "A CR or Unicode line separator in a planner line could draw over the action in the terminal confirmation the user approves, and add an unlabelled line to the risk decider's prompt.",
+     "tests_run": "tests/test_line_break_sinks.py, tests/test_gate_*.py, test_commands.py, test_confirm_typeahead.py, test_server.py, test_live*.py, test_lines_parity_fixture.py, test_stop_before_send.py, test_cli_stops_on_refusal.py, test_safety_*.py, test_brain.py, test_elements.py and related", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending; Swift pill rendering not run (summary text change only)"}
+  ]
+}

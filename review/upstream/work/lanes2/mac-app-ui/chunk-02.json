@@ -1,0 +1,290 @@
+[
+ {
+  "cid": "C17-035",
+  "title": "macOS popover: show active recording state on the mic button",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1830",
+    "category": "bug",
+    "finding": "Popover click-to-talk mic button shows the same mic.fill icon and a 'Talk: hold <shortcut>' tooltip while listening, so an open microphone is easy to miss.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/PopoverView.swift:168 always mic.fill; :175 .help(\"Talk: hold ...\") regardless of state.listening (only fill colour and a11y label change)"
+   }
+  ]
+ },
+ {
+  "cid": "C17-038",
+  "title": "Keep the macOS command popover readable over dark windows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1284",
+    "category": "bug",
+    "finding": "Command popover background is fully transparent by default, so muted text and the footer are hard to read over dark windows; ink3 contrast is low.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PopoverView.swift:65 `.background(P.surface.opacity(reduceTransparency ? 1 : 0))`; Theme.swift:27 ink3 unchanged; visual-design decision"
+   }
+  ]
+ },
+ {
+  "cid": "C17-047",
+  "title": "fix(app): preserve per-app note edits made during save",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-588",
+    "category": "bug",
+    "finding": "Adding a per-app note clears the note field on success even if the user edited the app/note while the save was in flight.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked for tests, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "applies_cleanly=True; SettingsView.swift:536 `appNotes.add(app: noteApp, note: noteText) { ok in if ok { noteText = \"\" } }` with no draft comparison"
+   }
+  ]
+ },
+ {
+  "cid": "C17-048",
+  "title": "fix(app): keep saved and selected apps in the notes picker",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-605",
+    "category": "bug",
+    "finding": "Per-app notes picker lists only running apps, so a saved app that is closed (or the current selection when its app quits) disappears from the picker.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "applies_cleanly=True; SettingsView.swift:532 ForEach(appNotes.choices) only; AppNotesModel.refreshChoices (:21-26) uses runningApplications only"
+   }
+  ]
+ },
+ {
+  "cid": "C17-052",
+  "title": "Start the API key picker on the selected model's key",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-197",
+    "category": "bug",
+    "finding": "Settings > Models > API keys picker always opens on OPENAI_API_KEY regardless of the selected model, so a user who saved e.g. an Anthropic key sees an empty OpenAI field and thinks the save failed.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, reviewer asked for rebase",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SettingsView.swift:206 @ViewState var keyAccount = \"OPENAI_API_KEY\"; no keyAccountToShow in BrainLaunch"
+   }
+  ]
+ },
+ {
+  "cid": "C17-053",
+  "title": "Keep the macOS Memory list in sync while Settings stays open",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1615",
+    "category": "bug",
+    "finding": "Settings Memory pane shows a stale list (loaded only onAppear) while Settings stays open, and a failed clear is silently ignored.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SettingsView.swift:474 @ViewState memoryContents, :501 .onAppear load only; clearMemory uses try?"
+   }
+  ]
+ },
+ {
+  "cid": "C17-054",
+  "title": "macOS: identify each permission and its state on the Settings buttons",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2530",
+    "category": "bug",
+    "finding": "Settings > Privacy > Permissions buttons are all named 'Open' for VoiceOver with status only in an unlabeled icon, so assistive users cannot tell which permission each controls.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (refs #2500)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SettingsView.swift:308-314 permissionRow: Image + Button(button) with no accessibilityLabel/value."
+   }
+  ]
+ },
+ {
+  "cid": "C17-055",
+  "title": "Refresh macOS privacy permission indicators after returning to Freefall",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-814",
+    "category": "bug",
+    "finding": "macOS Settings Privacy pane refreshes only the Microphone row on app activation; Screen Recording and Accessibility rows read permissions at render and can stay stale after the user changes grants in System Settings and returns.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (reviewer comment only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SettingsView.swift:274-296 reads state.currentPermissions() inline; didBecomeActive handler at :294 calls only mic.refresh()"
+   }
+  ]
+ },
+ {
+  "cid": "C17-057",
+  "title": "Restore the selected model when switching macOS providers",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-805",
+    "category": "bug",
+    "finding": "Switching macOS providers resets the model to the provider default instead of restoring the last model chosen for that provider, so a custom Ollama model is lost on round trip.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:883 and SettingsView.swift:176 set model = ModelChoice.preselectedModel(provider:) with no per-provider memory; fork's LM Studio provider selection must be preserved in any port"
+   }
+  ]
+ },
+ {
+  "cid": "C17-058",
+  "title": "fix(app): keep on-device speech selected if removal fails",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-594",
+    "category": "bug",
+    "finding": "Removing the in-use on-device speech model clears the selection before removal; if removal fails the model stays on disk but is no longer selected.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:163-165 Remove button sets state.speechModel = \"\" then models.remove(m.id); remove() (:51) has no completion callback; failure path only sets removalErrors and refresh()"
+   }
+  ]
+ },
+ {
+  "cid": "C17-059",
+  "title": "fix(app): show speech model status failures with a retry",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-600",
+    "category": "bug",
+    "finding": "When the speech-model status command fails, Settings shows spinners forever with no error or retry.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:31-37 refresh() run([\"status\"]) ... end: { _ in } ignores failure; no statusError/Retry in file"
+   }
+  ]
+ },
+ {
+  "cid": "C17-060",
+  "title": "Mac: a shortcut turned off or moved in System Settings frees those keys (Spotlight on \u2318Space)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2303",
+    "category": "bug",
+    "finding": "Settings > Shortcuts refuses Cmd+Space as Spotlight's even when Spotlight was disabled/moved in System Settings, and a saved Cmd+Space is reset to Ctrl+Space on load.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Shortcuts.swift:226 Known(combo: \"cmd+space\", name: \"Spotlight\") static, symbolic hotkeys only read for input-source ids 60/61 (line 129); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C17-061",
+  "title": "macOS: explain when Cloud speech is off on the ChatGPT plan",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2589",
+    "category": "bug",
+    "finding": "On the ChatGPT plan, Cloud speech-to-text is off without a separate API key, but onboarding/Settings give no hint, so holding the talk key does nothing explained.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (refs #2578)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No 'cloud-speech-off' readiness or hint in app/Sources/FreefallApp (grep empty). UX messaging; fork's local speech options unaffected."
+   }
+  ]
+ },
+ {
+  "cid": "C17-073",
+  "title": "macOS updater: check install location before downloading",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2028",
+    "category": "bug",
+    "finding": "macOS updater only checks App Translocation at install time and never checks read-only volumes / non-writable parent, so the ~140 MB DMG is downloaded before the in-place replace fails.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/UpdateController.swift:232 AppTranslocation guard only in install path; no locationProblem/volumeIsReadOnly anywhere in app/Sources"
+   }
+  ]
+ },
+ {
+  "cid": "C17-079",
+  "title": "Mac: show the local Whisper server instead of Cloud when configured",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2504",
+    "category": "bug",
+    "finding": "With 'Voice stays on this Mac' on and no downloaded model, Settings and onboarding still label speech recognition as Cloud even though the app launches the brain with --stt whisper-local.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SpeechModel.swift:124 Text(\"Cloud\").tag(\"\"); OnboardingVoiceStep.swift:158/165 always 'Cloud ... in use'; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C16-107",
+  "title": "Reuse filtered Mac History rows and group tasks by local day once",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-716",
+    "category": "perf",
+    "finding": "Mac History view filters tasks separately for sidebar and detail and queries the calendar per row; PR filters once and groups by local day.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:11-34 filtered computed property and static filter called again for detail"
+   }
+  ]
+ }
+]

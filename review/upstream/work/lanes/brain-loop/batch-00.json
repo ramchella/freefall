@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C03-029",
+  "title": "Planner prompt does not document doubling backslashes in type text, so \\n/\\t escapes break paths",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1766",
+    "category": "bug",
+    "finding": "macOS/Linux prompts never say how to write a literal backslash in type text, so `type \"C:\\new\"` types a newline; only the Windows prompt has the doubled-backslash rule.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "prompt.py:38 doubled-backslash line is Windows-only; shared line :56 'type \"text\" (... \\n for newline)' has no \\\\ guidance"
+   },
+   {
+    "id": "pr-2445",
+    "category": "bug",
+    "finding": "Planner prompt did not say a backslash must be written `\\\\`, so Windows paths in `type` were broken by \\n/\\t escapes.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed by author as redundant with #1766",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/brain/prompt.py:38 'write each backslash of a path twice: type \"C:\\\\Temp\\\\new.txt\"'"
+   },
+   {
+    "id": "issue-1765",
+    "category": "bug",
+    "finding": "type \"C:\\Users\\me\\notes.txt\" turns \\n and \\t into Return and Tab because the command parser unescapes them, so a half path gets submitted. The planner prompt did not document the doubled backslash.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open (#1766 planner prompt, #1937 Live example still open)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/brain/prompt.py:38 says 'write each backslash of a path twice: type \"C:\\\\Temp\\\\new.txt\"'. The Live tool text (src/freefall/live) has no equivalent example, so the #1937 part may still be open for Live."
+   },
+   {
+    "id": "pr-1537",
+    "category": "bug",
+    "finding": "The Windows prompt never told the model to double backslashes in type \"...\", so paths like C:\\new\\temp typed a newline (Return) and tab mid-path.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "closed by author: upstream 0.3.0 (8fc22dd) includes it in its own form",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/brain/prompt.py:38 'In type \"...\", write each backslash of a path twice'"
+   }
+  ]
+ },
+ {
+  "cid": "C03-030",
+  "title": "brain/brain: A release line after a rejected line in the same reply is skipped, leaving a held key (e.g. shift) down into the next turn's typing.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1885",
+    "category": "bug",
+    "finding": "A release line after a rejected line in the same reply is skipped, leaving a held key (e.g. shift) down into the next turn's typing.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for mouse-hold test extension",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:1867-1871 'if rejected:' skips every later line, no _lets_go exemption (refused path at :655 has it)"
+   }
+  ]
+ },
+ {
+  "cid": "C03-034",
+  "title": "brain/brain: The replan watch records a changed area as 'already animating' even when that change forced a replan, so a later dialog drawn inside that area with an unchanged AX table skips the needs_replan check.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1126",
+    "category": "bug",
+    "finding": "The replan watch records a changed area as 'already animating' even when that change forced a replan, so a later dialog drawn inside that area with an unchanged AX table skips the needs_replan check.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2098-2113 _already_changing records rect into _changing_areas unconditionally on first sight, before the decider answers (2078-2094)"
+   }
+  ]
+ },
+ {
+  "cid": "C03-055",
+  "title": "brain/brain: The planner can pair a screenshot with an element table/coordinates from a different frame when capture advances or pauses during the table wait, and the replan watcher starts from ring.newest()...",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-781",
+    "category": "bug",
+    "finding": "The planner can pair a screenshot with an element table/coordinates from a different frame when capture advances or pauses during the table wait, and the replan watcher starts from ring.newest() rather than the frame shown.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "loop.py:1732 waits table for frame.seq but keeps old frame; loop.py:2063 _replan_watch(request_t) uses ring.newest(); large (+365) race-dependent change, needs replay to confirm"
+   }
+  ]
+ }
+]

@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {"original_sha": "7e9a8340", "decision": "accept", "final_sha": "7e9a8340",
+     "reason": "Real allowlist bypass: _same() let bare 'jev'/'typesafe' admit 'jev:openrouter:<model>' (decide/jev.py:103 routes that to OpenRouter with OPENROUTER_API_KEY) and bare 'structured' admit any structured:<provider>. Fix is in the right stage (egress._same), only narrows matching, keeps '*' opt-out and local structured (via is_local), no deps. tests/test_egress_allowlist.py passes."},
+    {"original_sha": "67db43c9", "decision": "accept", "final_sha": "67db43c9",
+     "reason": "Real gap: redact()/error_text() had no ghp_/github_pat_/GOCSPX-/AKIA|ASIA/glpat-/npm_/pypi-/dckr_ shapes. Additive, anchored prefix patterns with length floors; ordinary-text test guards false positives. tests/test_redact.py passes."},
+    {"original_sha": "6318134a", "decision": "accept", "final_sha": "6318134a",
+     "reason": "Real hard-deny gap (rm -r -f ~, rm --recursive --force /, rm ~ -rf). New rule is stricter, linear (possessive, stops at next rm word; timing test included), Rust mirror updated; fixture diff verified to be only 0->1 deny flips on genuine obfuscated rm -rf / texts plus one rule case confirm->deny, so never laxer. Sanity run of test_safety_tasks_capture/test_gate_parity_fixture passes. Nit: \\s++ spans newlines, so a multi-line typed text with an rm word and later -r/-f flags on another line is denied (errs safe)."}
+  ],
+  "item_updates": [],
+  "lane_head": "6318134ad8852be5cb1781adc6f130a2f727557f"
+}

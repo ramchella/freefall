@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C04-022",
+  "title": "Decode ScreenCaptureKit frames directly into RGB",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1910",
+    "category": "perf",
+    "finding": "SCK _cgimage_to_pil copies the Quartz buffer to Python bytes and decodes RGBA then drops alpha; decode BGRX directly to save a full-frame copy.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/backends.py:31-32 bytes(data) + RGBA convert still present; Python SCK path only used by CLI/local MCP (Mac app captures in Swift)"
+   }
+  ]
+ },
+ {
+  "cid": "C05-065",
+  "title": "draw: mypy Optional narrowing cleanup",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1687",
+    "category": "refactor",
+    "finding": "mypy cannot narrow _SEP.match(...) (Optional) in draw.tokens; adds an assert; no runtime behavior change.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open (draft), refs tracking issue #1673",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/draw.py:195 still '_SEP.match(rest, i).end()'; type-checker-only, regex always matches (empty allowed)"
+   }
+  ]
+ }
+]

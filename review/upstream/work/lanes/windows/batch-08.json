@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C12-039",
+  "title": "Windows capture: discard a frame if its display changes during the grab",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2189",
+    "category": "bug",
+    "finding": "Windows full-screen capture refreshes the monitor layout again during the grab and keeps stale bounds when enumeration fails or is partial. A frame can be sent with coordinates for a display that moved.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/capture.rs:292-302 refresh_layout keeps the old layout when the result is empty. monitor_stream calls refresh_layout again, and there is no check_display after the grab. collect_monitor ignores GetMonitorInfoW failures."
+   }
+  ]
+ },
+ {
+  "cid": "C12-041",
+  "title": "Reject overflowing Windows readback layouts",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-824",
+    "category": "bug",
+    "finding": "Bgra::from_rows computes padded readback length with unchecked arithmetic, so malformed dimensions can overflow/panic instead of returning a layout error.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/frame.rs:48-49 row_pitch * (height-1) + row unchecked; inputs come from D3D so practically unlikely"
+   }
+  ]
+ },
+ {
+  "cid": "C12-044",
+  "title": "Test Windows client connection hints without two competing listeners",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2573",
+    "category": "tests-only",
+    "finding": "Two loopback tests in brain_connection_hint.rs can race for the same released port, making the refusal test see a handshake error intermittently.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/tests/brain_connection_hint.rs:17-30 bind :0, drop listener, then separate test binds :0 concurrently"
+   }
+  ]
+ },
+ {
+  "cid": "C12-046",
+  "title": "Preserve long names in the Windows test fixture",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2480",
+    "category": "tests-only",
+    "finding": "Windows test fixture binary truncates the Name edit value at 511 UTF-16 units (fixed 512 buffer), possibly splitting a surrogate.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/bin/fixture.rs:49 'let mut buf = [0u16; 512];'"
+   }
+  ]
+ },
+ {
+  "cid": "C12-055",
+  "title": "Match mixed-case .exe suffixes in Windows Private mode",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-577",
+    "category": "bug",
+    "finding": "Windows --private NAME misses an executable whose .exe suffix has mixed case (Notepad.Exe vs notepad.exe) because exe_matches strips only '.exe' and '.EXE'.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer requested union with 0.2.0 rule, author updated (ad6a32e)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/winlist.rs:183-195 still strip_suffix(\".exe\")/(\".EXE\") only"
+   }
+  ]
+ },
+ {
+  "cid": "C12-058",
+  "title": "Windows --private: find the app before starting the brain and saying it is shared",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1502",
+    "category": "bug",
+    "finding": "With --private APP, freefall-windows starts the bundled brain before it looks for the app. A missing or refused app starts and then stops a brain for nothing.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by one reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/lib.rs:85-87 run_real calls brain::ensure first. find_target is only called later, at lib.rs:136."
+   }
+  ]
+ },
+ {
+  "cid": "C12-060",
+  "title": "Read each window once per Windows Private frame",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-449",
+    "category": "perf",
+    "finding": "Windows Private capture calls window_image and clones the full BGRA buffer once per mask intersection instead of once per window per frame.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/capture.rs:421-422 loops wanted clips with self.window_image(hwnd)?.clone()"
+   }
+  ]
+ },
+ {
+  "cid": "C12-064",
+  "title": "Windows: keep the final brain diagnostic if a pipe read fails mid-line",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2463",
+    "category": "bug",
+    "finding": "Windows brain stdout/stderr reader discards a partial last line when a pipe read errors mid-line, losing the final brain diagnostic in startup error messages.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/brain.rs:173 `while matches!(reader.read_until(..), Ok(n) if n > 0)` drops buf on Err; rare in practice (Rust maps ERROR_BROKEN_PIPE to EOF)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-065",
+  "title": "Windows: the brain the client starts writes UTF-8, so its errors show non-ASCII paths right",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1439",
+    "category": "bug",
+    "finding": "Windows client starts the bundled brain without -X utf8, so piped Python output is in the ANSI code page and non-ASCII paths in brain errors decode as mojibake.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by a community reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/brain.rs:43 `cmd.args([\"-I\", \"-B\", \"-m\", \"freefall.cli\", \"serve\", ...])` without -X utf8; read_lines L175 decodes as UTF-8"
+   }
+  ]
+ }
+]

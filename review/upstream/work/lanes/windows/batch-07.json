@@ -1,0 +1,157 @@
+[
+ {
+  "cid": "C13-009",
+  "title": "Windows Background mode: hard UIA error or stale element aborts the task instead of re-observing or falling back",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2399",
+    "category": "bug",
+    "finding": "Windows Background mode: a UIA action failing with a hard UIA error (e.g. 'uia: act: 0x80131509') or repeatedly stale element aborts the whole task instead of re-observing / falling back to coordinates (Firefox heavily affected).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; linked PRs #2400, #2609, #1313 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:571-580: stale_target waits for new frame, any other non-RECOVERY_HINTS error (uia:, bad_command) triggers killswitch 'command failed or denied'; RECOVERY_HINTS (dispatch.py:381) has no uia/stale entry"
+   }
+  ]
+ },
+ {
+  "cid": "C12-000",
+  "title": "Everyday-requests bench: cases flakily scored 'active' (tight app timeout / receiver exits before final task event)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2283",
+    "category": "tests-only",
+    "finding": "The tests/bench/everyday_requests budget of app_response_timeout_s=0.4 is too tight for slow machines. Cases end 'active' with model_turns=0 and are scored wrong, and test_first_try_score fails as well.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:75 still sets app_response_timeout_s=0.4, and :184 asserts the exact total. 4 bench cases also fail in the local macOS baseline; the cause there (timing or the declined_turn regression) is not verified."
+   },
+   {
+    "id": "pr-2085",
+    "category": "tests-only",
+    "finding": "Everyday benchmark receiver returns after 50 ms of socket silence once the server job is done, before the final task.updated done/stopped event is read, so cases are flakily scored 'active'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; extensive community verification (Windows 16/40 -> 40/40), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:118-123 loop returns on 0.05s recv timeout when s.job.done(); CONTEXT lists 4 baseline failures in tests/bench/everyday_requests, plausibly this race - worth confirming with this patch"
+   }
+  ]
+ },
+ {
+  "cid": "C12-021",
+  "title": "A brain whose app goes away exits through its cleanup (no stale control file on Windows)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1476",
+    "category": "bug",
+    "finding": "Brain with FREEFALL_EXIT_WITH_APP=1 exits via os.kill(SIGTERM) when stdin closes; on Windows that is TerminateProcess so serve's cleanup never runs and control-<port>.json is left stale; brain.rs also kills immediately after closing stdin.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, reviewed by community, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1786-1803 exit_with_app still os.kill(getpid, SIGTERM); watcher starts (cli.py:1822) before SIGTERM handler installed (cli.py:1904); clients/windows/src/brain.rs:140-142 stop() drops stdin then kill() with no wait"
+   }
+  ]
+ },
+ {
+  "cid": "C12-023",
+  "title": "test(windows): enforce desktop E2E execution",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1015",
+    "category": "build-ci",
+    "finding": "Windows CI e2e step could report success when e2e tests skip; PR moves steps to pwsh and fails on 'skipped:' output.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed by author minutes after opening, empty description, no review",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": ".github/workflows/ci.yml:132 bash e2e loop has no skipped-line check; FREEFALL_WINDOWS_E2E=1 is set so skips are unlikely"
+   }
+  ]
+ },
+ {
+  "cid": "C12-024",
+  "title": "Print a usable IPv6 URL for --brain and show the matching Windows command",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2615",
+    "category": "bug",
+    "finding": "freefall serve --host ::1 prints ws://::1:8799/... which Rust clients reject (invalid authority); IPv6 hosts need brackets, and Windows hint should mention host too.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open/draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1848 f\"ws://{args.host}:{args.port}/v1/session\" with no bracketing"
+   }
+  ]
+ },
+ {
+  "cid": "C12-031",
+  "title": "Shift+Delete is confirmed only when the brain itself runs on Windows, not when the session is Windows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2273",
+    "category": "security",
+    "finding": "Python normalize_key maps 'delete' to forwarddelete based on the brain host OS (sys.platform), not the session platform, so the Windows Shift+Delete confirm rule only fires when the brain itself runs on Windows.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; PR #2289 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/keys.py:176 sys.platform check; gate.py:818 rule on forwarddelete. Note: with a Mac-hosted brain the Windows client maps 'delete' to VK_BACK (clients/windows/src/keys.rs:49), so no unconfirmed permanent delete executes; the defect is verdict/executor inconsistency"
+   }
+  ]
+ },
+ {
+  "cid": "C12-037",
+  "title": "Send standalone mouse moves in Windows Background mode",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-463",
+    "category": "bug",
+    "finding": "Windows Background 'move x y' alone returns success without posting anything (move only records the point for a later click).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/background.rs:75 MouseMove only sets `at`; no WM_MOUSEMOVE emitted"
+   }
+  ]
+ },
+ {
+  "cid": "C12-038",
+  "title": "Reuse the final Windows frame when packing JPEG input rows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-792",
+    "category": "perf",
+    "finding": "Windows JPEG path allocates a second image to strip alpha; pack BGR rows in place into the owned crop/composite.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/jpeg.rs:38 to_bgr24(img) allocates a new Vec (frame.rs:187)"
+   }
+  ]
+ }
+]

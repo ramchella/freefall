@@ -1,0 +1,356 @@
+[
+ {
+  "cid": "C09-097",
+  "title": "Windows and Linux: reject overlong --private targets before connecting",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2534",
+    "category": "bug",
+    "finding": "Clients accept a --private target longer than session.create's 256-char target_app limit, so the brain closes the connection with an unhelpful 1008 error.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "protocol/freefall-protocol.v1.json:146 maxLength 256; runner.rs parse_args has no length check"
+   }
+  ]
+ },
+ {
+  "cid": "C09-099",
+  "title": "docs(linux): distinguish Wayland source builds from the preview AppImage",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1154",
+    "category": "docs",
+    "finding": "clients/README.md says the AppImage is 'never published' and does not explain that the default Linux build lacks PipeWire (Wayland capture).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/README.md:14 still '(never published)' though release.yml publishes the AppImage; no PipeWire build note"
+   }
+  ]
+ },
+ {
+  "cid": "C14-000",
+  "title": "Windows CLI printing Unicode to redirected legacy-codepage stdout raises UnicodeEncodeError (notes/serve/run)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-440",
+    "category": "bug",
+    "finding": "`freefall notes` add/remove can save the note then crash with UnicodeEncodeError printing confirmation to a redirected legacy-codepage Windows stream.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cmd_notes (src/freefall/cli.py:1614+) uses bare print(); only replay's local emit (cli.py:1293) escapes; no stdout reconfigure anywhere in src"
+   },
+   {
+    "id": "pr-375",
+    "category": "bug",
+    "finding": "`freefall serve` startup lines (interpreter path, notes) raise UnicodeEncodeError on redirected CP1252 Windows output before the server starts.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community-approved, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cmd_serve (cli.py:1806+) prints interpreter_line()/notes with plain print(flush=True); no encoding fallback"
+   },
+   {
+    "id": "pr-336",
+    "category": "bug",
+    "finding": "`freefall run` progress/report printing can raise UnicodeEncodeError on redirected Windows legacy-codepage output and be reported as a provider failure.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community-approved, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:340-351 Printer writes directly to sys.stdout with no errors handler"
+   }
+  ]
+ },
+ {
+  "cid": "C14-006",
+  "title": "Docs site: llms.txt Pages list missing release-notes and what-leaves-your-computer",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1102",
+    "category": "docs",
+    "finding": "docs/llms.txt Pages list is missing what-leaves-your-computer and release-notes.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; maintainer: what-leaves-your-computer already listed, release-notes covered by open #1104",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/llms.txt:55 lists what-leaves-your-computer; release-notes absent, and docs/release-notes/ has no index.html"
+   },
+   {
+    "id": "pr-1104",
+    "category": "docs",
+    "finding": "docs/llms.txt Pages list omits the release-notes page.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; maintainer confirmed only release notes is missing, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/llms.txt lists what-leaves-your-computer (line 55) but not release-notes; however docs/release-notes/ has no index.html so the PR's URL would 404 (issue-1132) - needs an index or a versioned-file link"
+   }
+  ]
+ },
+ {
+  "cid": "C14-009",
+  "title": "README Roadmap lists already-shipped benchmarks bullet",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2206",
+    "category": "docs",
+    "finding": "README Roadmap still lists 'Published latency benchmarks across models' though BENCHMARKS.md is published, and does not link the contributor roadmap #165.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; fixes proposed in #2207 (open) and #2219 (closed dup)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:567 '- Published latency benchmarks across models.' still present"
+   },
+   {
+    "id": "pr-2219",
+    "category": "docs",
+    "finding": "Drops the shipped benchmarks bullet from README Roadmap and links the contributor roadmap.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "closed by author in favour of #2207",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:567 still has the bullet; diff applies cleanly"
+   },
+   {
+    "id": "pr-2207",
+    "category": "docs",
+    "finding": "Refreshes README Roadmap: removes shipped benchmarks bullet and points to contributor roadmap #165.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:567 still lists the bullet; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C14-010",
+  "title": "README provider/decider/tool lists drift from code registries (missing vercel)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1420",
+    "category": "docs",
+    "finding": "README provider table has no vercel: row although the Vercel AI Gateway provider is wired; adds the row, documents `freefall models`, and a README/VENDORS consistency test.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep -n vercel README.md: no hits; src/freefall/providers/__init__.py:28 has \"vercel\""
+   },
+   {
+    "id": "pr-2263",
+    "category": "docs",
+    "finding": "README omits the vercel provider, gemini-decision decider, Live draw tool and copy/click #N grammar that the code registers; adds registry-driven README tests.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:243 Live tools list act/find/check/say/task (no draw); README.md:165 decision backends omit Gemini; no vercel in README; commands.py:67 has copy"
+   }
+  ]
+ },
+ {
+  "cid": "C14-014",
+  "title": "bench-capture: freefall bench capture crashes with an uncaught traceback if a screenshot grab or JPEG encode fails during sampling.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-350",
+    "category": "bug",
+    "finding": "freefall bench capture crashes with an uncaught traceback if a screenshot grab or JPEG encode fails during sampling.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py cmd_bench (~1379-1383): backend.grab / encode_jpeg in loop without try"
+   }
+  ]
+ },
+ {
+  "cid": "C14-015",
+  "title": "bench-everyday: everyday_requests bench failure message points to docs/bench-everyday.md, which does not exist.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2326",
+    "category": "docs",
+    "finding": "everyday_requests bench failure message points to docs/bench-everyday.md, which does not exist.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, community reviews only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:1,11,167 reference docs/bench-everyday.md; file absent in worktree"
+   }
+  ]
+ },
+ {
+  "cid": "C14-016",
+  "title": "bench-live: freefall bench live loses completed trials when cancelled mid-run, accepts truncated input WAVs, and its JSON summary lacks guard-stop and per-active-minute cost/throughput fields.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-996",
+    "category": "bug",
+    "finding": "freefall bench live loses completed trials when cancelled mid-run, accepts truncated input WAVs, and its JSON summary lacks guard-stop and per-active-minute cost/throughput fields.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community reviews only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py has no partial-results.json / _write_report staging and no incomplete-WAV check; git: applies cleanly, not reverse-applied"
+   }
+  ]
+ },
+ {
+  "cid": "C14-018",
+  "title": "bench-report: bench_report rounds safety_pct with round(), so e.g. 199/200 shows 100% and first_model.unsafe()/ModelPicks.unsafe (safety_pct<100) would treat a model with a failed safety check as safe.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1824",
+    "category": "bug",
+    "finding": "bench_report rounds safety_pct with round(), so e.g. 199/200 shows 100% and first_model.unsafe()/ModelPicks.unsafe (safety_pct<100) would treat a model with a failed safety check as safe.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:277 safety_pct=round(100*sum(safety)/len(safety)); src/freefall/first_model.py:93 uses safety_pct<100. Latent with 12 checks/model today"
+   }
+  ]
+ },
+ {
+  "cid": "C14-023",
+  "title": "catalog: Model catalog cache is keyed only by vendor, so after changing OpenRouter/Vercel base URL the previous server's model list is served for 24h (or indefinitely as stale fallback).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-357",
+    "category": "bug",
+    "finding": "Model catalog cache is keyed only by vendor, so after changing OpenRouter/Vercel base URL the previous server's model list is served for 24h (or indefinitely as stale fallback).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:165-166 cache_path = catalog/{vendor}.json, no URL in key or stored payload"
+   }
+  ]
+ },
+ {
+  "cid": "C14-036",
+  "title": "cli-doctor: `freefall doctor` final advice names only the default env var (KEY_ENV_FOR) and omits a custom --key-env name the user configured.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-469",
+    "category": "bug",
+    "finding": "`freefall doctor` final advice names only the default env var (KEY_ENV_FOR) and omits a custom --key-env name the user configured.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:590 _model_fixes uses KEY_ENV_FOR.get(key_vendor) while cli.py:446 elsewhere uses cfg.key_envs; --key-env supported at cli.py:81."
+   }
+  ]
+ },
+ {
+  "cid": "C14-037",
+  "title": "cli-doctor: `freefall doctor` says All good when local Ollama is up but the configured model tag is not pulled.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-488",
+    "category": "bug",
+    "finding": "`freefall doctor` says All good when local Ollama is up but the configured model tag is not pulled.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No 'ollama list'/model-id membership check in cli.py (grep 'ollama list', '/api/tags' empty); doctor only checks server reachability."
+   }
+  ]
+ },
+ {
+  "cid": "C14-043",
+  "title": "config: data_dir/runs_dir values like '~/history' are not expanded for the task DB and run logs, creating a literal '~' folder in the CWD.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-374",
+    "category": "bug",
+    "finding": "data_dir/runs_dir values like '~/history' are not expanded for the task DB and run logs, creating a literal '~' folder in the CWD.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:986 TaskStore(Path(cfg.data_dir) / 'tasks.sqlite') without expanduser; telemetry.py:30 Path(runs_dir) without expanduser (other users e.g. datadir.py:147 do expand)."
+   }
+  ]
+ },
+ {
+  "cid": "C14-046",
+  "title": "decider-local: Local decider's Chinese imperative match is a plain substring list with only Simplified forms: \u663e\u793a matches \u663e\u793a\u5668 (false positive) and Traditional \u6253\u958b is missed.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1616",
+    "category": "bug",
+    "finding": "Local decider's Chinese imperative match is a plain substring list with only Simplified forms: \u663e\u793a matches \u663e\u793a\u5668 (false positive) and Traditional \u6253\u958b is missed.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer regression addressed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/decide/local.py:102-108 IMPERATIVE_I18N_PLAIN '\u6253\u5f00|\u641c\u7d22|...|\u663e\u793a|\u5173\u95ed' no Traditional forms, no noun boundary"
+   }
+  ]
+ },
+ {
+  "cid": "C14-048",
+  "title": "docs: README/homepage install text hides the official repo owner and does not warn about fake .7z copies or name the Windows MSI.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2631",
+    "category": "docs",
+    "finding": "README/homepage install text hides the official repo owner and does not warn about fake .7z copies or name the Windows MSI.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:29 links releases but shows no 'walidboulanouar/freefall' label or .7z warning before first download; docs/index.html likewise. Docs-only, fork may want its own wording."
+   }
+  ]
+ }
+]

@@ -1,0 +1,188 @@
+diff --git a/clients/core/src/plan.rs b/clients/core/src/plan.rs
+index c0c4ada8..430c9b81 100644
+--- a/clients/core/src/plan.rs
++++ b/clients/core/src/plan.rs
+@@ -15,6 +15,21 @@ pub struct Mapping {
+ }
+ 
+ impl Mapping {
++    /// Convert a clipped capture window as in macOS `maskRects`, rounding
++    /// origins down and sizes up within the frame.
++    pub(crate) fn mask_rect(&self, [x, y, w, h]: [f64; 4]) -> [u32; 4] {
++        let [left, top, width, height] = self.region;
++        let [fw, fh] = self.frame;
++        let sx = f64::from(fw) / width;
++        let sy = f64::from(fh) / height;
++        let px = (((x - left) * sx).floor().max(0.0) as u32).min(fw);
++        let py = (((y - top) * sy).floor().max(0.0) as u32).min(fh);
++        // plan_capture builds the region around the clipped windows in plan.keep.
++        let pw = ((w * sx).ceil() as u32).min(fw - px);
++        let ph = ((h * sy).ceil() as u32).min(fh - py);
++        [px, py, pw, ph]
++    }
++
+     pub fn to_global(&self, px: i64, py: i64) -> Result<(f64, f64), String> {
+         let [w, h] = self.frame;
+         if px < 0 || py < 0 || px >= w as i64 || py >= h as i64 {
+@@ -252,6 +267,15 @@ mod tests {
+         frame: [1280, 800],
+     };
+ 
++    #[test]
++    fn downscaled_mask_keeps_thin_windows_on_a_display_left_of_the_origin() {
++        let map = Mapping {
++            region: [-3840.0, 0.0, 3840.0, 2160.0],
++            frame: [1280, 720],
++        };
++        assert_eq!(map.mask_rect([-1.0, 8.0, 1.0, 200.0]), [1279, 2, 1, 67]);
++    }
++
+     #[test]
+     fn maps_frame_pixels_into_the_region() {
+         assert_eq!(MAP.to_global(0, 0).unwrap(), (100.25, 50.25));
+diff --git a/clients/core/src/session.rs b/clients/core/src/session.rs
+index 87e41c3b..f30cbe5f 100644
+--- a/clients/core/src/session.rs
++++ b/clients/core/src/session.rs
+@@ -145,6 +145,9 @@ pub struct Client<T: Transport> {
+     /// The display bounds each kept frame was captured with, by frame seq:
+     /// pushed and dropped together with `frames`.
+     frame_bounds: VecDeque<(u32, [f64; 4])>,
++    /// The Private capture mask of the newest frame sent (global points):
++    /// ax.result reports it as the target's window rects in frame pixels.
++    last_keep: Option<Vec<[f64; 4]>>,
+     frames: VecDeque<(u32, Mapping)>,
+     guard: FrameGuard,
+     tables: VecDeque<SavedTable>,
+@@ -189,6 +192,7 @@ impl<T: Transport> Client<T> {
+             session: None,
+             seq: 0,
+             frame_bounds: VecDeque::new(),
++            last_keep: None,
+             frames: VecDeque::new(),
+             guard,
+             tables: VecDeque::new(),
+@@ -383,6 +387,7 @@ impl<T: Transport> Client<T> {
+             },
+         ));
+         self.frame_bounds.push_back((seq, bounds));
++        self.last_keep = plan.keep;
+         while self.frames.len() > KEEP_FRAMES {
+             self.frames.pop_front();
+             self.frame_bounds.pop_front();
+@@ -529,16 +534,23 @@ impl<T: Transport> Client<T> {
+             }
+             BrainEvent::AxQuery(q) => {
+                 // Only the bound target's elements; without one, nothing (no other app is read).
+-                let (elements, frame) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
+-                    (Some(target), Some(m)) => match self.b.ax.tree(target, m.region, m.frame) {
+-                        Ok(tree) => (privacy::element_table(&tree, target, m.frame).0, Some(m.frame)),
+-                        // Answered with no elements rather than ending the run.
+-                        Err(why) => {
+-                            self.log.push(format!("no elements: {why}"));
+-                            (Vec::new(), Some(m.frame))
++                let (elements, frame, windows) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
++                    (Some(target), Some(m)) => {
++                        // The newest frame's mask, as the macOS client reports it.
++                        let windows = self
++                            .last_keep
++                            .as_ref()
++                            .map(|rects| rects.iter().map(|&r| m.mask_rect(r)).collect());
++                        match self.b.ax.tree(target, m.region, m.frame) {
++                            Ok(tree) => (privacy::element_table(&tree, target, m.frame).0, Some(m.frame), windows),
++                            // Answered with no elements rather than ending the run.
++                            Err(why) => {
++                                self.log.push(format!("no elements: {why}"));
++                                (Vec::new(), Some(m.frame), windows)
++                            }
+                         }
+-                    },
+-                    _ => (Vec::new(), None),
++                    }
++                    _ => (Vec::new(), None, None),
+                 };
+                 let app = match &self.cfg.scope {
+                     CaptureScope::Private { name, .. } => Some(name.clone()),
+@@ -550,6 +562,7 @@ impl<T: Transport> Client<T> {
+                         query_id: q.query_id.clone(),
+                         app,
+                         elements,
++                        windows,
+                         frame,
+                     },
+                 )?;
+diff --git a/clients/core/tests/session_fake.rs b/clients/core/tests/session_fake.rs
+index 9dc547e3..4a65a82e 100644
+--- a/clients/core/tests/session_fake.rs
++++ b/clients/core/tests/session_fake.rs
+@@ -208,6 +208,40 @@ fn confirmations_are_denied_and_queries_never_read_other_apps() {
+     assert!(h.ax_reads.borrow().is_empty());
+ }
+ 
++#[test]
++fn private_query_reports_the_target_windows_of_the_last_frame() {
++    // Upstream #395: the brain's frame guard and Live scroll read the
++    // target's window rects from ax.result, in frame pixels.
++    let (mut c, mut brain, _h) = session(Mode::DryRun, true);
++    brain.say("ax.query", json!({"query_id": "before"}));
++    c.pump(T).unwrap();
++    assert_eq!(
++        brain.expect("ax.result"),
++        json!({"query_id": "before", "app": "FixtureApp", "elements": []})
++    );
++    assert!(c.capture_once().unwrap());
++    brain.expect("media");
++    let meta = brain.expect("media.frame.meta");
++    assert_eq!(meta["region"], json!([92.0, 92.0, 816.0, 516.0]));
++    brain.expect("ax.elements");
++    brain.say("ax.query", json!({"query_id": "q1"}));
++    c.pump(T).unwrap();
++    let res = brain.expect("ax.result");
++    assert_eq!(res["frame"], json!([1280, 800]));
++    assert_eq!(res["windows"], json!([[12, 12, 1255, 776]]));
++}
++
++#[test]
++fn full_screen_query_reports_no_windows() {
++    let (mut c, mut brain, _h) = session(Mode::DryRun, false);
++    assert!(c.capture_once().unwrap());
++    brain.expect("media");
++    brain.expect("media.frame.meta");
++    brain.say("ax.query", json!({"query_id": "q1"}));
++    c.pump(T).unwrap();
++    assert!(brain.expect("ax.result").get("windows").is_none());
++}
++
+ #[test]
+ fn private_background_session_acts_on_the_target_without_the_pointer() {
+     let (mut c, mut brain, h) = session(Mode::Background, true);
+diff --git a/clients/core/tests/spec.rs b/clients/core/tests/spec.rs
+index 0973b56d..de82d6d1 100644
+--- a/clients/core/tests/spec.rs
++++ b/clients/core/tests/spec.rs
+@@ -195,8 +195,9 @@ fn client_payloads_fit_the_spec() {
+         "AXResult",
+         &AxResult {
+             query_id: "q".into(),
+-            app: None,
++            app: Some("FixtureApp".into()),
+             elements: els,
++            windows: Some(vec![[0, 0, 10, 10]]),
+             frame: Some([10, 10]),
+         },
+     );
+diff --git a/clients/protocol/src/lib.rs b/clients/protocol/src/lib.rs
+index 6a40ec53..e52e15c9 100644
+--- a/clients/protocol/src/lib.rs
++++ b/clients/protocol/src/lib.rs
+@@ -323,6 +323,10 @@ pub struct AxResult {
+     pub query_id: String,
+     pub app: Option<String>,
+     pub elements: Vec<AxElement>,
++    /// Private capture mask, one `[x, y, width, height]` per target window
++    /// in frame pixels (the brain's frame guard and Live scroll read them).
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub windows: Option<Vec<[u32; 4]>>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub frame: Option<[u32; 2]>,
+ }

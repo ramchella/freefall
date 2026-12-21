@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C06-094",
+  "title": "Ignore a cancelled mouse hold until the button comes up",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2456",
+    "category": "bug",
+    "finding": "After a scroll/right click cancels a pending left hold while the button stays down, the next step reads it as a new press and the release clicks where the button never went down.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, stacked on #2043/#2013, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "gestures.py Lane.lines drops hold_from on other gestures (line ~92) with no memory of a still-down button; stacked on unmerged #2013/#2043 so behaviour on main needs a repro"
+   }
+  ]
+ },
+ {
+  "cid": "C06-099",
+  "title": "fix(point): keep Dexter commands bound to their source frame",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1627",
+    "category": "bug",
+    "finding": "Brain._point dispatches each Dexter line against ring.newest() instead of the frame Dexter read, so stale-target/hold-generation checks compare the new frame to itself and a delayed click lands on a moved target.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/brain/loop.py:1550 dispatch uses f = self.ring.newest() or frame; fix is large (+322, 6 files) and touches fork-modified loop.py"
+   }
+  ]
+ },
+ {
+  "cid": "C06-103",
+  "title": "Pointer lane: a double click still down is not followed by a third click",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2043",
+    "category": "bug",
+    "finding": "A double click whose second press is still down at step end is followed by a third click (or drag) on the next step at the same spot.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, stacked on #2013, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gestures.py: 'double' does not set hold_from, so next step with left[0] down gives click (or hold->release click/drag) -> extra press"
+   }
+  ]
+ },
+ {
+  "cid": "C06-105",
+  "title": "Pointer lane: a press that spans Dexter steps is one press or drag",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2013",
+    "category": "bug",
+    "finding": "Pointer lane classifies each 4-row Dexter step independently, so a press spanning two steps becomes two clicks (or two clicks in two places instead of one drag) and consumes the press limit.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gestures.py:35-55 classify has no right_held and treats a hold only when all(left); left[0] or presses -> click for a continued press"
+   }
+  ]
+ }
+]

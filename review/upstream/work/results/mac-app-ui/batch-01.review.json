@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "453b5f22", "decision": "accept", "final_sha": "453b5f22", "reason": "Real crash: process was stored before p.run() ran on a global queue, so cancel() could terminate an unlaunched NSTask. Launching on main before storing fixes the right stage, also stops a cancelled download from starting late; minimal, no new deps. Sanity test passed."},
+  {"original_sha": "8828c2f9", "decision": "accept", "final_sha": "8828c2f9", "reason": "Real defect: killswitch reason was a fixed string. refusal_reason names verb/key and gate reason or client error code, redacted, never typed text; the reason is only used as the stop summary, no code matches the old string. The Windows type_too_long path (dispatch.py:644) still uses the old constant; minor and left as is. tests/test_background_recovery.py passed."},
+  {"original_sha": "0f9321df", "decision": "accept", "final_sha": "0f9321df", "reason": "Real: every request queued while connecting was flushed at once and the brain refused the second, whose draft was already cleared. Keeping the second in the field with a notice is minimal and keeps the single-queued path unchanged. Sanity test passed."},
+  {"original_sha": "1cb5cf91", "decision": "accept", "final_sha": "1cb5cf91", "reason": "Real: Talk while not connected re-ran connect() (resetting an in-flight attempt) and opened the mic with no session that could accept audio (session nil or mayTalk false). The guard matches the existing 'if status != .connecting { connect() }' pattern used by ask and Live. Sanity test passed."}
+ ],
+ "item_updates": [],
+ "lane_head": "1cb5cf91dcb73dbf54e64734563602668ae09631"
+}

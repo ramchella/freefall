@@ -1,0 +1,184 @@
+[
+ {
+  "cid": "C05-013",
+  "title": "config CWD_CONFIG_UNTRUSTED: working-directory freefall.toml can set safety/cap keys missing from untrusted list",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-112",
+    "category": "security",
+    "finding": "A working-directory ./freefall.toml could set confirmations=false and silently disable ask-before-send/delete/pay.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "merged (dbba70e7), extended in 2f7aa07b to provider/stt",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "config.py:97 'confirmations' in CWD_CONFIG_UNTRUSTED; provider/stt also listed (config.py:105-107)"
+   },
+   {
+    "id": "pr-1364",
+    "category": "security",
+    "finding": "A cloned repo's working-directory freefall.toml can still set coordinate_space, pointer_max_presses/seconds, max_seconds/tokens, frames_per_turn, max_edge, jpeg_quality, fps, heartbeat_s, ring_size, dry_run, since they are missing from CWD_CONFIG_UNTRUSTED.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:83-127 CWD_CONFIG_UNTRUSTED lacks coordinate_space, pointer_max_*, max_seconds, fps, etc.; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C05-022",
+  "title": "config: non-finite (nan/inf) or overflowing float settings accepted from TOML/CLI",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2183",
+    "category": "bug",
+    "finding": "TOML or programmatic float settings accept nan/inf and a huge integer raises an uncaught OverflowError in _checked (env path already checks isfinite).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, description template unfilled; reviewer asked for details",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:_checked float branch does float(value) with no isfinite/OverflowError handling; only _coerce env path (config.py:455) checks isfinite"
+   },
+   {
+    "id": "pr-467",
+    "category": "bug",
+    "finding": "A non-finite fps (TOML nan, CLI nan/inf/1e309) reaches the capture loop, which then waits 0s per iteration (busy loop).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no final isfinite check on cfg.fps in load_config (config.py:594-621); TOML/override paths go through _checked without finiteness check"
+   },
+   {
+    "id": "pr-926",
+    "category": "bug",
+    "finding": "Non-finite TOML float values (e.g. risk_threshold = nan) load unchecked and oversized TOML integers overflow on float conversion with an uncaught error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, community-tested on Windows, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py _checked float branch: value=float(value) only; risk_threshold=nan would make risk>=threshold always False"
+   },
+   {
+    "id": "pr-2141",
+    "category": "bug",
+    "finding": "TOML float settings accept nan/inf (e.g. risk_threshold = nan), which makes `score >= threshold` always False and silently disables risk-score confirmations.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #2071)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:381-383 _checked float branch has no math.isfinite check (env path at :455 does); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C05-030",
+  "title": "telemetry: Config.public_dict logs URL credentials into run logs",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2264",
+    "category": "security",
+    "finding": "Config.public_dict logs pointer/dexter_url verbatim into the run's session event, so a user:password@ URL credential lands in runs/*.jsonl before dexter refuses it.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:361-365 public_dict returns raw fields; cli.py:936 excludes only key_envs/base_urls before tele.event"
+   }
+  ]
+ },
+ {
+  "cid": "C05-039",
+  "title": "decide: malformed decider replies raise raw KeyError/ValueError instead of MalformedDecision, gate falls back to offline check",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1062",
+    "category": "security",
+    "finding": "OpenAIDecisions.decide indexes response.json()[\"answers\"] bare, so a malformed 200 reply raises KeyError/JSONDecodeError and SafetyGate treats it as an unreachable backend, falling back to the offline keyword check (which can allow) instead of asking.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/decide/openai_decisions.py:52-53 raise_for_status() then answers(..., response.json()[\"answers\"]); no MalformedDecision; gate.py:2124-2130 only MalformedDecision fails closed, other Exception -> 'local (decider failed: ...)'"
+   },
+   {
+    "id": "pr-2236",
+    "category": "security",
+    "finding": "structured, jev and OpenAI Decisions deciders raise plain ValueError/HTTPStatusError/KeyError on an unreadable reply instead of MalformedDecision, so the gate falls back to the offline check and can allow a risky pixel click without confirmation.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "jev.py:98 raise_for_status + systemone_answers ValueError; structured.py:134 answers(_rows(raw)) ValueError; openai_decisions.py:52-53; only nemotron.py:50-56 and gemini_decisions.py:174-179 convert to MalformedDecision; gate.py:2124-2130"
+   },
+   {
+    "id": "pr-1562",
+    "category": "security",
+    "finding": "Decider replies that cannot be read (non-JSON, wrong shape, missing answers) raise raw parse errors, so the gate silently falls back to the offline check instead of failing closed with MalformedDecision.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "structured.py _rows/answers/_field/number raise bare ValueError; openai_decisions.py:53 response.json()[\"answers\"]; jev.py:98-99; gate.py:2124-2130"
+   },
+   {
+    "id": "pr-1485",
+    "category": "security",
+    "finding": "OpenAIDecisions reply parsing should raise MalformedDecision so the gate asks rather than falling back offline (duplicate of #1062).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_decisions.py:52-53 unchanged bare parse"
+   },
+   {
+    "id": "pr-645",
+    "category": "bug",
+    "finding": "OpenAIDecisions/JevDecider index response.json()[\"answers\"] directly, raising KeyError/TypeError on a non-object or answers-less payload.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_decisions.py:53 still bare; jev side already guarded (jev.py:33-47 systemone_answers raises ValueError). PR only converts to ValueError, which still falls back; fail-closed fix (#2236) preferred"
+   },
+   {
+    "id": "pr-255",
+    "category": "bug",
+    "finding": "OpenAIDecisions leaks KeyError/TypeError on malformed replies, and Jev's systemone_answers drops 'confidence' when translating noul rows to predicate.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer approved ('looks good to land'), not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_decisions.py:53 bare; jev.py:45 row = {\"type\":\"predicate\",\"probability\":row[\"noul\"]} discards confidence (structured.py:89 would read it)"
+   },
+   {
+    "id": "pr-58",
+    "category": "bug",
+    "finding": "Malformed structured-decider answers escaped as KeyError/TypeError/AttributeError instead of ValueError in structured.answers()/_rows().",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed; maintainer ported as-is in 73a42cc",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "structured.py:31-47 _field() and _rows() raise ValueError on missing keys/non-JSON; answers() validates row shape"
+   }
+  ]
+ }
+]

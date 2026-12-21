@@ -1,0 +1,175 @@
+[
+ {
+  "cid": "C04-071",
+  "title": "Voice off: name the real reason instead of always blaming a local model",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1877",
+    "category": "bug",
+    "finding": "doctor and run --voice explain stt=off as 'your model runs on this computer' even when the user chose off or serve disabled it for a missing key.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for a serve-path case",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:680 and cli.py:1138 always use the 'runs on this computer' wording; no stt_off_reason helper."
+   }
+  ]
+ },
+ {
+  "cid": "C04-076",
+  "title": "doctor: answer the capture flags it accepts",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1414",
+    "category": "bug",
+    "finding": "`freefall doctor` accepts --capture-backend/--exclude-app but ignores them and never reports which capture backend would be used or why it is unavailable.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py cmd_doctor (764+) never calls make_backend; make_backend only at cli.py:941 and :1374"
+   }
+  ]
+ },
+ {
+  "cid": "C04-077",
+  "title": "Have doctor flag missing model names and unknown providers",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-486",
+    "category": "bug",
+    "finding": "doctor reports All good for a provider spec with no model (ollama:) and gives key advice for a misspelled vendor, while run rejects both.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/__init__.py:58-63 validation only in get_provider; selected_key_report (cli.py:437-451) and doctor_fixes do not call it; patch applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C04-079",
+  "title": "Doctor: check local model servers concurrently and keep report order",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2232",
+    "category": "perf",
+    "finding": "doctor probes Ollama, LM Studio and vLLM sequentially, so slow servers' 0.5 s timeouts add up.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer comments, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:349 for vendor in ('ollama','lmstudio','vllm'): await c.get(...) sequential"
+   }
+  ]
+ },
+ {
+  "cid": "C04-080",
+  "title": "freefall doctor: probe a configured keyless openai-compatible server",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2462",
+    "category": "bug",
+    "finding": "doctor never probes or pings a configured keyless openai-compatible server, so it reports 'No model is reachable' even though runs work.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (public #2453)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:349 _local_servers probes only ollama/lmstudio/vllm; _ping_specs (277-285) requires cfg.api_key(vendor) so keyless openai-compatible is never pinged; patch applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C04-083",
+  "title": "Check that Windows screen capture can load mss in doctor",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-564",
+    "category": "bug",
+    "finding": "On Windows, doctor reports screen capture 'ok' unconditionally without checking that mss imports/works.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:174 rows.append(('Screen capture','ok',...)) with no mss probe"
+   }
+  ]
+ },
+ {
+  "cid": "C04-085",
+  "title": "Qualify the doctor summary when the Windows microphone check fails or times out",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1199",
+    "category": "bug",
+    "finding": "On Windows, doctor ends with 'All good' even when the microphone check reports unavailable or timed out.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; device check part landed in 8fc22dd, this summary follow-up has no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:870-871 prints all_good_line whenever fixes is empty, with no check of Microphone 'unavailable'/'unverified' rows; patch applies cleanly. Windows-only verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C04-086",
+  "title": "mcp: report a bad --http address or a missing token as an error",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1415",
+    "category": "bug",
+    "finding": "freefall mcp --http with a bad address/port or missing FREEFALL_MCP_TOKEN ends in a ValueError/OverflowError traceback instead of a CLI error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (closes #240-style report)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1926-1929 cmd_mcp calls run(args.http) unvalidated; mcp/__init__.py:28,214 raise plain ValueError; main() catches only ConfigError (cli.py:1936)"
+   },
+   {
+    "id": "pr-240",
+    "category": "bug",
+    "finding": "freefall mcp --http configuration errors escape as raw tracebacks.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Same as pr-1415: cli.py:1576 --http unvalidated; cmd_mcp has no except ValueError"
+   }
+  ]
+ },
+ {
+  "cid": "C04-091",
+  "title": "Handle missing and inaccessible logs when replaying a directory",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-493",
+    "category": "bug",
+    "finding": "Replaying a directory can traceback if a log vanishes between glob and stat (TOCTOU) or a stat is denied.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1305-1310 entry.is_file()/entry.stat() in max() outside any try; vanished-file after selection is handled by OSError catch at 1329. Rare race only"
+   }
+  ]
+ }
+]

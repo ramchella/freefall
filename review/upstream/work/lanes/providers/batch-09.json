@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C07-093",
+  "title": "brain/providers: Vercel adapter reads streamed choices/delta/tool_calls/usage without type checks, so malformed fields raise AttributeError/ValueError instead of ProviderError.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1383",
+    "category": "bug",
+    "finding": "Vercel adapter reads streamed choices/delta/tool_calls/usage without type checks, so malformed fields raise AttributeError/ValueError instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "vercel.py:113-129 choice.get/int(tc.get(\"index\"))/usage.get unguarded; only reachable with a misbehaving gateway"
+   }
+  ]
+ },
+ {
+  "cid": "C07-074",
+  "title": "brain/providers: Share provider streaming/factory paths and avoid cloning the element table in Rust client send_table (perf/refactor, removes instantiate fallback for private adapters).",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1021",
+    "category": "refactor",
+    "finding": "Share provider streaming/factory paths and avoid cloning the element table in Rust client send_table (perf/refactor, removes instantiate fallback for private adapters).",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/__init__.py:39 instantiate() still used; clients/core/src/session.rs:357,375,379 still clone elements. Refactor with API break for private adapters; low value, no bug."
+   }
+  ]
+ }
+]

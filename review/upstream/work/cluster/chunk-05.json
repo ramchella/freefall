@@ -1,0 +1,2230 @@
+[
+{
+"id": "pr-494",
+"group": "pr-494",
+"area": "brain/commands",
+"title": "Check the minimum screenshot copy size in pixels rather than grid units",
+"key": "commands--copy-min-size-checked-before-grid-scaling",
+"category": "bug",
+"platform": "all",
+"finding": "copy's 8-pixel minimum is checked in model units before norm1000 scaling, so valid regions are rejected and too-small pixel regions pass to the Mac client.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-782",
+"group": "pr-782",
+"area": "brain/commands",
+"title": "Reject incomplete type #N commands that end on an escaped quote",
+"key": "commands--element-type-escaped-closing-quote-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "Numbered-field typing accepts `type #1 \"Draft\\\"` (closing quote escaped) as complete, typing `Draft\\` into the field and then a second write when the model's corrected line arrives.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1580",
+"group": "pr-1580",
+"area": "brain/commands",
+"title": "Skip drafts inside inline thinking blocks in planner replies",
+"key": "commands--inline-think-block-lines-executed",
+"category": "bug",
+"platform": "all",
+"finding": "Planner streaming parser executes command lines a model drafts inside an inline <think>...</think> block (e.g. local servers returning reasoning in content), so draft typing/Enter/done run before the real reply.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-735",
+"group": "pr-735",
+"area": "brain/commands",
+"title": "Avoid repeatedly copying and scanning streamed command lines",
+"key": "commands--lineparser-quadratic-buffering",
+"category": "perf",
+"platform": "all",
+"finding": "LineParser re-concatenates and rescans the whole buffer per streamed chunk, quadratic for long type lines.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1426",
+"group": "pr-1426",
+"area": "brain/commands",
+"title": "Suggest `press #N` when a rejected `press N` uses an element id",
+"key": "commands--press-bare-number-element-hint",
+"category": "feature",
+"platform": "all",
+"finding": "Rejected `press 35` says only `unknown key in '35'`; PR adds a hint to write `press #35` when 35 is in the element table so the model stops repeating the line.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-300",
+"group": "pr-300",
+"area": "brain/commands",
+"title": "Preserve apostrophes and embedded quotes in dictated text",
+"key": "commands--smart-quote-normalization-alters-typed-text",
+"category": "bug",
+"platform": "all",
+"finding": "Dictated text loses typographic apostrophes/quotes: instant.match replaces \u2019 with ' before the type path and commands._clean translates all smart quotes in the whole line, so `type I\u2019m reading \u201cThe Moon\u201d` types altered punctuation.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1186",
+"group": "pr-1186",
+"area": "brain/commands",
+"title": "fix(commands): reject a second command after press, hold, inspect, or copy",
+"key": "commands--trailing-second-command-silently-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "press/hold/release/inspect/copy silently drop a second command written on the same line (e.g. 'press return click 10 20').",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1054",
+"issue-1052"
+]
+},
+{
+"id": "pr-1054",
+"group": "pr-1186",
+"area": "brain/commands",
+"title": "fix(commands): reject a second command written on the same line",
+"key": "commands--trailing-second-command-silently-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "move/double/drag/scroll/wait silently drop a second command written on the same line (e.g. 'scroll 10 20 0 -5 click 30 40').",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1186",
+"issue-1052"
+]
+},
+{
+"id": "pr-1764",
+"group": "pr-1186",
+"area": "clients/brain",
+"title": "fix(commands): reject a second command on the same line",
+"key": "commands--second-command-on-line-silently-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "A second command on the same line is silently dropped (`move 100 200 click 300 400` only moves, `press enter tab` presses Return, `Press Enter to submit the form` presses Return).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1498",
+"issue-1763",
+"issue-1052"
+]
+},
+{
+"id": "pr-1498",
+"group": "pr-1186",
+"area": "clients/brain",
+"title": "fix(commands): reject a second command on the same line (#1052)",
+"key": "commands--second-command-on-line-silently-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #1764: trailing second command on move/double/drag/scroll/wait/press/hold/release lines is dropped without telling the model (#1052).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1764",
+"issue-1052",
+"issue-1763"
+]
+},
+{
+"id": "issue-1052",
+"group": "pr-1186",
+"area": "misc",
+"title": "A second command on the same line is silently dropped for move, drag, scroll and wait",
+"key": "brain-commands--trailing-tokens-silently-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "parse_line ignores tokens after move/double/drag/scroll/wait arguments, so a second command on the same line is silently dropped while the transcript shows the whole line as run.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1763",
+"pr-1054",
+"pr-1186",
+"pr-1498"
+]
+},
+{
+"id": "issue-1763",
+"group": "pr-1186",
+"area": "misc",
+"title": "A second command on the same line is silently dropped, or typed as text",
+"key": "brain-commands--trailing-tokens-silently-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "Same trailing-command drop for press/hold/release, plus `type \"hello\" press enter` typing the literal text including quotes and the trailing command.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1052",
+"pr-1764",
+"pr-2454"
+]
+},
+{
+"id": "pr-1529",
+"group": "pr-1529",
+"area": "brain/commands",
+"title": "fix(commands): treat Qwen3.5 and Holo3.1 as 0-1000 grid models",
+"key": "coordinates--qwen-family-grid-model-detection",
+"category": "bug",
+"platform": "all",
+"finding": "model_space() treated Qwen3.5 and Holo3.1 ids as pixel models, so their 0-1000 grid clicks landed in the wrong place on frames over 1000 px.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1425",
+"issue-1509"
+]
+},
+{
+"id": "pr-1425",
+"group": "pr-1529",
+"area": "brain/commands",
+"title": "Use the native 0-1000 grid for Qwen3.6 to Qwen3.8 planners",
+"key": "coordinates--qwen-family-grid-model-detection",
+"category": "bug",
+"platform": "all",
+"finding": "model_space() still treats Qwen3.6-3.8 (non-Omni) ids as pixel models although Qwen documents them as 0-999 normalized, so their clicks would be misplaced.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1529",
+"issue-1509",
+"pr-2340"
+]
+},
+{
+"id": "pr-623",
+"group": "pr-623",
+"area": "brain/commands",
+"title": "feat: auto-detect Qwen3+/Flash-Next norm1000 grid and add reasoning_effort config",
+"key": "providers--model-coordinate-space-detection",
+"category": "feature",
+"platform": "all",
+"finding": "Auto-detect norm1000 grid for Qwen3+/Flash-Next models and add a reasoning_effort config for OpenAI-compatible servers.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-613",
+"pr-2058"
+]
+},
+{
+"id": "pr-2058",
+"group": "pr-623",
+"area": "brain/commands",
+"title": "fix(commands): recognize nemotron-3.5-super-vl normalized 0-1000 coordinates",
+"key": "providers--model-coordinate-space-detection",
+"category": "bug",
+"platform": "all",
+"finding": "nemotron-3.5-super-vl is claimed to use a 0-1000 grid, so its clicks are rejected as outside a 1280x720 screenshot.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-623"
+]
+},
+{
+"id": "pr-1560",
+"group": "pr-1560",
+"area": "brain/commands",
+"title": "server: one act batch cap, shared by every caller",
+"key": "server--act-batch-unbounded-and-untyped",
+"category": "bug",
+"platform": "all",
+"finding": "The 12-line act batch cap lives only in the Live agent; SessionBrain.raw (MCP freefall_act and other callers) accepts unbounded batches and non-string lines crash with AttributeError instead of an invalid-batch error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1558",
+"group": "pr-1560",
+"area": "brain/server",
+"title": "session: bound an act batch and refuse one that is not lines",
+"key": "server--act-batch-unbounded-and-untyped",
+"category": "security",
+"platform": "all",
+"finding": "The act call accepts unbounded command batches and a non-string element raises AttributeError from the parser instead of being refused as an invalid batch.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1452"
+]
+},
+{
+"id": "pr-1730",
+"group": "pr-1730",
+"area": "brain/config",
+"title": "Let the claude alias keep the config model",
+"key": "config--app-provider-service-ignores-vendor-aliases",
+"category": "bug",
+"platform": "all",
+"finding": "_service compares raw vendor names, so a config planner spelled claude:/google: is treated as a different service than the app's anthropic/gemini choice and the app model overrides the user's config model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1727"
+]
+},
+{
+"id": "issue-1727",
+"group": "pr-1730",
+"area": "brain/providers",
+"title": "macOS: using claude: instead of anthropic: makes the app override the configured model",
+"key": "config--app-provider-service-ignores-vendor-alias",
+"category": "bug",
+"platform": "all",
+"finding": "_service() compares raw vendor names, so a config provider spelled 'claude:' is treated as a different service from the app's 'anthropic:' choice and the app's model overrides the user's config model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1730"
+]
+},
+{
+"id": "pr-1342",
+"group": "pr-1342",
+"area": "brain/config",
+"title": "Refuse provider base URLs that carry a secret in the query",
+"key": "config--base-url-query-secret-accepted",
+"category": "security",
+"platform": "all",
+"finding": "check_base_url refuses user:password@ credentials but accepts a provider base URL carrying a secret in the query string (?api_key=...).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-518",
+"group": "pr-518",
+"area": "brain/config",
+"title": "Reject blank storage paths before writing notes, history or logs",
+"key": "config--blank-storage-path-is-cwd",
+"category": "bug",
+"platform": "all",
+"finding": "A blank data_dir/runs_dir becomes the current directory, redirecting notes, task DB and logs into the checkout.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1089",
+"group": "pr-1089",
+"area": "brain/config",
+"title": "Refuse a mistyped FREEFALL_* yes/no value instead of reading it as false",
+"key": "config--bool-env-typo-reads-false",
+"category": "security",
+"platform": "all",
+"finding": "_coerce reads any unrecognised FREEFALL_* boolean value (typo, trailing space) as False, so FREEFALL_CONFIRMATIONS='yes ' or 'ture' silently disables confirmations.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2184",
+"issue-2070"
+]
+},
+{
+"id": "pr-2184",
+"group": "pr-1089",
+"area": "brain/config",
+"title": "Reject mistyped boolean environment settings (#2070)",
+"key": "config--bool-env-typo-reads-false",
+"category": "security",
+"platform": "all",
+"finding": "Mistyped boolean FREEFALL_* env values silently read as False (can turn off confirmations); PR rejects unknown spellings.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1089",
+"issue-2070"
+]
+},
+{
+"id": "pr-2099",
+"group": "pr-2099",
+"area": "brain/config",
+"title": "fix(config): a mistyped boolean env var is a config error, not a silent off",
+"key": "config--boolean-env-silently-false",
+"category": "bug",
+"platform": "all",
+"finding": "Boolean FREEFALL_* env vars are not stripped and any unknown value silently becomes False, so FREEFALL_CONFIRMATIONS=\"1 \" or a typo turns confirmations (or dry_run) off without warning.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1759",
+"pr-1245",
+"pr-2140",
+"issue-1758",
+"issue-2070"
+]
+},
+{
+"id": "pr-1759",
+"group": "pr-2099",
+"area": "brain/config",
+"title": "fix(config): refuse an unrecognised true/false value in an environment variable",
+"key": "config--boolean-env-silently-false",
+"category": "bug",
+"platform": "all",
+"finding": "Boolean env vars silently become False for unknown or whitespace-padded values (FREEFALL_CONFIRMATIONS=enabled or \"1 \" disables confirmations).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2099",
+"pr-1245",
+"pr-2140",
+"issue-1758"
+]
+},
+{
+"id": "pr-1245",
+"group": "pr-2099",
+"area": "brain/config",
+"title": "fix(config): reject a boolean environment value that is not true or false",
+"key": "config--boolean-env-silently-false",
+"category": "bug",
+"platform": "all",
+"finding": "A space around FREEFALL_CONFIRMATIONS=true reads as false, skipping send/delete/payment confirmations; unknown boolean words are not rejected.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2099",
+"pr-1759",
+"pr-2140",
+"issue-1758"
+]
+},
+{
+"id": "pr-2140",
+"group": "pr-2099",
+"area": "brain/config",
+"title": "fix(config): strictly validate boolean env vars instead of silently defaulting to false (#2070, #1758)",
+"key": "config--boolean-env-silently-false",
+"category": "bug",
+"platform": "all",
+"finding": "Boolean env vars are not strictly validated: typos like FREEFALL_DRY_RUN=treu or FREEFALL_CONFIRMATIONS=\"1 \" silently evaluate False.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2099",
+"pr-1759",
+"pr-1245",
+"issue-1758",
+"issue-2070"
+]
+},
+{
+"id": "issue-1758",
+"group": "pr-2099",
+"area": "misc",
+"title": "A mistyped true/false environment variable silently turns the option off",
+"key": "config--env-bool-lenient-parse-silently-false",
+"category": "bug",
+"platform": "all",
+"finding": "Boolean env vars are parsed leniently: anything other than 1/true/yes/on (including '1 ' with a trailing space or a typo) silently becomes False, e.g. turning FREEFALL_CONFIRMATIONS or FREEFALL_DRY_RUN off.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1759",
+"pr-2099",
+"pr-2140"
+]
+},
+{
+"id": "pr-112",
+"group": "pr-112",
+"area": "brain/config",
+"title": "Keep a working-directory config from turning confirmations off",
+"key": "config--cwd-config-can-weaken-safety-settings",
+"category": "security",
+"platform": "all",
+"finding": "A working-directory ./freefall.toml could set confirmations=false and silently disable ask-before-send/delete/pay.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1364",
+"group": "pr-1364",
+"area": "brain/config",
+"title": "config: a cloned repo's freefall.toml cannot weaken the safety caps",
+"key": "config--cwd-config-untrusted-list-missing-caps",
+"category": "security",
+"platform": "all",
+"finding": "A cloned repo's working-directory freefall.toml can still set coordinate_space, pointer_max_presses/seconds, max_seconds/tokens, frames_per_turn, max_edge, jpeg_quality, fps, heartbeat_s, ring_size, dry_run, since they are missing from CWD_CONFIG_UNTRUSTED.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1990",
+"group": "pr-1990",
+"area": "brain/config",
+"title": "Config: refuse a user config that links to a missing folder, instead of loading the built-in defaults",
+"key": "config--dangling-config-link-silently-uses-defaults",
+"category": "bug",
+"platform": "all",
+"finding": "When ~/.config or ~/.config/freefall is a symlink/junction whose target is missing, load_config silently loads built-in defaults (other provider, data folder, safety settings) instead of reporting the broken link.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-257",
+"group": "pr-257",
+"area": "brain/config",
+"title": "Add tests for FREEFALL_* environment overrides",
+"key": "config--empty-freefall-env-overrides-config-value",
+"category": "bug",
+"platform": "all",
+"finding": "An empty FREEFALL_POINTER/DEXTER_URL/POINTER_GUARD_BOX/DEXTER_ALLOW_CLEARTEXT wipes the config-file value because the generic FREEFALL_<FIELD> loop applies empty strings, making the FREEFALL_ENVS 'only when set' loop dead code (PR also adds env-override tests).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-441"
+]
+},
+{
+"id": "pr-441",
+"group": "pr-257",
+"area": "brain/config",
+"title": "config: an empty FREEFALL_POINTER no longer wipes the config's pointer",
+"key": "config--empty-freefall-env-overrides-config-value",
+"category": "bug",
+"platform": "all",
+"finding": "An empty FREEFALL_POINTER (and the other three FREEFALL_ENVS names) wipes the config-file value because the generic env loop applies empty strings.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-257"
+]
+},
+{
+"id": "pr-1192",
+"group": "pr-1192",
+"area": "brain/config",
+"title": "fix(config): ignore spaces in comma-separated environment lists",
+"key": "config--env-list-items-not-stripped",
+"category": "bug",
+"platform": "all",
+"finding": "Comma-separated env lists (FREEFALL_EXCLUDE_BUNDLE_IDS, allowed providers/deciders) kept leading spaces and blanks, so `com.one, com.two` failed to exclude com.two from capture.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-972",
+"pr-970",
+"issue-965"
+]
+},
+{
+"id": "pr-972",
+"group": "pr-1192",
+"area": "brain/config",
+"title": "fix(config): strip whitespace around comma-separated list items",
+"key": "config--env-list-items-not-stripped",
+"category": "bug",
+"platform": "all",
+"finding": "_coerce did not strip whitespace around comma-separated list env items, so bundle-id exclusions with spaces silently missed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1192",
+"pr-970",
+"issue-965"
+]
+},
+{
+"id": "pr-970",
+"group": "pr-1192",
+"area": "brain/config",
+"title": "fix(config): strip whitespace when coercing list[str] env vars",
+"key": "config--env-list-items-not-stripped",
+"category": "bug",
+"platform": "all",
+"finding": "_coerce did not strip whitespace around comma-separated list env items (FREEFALL_EXCLUDE_BUNDLE_IDS).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1192",
+"pr-972",
+"issue-965"
+]
+},
+{
+"id": "issue-965",
+"group": "pr-1192",
+"area": "misc",
+"title": "config: _coerce(list[str]) preserves leading/trailing whitespace around commas",
+"key": "config--list-env-not-stripped",
+"category": "bug",
+"platform": "all",
+"finding": "config._coerce splits comma-separated list[str] env vars without stripping, so FREEFALL_EXCLUDE_BUNDLE_IDS entries with spaces silently fail to match.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1322",
+"group": "pr-1322",
+"area": "brain/config",
+"title": "Load the config file a Windows user names with .\\ or ./",
+"key": "config--explicit-config-path-dot-tilde-expanded",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, --config .\\~\\x.toml loses its leading dot in Path() and expanduser() then reads a file from the home directory instead of the literal relative path.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-1552",
+"group": "pr-1552",
+"area": "brain/config",
+"title": "fix(config): refuse a config path that is not a regular file",
+"key": "config--explicit-config-path-not-regular-file",
+"category": "bug",
+"platform": "all",
+"finding": "An explicit --config pointing at /dev/zero, a FIFO or a directory caused MemoryError, a hang, or an OS-worded error.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-519",
+"group": "pr-519",
+"area": "brain/config",
+"title": "Reject invalid frame counts before capture or a planner turn",
+"key": "config--invalid-frame-counts-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "ring_size<=0 or frames_per_turn<1 drops every frame or crashes the planner on an empty frame list.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-224",
+"group": "pr-224",
+"area": "brain/config",
+"title": "fix(config): name invalid numeric environment settings",
+"key": "config--invalid-numeric-env-raw-valueerror",
+"category": "bug",
+"platform": "all",
+"finding": "Invalid numeric FREEFALL_* env values raised a raw ValueError traceback instead of a named config error (PR additionally omits the value from the message).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-733",
+"pr-767",
+"issue-325"
+]
+},
+{
+"id": "pr-733",
+"group": "pr-224",
+"area": "brain/config",
+"title": "fix(config): raise ConfigError on invalid FREEFALL_* environment variables",
+"key": "config--invalid-numeric-env-raw-valueerror",
+"category": "bug",
+"platform": "all",
+"finding": "Malformed numeric FREEFALL_* env vars crashed every CLI command with an unhandled ValueError instead of a clean exit-2 config error.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-224",
+"pr-767",
+"issue-325"
+]
+},
+{
+"id": "pr-767",
+"group": "pr-224",
+"area": "brain/config",
+"title": "fix(config): raise ConfigError on invalid numeric env vars",
+"key": "config--invalid-numeric-env-raw-valueerror",
+"category": "bug",
+"platform": "all",
+"finding": "Invalid numeric FREEFALL_* env values (int/float, empty, nan/inf) raised raw ValueError instead of ConfigError naming the variable.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-224",
+"pr-733",
+"issue-325"
+]
+},
+{
+"id": "pr-1343",
+"group": "pr-1343",
+"area": "brain/config",
+"title": "Treat the name localhost as loopback only when it resolves there",
+"key": "config--localhost-name-assumed-loopback",
+"category": "security",
+"platform": "all",
+"finding": "_is_loopback treats the name 'localhost' as loopback without resolving it, so a hosts file pointing localhost elsewhere bypasses proxy/cleartext rules.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2183",
+"group": "pr-2183",
+"area": "brain/config",
+"title": "Reject non-finite and overflowing float settings (#2071)",
+"key": "config--nonfinite-float-settings-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "TOML or programmatic float settings accept nan/inf and a huge integer raises an uncaught OverflowError in _checked (env path already checks isfinite).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-926",
+"pr-467",
+"issue-2071"
+]
+},
+{
+"id": "pr-467",
+"group": "pr-2183",
+"area": "brain/config",
+"title": "Reject non-finite capture rates before the capture loop starts",
+"key": "config--nonfinite-float-settings-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "A non-finite fps (TOML nan, CLI nan/inf/1e309) reaches the capture loop, which then waits 0s per iteration (busy loop).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-926",
+"pr-2183"
+]
+},
+{
+"id": "pr-926",
+"group": "pr-2183",
+"area": "brain/config",
+"title": "Report non-finite configuration values and oversized TOML integers before startup",
+"key": "config--nonfinite-float-settings-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "Non-finite TOML float values (e.g. risk_threshold = nan) load unchecked and oversized TOML integers overflow on float conversion with an uncaught error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2183",
+"pr-467"
+]
+},
+{
+"id": "pr-569",
+"group": "pr-569",
+"area": "brain/config",
+"title": "Reject nonpositive capture dimensions before starting capture",
+"key": "config--nonpositive-max-edge-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "max_edge<=0 silently shrinks captured frames to 1x1 and runs/benchmarks still report success.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1408",
+"group": "pr-1408",
+"area": "brain/config",
+"title": "config: refuse a max_edge below 1",
+"key": "config--numeric-settings-missing-range-checks",
+"category": "bug",
+"platform": "all",
+"finding": "max_edge <= 0 from config or FREEFALL_MAX_EDGE is accepted and fit_size clamps every frame to 1x1, so the planner silently sees single-pixel screenshots.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1544",
+"pr-1406"
+]
+},
+{
+"id": "pr-1544",
+"group": "pr-1408",
+"area": "brain/config",
+"title": "fix(config): refuse a capture setting outside its range",
+"key": "config--numeric-settings-missing-range-checks",
+"category": "bug",
+"platform": "all",
+"finding": "fps, jpeg_quality, max_edge, display, change_threshold, heartbeat_s, max_seconds, app_response_timeout_s and risk_timeout_s load without range checks (and TOML fps=inf is accepted), silently degrading capture, stale frames, or sending every risk check down the timeout path.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1408",
+"pr-2141"
+]
+},
+{
+"id": "pr-1096",
+"group": "pr-1096",
+"area": "brain/config",
+"title": "fix(config): validate pointer, pointer guard box and dexter url, fix \u2026",
+"key": "config--pointer-env-validation",
+"category": "bug",
+"platform": "all",
+"finding": "PR proposes warning and falling back to empty values for invalid FREEFALL_POINTER, FREEFALL_POINTER_GUARD_BOX and FREEFALL_DEXTER_URL instead of failing.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1755",
+"group": "pr-1755",
+"area": "brain/config",
+"title": "fix(config): validate [key_envs] lists at load time",
+"key": "config--provider-key-map-inner-types-unchecked",
+"category": "bug",
+"platform": "all",
+"finding": "[key_envs] inner values are not type-checked: `openai = \"XYZ\"` loads and api-key lookup iterates characters (reading env var X), and non-string lists raise TypeError at first lookup.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-591"
+]
+},
+{
+"id": "pr-591",
+"group": "pr-1755",
+"area": "brain/config",
+"title": "fix(config): validate provider key and URL tables",
+"key": "config--provider-key-map-inner-types-unchecked",
+"category": "bug",
+"platform": "all",
+"finding": "[keys] and [base_urls] config tables were not validated as string tables, failing later with confusing errors.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1755"
+]
+},
+{
+"id": "pr-2141",
+"group": "pr-2141",
+"area": "brain/config",
+"title": "fix(config): reject non-finite floats in TOML config and overrides (#2071)",
+"key": "config--toml-nonfinite-float-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "TOML float settings accept nan/inf (e.g. risk_threshold = nan), which makes `score >= threshold` always False and silently disables risk-score confirmations.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2071",
+"pr-1544",
+"pr-51"
+]
+},
+{
+"id": "pr-51",
+"group": "pr-51",
+"area": "brain/config",
+"title": "config: reject a TOML value of the wrong type at load time",
+"key": "config--toml-value-type-validation",
+"category": "bug",
+"platform": "all",
+"finding": "TOML values of the wrong type (e.g. max_turns = \"6\") were stored unchecked and crashed far away with TypeError.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2141",
+"pr-1755",
+"pr-591"
+]
+},
+{
+"id": "pr-1160",
+"group": "pr-1160",
+"area": "brain/config",
+"title": "Read a config file that Windows PowerShell wrote as UTF-16",
+"key": "config--utf16-config-file-rejected",
+"category": "bug",
+"platform": "windows",
+"finding": "A config file written by Windows PowerShell 5.1 '>'/Out-File is UTF-16 with BOM and load_config refuses it with a utf-8 decode error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-299"
+]
+},
+{
+"id": "pr-299",
+"group": "pr-299",
+"area": "brain/config",
+"title": "Read UTF-8 config files written by Windows PowerShell",
+"key": "config--utf8-bom-config-rejected",
+"category": "bug",
+"platform": "windows",
+"finding": "A config written with PowerShell Set-Content -Encoding UTF8 has a UTF-8 BOM and failed to parse as TOML.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1160"
+]
+},
+{
+"id": "pr-1969",
+"group": "pr-1969",
+"area": "brain/config",
+"title": "Config on Windows: refuse a data folder that still holds %NAME%",
+"key": "config--windows-percent-vars-in-data-dir",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows a data_dir/runs_dir written as %LOCALAPPDATA%\\Freefall is not expanded and becomes a relative folder under each process's cwd, so brain, doctor and restarts use different data folders.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-964",
+"group": "pr-964",
+"area": "brain/config",
+"title": "fix(safety): enforce brain-side provider and decider allowlists",
+"key": "safety--provider-decider-allowlist-not-enforced",
+"category": "security",
+"platform": "all",
+"finding": "Brain trusted provider/decider overrides from MCP callers and WebSocket clients instead of enforcing an operator allowlist.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-957"
+]
+},
+{
+"id": "pr-2264",
+"group": "pr-2264",
+"area": "brain/config",
+"title": "public_dict: scrub a credential a URL field carries, so it stays out of the run log",
+"key": "telemetry--config-url-credentials-logged",
+"category": "security",
+"platform": "all",
+"finding": "Config.public_dict logs pointer/dexter_url verbatim into the run's session event, so a user:password@ URL credential lands in runs/*.jsonl before dexter refuses it.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2271",
+"group": "pr-2271",
+"area": "brain/datadir",
+"title": "doctor: count the run logs the app writes, not only the CLI's",
+"key": "doctor--app-session-log-names-not-counted",
+"category": "bug",
+"platform": "all",
+"finding": "doctor's LOG_NAME regex only matches CLI timestamp log names, so app session logs named s_<32hex>.jsonl are never counted ('0 timing logs').",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1913",
+"group": "pr-1913",
+"area": "brain/datadir",
+"title": "doctor on Windows: report a data folder that refuses access instead of hanging or calling it missing",
+"key": "doctor--data-folder-access-denied-misreported",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows with Python 3.11-3.13.12, doctor's tempfile.mkstemp writability probe retries ~2^31 times on PermissionError (hang); a stat-denied folder is reported as missing or crashes is_dir().",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1868",
+"pr-1803"
+]
+},
+{
+"id": "pr-2270",
+"group": "pr-2270",
+"area": "brain/datadir",
+"title": "doctor: build the tasks database URI from the path, not an f-string",
+"key": "doctor--sqlite-uri-path-not-encoded",
+"category": "bug",
+"platform": "all",
+"finding": "doctor opens tasks.sqlite via f'file:{path}?mode=ro' URI, so '#', '?' or '%' in the data folder path opens the wrong file, reports a false problem, and can create an empty DB read-write.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1817"
+]
+},
+{
+"id": "pr-1817",
+"group": "pr-2270",
+"area": "brain/datadir",
+"title": "doctor: read the task store through an encoded URI",
+"key": "doctor--sqlite-uri-path-not-encoded",
+"category": "bug",
+"platform": "all",
+"finding": "doctor builds the task-store SQLite URI by pasting the raw path, so special characters open/create the wrong file instead of read-only checking the real store.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2270"
+]
+},
+{
+"id": "pr-1868",
+"group": "pr-1868",
+"area": "brain/datadir",
+"title": "doctor: report a data folder or runs/ that cannot be read instead of a traceback",
+"key": "doctor--unlistable-folder-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "doctor crashes with a PermissionError traceback when runs/ or the data folder cannot be listed instead of printing a problem line.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1913"
+]
+},
+{
+"id": "pr-1803",
+"group": "pr-1803",
+"area": "brain/datadir",
+"title": "doctor on Windows: say when other users can read the data folder",
+"key": "doctor--windows-data-folder-privacy-unchecked",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows doctor always reports the data folder as private without checking its ACL, though a FREEFALL_DATA_DIR under C:\\ is readable by Users/Authenticated Users.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1913"
+]
+},
+{
+"id": "pr-1532",
+"group": "pr-1532",
+"area": "brain/decide",
+"title": "fix(specs): report a provider or decider spec that names nothing",
+"key": "cli--bad-provider-spec-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "A provider/decider spec naming nothing ('openrouter:', 'nonsense') ended the CLI with a ValueError traceback instead of 'error: ...' exit 2.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1564",
+"group": "pr-1564",
+"area": "brain/decide",
+"title": "Add Gemini Decision 2 as an opt-in decider",
+"key": "decide--gemini-decisions-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Gemini Decision 2 (Gemini Decisions API) as an opt-in decider.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1546"
+]
+},
+{
+"id": "pr-890",
+"group": "pr-1564",
+"area": "brain/decide",
+"title": "feat(decide): add Google Gemini Decisions API decider (gemini-decision-2)",
+"key": "decide--gemini-decisions-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Add Google Gemini Decisions API decider (gemini-decision-2).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1546",
+"group": "pr-1564",
+"area": "brain/providers",
+"title": "Feature request: Support Gemini Decision 2 as a decision/pre-screening model",
+"key": "decider--gemini-decision-backend",
+"category": "feature",
+"platform": "n/a",
+"finding": "Request to support Gemini Decision 2 as a decider.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1564",
+"issue-1778"
+]
+},
+{
+"id": "pr-1678",
+"group": "pr-1678",
+"area": "brain/decide",
+"title": "Decider: plug a local typed-decision model in over loopback HTTP",
+"key": "decide--loopback-http-decider",
+"category": "feature",
+"platform": "all",
+"finding": "New loopback-only http:<url> decider kind for a local typed-decision classifier (issue #1461).",
+"local_status": "n/a",
+"related": [
+"pr-1493"
+]
+},
+{
+"id": "pr-1493",
+"group": "pr-1678",
+"area": "brain/decide",
+"title": "feat(decide): add loopback http: typed-decision decider (#1461)",
+"key": "decide--loopback-http-decider",
+"category": "feature",
+"platform": "all",
+"finding": "Loopback-only http:<url> typed-decision decider with config-time loopback enforcement (issue #1461).",
+"local_status": "n/a",
+"related": [
+"pr-1678"
+]
+},
+{
+"id": "issue-1286",
+"group": "pr-1678",
+"area": "brain/providers",
+"title": "[Feature Request] Support local deployment of the decision model SingVL-S1-4B for on-premise decision-making to prevent ",
+"key": "decider--local-model-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Request to support a locally deployed SingVL-S1-4B decision model as the decider for privacy.",
+"local_status": "n/a",
+"related": [
+"issue-1461"
+]
+},
+{
+"id": "issue-1461",
+"group": "pr-1678",
+"area": "brain/providers",
+"title": "Decider: plug a local typed-decision model in over loopback HTTP (http: decider)",
+"key": "decider--local-model-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Request for an http: decider backend that queries a local loopback typed-decision model.",
+"local_status": "n/a",
+"related": [
+"issue-1286"
+]
+},
+{
+"id": "pr-58",
+"group": "pr-58",
+"area": "brain/decide",
+"title": "decide: report malformed model answers as ValueError",
+"key": "decide--malformed-answer-shape-not-valueerror",
+"category": "bug",
+"platform": "all",
+"finding": "Malformed structured-decider answers escaped as KeyError/TypeError/AttributeError instead of ValueError in structured.answers()/_rows().",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1062",
+"pr-2236",
+"pr-1562"
+]
+},
+{
+"id": "pr-1062",
+"group": "pr-1062",
+"area": "brain/decide",
+"title": "decide: a malformed reply must not fall back to the offline check",
+"key": "decide--malformed-reply-falls-back-to-offline-check",
+"category": "security",
+"platform": "all",
+"finding": "OpenAIDecisions.decide indexes response.json()[\"answers\"] bare, so a malformed 200 reply raises KeyError/JSONDecodeError and SafetyGate treats it as an unreachable backend, falling back to the offline keyword check (which can allow) instead of asking.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2236",
+"pr-1562",
+"pr-1485",
+"pr-645",
+"pr-255",
+"pr-58"
+]
+},
+{
+"id": "pr-2236",
+"group": "pr-1062",
+"area": "brain/decide",
+"title": "Decider: a reply that cannot be read fails closed, as the other two already do",
+"key": "decide--malformed-reply-falls-back-to-offline-check",
+"category": "security",
+"platform": "all",
+"finding": "structured, jev and OpenAI Decisions deciders raise plain ValueError/HTTPStatusError/KeyError on an unreadable reply instead of MalformedDecision, so the gate falls back to the offline check and can allow a risky pixel click without confirmation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1062",
+"pr-1562",
+"pr-1485",
+"pr-645",
+"pr-255"
+]
+},
+{
+"id": "pr-1562",
+"group": "pr-1062",
+"area": "brain/decide",
+"title": "fix(decide): a decider reply it cannot read is MalformedDecision, not a silent fallback",
+"key": "decide--malformed-reply-falls-back-to-offline-check",
+"category": "security",
+"platform": "all",
+"finding": "Decider replies that cannot be read (non-JSON, wrong shape, missing answers) raise raw parse errors, so the gate silently falls back to the offline check instead of failing closed with MalformedDecision.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2236",
+"pr-1062",
+"pr-1485",
+"pr-645",
+"pr-255"
+]
+},
+{
+"id": "pr-1485",
+"group": "pr-1062",
+"area": "brain/decide",
+"title": "fix(decide): raise MalformedDecision on malformed OpenAI Decisions reply (#1062)",
+"key": "decide--malformed-reply-falls-back-to-offline-check",
+"category": "security",
+"platform": "all",
+"finding": "OpenAIDecisions reply parsing should raise MalformedDecision so the gate asks rather than falling back offline (duplicate of #1062).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1062",
+"pr-2236",
+"pr-1562"
+]
+},
+{
+"id": "pr-645",
+"group": "pr-1062",
+"area": "brain/decide",
+"title": "fix(decide): raise ValueError on malformed decision response payloads",
+"key": "decide--malformed-reply-falls-back-to-offline-check",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAIDecisions/JevDecider index response.json()[\"answers\"] directly, raising KeyError/TypeError on a non-object or answers-less payload.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1062",
+"pr-2236",
+"pr-255"
+]
+},
+{
+"id": "pr-255",
+"group": "pr-1062",
+"area": "brain/decide",
+"title": "fix(decide): raise ValueError on malformed Jev and OpenAI Decisions responses",
+"key": "decide--malformed-reply-falls-back-to-offline-check",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAIDecisions leaks KeyError/TypeError on malformed replies, and Jev's systemone_answers drops 'confidence' when translating noul rows to predicate.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1062",
+"pr-2236",
+"pr-645"
+]
+},
+{
+"id": "pr-583",
+"group": "pr-583",
+"area": "brain/decide",
+"title": "Nemotron 3.5 Decision as a decider (own server, text only)",
+"key": "decide--nemotron-text-only-decider",
+"category": "feature",
+"platform": "all",
+"finding": "Add Nemotron 3.5 Decision text-only decider with gate taking max(offline, decided) for text_only deciders.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1187"
+]
+},
+{
+"id": "pr-1968",
+"group": "pr-1968",
+"area": "brain/decide",
+"title": "Add Articul8 Bivia as a decision provider (--decider bivia)",
+"key": "decide--new-bivia-decider-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Articul8 Bivia as an opt-in hosted --decider backend with disclosure changes.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1448",
+"group": "pr-1448",
+"area": "brain/decide",
+"title": "Add a Laya command gate decider for the speech check",
+"key": "decide--new-laya-decider-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a --decider laya backend (ModernBERT command-gate on a loopback laya-serve) for the addressed_to_agent speech question.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2042",
+"group": "pr-2042",
+"area": "brain/decide",
+"title": "Add a loopback-only Sing VL S1 decider for text and screenshots",
+"key": "decide--new-singvl-decider-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a loopback-only --decider singvl backend for Sing VL S1 with text and screenshots, plus Swift/Rust disclosure changes.",
+"local_status": "n/a",
+"related": [
+"issue-1286"
+]
+},
+{
+"id": "pr-1187",
+"group": "pr-1187",
+"area": "brain/decide",
+"title": "feat(decide): add NightWatch-0.8B as a local decider that reads the screen",
+"key": "decide--nightwatch-local-vision-decider",
+"category": "feature",
+"platform": "all",
+"finding": "Add NightWatch-0.8B local vision decider over loopback, plus disclosure entries in Mac app and Rust clients.",
+"local_status": "n/a",
+"related": [
+"pr-583"
+]
+},
+{
+"id": "pr-1827",
+"group": "pr-1827",
+"area": "brain/decide",
+"title": "feat(decide): add single-forward-pass first-token logprobs decider for Ollama",
+"key": "decide--ollama-logprobs-decider",
+"category": "feature",
+"platform": "all",
+"finding": "Add ollama:<model> single-token logprobs decider for local Ollama models.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1314",
+"group": "pr-1314",
+"area": "brain/decide",
+"title": "Strands Decider as a decider (own server, from Hugging Face, no key)",
+"key": "decide--strands-decider-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a Strands Decider (local Hugging Face server, System One format) as a new --decider backend with egress allowlist entry.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2482",
+"group": "pr-2482",
+"area": "brain/decide",
+"title": "Reject stale scripted choices in the fake decider",
+"key": "decide-fake--stale-choice-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "FakeDecider returns a scripted choice even when it is no longer among the turn's options, causing KeyError in Brain.ground_target.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1098"
+]
+},
+{
+"id": "pr-703",
+"group": "pr-703",
+"area": "brain/decide",
+"title": "fix(decide): send TypeSafe-Danger-Zone-Images header for Jev image requests",
+"key": "decide-jev--missing-images-header",
+"category": "bug",
+"platform": "all",
+"finding": "Direct TypeSafe System One requests with image assets fail HTTP 400 without the TypeSafe-Danger-Zone-Images header.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-57",
+"group": "pr-57",
+"area": "brain/decide",
+"title": "Decider: Jev through OpenRouter's Decisions API",
+"key": "decide-jev--openrouter-decisions-route",
+"category": "feature",
+"platform": "all",
+"finding": "Add jev:openrouter:<model> decider spec so Jev is reached through OpenRouter's /decisions endpoint with the OpenRouter key.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2276",
+"group": "pr-2276",
+"area": "brain/decide",
+"title": "camelCase names read as the words they hold",
+"key": "decide-local--camelcase-names-miss-risk-words",
+"category": "security",
+"platform": "all",
+"finding": "The local decider does not split camelCase element names, so sendButton/deleteAll/apiKey miss the risky and sensitive word lists and take the fast path without asking.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2252"
+]
+},
+{
+"id": "issue-2252",
+"group": "pr-2276",
+"area": "brain/safety",
+"title": "Fast path: a camelCase element name hides both the risk words and the sensitive field words",
+"key": "local-decider--camelcase-names-hide-risk-words",
+"category": "security",
+"platform": "all",
+"finding": "decide/local.py RISKY and SENSITIVE_FIELD are word-boundary anchored and do not split camelCase, so element names like apiKey, sendButton, deleteAll get the fast-path allow with no risk check.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-629",
+"group": "pr-629",
+"area": "brain/decide",
+"title": "decide: drop every format character before matching a risk word",
+"key": "decide-local--format-chars-not-stripped-hide-risk-words",
+"category": "security",
+"platform": "all",
+"finding": "decide/local.normalize() strips only a hand-picked list of invisible chars, so other Unicode Cf format chars (e.g. TAG U+E0041) inside a risk word like 'Send' make the offline risk check score it 0.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2237"
+]
+},
+{
+"id": "pr-2237",
+"group": "pr-629",
+"area": "brain/decide",
+"title": "Drop format characters by category, so an invisible mark cannot hide a risky name",
+"key": "decide-local--format-chars-not-stripped-hide-risk-words",
+"category": "security",
+"platform": "all",
+"finding": "normalize() leaves 141 of 170 Unicode Cf characters, so an element name like 'De<U+E0041>lete' silences the SafetyGate name floor and lets 'Pas<tag>sword' fields reach the no-confirm fast typing path.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-629"
+]
+},
+{
+"id": "pr-1975",
+"group": "pr-1975",
+"area": "brain/decide",
+"title": "fix(decide): read decomposed imperative words through normalize",
+"key": "decide-local--imperative-ignores-unicode-normalization",
+"category": "bug",
+"platform": "all",
+"finding": "local.imperative() matches raw text only, so NFD-decomposed transcripts ('\u00d6ffne Safari') miss accented imperative words and the addressed-to-agent check scores 0.3 instead of 0.85.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-211",
+"group": "pr-211",
+"area": "brain/decide",
+"title": "Offline risk check: match word forms of risky words",
+"key": "decide-local--risk-word-forms",
+"category": "security",
+"platform": "all",
+"finding": "Offline risk check scored inflected forms ('deleting', 'sending', 'paying', 'passwords') as 0 (issue #193).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-695"
+]
+},
+{
+"id": "pr-918",
+"group": "pr-918",
+"area": "brain/decide",
+"title": "Flag Hinglish sends, deletes and payments in the offline risk check",
+"key": "decide-local--risk-word-language-coverage",
+"category": "feature",
+"platform": "all",
+"finding": "Offline risk check lacks Hinglish (romanized Hindi) send/delete/pay verbs, so 'mail bhejo', 'ye file mita do' score 0.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-981"
+]
+},
+{
+"id": "pr-981",
+"group": "pr-918",
+"area": "brain/decide",
+"title": "Flag sends, deletes and payments in seven more languages in the offline risk check",
+"key": "decide-local--risk-word-language-coverage",
+"category": "feature",
+"platform": "all",
+"finding": "Offline risk check lacks risk words for Italian, Dutch, Polish, Turkish, Ukrainian, Indonesian, Vietnamese.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-918"
+]
+},
+{
+"id": "pr-695",
+"group": "pr-695",
+"area": "brain/decide",
+"title": "Offline risk check: catch risk words joined by an underscore or hyphen (send_button, Sign-in)",
+"key": "decide-local--risk-words-joined-by-underscore",
+"category": "security",
+"platform": "all",
+"finding": "Offline risk check missed risk words joined by underscore/hyphen (send_button, Sign-in), so unlabelled icon buttons were allowed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-211"
+]
+},
+{
+"id": "pr-1327",
+"group": "pr-1327",
+"area": "brain/decide",
+"title": "perf(decide): skip duplicate risk-word regex scans",
+"key": "decide-local--risky-duplicate-regex-scans",
+"category": "perf",
+"platform": "all",
+"finding": "local.risky() runs the same regexes up to four times on identical readings for plain ASCII text; dedup would cut scan time ~3.5x.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2472",
+"group": "pr-2472",
+"area": "brain/decide",
+"title": "Report Nemotron redirects before parsing decision answers",
+"key": "decide-nemotron--redirect-parsed-as-answer",
+"category": "bug",
+"platform": "all",
+"finding": "Nemotron decider parses 3xx responses as decisions (pooled httpx client does not follow redirects), so a 308 carrying answers is accepted and a 307 loses its status in the error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2448",
+"group": "pr-2448",
+"area": "brain/decide",
+"title": "Claude safety checker: replies follow a JSON schema (structured outputs)",
+"key": "decide-structured--anthropic-prose-reply-not-json",
+"category": "bug",
+"platform": "all",
+"finding": "Claude structured safety checker sometimes returns prose instead of the JSON answers, so risk checks fall back to asking and step_done/needs_replan answers are lost; PR uses Anthropic structured outputs (output_config.format).",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-2466",
+"group": "pr-2466",
+"area": "brain/decide",
+"title": "Reject duplicate options in choice probability lists",
+"key": "decide-structured--duplicate-choice-probabilities-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "structured.answers() turns a choice probabilities list into a dict where a duplicated option silently overwrites the earlier entry, so entry order changes the reported probability.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1098",
+"group": "pr-1098",
+"area": "brain/decide",
+"title": "fix(fake): warn on bad script file, unreliable seed, chunk and ttft v\u2026",
+"key": "fake-provider--invalid-fixture-env-handling",
+"category": "tests-only",
+"platform": "all",
+"finding": "Fake decider/provider env vars (FREEFALL_FAKE_ANSWERS, *_MS, script file, unreliable seed) crash or silently misbehave on bad values; PR makes them warn and use defaults.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2482"
+]
+},
+{
+"id": "pr-1639",
+"group": "pr-1639",
+"area": "brain/decide",
+"title": "Ask Claude planners for the least thinking they accept",
+"key": "providers--anthropic-planner-default-thinking-latency",
+"category": "perf",
+"platform": "all",
+"finding": "Claude planners think by default, delaying the first command; PR sends the lowest accepted thinking setting per known Claude model.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-188",
+"group": "pr-188",
+"area": "brain/decide",
+"title": "feat(safety): check target before send/submit and verify evidence after",
+"key": "safety-gate--target-identity-check-before-send",
+"category": "feature",
+"platform": "all",
+"finding": "Check send/submit target identity (recipient/header fields) against the task before consequential actions and verify evidence after (issue #131).",
+"local_status": "n/a",
+"related": [
+"pr-1418"
+]
+},
+{
+"id": "pr-1418",
+"group": "pr-188",
+"area": "brain/decide",
+"title": "gate: check the target before a consequential send or submit (public #131)",
+"key": "safety-gate--target-identity-check-before-send",
+"category": "feature",
+"platform": "all",
+"finding": "Gate should check that the visible target (chat/recipient/record) matches the one the task names before a consequential send/submit (issue #131).",
+"local_status": "n/a",
+"related": [
+"pr-188"
+]
+},
+{
+"id": "issue-131",
+"group": "pr-188",
+"area": "misc",
+"title": "Check the target before a send or submit, and check the evidence after",
+"key": "brain-safety--pre-send-target-match-check",
+"category": "feature",
+"platform": "all",
+"finding": "Before a consequential send/submit, check the visible target matches the entity named in the task, and check evidence after.",
+"local_status": "n/a",
+"related": [
+"pr-1418",
+"pr-1661",
+"pr-188"
+]
+},
+{
+"id": "pr-1892",
+"group": "pr-1892",
+"area": "brain/decide",
+"title": "Safety: match English risk and credential words next to CJK text",
+"key": "safety-gate--word-boundary-misses-adjacent-cjk-or-underscore",
+"category": "security",
+"platform": "all",
+"finding": "Python \\b word boundaries fail next to CJK/Kana/Hangul letters, so RISKY/MILD (decide/local.py) miss labels like '\u786e\u8ba4Send' and SENSITIVE_FIELD/CHAT_LIKE/TERMINAL_LIKE (safety/gate.py) miss '\u586b\u5199PIN', '\u8f93\u5165Key', letting credential fields take the gate fast path and risky presses score 0.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2250"
+]
+},
+{
+"id": "pr-2250",
+"group": "pr-1892",
+"area": "brain/decide",
+"title": "Sensitive field names: read an underscore as a space, as risky() already does",
+"key": "safety-gate--word-boundary-misses-adjacent-cjk-or-underscore",
+"category": "security",
+"platform": "all",
+"finding": "readings() used for SENSITIVE_FIELD does not read '_' as a space (risky() does), so fast_name_ok('ssh_key'/'pin_entry'/'customer_id') is True and the gate types into those fields with no decider call; routines also save requests naming ssh_key.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1892"
+]
+},
+{
+"id": "pr-1632",
+"group": "pr-1632",
+"area": "brain/draw",
+"title": "Answer: keep backslashes in lowercase unquoted prose",
+"key": "draw--answer-prose-backslash-not-escaped",
+"category": "bug",
+"platform": "all",
+"finding": "Lowercase unquoted 'answer' prose is wrapped in quotes without escaping backslashes, so _unquote turns 'C:\\temp\\new' into tab/newline characters.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-751",
+"group": "pr-751",
+"area": "brain/draw",
+"title": "Distinguish automatic drawing removal from a user dismissal",
+"key": "draw--client-dismissal-reported-as-user-dismissal",
+"category": "bug",
+"platform": "all",
+"finding": "A client-initiated drawing removal (dismissed by=client) told the planner the user dismissed it and forbade redraw.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1687",
+"group": "pr-1687",
+"area": "brain/draw",
+"title": "Narrow the drawing tokenizer separator match for mypy",
+"key": "typing--mypy-diagnostics-cleanup",
+"category": "refactor",
+"platform": "all",
+"finding": "mypy cannot narrow _SEP.match(...) (Optional) in draw.tokens; adds an assert; no runtime behavior change.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2676",
+"group": "pr-2676",
+"area": "brain/elements",
+"title": "Ignore delayed accessibility updates in ordered client sessions",
+"key": "elements--out-of-order-ax-table-replaces-newer",
+"category": "bug",
+"platform": "all",
+"finding": "ElementStore.receive accepts a delayed older full ax.elements table (or older unchanged update) after a newer frame, so #N could map to an obsolete control.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-109"
+]
+},
+{
+"id": "pr-677",
+"group": "pr-677",
+"area": "brain/elements",
+"title": "Process changed accessibility tables faster by skipping redundant Unicode lookups",
+"key": "elements--per-char-unicode-label-cleaning",
+"category": "perf",
+"platform": "all",
+"finding": "Element label cleaning did per-character unicodedata lookups on every changed table; check printable strings whole first.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-109",
+"group": "pr-109",
+"area": "brain/elements",
+"title": "Live: wake pending AX lookups when a matching element table arrives",
+"key": "live--ax-lookup-not-woken-by-element-table",
+"category": "perf",
+"platform": "all",
+"finding": "Live AX lookups slept up to 250 ms after a matching ax.elements table arrived; now wakes pending lookups on table replacement.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2676"
+]
+},
+{
+"id": "pr-1567",
+"group": "pr-1567",
+"area": "brain/elements",
+"title": "Routines: record and replay the controls the Windows and Linux clients report",
+"key": "routines--actionable-roles-macos-only",
+"category": "bug",
+"platform": "windows",
+"finding": "elements.ACTIONABLE lists only macOS AX roles, so routines recorded on Windows/Linux (bare roles 'button','link'...) save every step as plan and never replay learned steps.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1746",
+"group": "pr-1746",
+"area": "brain/first_model",
+"title": "Keep zero-cost model picks and break price ties in Settings order",
+"key": "first-model--zero-cost-treated-as-unknown",
+"category": "bug",
+"platform": "all",
+"finding": "first_model.measured_safe_order uses 'cost or inf', so a known zero price sorts as unknown, and ties break alphabetically rather than Settings order (Swift parity).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-181",
+"group": "pr-181",
+"area": "brain/instant",
+"title": "perf: OpenRouter throughput routing, JPEG-tolerant stale check, and expanded instant commands",
+"key": "dispatch--stale-target-exact-pixel-compare",
+"category": "perf",
+"platform": "all",
+"finding": "Bundle: OpenRouter throughput provider sort, mean-pixel-diff tolerance in dispatch.stale() to avoid JPEG-jitter stale_target rejections, and many new instant commands (close tab, copy, paste, switch to app).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1074",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "feat(instant): match Bangla and Roman Bangla scroll, click and shortcut phrases",
+"key": "instant--additional-language-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Bangla and Roman Bangla instant phrases (scroll, click, browser shortcuts).",
+"local_status": "n/a",
+"related": [
+"issue-1063",
+"pr-1050",
+"pr-1162",
+"pr-1168",
+"issue-1150"
+]
+},
+{
+"id": "pr-1168",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "feat(instant): match Brazilian Portuguese (pt-BR) phrases",
+"key": "instant--additional-language-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Brazilian Portuguese instant phrases (competes with #1162).",
+"local_status": "n/a",
+"related": [
+"issue-1150",
+"pr-1162",
+"pr-1074",
+"pr-1050"
+]
+},
+{
+"id": "issue-1063",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Bangla and Roman Bangla phrases (scroll, click, browser shortcuts)",
+"key": "instant--additional-language-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add Bangla and Roman Bangla instant phrases.",
+"local_status": "n/a",
+"related": [
+"pr-1074"
+]
+},
+{
+"id": "pr-1162",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Brazilian Portuguese phrases",
+"key": "instant--additional-language-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Brazilian Portuguese instant phrases rewritten to the English grammar (competes with #1168).",
+"local_status": "n/a",
+"related": [
+"issue-1150",
+"pr-1168"
+]
+},
+{
+"id": "issue-1150",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Brazilian Portuguese phrases (scroll, browser shortcuts, click)",
+"key": "instant--additional-language-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add Brazilian Portuguese instant phrases.",
+"local_status": "n/a",
+"related": [
+"pr-1162",
+"pr-1168"
+]
+},
+{
+"id": "pr-1050",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Hindi and Hinglish phrases (scroll, browser shortcuts, click)",
+"key": "instant--additional-language-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Hindi (Devanagari) and Hinglish instant phrases.",
+"local_status": "n/a",
+"related": [
+"pr-1074",
+"pr-1162"
+]
+},
+{
+"id": "issue-1004",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Hindi and Hinglish phrases (scroll, browser shortcuts, click)",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add Hindi (Devanagari) and Hinglish exact-phrase instant commands so they skip the planner.",
+"local_status": "n/a",
+"related": [
+"pr-1019",
+"issue-929",
+"issue-952",
+"pr-999",
+"pr-951",
+"pr-973"
+]
+},
+{
+"id": "issue-929",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Simplified Chinese phrases (scroll, browser shortcuts, click)",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add Simplified Chinese exact-phrase instant commands (scroll, browser shortcuts, click).",
+"local_status": "n/a",
+"related": [
+"pr-973",
+"issue-1004",
+"issue-952",
+"pr-999",
+"pr-951",
+"pr-1019"
+]
+},
+{
+"id": "issue-952",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Instant commands: match common Urdu and Roman Urdu phrases (scroll, browser shortcuts, click)",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add Urdu / Roman Urdu exact-phrase instant commands.",
+"local_status": "n/a",
+"related": [
+"issue-929",
+"issue-1004",
+"pr-1019"
+]
+},
+{
+"id": "pr-999",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Match common Tamil and Tanglish instant commands (scroll, browser shortcuts, click)",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Tamil/Tanglish exact-phrase instant command table mapped to English phrases.",
+"local_status": "n/a",
+"related": [
+"issue-929",
+"issue-1004",
+"pr-951",
+"pr-973",
+"pr-1019"
+]
+},
+{
+"id": "pr-1019",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Match Hindi and Hinglish instant commands",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Hindi/Hinglish instant command phrases (closes #1004).",
+"local_status": "n/a",
+"related": [
+"issue-1004",
+"issue-952",
+"issue-929"
+]
+},
+{
+"id": "pr-951",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Match Korean instant commands (scroll, browser shortcuts, click)",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Korean exact-phrase instant commands (scroll, shortcuts, click, copy/paste).",
+"local_status": "n/a",
+"related": [
+"issue-929",
+"pr-999",
+"pr-973"
+]
+},
+{
+"id": "pr-973",
+"group": "pr-1074",
+"area": "brain/instant",
+"title": "Recognize 12 Mandarin phrases as instant commands",
+"key": "instant--non-english-phrase-matching",
+"category": "feature",
+"platform": "all",
+"finding": "Adds 12 Mandarin exact-phrase instant commands.",
+"local_status": "n/a",
+"related": [
+"issue-929",
+"pr-951",
+"pr-999"
+]
+},
+{
+"id": "pr-960",
+"group": "pr-1074",
+"area": "docs",
+"title": "Instant commands: match common Urdu and Roman Urdu phrases",
+"key": "instant--urdu-phrases",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Urdu and Roman Urdu exact-phrase instant commands.",
+"local_status": "n/a",
+"related": [
+"issue-952"
+]
+},
+{
+"id": "pr-2009",
+"group": "pr-2009",
+"area": "brain/instant",
+"title": "\"again\" repeats a scroll only when no other input went out since",
+"key": "instant--again-repeats-stale-scroll-after-other-input",
+"category": "bug",
+"platform": "all",
+"finding": "'again'/'a little more'/'keep going' replay session.last_scroll within 15 s even after a click, key or typing in between, scrolling the new page/field without a planner call.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2038",
+"group": "pr-2009",
+"area": "tests",
+"title": "Test scroll repeats through Live delegation and local MCP",
+"key": "instant--again-repeats-stale-scroll-after-other-input",
+"category": "tests-only",
+"platform": "all",
+"finding": "'again' within 15 s repeats the last scroll even after other input (e.g. Tab) went out, via Live delegation and local MCP; draft tests depend on #2009.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2009"
+]
+},
+{
+"id": "pr-1085",
+"group": "pr-1085",
+"area": "brain/instant",
+"title": "fix(instant): recognise Tor Browser and Mullvad Browser as browsers",
+"key": "instant--browser-name-aliases-missing",
+"category": "bug",
+"platform": "all",
+"finding": "is_browser does not recognise compact client-reported names 'torbrowser'/'mullvadbrowser', so browser-only shortcuts fall through to the model there.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1084",
+"group": "pr-1085",
+"area": "brain/instant",
+"title": "Instant commands: Tor Browser and Mullvad Browser are not recognised as browsers",
+"key": "instant--browser-name-recognition",
+"category": "bug",
+"platform": "all",
+"finding": "instant.is_browser() did not recognise Tor Browser / Mullvad Browser, so browser-only shortcuts fell through to the planner there.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2465",
+"pr-1256"
+]
+},
+{
+"id": "pr-1256",
+"group": "pr-1085",
+"area": "brain/instant",
+"title": "Keep browser shortcuts local for full Windows executable paths",
+"key": "instant--browser-name-recognition",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows browser detection: full exe path target (C:\\Apps\\chrome.exe) misses browser shortcuts while family regex treats 'Firefox Installer'/'Firefox Helper.exe' as browsers and sends Ctrl+R etc.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2465",
+"issue-1084"
+]
+},
+{
+"id": "pr-2465",
+"group": "pr-1085",
+"area": "brain/instant",
+"title": "Recognize Linux browser names such as google-chrome for instant shortcuts",
+"key": "instant--browser-name-recognition",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux clients report browser targets by executable/class names (google-chrome, firefox-esr, chromium-browser...), which is_browser() does not recognise, so browser shortcuts go to the planner.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1256",
+"issue-1084"
+]
+},
+{
+"id": "pr-1101",
+"group": "pr-1101",
+"area": "brain/instant",
+"title": "fix(instant): match curly single quotes in _quoted via quote pairs",
+"key": "instant--curly-single-quotes-not-unquoted",
+"category": "bug",
+"platform": "all",
+"finding": "instant._quoted does not handle curly single quotes, so 'type \u2018hello\u2019' types the literal text \"\u2018hello'\" (opening curly quote kept, closing straightened) instead of hello.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1092",
+"group": "pr-1101",
+"area": "brain/instant",
+"title": "Instant type: curly-quoted text (\u201chello\u201d) never matches _quoted",
+"key": "instant--curly-quote-unquoting",
+"category": "bug",
+"platform": "all",
+"finding": "Instant type: curly-quoted text is not unquoted; double curly fixed upstream but single curly quotes (type \u2018hello\u2019) still type the quote characters.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1251"
+]
+},
+{
+"id": "pr-1170",
+"group": "pr-1170",
+"area": "brain/instant",
+"title": "fix(instant): match shortcut phrases written in decomposed Unicode",
+"key": "instant--nfd-accents-not-normalized",
+"category": "bug",
+"platform": "all",
+"finding": "Instant shortcut phrases with decomposed (NFD) accents like 'atr\u00e1s' failed to match.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-923",
+"group": "pr-923",
+"area": "brain/instant",
+"title": "fix(instant): open a bare domain spoken with sentence punctuation",
+"key": "instant--open-bare-domain-trailing-punctuation",
+"category": "bug",
+"platform": "all",
+"finding": "'Open Amazon.com.' / 'open example.com!' with sentence punctuation opened an app named Amazon.com instead of the URL.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1251",
+"group": "pr-1251",
+"area": "brain/instant",
+"title": "instant: unquote an app or folder name before matching",
+"key": "instant--open-quoted-app-name",
+"category": "bug",
+"platform": "all",
+"finding": "Instant 'open \"Safari\"' (quoted app/folder name) never matches and goes to the planner while 'open Safari' runs instantly.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1092"
+]
+},
+{
+"id": "pr-1944",
+"group": "pr-1944",
+"area": "brain/instant",
+"title": "fix(instant): send UI-target open phrases to planner",
+"key": "instant--open-ui-target-phrase-treated-as-app",
+"category": "bug",
+"platform": "all",
+"finding": "'open the first Gmail message' / 'open the latest email' / 'open the result' match as instant app-open commands and fail with no app by that name instead of going to the planner.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-660",
+"group": "pr-660",
+"area": "brain/instant",
+"title": "fix(instant): reject non-finite or boolean region and display bounds",
+"key": "instant--pointer-bounds-accept-nonfinite",
+"category": "bug",
+"platform": "all",
+"finding": "pointer_in_frame accepts bool or non-finite region/display geometry (inf width), mapping a pointer to bogus coordinates instead of None.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1161",
+"group": "pr-1161",
+"area": "brain/instant",
+"title": "fix(instant): hand press chords to parse_combo verbatim when '+' is present",
+"key": "instant--press-chord-drops-literal-plus",
+"category": "bug",
+"platform": "all",
+"finding": "Instant press path does chord.replace('+',' ').split(), so 'press cmd++' presses bare cmd instead of cmd and '+'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2293",
+"group": "pr-2293",
+"area": "brain/instant",
+"title": "instant: keep \"+\" as a key name in a press chord",
+"key": "instant--press-chord-trailing-plus-bare-modifier",
+"category": "bug",
+"platform": "all",
+"finding": "Instant 'press cmd +' / 'press cmd++' drops the plus key and posts a bare modifier (on Windows a lone Win key opens Start).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-676",
+"group": "pr-676",
+"area": "brain/instant",
+"title": "Avoid quadratic whitespace scans in instant commands",
+"key": "instant--quadratic-trailing-whitespace-regex",
+"category": "perf",
+"platform": "all",
+"finding": "Instant matcher's trailing-word regexes (\\s+please, app, folder, key) backtracked quadratically on long whitespace runs.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-715",
+"pr-719"
+]
+},
+{
+"id": "pr-1651",
+"group": "pr-1651",
+"area": "brain/instant",
+"title": "Instant scroll: \"N lines\" scrolls lines, not notches",
+"key": "instant--scroll-unit-lines-treated-as-notches",
+"category": "bug",
+"platform": "all",
+"finding": "Instant 'scroll down N lines' scrolls N notches (120 px each) instead of N lines (40 px), and 'scroll down 1 line' falls to the planner.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1675"
+]
+},
+{
+"id": "pr-869",
+"group": "pr-869",
+"area": "brain/instant",
+"title": "Route multi-step requests with quoted type values to the planner",
+"key": "instant--type-quoted-multi-step-misparse",
+"category": "bug",
+"platform": "all",
+"finding": "Instant type treats first and last quote as one pair, so 'type \"Ada\" then press Tab and type \"Lovelace\"' types the literal 'Ada\" then press Tab and type \"Lovelace' and reports success.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1092"
+]
+},
+{
+"id": "pr-1675",
+"group": "pr-1675",
+"area": "brain/instant",
+"title": "Instant: match lowered commands case-sensitively so \"\u0131\" cannot flip an action",
+"key": "instant--unicode-casefold-re-i-flips-action",
+"category": "bug",
+"platform": "all",
+"finding": "Instant patterns compiled with re.I let dotless \u0131/long \u017f match, so 'r\u0131ght click' left-clicks, 'zoom \u0131n' zooms out and 'scroll up f\u0131ve pages' raises ValueError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1651"
+]
+},
+{
+"id": "pr-715",
+"group": "pr-715",
+"area": "brain/instant",
+"title": "fix(instant): keep right/double clicks across whitespace runs (#422)",
+"key": "instant--whitespace-variants-not-matched",
+"category": "bug",
+"platform": "all",
+"finding": "_CLICK allowed at most one separator between double/right and click, so whitespace runs fell through to the model.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-422",
+"pr-719"
+]
+},
+{
+"id": "pr-719",
+"group": "pr-715",
+"area": "brain/instant",
+"title": "fix(instant): split the verb on any whitespace, not just a space (#422)",
+"key": "instant--whitespace-variants-not-matched",
+"category": "bug",
+"platform": "all",
+"finding": "match() split the verb with partition(' '), so a tab/NBSP after press/open/type fell through to the model.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-422",
+"pr-715"
+]
+},
+{
+"id": "issue-422",
+"group": "pr-715",
+"area": "brain/instant",
+"title": "Instant commands turn right-clicks and double-clicks into single left-clicks with tabs or nonbreaking spaces",
+"key": "instant--whitespace-variants-not-matched",
+"category": "bug",
+"platform": "all",
+"finding": "Tabs/NBSP between right/double and click planned a single left click; whitespace runs and tab after verb fell through.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-715",
+"pr-719",
+"pr-1675"
+]
+},
+{
+"id": "pr-424",
+"group": "pr-715",
+"area": "brain/instant",
+"title": "Preserve right and double clicks across whitespace in instant commands",
+"key": "instant--click-modifier-whitespace",
+"category": "bug",
+"platform": "all",
+"finding": "Instant right/double click with a tab or NBSP separator degraded to a single left click.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1675"
+]
+}
+]

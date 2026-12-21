@@ -1,0 +1,73 @@
+{
+ "items": [
+  {
+   "id": "issue-1855",
+   "cid": "C15-099",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "Three bugs in one report. (1) SecureFieldMask deadlock: already fixed locally. app/Sources/FreefallClient/SecureFieldMask.swift:138-146 scans our own pid on main and other apps in the background (public #1280). (2) Stale 'active' task under Now that Stop cannot stop: still present. AppState.swift:740 `current` is `tasks.first { $0.state == \"active\" }` with no session check, and stop() reaches only the new brain session. TaskBook.activeIndex/retainingHistory are already session-aware. This is fixed under cluster C15-031 (pr-1032/pr-1862/pr-2675, mac-app-core batch-02), so the same cause does not get two commits. (3) Answer card replays: the answer-only done goes to step_done. That belongs to the #1584 cluster in the brain-loop lane (batch-05). Idle CPU is #1873 (mac-app-client lane). No commit in this batch.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1836",
+   "cid": "C17-003",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork Companion.swift load(symbolicHotKeys:) used `if stored { s.save(to: d) }` and then set talkMovedKey unconditionally. A fresh install therefore never saved Ctrl+Shift+Space but still set the flag, and the next launch's guard returned Ctrl+Space. Applied the upstream patch unchanged: when nothing is stored, the default is resolved and saved, which also repairs a leftover flag; a deliberately saved Ctrl+Space is kept. Sanity check: app/scripts/test.sh --filter SystemShortcuts, 13 passed, including the relaunch and leftover-flag tests. Not handled: an existing command-box shortcut already on Ctrl+Shift+Space colliding with the fallback (issue comment). That edge case predates this change.",
+   "fix_commit": "04ced4d3b3489491644c405431d4b73f27b06bd4"
+  },
+  {
+   "id": "issue-1774",
+   "cid": "C17-003",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as pr-1836 (Companion.swift unsaved move plus unconditional talkMovedOffControlSpace). Fixed by the pr-1836 patch. Two loads on empty defaults with Ctrl+Space held now both return fallbackTalk (neverSavedGetsTheNewDefaultWithoutANotice, leftoverMoveFlagWithoutSavedSettingsGetsTheFallback pass).",
+   "fix_commit": "04ced4d3b3489491644c405431d4b73f27b06bd4"
+  },
+  {
+   "id": "pr-1882",
+   "cid": "C16-087",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork Disclosure.swift:165 and DiagnosticReport.swift:110 split on \"\\n\". In Swift \"\\r\\n\" is a single Character, so a CRLF config.toml read as one line and its remote Ollama in [base_urls] was not disclosed. A CRLF brain log also read as one line, so task summaries after an allowed first line went into the report. Applied the upstream patch, which splits on both \"\\n\" and \"\\r\\n\", with new DiagnosticReportTests and a CRLF DisclosureTests case. Sanity check: scripts/test.sh --filter \"DiagnosticReportTests|DisclosureTests\", 25 passed.",
+   "fix_commit": "31b33222c7469c20bd5577505cd12d92e95e7621"
+  },
+  {
+   "id": "pr-2187",
+   "cid": "C17-106",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Threshold half is confirmed: tomllib parses `risk_threshold = nan`, config._checked stores it (verified: returns nan; only the env path at config.py:455 checks isfinite), and SafetyGate (gate.py:2223 `score >= self.threshold`) never asks, so the risk check is silently off. The gate half of the patch is taken: SafetyGate raises ValueError for a non-finite threshold. tests/test_gate_threshold_finite.py: 8 passed. The config-stage user message is #2141/#2152/#926 in the brain-config-decide-mcp lane. The Mac-app env-filter half (strip *_TOKEN/*_SECRET/*PASSWORD/_KEY names from the brain env) was declined as speculative name-based hardening. The brain does not read or send those values, agent CLIs already get a trimmed env (chatgpt.child_env), and the filter could drop variables a user names in [keys]. That half is a product decision, not a confirmed defect.",
+   "fix_commit": "8ef141ee084ad8f6acfffee131584313eac0ac61"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "04ced4d3b3489491644c405431d4b73f27b06bd4",
+   "cids": ["C17-003"],
+   "upstream_refs": ["#1774", "#1836"],
+   "user_symptom": "On a Mac where Ctrl+Space switches input sources, the talk shortcut went back to Ctrl+Space after the first relaunch, and readiness reported a talk-shortcut problem.",
+   "tests_run": "app/scripts/test.sh --filter SystemShortcuts (13 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "No live relaunch on a Mac with two input sources; covered by in-memory UserDefaults tests only."
+  },
+  {
+   "sha": "31b33222c7469c20bd5577505cd12d92e95e7621",
+   "cids": ["C16-087"],
+   "upstream_refs": ["#1882"],
+   "user_symptom": "A config.toml with Windows line endings hid a remote Ollama server from the disclosure, and a CRLF brain log leaked task summaries into Copy a report.",
+   "tests_run": "app/scripts/test.sh --filter \"DiagnosticReportTests|DisclosureTests\" (25 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "None beyond the unit tests (pure string parsing)."
+  },
+  {
+   "sha": "8ef141ee084ad8f6acfffee131584313eac0ac61",
+   "cids": ["C17-106"],
+   "upstream_refs": ["#2187"],
+   "user_symptom": "risk_threshold = nan or inf in the user config silently turned off the risk-score confirmation.",
+   "tests_run": "pytest tests/test_gate_threshold_finite.py (8 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "The config-loader message for a non-finite TOML float is owned by the brain-config-decide-mcp lane (#2141/#2152). ruff is not installed in the venv, so lint was not run."
+  }
+ ]
+}

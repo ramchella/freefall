@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "id": "pr-2340",
+      "cid": "C15-040",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "src/freefall/commands.py model_space() matched only qwen3-vl|qwen3.5|holo3, so Qwen3.6-3.8 ids served through openai_compatible.py:70 got pixels (click 500 500 on 1920x1080 landed at 500,500). Alibaba Model Studio vision guide (checked) says Qwen3-VL and Qwen3.5-Qwen3.8 return coordinates normalized to [0,999]; Qwen2.5-VL pixels; Qwen4 and Omni not covered. Fixed with #1425's regex (qwen3\\.[6-8](?!-omni)); 8 new tests/test_coordinates.py cases fail on 1e7e209 and pass at 856bf2b; test_model_space_qwen35_holo_1509.py and test_first_model.py pass. Not taken from #2340: qwen4 grid mapping (no vendor documentation of its convention) and the qwen4/qwen3.6/qwen3.8/gemma4 VISION_HINTS + ModelChoice.visionHints auto-pick additions (a model-selection feature, not the wrong-click bug); also #2340's blanket '-omni' check would have moved qwen3.5-omni off the grid.",
+      "fix_commit": "856bf2b9"
+    },
+    {
+      "id": "pr-1927",
+      "cid": "C17-042",
+      "finding_valid": "valid",
+      "disposition": "confirmed-unfixed",
+      "evidence": "Present: app/Sources/FreefallApp/AppState.swift checkMicrophoneAudio() calls stopListening() after micStopAfter (12 s) without PCM, which sends input.audio.end, so the brain transcribes the truncated recording (or answers audio_empty, overwriting 'Microphone stopped: no sound'). Blocker: the upstream Mac-only patch (cancelTalk, no input.audio.end) leaves the already-sent PCM in the brain buffer (src/freefall/server/session.py:553; cleared only on input.audio.end, stop(), live_start or overflow), so the next push to talk on the same connection submits old+new audio concatenated (reviewer reproduced byte-for-byte A+B), i.e. the patch alone trades one wrong transcript for another. A correct fix needs a brain-side discard: either a new wire signal (protocol/compat decision for older brains, no such event exists in protocol/freefall-protocol.v1.json) or #1983's 12 s receive-time gap heuristic, which changes push-to-talk buffering for every client (Windows/Linux too). Also note a release before 12 s already submits the same truncated audio, so the watchdog is not the only path; this is a product/protocol decision, not a safe local fix.",
+      "fix_commit": ""
+    },
+    {
+      "id": "issue-2672",
+      "cid": "C17-025",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "The overlay (Overlay.swift OverlayController.rebuild) and draw layer (DrawOverlay.swift DrawPanel) are borderless full-display panels whose NSHostingView kept default sizingOptions (rawValue 7) and all safe-area regions. New app/Tests/FreefallClientTests/OverlayHostingTests.swift shows on 1e7e209: with a 40 pt top safe area an 800x600 panel is resized to 800x640 through the hosting view's constraints (the _changeWindowFrameFromConstraintsIfNecessary -> setFrameSize -> invalidateSafeAreaInsets path of the reported abort) and the layer starts at y=40 (buddy/pill hit area offset). Fixed with #2677's OverlayHostingView (sizingOptions=[], safeAreaRegions=[]); tests pass at b3d92ba, full Swift suite 708 tests passed, make ci-swift-lint ok. The SIGABRT itself was not reproduced on this host (macOS 26.6); runtime confirmation on macOS 26.2 pending.",
+      "fix_commit": "b3d92ba3"
+    },
+    {
+      "id": "pr-1390",
+      "cid": "C17-115",
+      "finding_valid": "invalid",
+      "disposition": "invalid-finding",
+      "evidence": "JSONValue.int (app/Sources/FreefallCore/JSONValue.swift:50) would trap on out-of-range/non-finite input, but it has no callers: grep for '.int' accessor use over app/Sources and app/Tests finds only the declaration, so no brain message or JSON can reach it and the claimed process crash cannot happen. Changing it would be speculative hardening of dead code (same in upstream main, which the fork contains).",
+      "fix_commit": ""
+    }
+  ],
+  "commits": [
+    {
+      "sha": "856bf2b9",
+      "cids": ["C15-040"],
+      "upstream_refs": ["#2340", "#1425"],
+      "user_symptom": "Qwen3.6/3.7/3.8 planners served via Ollama, LM Studio, vLLM, OpenRouter or OpenAI-compatible servers answer on a 0-999 grid but were read as pixels, so clicks landed at the wrong place (e.g. 500,500 instead of the screen centre).",
+      "tests_run": "pytest tests/test_coordinates.py tests/test_model_space_qwen35_holo_1509.py tests/test_first_model.py (8 new cases fail before, all pass after)",
+      "fail_before_pass_after": true,
+      "pending_verification": ""
+    },
+    {
+      "sha": "b3d92ba3",
+      "cids": ["C17-025"],
+      "upstream_refs": ["#2672", "#2677"],
+      "user_symptom": "On displays with a top safe area the full-display overlay/draw panels were resized by their SwiftUI hosting views (the constraints loop in the reported macOS 26.2 SIGABRT) and drew the buddy, ink and pill hit area one inset too low.",
+      "tests_run": "app/scripts/test.sh --filter OverlayHostingTests (fails before: panel 800x640, layer at y=40; passes after); full app/scripts/test.sh 708 tests passed; make ci-swift-lint",
+      "fail_before_pass_after": true,
+      "pending_verification": "SIGABRT not reproduced locally; runtime confirmation on macOS 26.2 pending"
+    }
+  ]
+}

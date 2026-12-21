@@ -1,0 +1,8 @@
+{
+ "verdicts": [
+  {"original_sha":"eeac358db0999c862302161766f0ce3fe7786142","decision":"accept","final_sha":"eeac358db0999c862302161766f0ce3fe7786142","reason":"Real defect: EnumFormat framerate range 0/1..30/1 excludes COSMIC's fixed 60/1, so negotiation fails. Fix is at the right stage (format_pod), minimal (max raised to 360/1, 5/1 stays the default), and stream_failed now also classifies PipeWire's 'no more output formats' wording. No dependency or pin change; #2181's unverifiable SHM renegotiation correctly left out. Sanity: portal::tests::a_failed_format_negotiation_stops_at_once_with_a_clear_error passes on the macOS host. COSMIC runtime verification pending."},
+  {"original_sha":"e2c6bfee4419db359b4dbce5f6183ce58985400e","decision":"accept","final_sha":"e2c6bfee4419db359b4dbce5f6183ce58985400e","reason":"Real defect: read_dmabuf refused any map larger than spa_data.maxsize, which niri reports as 1, so every linear DMA-BUF frame was dropped. Bounding by lseek(fd,0,SEEK_END) is correct for DMA-BUFs (the kernel's dma_buf_llseek returns the buffer size and does not move f_pos), keeps the past-the-end refusal that #1857 would have dropped, and falls back to mmap's own check when the fd cannot seek. The extern lseek(i64) matches the file's existing mmap(i64 offset) convention for 64-bit Linux targets. Minimal, no new dependency. Its pw:: test is Linux/pipewire-only (author ran it in the Linux container); not re-run here per quick-review scope. niri/Hyprland runtime verification pending."}
+ ],
+ "item_updates": [],
+ "lane_head": "e2c6bfee4419db359b4dbce5f6183ce58985400e"
+}

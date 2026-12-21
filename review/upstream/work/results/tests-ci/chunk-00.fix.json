@@ -1,0 +1,385 @@
+{
+ "items": [
+  {
+   "id": "pr-1735",
+   "cid": "C09-084",
+   "finding_valid": "unclear",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, grab-bag PR (27 files, +1643, new features, GitGuardian secret flag); its Linux point is real (src/freefall/platforms.py:17-19 local_platform returns 'macos' on Linux) but changing it touches tests/brain_host.py:32 mirroring and prompt units, needs its own item.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2475",
+   "cid": "C09-085",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "scripts/ci/release_files.py problems() never tied freefall.rb to the DMG; applied upstream patch, tests/test_release_files.py passes (15). release.yml:273 only writes the cask with a DMG today, so this is a guard.",
+   "fix_commit": "6f126539"
+  },
+  {
+   "id": "pr-688",
+   "cid": "C09-086",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "scripts/ci/release_files.py:40-42 let a later SHA256SUMS line overwrite an earlier one; applied upstream patch reporting duplicates; new test_a_file_listed_twice_fails passes.",
+   "fix_commit": "71fecf80"
+  },
+  {
+   "id": "pr-1419",
+   "cid": "C09-088",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, clients/Cargo.toml:14 rust-version 1.85 vs let-chains (clients/core/src/safety.rs:34, stable 1.88); the true MSRV can't be verified here (only 1.98.1 toolchain installed) and a check-msrv target needs a new toolchain in CI.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-859",
+   "cid": "C09-091",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, f\"#!{sys.executable}\" stubs (tests/test_chatgpt_provider.py:60, tests/test_provider_warm.py:38, scripts/bench_speed.py:391) and unquoted FREEFALL_PYTHON in Makefile:136,158,248 break only checkouts with spaces; fork path has none; spans several files plus Makefile.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2052",
+   "cid": "C09-094",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, clients/windows/packaging/build-msi.ps1:32 still bundles CPython 3.13.17; moving to 3.14 changes signer thumbprints, build host and local-STT wheels and needs a Windows MSI build to verify (pending).",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2003",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_config_errors.py test_explicit_config_expands_home set only HOME; now sets USERPROFILE and the tests/conftest.py skip entry is removed; passes on macOS. Windows runtime verification pending.",
+   "fix_commit": "e078ff46"
+  },
+  {
+   "id": "pr-1628",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "data-dir half already in fork (tests/test_data_dir.py:19,32); config half fixed here (USERPROFILE + conftest skip removed). Windows runtime verification pending.",
+   "fix_commit": "e078ff46"
+  },
+  {
+   "id": "pr-205",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "tests/test_data_dir.py:19 sets USERPROFILE and :32 expects control-8765.json on win32.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-249",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Duplicate of #2003; fixed by setting USERPROFILE in tests/test_config_errors.py and dropping the conftest skip. Windows runtime verification pending.",
+   "fix_commit": "e078ff46"
+  },
+  {
+   "id": "issue-1136",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "tests/test_data_dir.py:19 sets USERPROFILE (upstream 8fc22dd0 is an ancestor of local main).",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-637",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Duplicate of #2003; fixed in tests/test_config_errors.py and tests/conftest.py. Windows runtime verification pending.",
+   "fix_commit": "e078ff46"
+  },
+  {
+   "id": "pr-1138",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "tests/test_data_dir.py:19 sets USERPROFILE; no fresh_home entry in tests/conftest.py.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1317",
+   "cid": "C19-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Duplicate of #2003; fixed in tests/test_config_errors.py and tests/conftest.py. Windows runtime verification pending.",
+   "fix_commit": "e078ff46"
+  },
+  {
+   "id": "issue-2311",
+   "cid": "C19-004",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_doctor_data_folder.py:35 Telemetry left open; now .close(); file passes under -W error.",
+   "fix_commit": "d2923681"
+  },
+  {
+   "id": "pr-2370",
+   "cid": "C19-004",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same as #2311; tests/test_doctor_data_folder.py passes under -W error.",
+   "fix_commit": "d2923681"
+  },
+  {
+   "id": "pr-2372",
+   "cid": "C19-004",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same as #2311; tests/test_doctor_data_folder.py passes under -W error.",
+   "fix_commit": "d2923681"
+  },
+  {
+   "id": "issue-2419",
+   "cid": "C19-005",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_task_ids_across_sessions.py:169-181 two in-memory TaskStores now closed; file passes under -W error.",
+   "fix_commit": "65313b9a"
+  },
+  {
+   "id": "pr-2435",
+   "cid": "C19-005",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same as #2419; tests/test_task_ids_across_sessions.py passes under -W error.",
+   "fix_commit": "65313b9a"
+  },
+  {
+   "id": "pr-2622",
+   "cid": "C19-005",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, test_live.py, test_live_agent_refs.py and test_live_late_disconnect_1374.py leak SQLite under -W error, but the PR diff does not apply (fork rewrote Live tests) and adapting it spans three large files.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2568",
+   "cid": "C19-005",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_speech_fallback.py helper now closes the Session in a finally; file passes under -W error.",
+   "fix_commit": "65313b9a"
+  },
+  {
+   "id": "pr-2424",
+   "cid": "C19-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, tests/bench/everyday_requests/test_everyday_requests.py:118-124 returns on a recv timeout once the job is done without draining; the bench already has 4 known baseline failures (CONTEXT.md, done-verification) so a receiver change can't be checked here quickly.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2319",
+   "cid": "C19-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, depends on the #2085 receiver change, absent locally; same bench drain race as #2424.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2203",
+   "cid": "C19-007",
+   "finding_valid": "unclear",
+   "disposition": "unconfirmed",
+   "evidence": "PR only skips the everyday bench on Windows; the Windows flake's cause (likely the #2424 drain race) can't be reproduced here and a skip is a workaround, not a fix.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1078",
+   "cid": "C19-010",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_acting_lock.py:55-58 re-acquired once right after kill; applied upstream 2 s retry; file passes on macOS. Windows runtime verification pending.",
+   "fix_commit": "38e2610f"
+  },
+  {
+   "id": "pr-1311",
+   "cid": "C19-010",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Duplicate of #1078; same retry in tests/test_acting_lock.py. Windows runtime verification pending.",
+   "fix_commit": "38e2610f"
+  },
+  {
+   "id": "pr-638",
+   "cid": "C19-012",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/conftest.py:48-54 skipped six test_elements cases as TMP_PATH though client() uses ws_test_server.socket_dir() (no /tmp on win32), like unskipped cases in the same file; entries removed, tests/test_elements.py passes. Windows runtime verification pending.",
+   "fix_commit": "e61d67d6"
+  },
+  {
+   "id": "pr-1951",
+   "cid": "C19-012",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same stale entries removed from tests/conftest.py. Windows runtime verification pending.",
+   "fix_commit": "e61d67d6"
+  },
+  {
+   "id": "pr-1288",
+   "cid": "C19-012",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same stale entries removed from tests/conftest.py. Windows runtime verification pending.",
+   "fix_commit": "e61d67d6"
+  },
+  {
+   "id": "pr-2428",
+   "cid": "C19-017",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, src/freefall/audio/sources.py:91-95 sleeps a full chunk before the short last chunk (only --voice-file paced timing, ~30 ms); the draft depends on #2396's injectable clock.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2330",
+   "cid": "C19-018",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, tests/bench/everyday_requests/everyday_cases.py:78-100 lacks key-target and calculator-input checks; bench-scorer change across two fixture files with 4 baseline bench failures, can't be checked quickly.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2521",
+   "cid": "C19-019",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/bench/everyday_requests/everyday_mac.py:129 matched only lowercase 'open '; applied upstream regex; new test_open_verb.py passes (5).",
+   "fix_commit": "a479ece4"
+  },
+  {
+   "id": "pr-2154",
+   "cid": "C19-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, tests/bench/everyday_requests/everyday_cases.py:104 reload_declined ignores mac.lines; the PR test depends on other bench changes absent locally.",
+   "fix_commit": ""
+  }
+ ],
+ "commits": [
+  {
+   "sha": "e078ff46",
+   "cids": [
+    "C19-000"
+   ],
+   "upstream_refs": [
+    "pr-2003",
+    "pr-1628",
+    "pr-249",
+    "pr-637",
+    "pr-1317"
+   ],
+   "user_symptom": "Windows CI skipped test_explicit_config_expands_home instead of running it",
+   "tests_run": "pytest tests/test_config_errors.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "d2923681",
+   "cids": [
+    "C19-004"
+   ],
+   "upstream_refs": [
+    "issue-2311",
+    "pr-2370",
+    "pr-2372"
+   ],
+   "user_symptom": "pytest -W error failed in test_doctor_data_folder (unclosed timing log)",
+   "tests_run": "pytest tests/test_doctor_data_folder.py -W error (pass)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "65313b9a",
+   "cids": [
+    "C19-005"
+   ],
+   "upstream_refs": [
+    "issue-2419",
+    "pr-2435",
+    "pr-2568"
+   ],
+   "user_symptom": "pytest -W error failed with unclosed in-memory SQLite in task-id and speech-fallback tests",
+   "tests_run": "pytest tests/test_task_ids_across_sessions.py tests/test_speech_fallback.py -W error (pass)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "71fecf80",
+   "cids": [
+    "C09-086"
+   ],
+   "upstream_refs": [
+    "pr-688"
+   ],
+   "user_symptom": "A release with a conflicting duplicate SHA256SUMS line passed the gate while shasum -c failed for users",
+   "tests_run": "pytest tests/test_release_files.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "6f126539",
+   "cids": [
+    "C09-085"
+   ],
+   "upstream_refs": [
+    "pr-2475"
+   ],
+   "user_symptom": "A release could ship the Homebrew cask without the DMG it downloads",
+   "tests_run": "pytest tests/test_release_files.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "38e2610f",
+   "cids": [
+    "C19-010"
+   ],
+   "upstream_refs": [
+    "pr-1078",
+    "pr-1311"
+   ],
+   "user_symptom": "Acting-lock test flaked on Windows (lock released asynchronously after kill)",
+   "tests_run": "pytest tests/test_acting_lock.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "e61d67d6",
+   "cids": [
+    "C19-012"
+   ],
+   "upstream_refs": [
+    "pr-638",
+    "pr-1951",
+    "pr-1288"
+   ],
+   "user_symptom": "Six element tests were needlessly skipped on Windows",
+   "tests_run": "pytest tests/test_elements.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "a479ece4",
+   "cids": [
+    "C19-019"
+   ],
+   "upstream_refs": [
+    "pr-2521"
+   ],
+   "user_symptom": "Everyday bench scored mixed-case/tab 'open' lines as not opening the app",
+   "tests_run": "pytest tests/bench/everyday_requests/test_open_verb.py (pass)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  }
+ ]
+}

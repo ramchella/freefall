@@ -1,0 +1,198 @@
+[
+ {
+  "cid": "C15-043",
+  "title": "brain-safety: macOS Background mode clicks the YouTube search field in Brave (and cmd+a) but stops with 'command failed or denied' before typing.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2018",
+    "category": "bug",
+    "finding": "macOS Background mode clicks the YouTube search field in Brave (and cmd+a) but stops with 'command failed or denied' before typing.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; linked #2048 and open PRs #2146, #2152",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "no revision recorded; possibly the type/return confirmation behaviour of #2048 or a declined confirmation with hidden buddy; fork's per-action confirmation changes (079de0b) make this path differ"
+   }
+  ]
+ },
+ {
+  "cid": "C15-094",
+  "title": "mac-app: On macOS 26.6.2 M5 with v0.2.0 the menu-bar popover drifts, permissions are re-requested after granting, and commands never execute.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-831",
+    "category": "bug",
+    "finding": "On macOS 26.6.2 M5 with v0.2.0 the menu-bar popover drifts, permissions are re-requested after granting, and commands never execute.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; linked open PRs #1031, #1124, #853",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "multi-symptom v0.2.0 report without logs; permission re-prompts often caused by ad-hoc signing changes; needs reproduction on macOS 26 hardware"
+   }
+  ]
+ },
+ {
+  "cid": "C16-003",
+  "title": "Mac executor Background: pid-posted key/click events ignored by target apps (Chrome, etc.) but reported ok without verification",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-216",
+    "category": "bug",
+    "finding": "Background 'type' falling back to pid-events returns ok:true without verifying the text arrived, so History/planner report success on an empty field.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer team preferred #250 (also open), neither merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:466-480 fallback posts events then returns ExecOutcome(ok: true, via: \"pid-events\") with no read-back; no 'type_not_delivered' anywhere in app/Sources"
+   },
+   {
+    "id": "pr-250",
+    "category": "bug",
+    "finding": "In Background mode, when axType fails the executor falls back to pid-targeted key events and reports ok via=pid-events without verifying the text arrived; commandDone also drops ExecOutcome.error so History cannot show why a step failed.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer (dahani9091) picked it over #216 for #214 after change requests, not yet landed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:468-480 posts to .process(pid) and returns ok:true via pid-events with no read-back; AppState.swift:1616 Step has no error field, commandDone ignores out.error"
+   },
+   {
+    "id": "issue-214",
+    "category": "bug",
+    "finding": "Background `type` falls back to per-process key events and reports ok (via pid-events) without checking the text arrived, so a step shows done while nothing was typed.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer team says a readback fix is in review, not public",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Executor.swift:466-480 posts events to the process and returns ExecOutcome(ok: true, via: \"pid-events\") with no readback of the focused field"
+   },
+   {
+    "id": "issue-2526",
+    "category": "bug",
+    "finding": "Background clicks into Chrome web content are posted via postToPid (or AXPress) and reported ok 'Clicked' though Chrome ignores them; Drive mode after box also loses clicks.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; PRs #2535, #2673, #1849 open",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Executor.swift:480 returns ok:true via pid-events with no effect check; Chrome ignoring synthetic pid events needs a real Chrome repro; Drive-after-box part not checked."
+   },
+   {
+    "id": "issue-2137",
+    "category": "bug",
+    "finding": "In macOS Background mode a click is recorded at the correct target in Chrome but the page does not navigate (posted events acknowledged but ignored).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "single observation; Executor.swift:447-450 tries axClick first then falls back to pid-events, which Chrome web content may ignore (cf. #2526/#2673); 'via' of the step unknown"
+   }
+  ]
+ },
+ {
+  "cid": "C16-016",
+  "title": "Mac client: target window occluded/off-display, open reports ok and planner loops",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1051",
+    "category": "bug",
+    "finding": "When the target app window is occluded (Background) or on a non-captured display (Drive/Guide), the planner never sees it and loops open/press or draws a guessed box and reports done.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1071/#1082 pending",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no other_display/occluded/covered visibility report in client state (grep src/freefall, app/Sources); only off_target_window for clicks"
+   },
+   {
+    "id": "pr-1082",
+    "category": "bug",
+    "finding": "When the target app window is not visible (covered in Background, other Space/display), open and shortcuts report ok but change nothing, so the planner loops open/wait/shortcut; background key equivalents are ignored by non-frontmost apps.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer (Theskr142) approved after changes, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Main only has the generic Background 'stays behind' hint (src/freefall/brain/loop.py:108, prompt.py:145); no WindowView/observed.window or ax-menu shortcut path in app/Sources"
+   },
+   {
+    "id": "pr-1071",
+    "category": "bug",
+    "finding": "In whole-screen capture `open \"App\"` returns ok even when the app's window is covered or on another display, so the planner loops open/wait/shortcut for many turns (#1051).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open (closes #1051), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "No WindowPlacement or 'other windows cover' in app/Sources or src; Executor.open (Executor.swift:846+) reports no window visibility; no upstream commit cites #1051. Loop behaviour vs fork repeat guards not traced"
+   }
+  ]
+ },
+ {
+  "cid": "C16-018",
+  "title": "Mac Drive/Background: clicks into scoped apps fail with generic 'command failed or denied'",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1662",
+    "category": "bug",
+    "finding": "Drive-mode clicks into a scoped (Private) Chrome window stop with generic 'command failed or denied' with no specific reason.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PRs #1583, #1650 open",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "No local repro; cause (focus/frontmost check, status pill under cursor) unconfirmed. Would need Drive + Private + Chrome run and the refusal code from the executor."
+   },
+   {
+    "id": "issue-2595",
+    "category": "bug",
+    "finding": "Freefall cannot enter a title into Adobe Lightroom's metadata field: Background clicks report success with no type row, Drive clicks fail with 'command failed or denied'.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "App-specific (Lightroom 10.1); no local repro possible without Lightroom. Drive click X matches #1662 symptom; Background stop-after-click cause unknown."
+   }
+  ]
+ },
+ {
+  "cid": "C16-023",
+  "title": "Mac keys: missing rightctrl/rightalt/rightwin aliases",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2177",
+    "category": "bug",
+    "finding": "Mac Keys.aliases lacks rightctrl/rightalt/rightwin that the Python grammar accepts and the server forwards, so 'press rightctrl+j' is rejected as an unknown key on macOS.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/keys.py:112-114 maps rightwin/rightalt/rightctrl; app/Sources/FreefallCore/Keys.swift:28-36 aliases have no right* entries; diff applies cleanly"
+   },
+   {
+    "id": "issue-2161",
+    "category": "bug",
+    "finding": "Swift CommandParser lacks the rightctrl/rightalt/rightwin aliases the Python grammar accepts, so planner lines like `press rightctrl+j` are rejected on macOS.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; PR #2177 open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Keys.swift:28-36 aliases has win/ctrl/alt but no rightwin/rightalt/rightctrl; src/freefall/act/keys.py:112-114 has them"
+   }
+  ]
+ }
+]

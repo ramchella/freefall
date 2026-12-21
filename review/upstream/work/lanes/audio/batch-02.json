@@ -1,0 +1,275 @@
+[
+ {
+  "cid": "C01-006",
+  "title": "Gemini STT accepts incomplete responses and concatenates text from all candidates into one command",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-326",
+    "category": "bug",
+    "finding": "Gemini STT accepts HTTP 200 with finishReason MAX_TOKENS/SAFETY or blocked prompts, and joins multiple candidates into one command.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:210-216 joins parts of all candidates with no finishReason/promptFeedback check (planner providers/gemini.py checks MAX_TOKENS, STT does not)"
+   },
+   {
+    "id": "pr-897",
+    "category": "bug",
+    "finding": "Gemini STT concatenates text from all candidates, so multiple alternatives would yield 'open settingsopen preferences'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer added thought-only edge case, author updated",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/stt.py:210-216 joins parts across every candidate; but request generationConfig (stt.py ~198) sets no candidateCount, so Gemini returns one candidate by default - practical reachability unconfirmed."
+   }
+  ]
+ },
+ {
+  "cid": "C01-007",
+  "title": "clean_transcript noise-tag regex strips any bracketed/parenthesised text, mangling dictated content",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-363",
+    "category": "bug",
+    "finding": "clean_transcript strips parenthesised/bracketed text inside a quoted `type \"...\"` command, so 'Type \"Call (212) 555-0147\"' types 'Call 555-0147'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:35-43 _TAGS.sub applied to whole transcript, no exemption for quoted type text; GitGuardian flag on PR is a test phone number"
+   },
+   {
+    "id": "pr-1540",
+    "category": "bug",
+    "finding": "clean_transcript drops every bracketed group, so dictated brackets ('translate (hello)', '(2024) revenue', area codes) are silently removed from the request.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "utterance.py:35 `\\([^)]*\\)|\\[[^\\]]*\\]` strips any group regardless of content"
+   },
+   {
+    "id": "pr-2076",
+    "category": "bug",
+    "finding": "clean_transcript strips any [..], (..), *..* text, so spoken filenames/formulas like 'Draft [2026].txt' or '(2 + 3) * 4' are mangled before the planner.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:35 _TAGS = r'\\[[^\\]]*\\]|\\([^)]*\\)|\\*[^*]*\\*|[\u266a\u266b]+'; allowlist fix would let unknown tags like [inaudible] through (tradeoff)"
+   }
+  ]
+ },
+ {
+  "cid": "C01-013",
+  "title": "brain/audio: EnergyVAD classifies whole input blocks, so a 60 ms tone can be credited as >=90 ms of speech (and open an utterance) depending on PCM chunk boundarie",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2333",
+    "category": "bug",
+    "finding": "EnergyVAD classifies whole input blocks, so a 60 ms tone can be credited as >=90 ms of speech (and open an utterance) depending on PCM chunk boundaries.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, reporter offered a fixed-window follow-up; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:72-88 one rms_dbfs per feed() block and _voiced_samples += samples for the whole block; no fixed internal analysis window."
+   }
+  ]
+ },
+ {
+  "cid": "C01-027",
+  "title": "brain/audio: In push-to-talk early STT, a soft word rising after a pause lifts the noise floor window by window, so the early (truncated) transcript is reused and ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-870",
+    "category": "bug",
+    "finding": "In push-to-talk early STT, a soft word rising after a pause lifts the noise floor window by window, so the early (truncated) transcript is reused and the end of the request is dropped.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/early.py:112-115 floor still moves on every 'quiet' window after voice with no cap at snapshot level (diff's pre-image matches local)"
+   }
+  ]
+ },
+ {
+  "cid": "C01-034",
+  "title": "brain/audio: CLI voice with an on-device speech model loads the model lazily on each transcription; when ONNX Runtime cannot load (e.g. Windows missing VC++ DLL) e",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1464",
+    "category": "bug",
+    "finding": "CLI voice with an on-device speech model loads the model lazily on each transcription; when ONNX Runtime cannot load (e.g. Windows missing VC++ DLL) every utterance fails and the error blames service/key/network instead of the engine.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:372-381 _run loads Model per call, raw ImportError propagates; preload() thread has no error handling; cli.py:1057 message says check service/key/network"
+   }
+  ]
+ },
+ {
+  "cid": "C01-039",
+  "title": "brain/audio: Parakeet v3 download 404s because the pinned Hugging Face revision vanished; HTTP errors also show a misleading 'check your connection' message.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2430",
+    "category": "bug",
+    "finding": "Parakeet v3 download 404s because the pinned Hugging Face revision vanished; HTTP errors also show a misleading 'check your connection' message.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "Parakeet pin already 676e7dfc in local_speech.py:75 (fork commit 59be9e4). Remaining part not in fork: local_speech.py:298-300 still says 'Download failed (HTTPStatusError). Check your connection' for HTTP 404/410."
+   },
+   {
+    "id": "pr-2147",
+    "category": "bug",
+    "finding": "Parakeet v3 and Canary 180M flash pinned Hugging Face revisions return 404, and HTTP 404/410 errors are reported as connection problems.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; tester confirmed on Windows 11; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet already fixed (676e7dfc, 59be9e4) but Canary still pinned a9b578f6 (local_speech.py:97): HF API returns 404 for a9b578f6, 200 for a5a8427c; HF tree at a5a8427c lists decoder-model.int8.onnx 85230868 ee46ef52... and encoder-model.onnx 497185209 26bb3b5d..., matching the PR. Error text local_speech.py:298-300 still generic."
+   },
+   {
+    "id": "pr-1724",
+    "category": "bug",
+    "finding": "Parakeet v3 and Canary 180M pinned Hugging Face revisions no longer exist, so local model downloads fail with HTTPStatusError.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; external confirmation from another user",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet fixed in fork (59be9e4); Canary still a9b578f6 at local_speech.py:97, HF API 404; new pin a5a8427c sizes/sha256 match HF LFS metadata (ee46ef52.., 26bb3b5d..)."
+   },
+   {
+    "id": "pr-1809",
+    "category": "bug",
+    "finding": "Same Parakeet/Canary re-pin after upstream force-push, plus opt-in live Hugging Face liveness tests gated by FREEFALL_LIVE_HUB_TESTS.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewer asked to keep live checks out of default suite (gated)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Canary pin a9b578f6 still in local_speech.py:97 and returns 404 from HF API; Parakeet already fixed (676e7dfc)."
+   },
+   {
+    "id": "issue-2156",
+    "category": "bug",
+    "finding": "Pinned Hugging Face revisions for parakeet:v3 and canary:180m-flash return 404, so on-device model download fails.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; proposals #2134/#2147 not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "parakeet fixed by fork 59be9e4 (rev 676e7dfc, HEAD 200 today); canary rev a9b578f6... at local_speech.py:98 still 404 (curl 2026-12-21; HF API main sha a5a8427c)"
+   },
+   {
+    "id": "issue-2059",
+    "category": "bug",
+    "finding": "Parakeet v3 and Canary 180M Flash downloads fail with HTTPStatusError because the pinned Hugging Face revisions return 404 (and the 404 is reported as a connection problem).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; candidate PRs #1724/#1809/#2107/#2430, message fix #1742",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet fixed: local_speech.py:75 pins 676e7dfc (fork 59be9e40, curl 307). Canary still pinned a9b578f (local_speech.py:98): curl HEAD config.json -> 404 today. 404 still says 'Check your connection' (local_speech.py:299)"
+   },
+   {
+    "id": "issue-2470",
+    "category": "bug",
+    "finding": "freefall speech-model install parakeet:v3 fails with HTTPStatusError because the pinned Parakeet revision 36f28a2 returns 404.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/audio/local_speech.py:75 pins parakeet to 676e7dfc (fork commit 59be9e40, same sizes/SHA-256); curl HEAD config.json at 676e7dfc -> 307"
+   },
+   {
+    "id": "issue-1720",
+    "category": "bug",
+    "finding": "Parakeet v3 download fails because pinned HF revision 36f28a2 no longer exists; 676e7dfc holds identical files; 404 is reported as 'check your connection'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "Pin fixed locally: local_speech.py:75 = 676e7dfc (59be9e40). Secondary point (404 worded as connection failure, local_speech.py:299) still present"
+   },
+   {
+    "id": "pr-2107",
+    "category": "bug",
+    "finding": "Repin Parakeet (676e7dfc, same hashes) and Canary (0c076ef5, new LFS hashes) because both pinned HF revisions return 404.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #1724/#1809",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet part present (local_speech.py:75). Canary still a9b578f (local_speech.py:98), curl 404 today. Candidate Canary revs differ (0c076ef5 here vs a5a8427c in #1724/#1809); new weight hashes unverified by download"
+   },
+   {
+    "id": "pr-2134",
+    "category": "bug",
+    "finding": "Local speech model pins: istupakov repos rewrote history so pinned revisions 404; PR moves all four models to loootai mirror copies and updates Canary hashes.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet already re-pinned in fork (59be9e4 -> 676e7dfc, HEAD 200); Canary still pinned to a9b578f6 in src/freefall/audio/local_speech.py:97-98, curl HEAD config.json at that revision = 404. Moving to a third-party mirror (loootai) is a trust decision; alternative is re-pinning Canary to istupakov a5a8427c with the new weight hashes (#1809)."
+   },
+   {
+    "id": "issue-1935",
+    "category": "bug",
+    "finding": "speech-model install fails (HTTPStatusError) for parakeet:v3 and canary:180m-flash because the pinned Hugging Face revisions return 404.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; fix proposed in open PRs #2134/#2147/#1809, none merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet fixed locally by 59be9e4 (676e7dfc returns 200, hashes unchanged); Canary pin a9b578f6 at local_speech.py:98 still 404 (curl HEAD)."
+   },
+   {
+    "id": "issue-1959",
+    "category": "bug",
+    "finding": "v0.3.0 parakeet:v3 and canary:180m-flash downloads fail: pinned revisions 404, and Hub main has different Parakeet hashes.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; candidate fixes #1724/#1809/#2134/#2147 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet fixed by 59be9e4 (676e7dfc keeps the pinned hashes, HEAD 200); Canary a9b578f6 still 404 at local_speech.py:98"
+   },
+   {
+    "id": "pr-2574",
+    "category": "bug",
+    "finding": "On-device Canary (and Parakeet) downloads fail with HTTP 404 because pinned Hugging Face revisions are gone; PR also adds Italian to the speech language picker and Nemotron ASR.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes upstream #1720,#1959,#2059,#2156,#2470)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet already repinned locally to 676e7dfc (local_speech.py:75, commit 59be9e4, resolves 307). Canary still pinned to a9b578f6 (local_speech.py:96); HEAD https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/a9b578f6.../config.json returns 404 now. Italian missing from BrainLaunch.swift:378 language list (stt.py:54 knows 'it'). Nemotron ASR is a feature needing onnxruntime 1.32 which conflicts with fork's Intel onnxruntime pin."
+   }
+  ]
+ }
+]

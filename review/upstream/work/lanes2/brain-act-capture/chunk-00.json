@@ -1,0 +1,179 @@
+[
+ {
+  "cid": "C00-021",
+  "title": "Keep a mouse button releasable when another gesture conflicts -- After 'hold mouse right', a click/drag with another button overwrites held.button, so the right button is never released by 'release mouse' or end-of-run cleanu",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-313",
+    "category": "bug",
+    "finding": "After 'hold mouse right', a click/drag with another button overwrites held.button, so the right button is never released by 'release mouse' or end-of-run cleanup.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "events.py:96-104 click emits mouse_down/up for its own button without checking held.button; executor.py:134-139 sets held.button=ev.button on mouse_down and None on mouse_up, dropping the original held right button so release_all (events.py:188-192) never releases it"
+   }
+  ]
+ },
+ {
+  "cid": "C00-022",
+  "title": "Keep Shift and other held modifiers down through shortcuts -- With 'hold shift' active, 'press shift+right' posts a second Shift down and then Shift up, releasing the held Shift so the next arrow loses the selection.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-311",
+    "category": "bug",
+    "finding": "With 'hold shift' active, 'press shift+right' posts a second Shift down and then Shift up, releasing the held Shift so the next arrow loses the selection.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "events.py:136-151 press path emits key_down/key_up for every modifier without consulting held.keys; executor.py:130-133 removes shift from held.keys on that key_up"
+   }
+  ]
+ },
+ {
+  "cid": "C00-023",
+  "title": "fix(act): preserve held state and report errors on release_all failure (#1796) -- Executor.release_all clears held state before posting, swallows every post exception and returns all events as released, so a failed key-up leaves a key/button ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1850",
+    "category": "bug",
+    "finding": "Executor.release_all clears held state before posting, swallows every post exception and returns all events as released, so a failed key-up leaves a key/button stuck while the run reports it released and never retries.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; contributor discussion (#1796) on retry semantics, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/executor.py:155-169 pressed_at=None and release_all(self.held) before posts; `except Exception: pass`; returns evs"
+   }
+  ]
+ },
+ {
+  "cid": "C00-030",
+  "title": "Don't count Finder as the app Drive just opened -- Drive verifies `open \"Safari\"` as done when Finder is frontmost because same_app() always accepts Finder, even when the client reported it opened an app.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-490",
+    "category": "bug",
+    "finding": "Drive verifies `open \"Safari\"` as done when Finder is frontmost because same_app() always accepts Finder, even when the client reported it opened an app.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked to reuse current open kind and keep older-client behaviour",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:317-322 same_app returns True for b == \"finder\"; loop.py:2277 ignores res.opened_kind which dispatch.py:365 already records"
+   }
+  ]
+ },
+ {
+  "cid": "C00-035",
+  "title": "Windows: the Python backend scrolls 40 wheel units a line, like the Windows client -- Windows Python backend scrolls 120 wheel units per 40px line, three times farther than intended and than the Rust Windows client (40 units/line).",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1728",
+    "category": "bug",
+    "finding": "Windows Python backend scrolls 120 wheel units per 40px line, three times farther than intended and than the Rust Windows client (40 units/line).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; author posted live Win11 before/after measurement; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/windows.py:35 WHEEL_DELTA=120 used at :254/:256 per CGEvent line (events.py:78 SCROLL_PX_PER_LINE=40)"
+   }
+  ]
+ },
+ {
+  "cid": "C00-040",
+  "title": "Let go of held keys and buttons when a Windows console closes or Ctrl+Break ends a run -- On Windows, closing the console or Ctrl+Break during 'freefall run' kills the process without its finally, leaving held keys/mouse buttons down.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1641",
+    "category": "bug",
+    "finding": "On Windows, closing the console or Ctrl+Break during 'freefall run' kills the process without its finally, leaving held keys/mouse buttons down.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No console_exit.py in src/freefall/act; no SetConsoleCtrlHandler anywhere in src/freefall"
+   }
+  ]
+ },
+ {
+  "cid": "C04-010",
+  "title": "capture/gate: detect control-sized changes and preserve change baseline across heartbeats",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2505",
+    "category": "bug",
+    "finding": "Python ChangeGate whole-frame mean on a 96x60 thumbnail misses control-sized changes, and heartbeat keeps reset the baseline so slow changes never register; _settle then tells the model a working click changed nothing.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (competes with #2375, #786; fixes issue #2298)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:55-67 unchanged: single mean diff, last_thumb updated on every keep incl. heartbeat. Gate only used by CLI (cli.py:966) and local MCP (session.py:1793); app frames use jpeg equality"
+   },
+   {
+    "id": "pr-786",
+    "category": "bug",
+    "finding": "ChangeGate whole-screen mean misses small controls (e.g. 56x24 button) so changed=False even at heartbeat; adds net lightening/darkening histogram check.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:59-61 single mean diff vs threshold 1.5, unchanged"
+   },
+   {
+    "id": "pr-2375",
+    "category": "bug",
+    "finding": "ChangeGate misses localized control changes and heartbeat keeps erase slow gradual changes; adds windowed tile max-diff and a separate changed baseline.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, community review (several verifiers), no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:55-67 unchanged (no tile diff, no last_changed_thumb)"
+   },
+   {
+    "id": "issue-2298",
+    "category": "bug",
+    "finding": "ChangeGate's 96x60 thumbnail mean-diff with threshold 1.5 cannot see control-sized changes on large screens, so a working click is fed back as 'no visible change' and a following done is refused.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2375, #2505 open",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/capture/gate.py:9 THUMB=(96,60), :51 threshold 1.5; config.py:197 change_threshold 1.5. Arithmetic matches the report, but changing 'changed' semantics affects _settle, _replan_watch and live resolve; needs behaviour check."
+   }
+  ]
+ },
+ {
+  "cid": "C04-017",
+  "title": "Fix macOS ScreenCaptureKit memory leak and stop idle local MCP capture",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2080",
+    "category": "bug",
+    "finding": "Local MCP Capturer never stops when idle (4 fps forever) and SCK grabs on a plain Python thread have no autorelease pool, reportedly leaking ~2.4 GB/hour on macOS.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1779-1795 starts Capturer once, only stopped in close() (:1767); no objc.autorelease_pool in backends.py/capturer.py. Leak magnitude needs a real macOS MCP soak test to confirm"
+   }
+  ]
+ }
+]

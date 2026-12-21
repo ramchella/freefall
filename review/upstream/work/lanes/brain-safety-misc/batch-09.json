@@ -1,0 +1,60 @@
+[
+ {
+  "cid": "C11-025",
+  "title": "Rust protocol serde accepts JSON arrays as structs for envelopes/event data",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2464",
+    "category": "bug",
+    "finding": "Rust protocol decoders accept a positional JSON array as the outer envelope (e.g. [\"live.stop\",null,null,0,{}]) though the v1 schema requires an object.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:450-451 BrainEvent::parse uses serde_json::from_str::<Envelope> with no object check; no is_object checks in clients/protocol/src"
+   },
+   {
+    "id": "pr-2455",
+    "category": "bug",
+    "finding": "Rust brain accepts array data for client events (live.stop with data [], media.frame.meta with [seq]) because serde reads structs from arrays.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers confirmed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src (brain.rs, lib.rs) contain no is_object/as_object validation of event data"
+   },
+   {
+    "id": "pr-2619",
+    "category": "bug",
+    "finding": "Rust clients accept array data for known brain-to-client events (e.g. computer.label.updated data [\"Working\"]).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:452-457 data<T>() = serde_json::from_value(env.data.clone()) with no object check"
+   }
+  ]
+ },
+ {
+  "cid": "C08-129",
+  "title": "brain/tasks: Fixes 9 mypy diagnostics in update.py and tasks modules (lastrowid narrowing, list shadowing, TypeGuard) without runtime change.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1752",
+    "category": "refactor",
+    "finding": "Fixes 9 mypy diagnostics in update.py and tasks modules (lastrowid narrowing, list shadowing, TypeGuard) without runtime change.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tasks/__init__.py:86 Task(cur.lastrowid,...) unnarrowed; :125/:145 list[...] annotations under TaskStore.list; tasks/routines.py:25 _public_line -> bool"
+   }
+  ]
+ }
+]

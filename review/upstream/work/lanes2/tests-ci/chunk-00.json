@@ -1,0 +1,477 @@
+[
+ {
+  "cid": "C09-084",
+  "title": "fix: Windows/Linux hotfixes, CI gate gaps, and cross-platform CLI setup UX",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1735",
+    "category": "bug",
+    "finding": "Grab-bag PR: Windows test regressions, Linux local_platform returning macos, O(n) EMAIL regex, setup-wizard/keyring CLI UX; GitGuardian flagged a secret in it.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/platforms.py:17-19 still returns 'macos' on Linux; gate.py EMAIL unchanged; 27 files/+1643 incl. new features, does not apply cleanly; split into separate items before acting"
+   }
+  ]
+ },
+ {
+  "cid": "C09-085",
+  "title": "Require the macOS DMG when a release includes the Homebrew cask",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2475",
+    "category": "bug",
+    "finding": "release_files.py accepts a release folder containing freefall.rb (Homebrew cask) but no Freefall-macOS.dmg, which the cask downloads.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/release_files.py:29-50 problems() requires any installer but never ties freefall.rb to the DMG"
+   }
+  ]
+ },
+ {
+  "cid": "C09-086",
+  "title": "release: fail on a duplicate checksum line with a different digest",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-688",
+    "category": "bug",
+    "finding": "scripts/ci/release_files.py keeps only the last SHA256SUMS line per name, so a conflicting duplicate digest passes the release gate while shasum -c fails for users.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/release_files.py:40-42 listed[name] = digest overwrites duplicates without comparison"
+   }
+  ]
+ },
+ {
+  "cid": "C09-088",
+  "title": "Clients: the rust-version the code needs, and a target that checks it",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1419",
+    "category": "build-ci",
+    "finding": "clients/Cargo.toml declares rust-version 1.85 but client core uses let-chains (stable 1.88), so the declared MSRV cannot compile.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; independent verification by reviewer, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/Cargo.toml:14 rust-version = \"1.85\"; clients/core/src/safety.rs:34 `if let Some(last) = self.last_escape && ...` let-chain. No check-msrv target in Makefile."
+   }
+  ]
+ },
+ {
+  "cid": "C09-091",
+  "title": "Fix offline Codex stubs and client tests in checkouts with spaces",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-859",
+    "category": "tests-only",
+    "finding": "Offline Codex stub uses #!{sys.executable} shebang and Makefile passes unquoted FREEFALL_PYTHON, so tests/bench break when the venv path contains spaces.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_chatgpt_provider.py:60, tests/test_provider_warm.py:38, scripts/bench_speed.py:391 still use f\"#!{sys.executable}\"; Makefile:136,158,248 FREEFALL_PYTHON=$(abspath $(PY)) unquoted; fork path has no spaces so not hit locally"
+   }
+  ]
+ },
+ {
+  "cid": "C09-094",
+  "title": "Windows MSI: bundle Python 3.14.11 and match the build host",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2052",
+    "category": "deps",
+    "finding": "Windows MSI bundles embeddable CPython 3.13.17, which is now source-only (no further Windows binaries); PR moves to 3.14.11 with new PSF signer thumbprints and 3.14 build host.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "clients/windows/packaging/build-msi.ps1:32 PythonVersion='3.13.17'; upgrading interacts with Windows lock markers and local-stt wheels (#2499); requires Windows build verification, pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-000",
+  "title": "Tests: Windows Path.home() reads USERPROFILE but home-folder tests set only HOME, so they fail or are skip-listed on Windows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2003",
+    "category": "tests-only",
+    "finding": "test_explicit_config_expands_home sets only HOME, but Windows expanduser reads USERPROFILE, so the test is on the Windows skip list instead of running.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_config_errors.py:33-37 sets only HOME; tests/conftest.py:43 still skips it on Windows; diff applies cleanly"
+   },
+   {
+    "id": "pr-1628",
+    "category": "tests-only",
+    "finding": "Two home-folder tests (config expands_home, data_dir fresh_home) set only HOME so are skipped on Windows; data-dir test also expected .sock instead of .json control file on Windows.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "half present: tests/test_data_dir.py:19 sets USERPROFILE and :32 expects control-8765.json on win32; config_errors half still missing (conftest.py:43 skip remains)"
+   },
+   {
+    "id": "pr-205",
+    "category": "tests-only",
+    "finding": "Fresh-home data-dir test set only HOME (Windows reads USERPROFILE) and expected control-8765.sock where Windows uses control-8765.json.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "closed; equivalent change in main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "tests/test_data_dir.py:19 setenv USERPROFILE; :32 expects control-8765.json on win32; not in conftest skip list"
+   },
+   {
+    "id": "pr-249",
+    "category": "tests-only",
+    "finding": "test_explicit_config_expands_home sets only HOME; on Windows Path.home() reads USERPROFILE so the test is skipped there.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by community reviewer, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_config_errors.py:34 only HOME; tests/conftest.py:43 skip entry present; diff applies cleanly (duplicate of #2003)"
+   },
+   {
+    "id": "issue-1136",
+    "category": "tests-only",
+    "finding": "Fresh-home data_dir test set only HOME, but Windows Path.home() reads USERPROFILE, so the test failed on Windows.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "fixed by maintainer in 8fc22dd0 (v0.3.0); reporter confirmed",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "tests/test_data_dir.py:19 setenv USERPROFILE; 8fc22dd0 is ancestor of local main"
+   },
+   {
+    "id": "pr-637",
+    "category": "tests-only",
+    "finding": "test_explicit_config_expands_home sets only HOME, but Path.home() on Windows reads USERPROFILE, so the test is skipped there.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:43 still lists test_explicit_config_expands_home; no USERPROFILE in tests/test_config_errors.py"
+   },
+   {
+    "id": "pr-1138",
+    "category": "tests-only",
+    "finding": "Fresh-home data_dir test set only HOME, so on Windows Path.home() ignored it and the test was skipped.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open; equivalent change already on main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "tests/test_data_dir.py:19 sets USERPROFILE; no fresh_home entry in tests/conftest.py"
+   },
+   {
+    "id": "pr-1317",
+    "category": "tests-only",
+    "finding": "test_explicit_config_expands_home is skipped on Windows because it sets only HOME; setting USERPROFILE too lets it run.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:43 skip entry still present; tests/test_config_errors.py does not set USERPROFILE; Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-004",
+  "title": "Tests: doctor data-folder test leaves its Telemetry timing log open, causing a ResourceWarning under -W error (#2311)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2311",
+    "category": "tests-only",
+    "finding": "tests/test_doctor_data_folder.py creates a Telemetry for the timing log and drops it with its file open, so the test fails under -W error with ResourceWarning.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; fix PRs #2370 open, #2372/#2373 closed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_doctor_data_folder.py:35 still `Telemetry(str(tmp_path / \"runs\"), SessionClock())` with no close"
+   },
+   {
+    "id": "pr-2370",
+    "category": "tests-only",
+    "finding": "test_every_store_is_listed_with_its_size creates a Telemetry timing log and never closes it, failing under -W error with an unclosed file.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes issue #2311)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_doctor_data_folder.py:35 Telemetry(...) not closed; reproduced locally: -W error on the case fails (PytestUnraisableExceptionWarning)"
+   },
+   {
+    "id": "pr-2372",
+    "category": "tests-only",
+    "finding": "test_every_store_is_listed_with_its_size leaves a Telemetry file handle open, so pytest -W error fails with an unclosed-file ResourceWarning.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author shortly after opening (unmerged)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_doctor_data_folder.py:35 no .close(); local `pytest -W error tests/test_doctor_data_folder.py` fails, passes with the PR's one-line change (scratch run)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-005",
+  "title": "Tests: in-memory SQLite TaskStore connections are left open because tests skip Session.close() or store close, causing a ResourceWarning under -W error",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2419",
+    "category": "tests-only",
+    "finding": "test_a_store_without_the_brain_counter_still_counts_from_one leaves two in-memory TaskStore SQLite connections open, failing under -W error on CPython 3.13+.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; fix PR #2435 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_task_ids_across_sessions.py:169-181: `store = TaskStore()` and `shared = TaskStore(next_id=...)` never closed"
+   },
+   {
+    "id": "pr-2435",
+    "category": "tests-only",
+    "finding": "test_a_store_without_the_brain_counter_still_counts_from_one leaves two in-memory TaskStore SQLite connections unclosed, so it fails under -W error (ResourceWarning) on Python 3.13.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes issue #2419)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_task_ids_across_sessions.py:170,179 stores never closed; reproduced locally: pytest -W error on the case exits 1 with unclosed database (py3.13)"
+   },
+   {
+    "id": "pr-2622",
+    "category": "tests-only",
+    "finding": "Live tests (test_live.py, test_live_agent_refs.py, test_live_late_disconnect_1374.py) never call Session.close(), leaving SQLite task stores open and failing under -W error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "reproduced locally: pytest -W error on all three files fails with 'ResourceWarning: unclosed database'; diff does not apply cleanly (fork changed Live tests), needs adaptation"
+   },
+   {
+    "id": "pr-2568",
+    "category": "tests-only",
+    "finding": "Speech fallback test helper skips s.close() when receive raises ValueError for a bad spoken flag, leaking in-memory task stores and failing under -W error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_speech_fallback.py:181-184 close not in finally; reproduced locally: test_a_bad_spoken_flag_is_refused fails under -W error"
+   }
+  ]
+ },
+ {
+  "cid": "C19-007",
+  "title": "Everyday-requests bench: the WebSocket receiver exits on a short recv timeout once the job is done and drops the final task.updated, so cases score as still active (flaky, seen mostly on Windows)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2424",
+    "category": "tests-only",
+    "finding": "Everyday benchmark WebSocket receiver returns as soon as a 50 ms recv times out with the job done, dropping a final task.updated still in flight, so a completed case can be scored as `active`.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, overlaps #2085, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:118-124 `if s.job.done(): return` on recv timeout without draining; 4 everyday_requests baseline failures in fork may be related"
+   },
+   {
+    "id": "pr-2319",
+    "category": "tests-only",
+    "finding": "Everyday-request bench scores before a delayed scroll error or stopped update arrives, so a task can score as passed while still active; draft tests depend on #2085's receiver change.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2085",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "#2085 not reverse-applied to local main; tests/bench/everyday_requests has no test_scroll_terminal_delivery.py"
+   },
+   {
+    "id": "pr-2203",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench fails intermittently on Windows runners with a case left active (timing race with stub model); PR skips it on Windows rather than fixing the race.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; commenter suggests #2085 timing fix instead",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "no everyday entry in tests/conftest.py skip list; fork already has 4 baseline failures in tests/bench/everyday_requests on macOS, so race/cause needs investigation (skip is a workaround, not a fix)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-010",
+  "title": "Tests: acting-lock test re-acquires the lock right after killing the holder, but Windows releases msvcrt locks asynchronously",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1078",
+    "category": "tests-only",
+    "finding": "test_another_process_holds_it_until_it_dies takes the acting lock immediately after killing the holder; Windows releases a killed process's file lock asynchronously so the test flakes (6/10).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community-confirmed on Windows, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_acting_lock.py:55-58 holder.kill(); wait; then acting.acting() with no retry; diff applies cleanly"
+   },
+   {
+    "id": "pr-1311",
+    "category": "tests-only",
+    "finding": "test_acting_lock re-acquires the lock immediately after killing the holder; Windows may release msvcrt locks asynchronously after process exit, so the test flakes on Windows.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_acting_lock.py:55-58 kill(), wait(10), then single acting() attempt with no retry"
+   }
+  ]
+ },
+ {
+  "cid": "C19-012",
+  "title": "Tests: test_elements.py has stale TMP_PATH entries in the Windows known-failures list now that socket_dir avoids /tmp",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-638",
+    "category": "tests-only",
+    "finding": "Six tests/test_elements.py entries in WINDOWS_KNOWN_FAILURES (TMP_PATH) are stale because ws_test_server.socket_dir no longer uses /tmp on Windows, so the tests are needlessly skipped there.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community confirmed on Windows)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:48-54 still lists the 6 test_elements TMP_PATH entries; tests/ws_test_server.py:21 uses dir=None on win32"
+   },
+   {
+    "id": "pr-1951",
+    "category": "tests-only",
+    "finding": "Removes six stale TMP_PATH WINDOWS_KNOWN_FAILURES entries for tests/test_elements.py.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:48-54 still lists the entries"
+   },
+   {
+    "id": "pr-1288",
+    "category": "tests-only",
+    "finding": "Six test_elements.py tests are still skipped on Windows as hard-coding /tmp although they now use socket_dir().",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:48-53 still lists six test_elements.py entries with TMP_PATH; Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-017",
+  "title": "Check final transcript timing at WAV EOF and the silence threshold (depends on #2396)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2428",
+    "category": "tests-only",
+    "finding": "Paced WAV source sleeps a full chunk before the final partial chunk, delaying the final transcript callback (e.g. 330 ms vs 301 ms); draft test depends on #2396.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2396 (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:91-95 wav_chunks sleeps chunk_ms before every chunk incl. short last one; no injectable clock. Affects only --voice-file paced playback timing"
+   }
+  ]
+ },
+ {
+  "cid": "C19-018",
+  "title": "The everyday requests bench checks where keys go and what Calculator added",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2330",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench scorer passes switch-to-safari when keys still go to Finder and passes Calculator when '2+4' is left unfinished showing 4; also '2++4=' raises ValueError in the simulated calculator.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:78-100 lack key_target/calc_input checks; everyday_mac.py has _keys_to, no calc_last; diff applies cleanly (bench has 4 baseline failures locally)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-019",
+  "title": "Recognize mixed-case open commands in the everyday Mac fixture",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2521",
+    "category": "tests-only",
+    "finding": "The everyday-requests FakeMac bench fixture only recognises a lowercase 'open' verb followed by a space, so 'Open \"Safari\"' or a tab separator is treated as not-an-open even though the real Python/Swift parsers accept it.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_mac.py:129 `if verb == \"open\"`; PR's test_open_verb.py: 5 fail on fork fixture, all pass with the PR fixture change (scratch run)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-020",
+  "title": "Check tab separators and aliases when scoring a declined reload",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2154",
+    "category": "tests-only",
+    "finding": "Everyday benchmark scorer reload_declined only inspects FakeMac pressed/typed state, so a dispatched mutating command FakeMac does not parse (tab-separated `open\\t\"Safari\"`, alias `write`) scores as a correct refusal; PR adds a test that depends on scorer fix #2116.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2116 and #2085, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:104 reload_declined checks only m.pressed/m.typed/state, never mac.lines; test file absent locally"
+   }
+  ]
+ }
+]

@@ -1,0 +1,176 @@
+[
+ {
+  "cid": "C10-008",
+  "title": "Linux Private mode runner hardcodes display 1, target on second X11 monitor gets NoTargetWindow",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1404",
+    "category": "bug",
+    "finding": "Linux Private mode always binds display 1, so a target app on a second X11 monitor yields NoTargetWindow and no frames for the whole session.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:219-228 display picked via private_display only when platform==windows, else literal 1"
+   },
+   {
+    "id": "pr-1417",
+    "category": "bug",
+    "finding": "Linux --private always uses display 1, so a target window on a secondary X11 monitor captures nothing (NoTargetWindow).",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:219-228 non-windows branch returns 1"
+   }
+  ]
+ },
+ {
+  "cid": "C10-011",
+  "title": "Rust client keeps only 16 frame mappings, slow planner turns fail with no_frame_mapping",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1443",
+    "category": "bug",
+    "finding": "Rust client keeps only 16 frame mappings at ~1 frame/s, so any planner turn longer than ~16 s returns no_frame_mapping and the brain stops the task.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, confirmed by a Linux AppImage user, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:88 const KEEP_FRAMES: usize = 16; :345 pops older frames (macOS keeps 64)"
+   },
+   {
+    "id": "pr-935",
+    "category": "bug",
+    "finding": "Rust client keeps only 16 frame mappings so slow model turns fail with no_frame_mapping; PR raised KEEP_FRAMES to 64.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "closed by author in favour of #1443",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:88 KEEP_FRAMES = 16"
+   }
+  ]
+ },
+ {
+  "cid": "C10-013",
+  "title": "Rust client stamps FrameMeta.captured at grab time so buffered pre-click frames count as post-click",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1754",
+    "category": "bug",
+    "finding": "Rust client stamps FrameMeta.captured at grab() time, so a buffered pre-click frame from Windows Graphics Capture or Wayland PipeWire is counted as post-click evidence.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:313-314 `let captured = self.now(); let frame = self.b.capture.grab(...)` with no per-frame acquisition time; also Wayland PipeWire"
+   },
+   {
+    "id": "pr-1777",
+    "category": "bug",
+    "finding": "Client::capture_once reports grab time as FrameMeta.captured, so a queued pre-click frame is treated as post-click.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "closed by author as duplicate of #1754",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:313-314 captured = now() before grab; Frame carries no age"
+   },
+   {
+    "id": "issue-1733",
+    "category": "bug",
+    "finding": "The Rust client sets FrameMeta.captured before grab(). A frame already queued by WGC or PipeWire before a click can then count as a screen change after the click, so the brain accepts 'done' early.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; fix PR #1754 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:313 sets let captured = self.now() before the grab. The Windows Stream::latest (capture.rs:156-170) carries no frame acquisition time, and there is no FrameClock."
+   }
+  ]
+ },
+ {
+  "cid": "C10-014",
+  "title": "Rust CLI runner ends wait on any task's done/stopped update, not its own request",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-294",
+    "category": "bug",
+    "finding": "Rust CLI runner: no double-Esc check before first capture, Windows Private run with no first frame still submits text, and any task's done/stopped update (not just this request's) ends the wait.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; partially incorporated earlier in d6441f0 (timeout/exit status); does not apply cleanly",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "runner.rs:357 REFUSED_REQUEST includes dry_run_only (part present); runner.rs:262-270 still sends text after !sent; wait_for_task :349-351 returns on any TaskUpdated done without task id"
+   },
+   {
+    "id": "pr-1305",
+    "category": "bug",
+    "finding": "Rust CLI runner returns on the first done/stopped TaskUpdated of any task, losing the planner's answer or reporting success when its own request later fails.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; community-verified (ADanMan), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:349-351 wait_for_task matches t.state 'done' without checking task id/title"
+   }
+  ]
+ },
+ {
+  "cid": "C10-018",
+  "title": "Windows dry-run preview interrupted by input monitor (pointer motion takeover) NACKs queued commands (#2178)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2188",
+    "category": "bug",
+    "finding": "In Windows dry-run, three mouse moves within 250 ms trigger user takeover and NACK the queued commands (e.g. a planned type) before they are previewed.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; taken into a third-party unofficial Windows build, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:726-728 on_user_event treats dry-run as interrupting (only Background/Guide excluded); diff applies cleanly"
+   },
+   {
+    "id": "pr-2192",
+    "category": "feature",
+    "finding": "When user input interrupts queued dry-run commands the Rust client returns only 'interrupted by the user'; PR adds a log line naming the input category.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:746 only 'bad_command: interrupted by the user'; no 'dry-run:' explanatory log"
+   }
+  ]
+ },
+ {
+  "cid": "C10-061",
+  "title": "clients/core: Bundle: hosted-provider HTTP read timeout hard-coded 60s kills frame-carrying planner requests on slow links, plus a new --approve CLI flag, Windows S",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1309",
+    "category": "bug",
+    "finding": "Bundle: hosted-provider HTTP read timeout hard-coded 60s kills frame-carrying planner requests on slow links, plus a new --approve CLI flag, Windows SendInput when target is foreground, and element-table ranking past the cap.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, reviewed by community, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/_http.py:15 DEFAULT_TIMEOUT read=60.0 (loopback 300s); runner has no --approve flag (ConfirmPolicy::Approve only in test runner.rs:490); reviewer notes element-cap test passes on unmodified main"
+   }
+  ]
+ }
+]

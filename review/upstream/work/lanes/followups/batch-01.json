@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "A-pr-1438",
+  "title": "Claims Windows maps key name `delete` to VK_BACK (backspace) instead of forward delete and lacks `del`.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1438",
+    "category": "bug",
+    "finding": "Claims Windows maps key name `delete` to VK_BACK (backspace) instead of forward delete and lacks `del`.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: The claim assumes the brain normalizes key names before the Windows client sees them; it does not. dispatch sends the model's raw line: src/freefall/server/dispatch.py:305 item line=cmd.raw (parse_line keeps raw='press del' while args become ['forwarddelete']), and the Rust client parses the raw line itself (clients/core/src/lines.rs:212-226 combo only lowercases; :228 'names the brain accepts ... and sends on unchanged'). The Windows client then maps clients/windows/src/keys.rs:49 (\"delete\", 0x08)=Backspace and has no \"del\" entry (virtual_key keys.rs:113-128 -> 'unsupported Windows key: del'). Yet the Windows planner prompt tells the model 'press del removes the next character' (src/freefall/brain/prompt.py:37), so that line fails on the MSI client; and on a win32 brain normalize_key maps 'delete' to 'forwarddelete' (src/freefall/act/keys.py:176-177), so the safety gate evaluates 'press shift+delete' as shift+forwarddelete (WINDOWS_CONFIRM_COMBOS, gate.py:818) while the client presses Shift+Backspace. The Python executor (act/windows.py:137-139) gets normalized args and is consistent; the Rust Windows client is not. Linux keysyms.rs:11 is a different client. Fix still needed in clients/windows/src/keys.rs NAMED/EXTENDED (accept del -> 0x2E extended; decide delete semantics consistently with keys.py:176)."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-521",
+  "title": "build-msi.ps1 treated brackets in the checkout path as PowerShell wildcards, so the build failed or did the wrong thing in a folder like build[2026].",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-521",
+    "category": "bug",
+    "finding": "build-msi.ps1 treated brackets in the checkout path as PowerShell wildcards, so the build failed or did the wrong thing in a folder like build[2026].",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed; maintainer team says it shipped in 3353e626",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: The PR's call sites are fixed (31 -LiteralPath uses), but a later commit (30085234, after 3353e626) added a wildcard lookup under the checkout: clients/windows/packaging/build-msi.ps1:207 `Get-Item -Path (Join-Path $SitePackages $Pattern) -ErrorAction SilentlyContinue`, where $SitePackages = $Here\\out\\stage\\brain\\python\\Lib\\site-packages (:143, :77, :46). In a checkout like build[2026] the brackets are a wildcard character class, so nothing matches, $Pruned lacks setuptools/pythonwin and the build throws at :220-221 ('setuptools or pywin32's pythonwin was not found to leave out'). tests/test_msi_paths.py stops at the download (Invoke-WebRequest stub) so it never reaches this line. Not run here (no pwsh on host); fix: escape the base path ([WildcardPattern]::Escape($SitePackages)) or Get-ChildItem -LiteralPath $SitePackages -Filter."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-378",
+  "title": "Live AX label matcher kept only ASCII letters/digits, so non-Latin labels (e.g. \u4fdd\u5b58) were dropped and the wrong control could be clicked.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-378",
+    "category": "bug",
+    "finding": "Live AX label matcher kept only ASCII letters/digits, so non-Latin labels (e.g. \u4fdd\u5b58) were dropped and the wrong control could be clicked.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: Partly fixed only. src/freefall/live/resolve.py:106-110 words() uses re [^\\W_]+ with casefold, so CJK/Cyrillic work (\u4fdd\u5b58 vs \u53d6\u6d88 picks the right control). But there is no NFC normalization, and combining marks (Mn/Mc) split words. I ran the PR's cases against the fork's match_ax: target '\u0926\u0940\u0928' with buttons '\u0926\u093f\u0928' and '\u0926\u0940\u0928' -> both give words ['\u0926','\u0928'], match_ax returns the '\u0926\u093f\u0928' (wrong) button and match_ax('\u0926\u0940\u0928',[\u0926\u093f\u0928]) is not None. Decomposed 'Cafe\\u0301' matches a 'Cafe' button. A wrong control can still be clicked for Indic labels and decomposed accents. The PR's NFC + mark-continuation logic (diffs/378.diff) is absent."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-1582",
+  "title": "On macOS 27.x the Accessibility settings link opens a page with a different name ('Device Control and Data Access' on 27.2, 'System & App Protection O",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1582",
+    "category": "bug",
+    "finding": "On macOS 27.x the Accessibility settings link opens a page with a different name ('Device Control and Data Access' on 27.2, 'System & App Protection Override' on 27.3+), but the app/VoiceOver hint still says 'Accessibility', confusing users.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response; maintainer addressed #1508 differently in main (ControlPermission)",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: app/Sources/FreefallCore/ControlPermission.swift:11-13 movesToOverride is true only for 27.3+. On macOS 27.2.x, name() returns 'Accessibility' and note() returns nil. SettingsView.swift:279/282, OnboardingView.swift:391/445 and the InputReadiness hints therefore still say 'Accessibility', while (per the PR author on 27.2.1) the link opens 'Device Control and Data Access'. The 27.3+ half is fixed; the 27.2 half from the finding is not."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-1647",
+  "title": "When a non-Freefall program listens on the brain port, the Mac app treated a raw TCP connect as an already-running brain and showed a misleading 'Usin",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1647",
+    "category": "bug",
+    "finding": "When a non-Freefall program listens on the brain port, the Mac app treated a raw TCP connect as an already-running brain and showed a misleading 'Using the brain already running' status.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer Theskr142 said main already recognizes another program on the port and starts on a free port, asked to narrow to the auto-start-off status message",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: Auto-start ON is fixed: BrainProcess.swift:150-170 calls isFreefallBrain (WebSocket probe, :178-201) and moves to the next free port; AppState.swift:796-805 handles .alreadyRunning when !brain.running. Auto-start OFF, which is the remaining scope the upstream reviewer asked for, is still broken. AppState.swift:782-784 sets brainNote = externalBrainNote ('Using the brain already running at <url>.', BrainLaunch.swift:187) and opens the session. The disconnected handler at AppState.swift:1039-1050 sets status .unreachable but never replaces brainNote. PopoverView.swift:30,96-107 then shows the warning triangle with 'Using the brain already running...' after the handshake fails, and SettingsView.swift:162 shows the same text."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-298",
+  "title": "Pointer gesture lane advanced its reference point on dropped sub-threshold moves, so slow pointer motion never accumulated and the cursor was lost.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-298",
+    "category": "bug",
+    "finding": "Pointer gesture lane advanced its reference point on dropped sub-threshold moves, so slow pointer motion never accumulated and the cursor was lost.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer found click-between-moves regression in the patch; equivalent fix in main",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: The slow-move accumulation fix is present (src/freefall/point/gestures.py:104-110; tests/test_gestures.py pass), but the claim that 'other gestures update it too, avoiding the reviewer's regression' is false: the final `else: self.cursor = (x, y)` at gestures.py:111-112 belongs to the whole click/double/right/scroll/move chain, so click, double, right and scroll never update self.cursor (nor does a short hold-release click). Reproduced the reviewer's case on the fork: move(0,0.5)->['move 0 100'], click(0.5,0.5)->['click 150 100'], move(0,0.5)->[] with cursor still (0,100); same for double/right/scroll. The return move is dropped and the pointer stays at the click point."
+   }
+  ]
+ }
+]

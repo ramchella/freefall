@@ -1,0 +1,40 @@
+{
+ "items": [
+  {"id": "pr-1993", "cid": "C06-078", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "src/freefall/mcp/__init__.py Bridge.call built Session(load_config()) with no task_ids, so TaskStore counted from 1 after each Bridge.close() (app answered) or new Bridge (MCP restart). tests/test_mcp_bridge_task_ids.py: 2 reuse cases failed on HEAD (assert 1 != 1), pass after; same-session control passes. Fix: Bridge keeps one counter from server._task_id_start() and passes it to every local Session (upstream patch, smaller test with a missing brain endpoint instead of a fake Hub port). Impact is a wrong task_status answer for dry-run local tasks, not an input action.",
+   "fix_commit": "6f9bb1ad"},
+  {"id": "pr-538", "cid": "C04-000", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "catalog._read_cache took float(fetched_at) unchecked; offline stale-cache path reached Catalog.date -> ValueError/OverflowError outside cmd_models' except. tests/test_catalog_cache_date.py: 12 cases (NaN, +/-Infinity, 1.7e12, +/-1e20; text and --json via cli.main) failed on HEAD with a traceback, pass after; good-date stale control passes. Fix: _read_cache converts the date via datetime.fromtimestamp and catches OverflowError (approach of #2296).",
+   "fix_commit": "2ee4b09d"},
+  {"id": "pr-2296", "cid": "C04-000", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Same root cause and fix as pr-538: src/freefall/catalog.py _read_cache; tests/test_catalog_cache_date.py fail-before/pass-after. Windows OSError variant is covered by the existing OSError catch (Windows runtime verification pending).",
+   "fix_commit": "2ee4b09d"},
+  {"id": "pr-2172", "cid": "C04-034", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Valid finding (all-malformed refresh replaced the good cache with []), but the PR's claim that _read_cache then rejects [] is wrong (all([]) is True) and its 'cached and not models' check would also reject a legitimate unsupported-only answer. Fixed instead in parse(): a nonempty answer with no well-formed row raises CatalogError -> stale cache keeps list and date. tests/test_catalog_rows.py::test_an_all_malformed_refresh_keeps_the_saved_list_and_date failed on HEAD, passes after; empty/unsupported controls pass. Blank-id skip from this PR included.",
+   "fix_commit": "318736ef"},
+  {"id": "pr-508", "cid": "C04-034", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Reproduced: parse('openrouter', {'data':[{'id':'a','architecture':'x'}]}) -> AttributeError uncaught by load()/cmd_models; context Infinity -> OverflowError; blank id / negative context were cached and made _read_cache reject the whole list. Adapted #508: _object()/_context() helpers, OverflowError caught, blank ids skipped, well-formed count -> CatalogError when none (kept str() id coercion and float contexts to avoid behaviour change; kept 'network failed' wording). tests/test_catalog_rows.py: 12 failed on HEAD, all 16 pass after.",
+   "fix_commit": "318736ef"},
+  {"id": "pr-1868", "cid": "C05-034", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Reproduced on macOS: runs/ mode 000 -> PermissionError from runs.iterdir() (datadir.stores); data folder mode 000 -> PermissionError from notes.exists(). Fixed in src/freefall/datadir.py: runs/ gets a 'cannot be read (...)' problem (not a 0 count), report() turns OSError from stores() into one line. Per the upstream reviewer's request, the runs/ test simulates the listing error (every OS, any user); the folder test uses mode 000 (POSIX, not root). Both failed on HEAD, pass after.",
+   "fix_commit": "96b34790"}
+ ],
+ "commits": [
+  {"sha": "6f9bb1ad", "cids": ["C06-078"], "upstream_refs": ["#1993"],
+   "user_symptom": "An MCP client polling a finished local (no-app) task id got a newer local task's status after the app answered once or the MCP server restarted.",
+   "tests_run": "pytest tests/test_mcp_bridge_task_ids.py tests/test_mcp_task_outcome.py tests/test_mcp_tool_errors.py tests/test_mcp_decide_label.py tests/test_task_ids_across_sessions.py (pass); ruff unavailable in venv/offline",
+   "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (_open_windows path not exercised)"},
+  {"sha": "2ee4b09d", "cids": ["C04-000"], "upstream_refs": ["#538", "#2296"],
+   "user_symptom": "freefall models offline with a cached catalog whose date is NaN/Infinity/ms/out of range crashed with a traceback.",
+   "tests_run": "pytest tests/test_catalog_cache_date.py tests/test_catalog_cache_rows.py tests/test_catalog_writes.py tests/test_catalog_tested_metadata.py tests/test_providers.py tests/test_providers_plus.py (pass)",
+   "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (OSError variant of fromtimestamp)"},
+  {"sha": "318736ef", "cids": ["C04-034"], "upstream_refs": ["#508", "#2172"],
+   "user_symptom": "One malformed row crashed freefall models --refresh; blank-id/negative-context rows spoiled the saved list; an all-malformed refresh wiped the last good cache.",
+   "tests_run": "pytest tests/test_catalog_rows.py plus catalog/provider/doctor tests (pass)",
+   "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "96b34790", "cids": ["C05-034"], "upstream_refs": ["#1868"],
+   "user_symptom": "freefall doctor crashed with PermissionError when the data folder or runs/ could not be listed.",
+   "tests_run": "pytest tests/test_doctor_data_folder.py tests/test_doctor_local_servers.py tests/test_doctor_ping.py tests/test_doctor_selected_local.py (pass)",
+   "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"}
+ ]
+}

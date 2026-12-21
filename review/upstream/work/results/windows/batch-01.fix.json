@@ -1,0 +1,31 @@
+{
+  "items": [
+    {"id": "pr-1671", "cid": "C13-004", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "winlist.rs exe_matches stripped the directory from both the image path and --private NAME, so find_target bound the topmost Editor.exe even when the user named another folder's copy. Applied upstream patch: a path must also match the running image's directory (slash style and ASCII case ignored), bare names unchanged, only the file name goes to the brain (lib.rs session_args), README updated. cargo test -p freefall-windows --lib: 101 passed incl. new private_path_selects_only_the_requested_copy and the_install_folder_stays_local. Windows runtime verification pending.",
+     "fix_commit": "cbe5c793"},
+    {"id": "pr-1591", "cid": "C13-008", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Fork still has no offscreen filter: no 'offscreen' in clients/windows/src/uia.rs or win/ax.rs; ax.rs:52 MAX_NODES=3000 counts every cached element, so a long scrolled list can fill the budget before visible rows. Not taken: the upstream patch is a +787-line rework of the UIA traversal touching password ancestry and the dialog text the confirm gate reads; it cannot be runtime-verified here and is too large/risky for this pass. Needs a dedicated change with Windows desktop verification.",
+     "fix_commit": ""},
+    {"id": "pr-1905", "cid": "C13-012", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "winlist.rs owner() binds a Store frame to the first CoreWindow child whose pid differs from the frame host. The PR author only simulated a frame with two CoreWindow children ('Ambiguity is simulated', not seen on a real desktop). The patch would also refuse a frame with two CoreWindows of the same app process, which could unbind a legitimate target. Needs a real Windows observation of an ambiguous ApplicationFrameWindow before changing binding.",
+     "fix_commit": ""},
+    {"id": "pr-1333", "cid": "C12-016", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "monitor.rs drain() did LOST.swap(false), so user_input_count() stopped returning u64::MAX after the first drain while the hooks were gone. Fixed with a pure hooks::HookHealth (sticky loss, reported once, reset on Monitor::start) plus PeekMessageW queue creation before ready. Thread join on Drop deliberately not taken (can hang a stop if WM_QUIT is lost). Test lost_hooks_stay_lost_after_the_session_is_told_until_a_fresh_start; cargo test -p freefall-windows --lib hooks passed; make check-windows passed. Windows runtime verification pending.",
+     "fix_commit": "06e30fbb"},
+    {"id": "pr-803", "cid": "C12-016", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "monitor.rs hook loop: Pumped::Quit => break without setting LOST, so a WM_QUIT not posted by Drop silently removed the hooks and disarmed Esc twice/takeover; LOST was process-wide and not reset on start. Same fix as #1333 (HookHealth: loop end not requested by Drop counts as lost; reset on start). Test a_quit_the_monitor_did_not_post_counts_as_lost_hooks passed; make check-windows passed. Join-on-Drop and OWNER/timer machinery from the PR not taken. Windows runtime verification pending.",
+     "fix_commit": "06e30fbb"}
+  ],
+  "commits": [
+    {"sha": "cbe5c793", "cids": ["C13-004"], "upstream_refs": ["#1671"],
+     "user_symptom": "With two installed copies of an app running, --private with a full path could share and act on the copy in the other folder.",
+     "tests_run": "cargo test --locked -p freefall-windows --lib (101 passed); cargo fmt --check",
+     "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime verification pending"},
+    {"sha": "06e30fbb", "cids": ["C12-016"], "upstream_refs": ["#803", "#1333"],
+     "user_symptom": "If the Windows input hook loop ended on a stray WM_QUIT, Esc twice and takeovers were silently ignored; after a hook failure, drive typing stopped noticing the loss after the first drain.",
+     "tests_run": "cargo test --locked -p freefall-windows --lib hooks (7 passed); make check-windows; cargo fmt --check",
+     "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime verification pending"}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+ "items": [
+  {"id": "issue-2630", "cid": "C06-077", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "src/freefall/mcp/__init__.py Bridge.call closed self.local on any app 'value' reply; Session.close -> stop(False) cancels self.job. Fix: close only when local.turn_busy() is false; task_status for a locally known id answered locally (ids unique per process). New tests/test_mcp_bridge_local_run.py: 2 fail before, 4 pass after; test_mcp_control_timeout.py + test_mcp_bridge_task_ids.py pass. Upstream PR #2646 (inbox feature) not taken; only its local-id status routing idea adapted.",
+   "fix_commit": "12379a38"},
+  {"id": "pr-2157", "cid": "C09-026", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "src/freefall/update.py parse_manifest raised on plat not in ASSET_KEYS (fork lists only macos-arm64, windows-x64, linux-x86_64). Upstream patch applied as-is (signature still over raw bytes; known entries still strict). tests/test_update.py all 70 pass.",
+   "fix_commit": "157ed2ab"}
+ ],
+ "commits": [
+  {"sha": "157ed2ab", "cids": ["C09-026"], "upstream_refs": ["#2157"],
+   "user_symptom": "A release whose signed manifest adds a new platform (e.g. macos-x86_64) would make every older install refuse the update as 'manifest is not valid'.",
+   "tests_run": "tests/test_update.py (70 passed)", "fail_before_pass_after": false, "pending_verification": "none"},
+  {"sha": "12379a38", "cids": ["C06-077"], "upstream_refs": ["#2630", "#2646"],
+   "user_symptom": "An MCP client's local dry run was silently cancelled when the app connected and answered freefall_tasks; the task id then reported unknown.",
+   "tests_run": "tests/test_mcp_bridge_local_run.py, tests/test_mcp_control_timeout.py, tests/test_mcp_bridge_task_ids.py (27 passed)", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (loopback control path shares the same code)"}
+ ]
+}

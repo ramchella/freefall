@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C10-092",
+  "title": "clients/core: Windows element commands act on the first of two indistinguishable controls (same role/name/bounds) instead of refusing as ambiguous.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1290",
+    "category": "bug",
+    "finding": "Windows element commands act on the first of two indistinguishable controls (same role/name/bounds) instead of refusing as ambiguous.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:659 and :682 use .find() (first match), no multiple-match check"
+   }
+  ]
+ },
+ {
+  "cid": "C10-095",
+  "title": "clients/core: A pointer line referencing a frame captured before the display moved is mapped through the stale region and posted at the wrong screen position.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1263",
+    "category": "bug",
+    "finding": "A pointer line referencing a frame captured before the display moved is mapped through the stale region and posted at the wrong screen position.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.rs Mapping stores only region/frame (:338-343); no per-frame display-bounds comparison before pointer posts (grep)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-096",
+  "title": "clients/core: After a Private target window disappears, capture_once returns Ok(false) but old frame mappings and element tables stay valid, so delayed clicks/typin",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-468",
+    "category": "bug",
+    "finding": "After a Private target window disappears, capture_once returns Ok(false) but old frame mappings and element tables stay valid, so delayed clicks/typing are still accepted.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "session.rs:304-309 plan_capture Err path only logs and returns Ok(false), frames/tables not retired; per-post window checks may mitigate"
+   }
+  ]
+ },
+ {
+  "cid": "C10-094",
+  "title": "clients/core: When a new command batch arrives after a pending wait expired, the Rust client runs the remaining queued commands before reading an already-buffered P",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-785",
+    "category": "bug",
+    "finding": "When a new command batch arrives after a pending wait expired, the Rust client runs the remaining queued commands before reading an already-buffered Paused/Listening stop label, so it can type/click after the task ended.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:424-427 Commands handler extends queue and calls run_queue() immediately; only pump()'s empty recv (:400) defers to stop"
+   }
+  ]
+ }
+]

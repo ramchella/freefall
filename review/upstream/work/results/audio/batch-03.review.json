@@ -1,0 +1,16 @@
+{
+ "verdicts": [
+  {"original_sha": "02cecc6503b5014ab8e480e363f5e0e9da4e7ed2", "decision": "accept", "final_sha": "02cecc6503b5014ab8e480e363f5e0e9da4e7ed2",
+   "reason": "Real defect: runtime_available() trusted INSTALLER metadata only. Import probe is cached, runs only after the metadata check, the fallback search checks installed() first and moves off the event loop, and preload reports problems from its worker. No pin or dependency change. tests/test_local_speech.py + test_speech_fallback.py pass."},
+  {"original_sha": "f75e82ba7fac4decb87a3d29391cb3b599e7e6e6", "decision": "accept", "final_sha": "f75e82ba7fac4decb87a3d29391cb3b599e7e6e6",
+   "reason": "Real defect: an OSError reading an optional Handy copy escaped to the outer handler and aborted the install. Fix is local to the copy source (read errors end the generator, size+hash check rejects partial reads); write errors on the target still propagate. Minimal, matches upstream #1392."},
+  {"original_sha": "f3f56f1f606336a66c5597db8a59d376d5ee2ef5", "decision": "accept", "final_sha": "f3f56f1f606336a66c5597db8a59d376d5ee2ef5",
+   "reason": "Retries only the final rename on winerror 5/32, same pattern as catalog.py; other errors raise immediately, no-op on macOS/Linux. Minimal. Windows runtime verification pending."},
+  {"original_sha": "219f7337f3304d06d19dd0c7228d3a3c498981ac", "decision": "accept", "final_sha": "219f7337f3304d06d19dd0c7228d3a3c498981ac",
+   "reason": "Real defect (Default voice = nil skips other scripts). Change applies only when the user kept Default, only for a confident language in a different script than the Mac's with an installed voice; a chosen voice is never replaced. NaturalLanguage is a system framework (no new package dependency); Locale.Language APIs are within the macOS 14 deployment target. SpokenReply suite passes."},
+  {"original_sha": "017c6dbf26ec101985d6ca7962de4e78b43adcb2", "decision": "accept", "final_sha": "017c6dbf26ec101985d6ca7962de4e78b43adcb2",
+   "reason": "Real defect in the right stage (the single TalkAudio buffer handed out by speech_fallback). Verified the brain emits speech_fallback errors only from listen() after release, so take() returning nothing while a talk is held is sound; audio_busy/audio_empty recordings were never transcribed so dropping them is correct. Smaller and safer than upstream #1788's inference queue; documented residual race needs a recording id on the wire. OnDeviceSpeech suite (15 incl. 2 new) passes."}
+ ],
+ "item_updates": [],
+ "lane_head": "017c6dbf26ec101985d6ca7962de4e78b43adcb2"
+}

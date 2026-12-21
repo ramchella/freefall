@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C16-082",
+  "title": "macOS: keep status reports from blocking on a Background app launch",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-2254",
+    "category": "bug",
+    "finding": "ClientSession.publishState (0.5 s status tick, main thread) calls executor.targetPID(at:nil), which blocks in waitRunning() for a pending Background app launch, freezing the main thread ~2 s per tick.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:917 keysPID: executor.targetPID(at: nil); Executor.swift:239 guard let pid = waitRunning(path) with no wait flag"
+   }
+  ]
+ },
+ {
+  "cid": "C17-043",
+  "title": "Probe our own AX tree on main; stop stale task records (#1855)",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1883",
+    "category": "bug",
+    "finding": "Focused-field probe of Freefall's own AX tree runs off main and can deadlock with SwiftUI (beachball); unfinished task records from a dead session stay 'active' and show under Now with a Stop that does nothing.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open; author addressed review points (ac0a9d2), no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SecureFieldMask.swift:977 Prober runs probeFocused on 'freefall.secure-focus' queue with no own-pid main hop (only the scan hops at :143). AppState.swift:527 loads history without stopping stale records; :740 `current` = first state=='active' regardless of session (retainingHistory only caps). Deadlock not reproduced here."
+   }
+  ]
+ },
+ {
+  "cid": "C15-035",
+  "title": "ax: Password field (AXSecureTextField) values are read or printed in debug/CLI paths: Python act/ax.py reads AXValue unconditionally, Swift AXNode.description print",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1915",
+    "category": "security",
+    "finding": "Password field (AXSecureTextField) values are read or printed in debug/CLI paths: Python act/ax.py reads AXValue unconditionally, Swift AXNode.description prints value, and Probe.read returns secure values.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/ax.py:38-44 _describe reads AXValue with no secure check; AX.swift:182-184 description includes value without isSecure guard; Probe.swift:67-69 read returns n.value"
+   }
+  ]
+ },
+ {
+  "cid": "C16-009",
+  "title": "Mac client: ax.query honours brain-supplied app when session has no target",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2284",
+    "category": "security",
+    "finding": "ClientSession.answerAX uses 'config.targetApp ?? q.app', so in a session without a target an ax.query naming another app reads that app's accessibility tree, contradicting the comment/schema that the query's app is ignored.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/ClientSession.swift:669-672 still 'let target = config.targetApp ?? q.app'; latent: brain sends only query_id (src/freefall/server/session.py:1608), so not reachable with the shipped brain."
+   },
+   {
+    "id": "issue-2274",
+    "category": "security",
+    "finding": "ClientSession.answerAX uses q.app when the session has no target, so a brain-sent ax.query could read the AX tree of any named app, contradicting the comment and schema.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open; contributor claimed it, linked PR #2284 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:672 `let target = config.targetApp ?? q.app` under comment saying q.app is ignored; latent since session.py:1608 sends only query_id"
+   }
+  ]
+ }
+]

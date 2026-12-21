@@ -1,0 +1,154 @@
+[
+ {
+  "cid": "C06-007",
+  "title": "Realtime WebSocket URL built by string-replacing https->wss, so http/uppercase/loopback base URLs get invalid ws URLs and forced TLS",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1339",
+    "category": "bug",
+    "finding": "Realtime WebSocket URLs are built with a lowercase 'https://' string replace, so HTTPS:// or loopback http:// base URLs yield invalid ws URLs (and ssl is passed unconditionally).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer notes ws:// still fails due to unconditional ssl context",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/openai.py:87, live/qwen.py:41, providers/openai_realtime.py:39 use base_url.replace('https://','wss://',1); config.check_base_url allows http loopback; ssl= passed at openai.py:118, openai_realtime.py:42"
+   },
+   {
+    "id": "pr-761",
+    "category": "feature",
+    "finding": "Realtime backends cannot dial a cleartext local server: http:// base URL keeps http scheme and always passes TLS context, so websockets rejects the URI.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "held by maintainer: new option/skip TLS, features paused",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "openai.py url() only replaces https:// with wss://; connect always passes ssl context; product decision whether to allow non-TLS realtime"
+   }
+  ]
+ },
+ {
+  "cid": "C06-008",
+  "title": "Live resolver assumes ax.query rows have geometry/role; missing or null box crashes _found (KeyError/TypeError) or a frameless dup wins",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1366",
+    "category": "bug",
+    "finding": "Live resolver (score_candidate/_found/match_ax) raises TypeError/KeyError on a malformed ax.query row (null w/h, missing box, non-string role), failing the whole find instead of skipping the row.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/resolve.py:153 `c.get(\"w\",1) <= 0` and :301 `c[\"x\"] + c[\"w\"]/2` unguarded; session.py:1617 only filters isinstance(dict). Shipped clients send well-formed rows, so defensive only."
+   },
+   {
+    "id": "pr-2245",
+    "category": "bug",
+    "finding": "Live resolver: score_candidate treats a candidate with missing w/h as size 1 (full score) while _found reads c['x'] etc. without defaults, so a frameless AX duplicate can win and find() raises KeyError 'x', failing the click.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/resolve.py:153 c.get('w',1)<=0 default 1; :301 int(c['x']+c['w']/2) no default; :313 _choose filters only on w/h, not x/y"
+   }
+  ]
+ },
+ {
+  "cid": "C06-018",
+  "title": "Cancel delegated work and clear its task state when Live closes",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-947",
+    "category": "bug",
+    "finding": "Closing Live while a delegated job is pre-start or inside an error handler's emit leaves the task marked active and the label on Thinking.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer found and author fixed second cancellation point",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "session.py:1233 _cancelled_job only in plan/run_instant except CancelledError (1337,1471), not around error-emit handlers; agent.py _watch_delegate gathers job unshielded; reproduction needed with fork's declined_turn changes"
+   }
+  ]
+ },
+ {
+  "cid": "C06-020",
+  "title": "fix(live): normalize models/ prefix and default model names in Gemini Live fallbacks (#1734)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2148",
+    "category": "bug",
+    "finding": "live.fallbacks() looks up the raw model string, so 'gemini-live:models/...' or empty-model specs get no fallback model on connection failure.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/__init__.py:64-67 FALLBACKS.get((vendor, model)) with no removeprefix('models/') or default-model normalisation. Applies cleanly."
+   },
+   {
+    "id": "issue-1734",
+    "category": "bug",
+    "finding": "Gemini Live with a 'models/' prefixed or empty model skips the configured fallback model on connection error.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2148/#2152/#1747 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/__init__.py:66-67 looks up the un-normalised model string."
+   },
+   {
+    "id": "pr-1747",
+    "category": "bug",
+    "finding": "Live fallback lookup uses the literal model suffix, so 'models/gemini-live-1' or an omitted model gets no Gemini fallback after a connect failure.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #1734)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/__init__.py fallbacks(): FALLBACKS.get((vendor, model)) with raw model; no default for empty, no 'models/' strip"
+   }
+  ]
+ },
+ {
+  "cid": "C06-021",
+  "title": "fix(privacy): block Live check/find, stale Live frame sends, and answer.insert while frames are held",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1231",
+    "category": "bug",
+    "finding": "While the client reports frames_held, Live check/find still judge the stale pre-hold frame (and answer.insert is not refused).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:807 tool_find and :1060 tool_check have no frames_held/frame_held guard (live_act at session.py:1670 does). insert_answer goes through brain.raw which receives frames_held (session.py:1029), so that half is likely covered."
+   }
+  ]
+ },
+ {
+  "cid": "C06-024",
+  "title": "Decode Qwen Realtime text and audio events",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1184",
+    "category": "bug",
+    "finding": "Qwen Realtime emits response.text.delta / response.audio_transcript.delta / response.audio.delta, which the shared OpenAI decoder ignores, so Qwen Live produces no text or audio; also late deltas from cancelled responses leak into the next reply.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, reviewers confirmed main drops Qwen deltas",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/openai.py:200-202 only handles response.output_text.delta, response.output_audio_transcript.delta, response.output_audio.delta; qwen.py reuses it"
+   }
+  ]
+ }
+]

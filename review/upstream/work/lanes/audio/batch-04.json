@@ -1,0 +1,249 @@
+[
+ {
+  "cid": "C01-073",
+  "title": "brain/audio: A fan loud enough to cross the speech gate from the first frame is never learned as noise, so the VAD keeps opening 20-second utterances.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1589",
+    "category": "bug",
+    "finding": "A fan loud enough to cross the speech gate from the first frame is never learned as noise, so the VAD keeps opening 20-second utterances.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, under review (reviewer found regressions, revised)",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "vad.py:76-77 floor only updates on unvoiced chunks while inactive; no floor_window_ms; noise escape (750 ms) partly mitigates after first utterance"
+   }
+  ]
+ },
+ {
+  "cid": "C01-074",
+  "title": "brain/audio: Steady-noise escape counts the peaks of quiet syllables that dip below the gate as continuous noise and ends a voice request early.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-773",
+    "category": "bug",
+    "finding": "Steady-noise escape counts the peaks of quiet syllables that dip below the gate as continuous noise and ends a voice request early.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "vad.py:118-133 _steady returns on unvoiced chunks without resetting the run (no dip tracking); matches diff pre-image"
+   }
+  ]
+ },
+ {
+  "cid": "C01-081",
+  "title": "brain/audio: Lets run --voice answer a confirmation prompt by saying yes/no (English + Arabic), fail-closed.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2132",
+    "category": "feature",
+    "finding": "Lets run --voice answer a confirmation prompt by saying yes/no (English + Arabic), fail-closed.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer found a partial-transcript leak case",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "no safety/spoken.py or VoicePipeline.claim locally; safety-policy decision (fork requires individual confirmation for Live)"
+   },
+   {
+    "id": "issue-148",
+    "category": "feature",
+    "finding": "Maintainer feature request: answer a confirmation pill by voice yes/no during the countdown.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open (help wanted); #260 linked for review",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "no spoken-confirm path in session.py/gate.py; product + safety decision"
+   },
+   {
+    "id": "issue-2131",
+    "category": "bug",
+    "finding": "Windows `run --voice --live`: answering a terminal y/N confirmation needs a click/mouse move, which counts as a takeover and skips the approved step (and closes Start search).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; linked PR proposes spoken confirmation",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:550-570 only key_down counts as answer; mouse takeover still interrupts. Skipping is safe behaviour; a spoken answer is a product decision."
+   },
+   {
+    "id": "pr-260",
+    "category": "feature",
+    "finding": "Answer confirmation pills by voice ('yes'/'no') with strict matching and stale-answer dropping (closes #148).",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer decision",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "grep voice_confirm/voiceConfirm in src/freefall and app/Sources: none. Safety-sensitive: conflicts with fork's individual Live confirmations unless designed carefully."
+   }
+  ]
+ },
+ {
+  "cid": "C01-000",
+  "title": "EnergyVAD.flush() does not reset onset counter, peak and pre-roll, so a reused detector opens the next utterance with stale state",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2591",
+    "category": "bug",
+    "finding": "EnergyVAD.flush() leaves onset counter, pre-roll and peak behind, so a reused detector opens early with stale audio.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #2348",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:135-140 flush resets only _active/_buf. Only production caller (voice.py:168,204) creates a fresh EnergyVAD per run and flushes at end, so no user-visible impact in the fork today."
+   },
+   {
+    "id": "pr-225",
+    "category": "bug",
+    "finding": "EnergyVAD.flush() leaves _voiced_samples and pre-roll behind so the next utterance on a reused detector starts with stale audio.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer noted helper drops _peak_db reset and idle-flush case; superseded by #2348 per thread",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:135-140 flush resets only _active/_buf. Fork creates a fresh EnergyVAD per VoicePipeline.run (voice.py:168), so not user-visible today."
+   },
+   {
+    "id": "pr-2169",
+    "category": "bug",
+    "finding": "EnergyVAD.flush() does not reset onset counter, peak and pre-roll like a natural end, including for idle flushes below start_ms.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author in favour of #2348",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:135-140 unchanged; no reuse-after-flush caller in src/freefall (only voice.py:204 at end of run)."
+   },
+   {
+    "id": "pr-2348",
+    "category": "bug",
+    "finding": "EnergyVAD.flush() closes the utterance without resetting _voiced_samples, _peak_db and _pre, so a reused detector starts the next utterance from stale onset/pre-roll/peak state.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, discussion only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "vad.py:135-140 flush resets only _active/_buf (natural end at 105-112 resets all). Latent in fork: only caller voice.py:203-205 flushes at end of stream and discards the VAD"
+   },
+   {
+    "id": "pr-2566",
+    "category": "bug",
+    "finding": "EnergyVAD.flush() resets only _active/_buf, leaving _voiced_samples, _peak_db and _pre so a reused detector opens the next utterance instantly with stale pre-roll.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author, consolidated into #2348",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:135-140 flush unchanged; but voice.py:167-168 creates a fresh EnergyVAD per run and no other caller reuses one, so latent only"
+   }
+  ]
+ },
+ {
+  "cid": "C01-001",
+  "title": "wav_chunks realtime replay paces per chunk relative to previous yield (and miscomputes stride), drifting behind real time",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-238",
+    "category": "bug",
+    "finding": "wav_chunks paces each chunk by the nominal chunk_ms (oversleeps the short final chunk) and computes a zero stride (range() ValueError) when rate*chunk_ms<1000.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:91-95 step = rate*chunk_ms//1000*2 and asyncio.sleep(chunk_ms/1000) per chunk. Only used by CLI --voice-file replay (cli.py:1173)."
+   },
+   {
+    "id": "pr-894",
+    "category": "bug",
+    "finding": "Real-time WAV replay sleeps a full chunk after each consumer step, accumulating consumer latency instead of using cumulative sample deadlines.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:92-95 fixed sleep per yield, no monotonic deadline. Test/replay path only."
+   },
+   {
+    "id": "pr-2396",
+    "category": "bug",
+    "finding": "wav_chunks(realtime=True) sleeps a full chunk_ms per chunk relative to the previous yield, so --voice-file playback drifts behind real time by consumer work per chunk.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:93-94 await asyncio.sleep(chunk_ms / 1000) with no absolute deadline; affects only WAV replay/tests"
+   }
+  ]
+ },
+ {
+  "cid": "C01-004",
+  "title": "EarlyTranscriber.take() ignores the carried sub-30 ms remainder window, so trailing speech does not invalidate the early transcript",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-914",
+    "category": "bug",
+    "finding": "EarlyTranscriber.take() ignores the carried partial window (_rest), so speech in the last <30 ms after the snapshot does not invalidate the early transcript.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "early.py:156-170 take() never inspects self._rest (WINDOW_MS=30); tail is at most one window, so low impact"
+   },
+   {
+    "id": "pr-1551",
+    "category": "bug",
+    "finding": "EarlyTranscriber.take ignores the sub-30ms remainder in _rest, so a sound at the very end of the recording is missing while the early transcript is still used.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer feedback addressed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/early.py:121-124 keeps _rest; take() :156-182 decides on _valid only"
+   },
+   {
+    "id": "pr-2155",
+    "category": "bug",
+    "finding": "EarlyTranscriber.take() reuses the early transcript without judging the trailing partial (<30 ms) window, so speech there can be dropped (or re-judged twice after a snapshot).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, long reviewer thread, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/early.py:156-178 take() never inspects self._rest; feed() only levels whole windows (:123-125). Impact limited to <30 ms tail; PR thread shows window-grid alignment subtleties."
+   }
+  ]
+ },
+ {
+  "cid": "C01-011",
+  "title": "brain/audio: resample() returns an odd-length PCM16 buffer unchanged when src==dst, so a half-sample 16 kHz recording reaches LocalWhisper as an invalid WAV while ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2460",
+    "category": "bug",
+    "finding": "resample() returns an odd-length PCM16 buffer unchanged when src==dst, so a half-sample 16 kHz recording reaches LocalWhisper as an invalid WAV while other rates raise ValueError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:51-52 'if src == dst: return pcm' before any whole-sample check"
+   }
+  ]
+ }
+]

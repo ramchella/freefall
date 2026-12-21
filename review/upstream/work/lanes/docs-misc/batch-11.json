@@ -1,0 +1,150 @@
+[
+ {
+  "cid": "C18-003",
+  "title": "test_gate_backtracking uses a fixed 10 ms absolute time cap that flakes on slow or loaded hosts",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2253",
+    "category": "tests-only",
+    "finding": "tests/test_gate_backtracking.py absolute 10 ms cap fails on slower hardware or under full-suite load even though linearity checks pass.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; several PRs (#2278/#2283/#2306/#2316) open, #2364 closed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_gate_backtracking.py:36 `CAP_MS = 10.0` still absolute; likely passes on local M-series Mac, fails on slower machines"
+   },
+   {
+    "id": "pr-2316",
+    "category": "tests-only",
+    "finding": "tests/test_gate_backtracking.py linearity sweep uses a fixed 10 ms absolute cap that fails on slower or loaded hosts even when growth is linear; PR calibrates cap to a per-host linear reference.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community timing data, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_gate_backtracking.py:36 CAP_MS = 10.0 used at :107; flake reported on CI macOS reruns too"
+   }
+  ]
+ },
+ {
+  "cid": "C18-007",
+  "title": "bench--calculator-score-ignores-pending-input: Everyday-requests bench scores open-calculator-and-add as passing when the display shows 4 from a pending (2+4) or failed (-4=) expression.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2315",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench scores open-calculator-and-add as passing when the display shows 4 from a pending (2+4) or failed (-4=) expression.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PR #2330 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:78-82 checks only calc_display == '4'; everyday_mac.py:112-115 shows last operand while pending"
+   }
+  ]
+ },
+ {
+  "cid": "C18-010",
+  "title": "brain-loop--refused-stuck-message-ignores-prior-actions: The refused-turns stop message says 'nothing ran' even when an earlier action was acknowledged, and a wait between refusals does not reset the refusal streak.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1981",
+    "category": "bug",
+    "finding": "The refused-turns stop message says 'nothing ran' even when an earlier action was acknowledged, and a wait between refusals does not reset the refusal streak.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2030, #2103 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:220-224 static text 'Stopped: every planned line was refused for several turns, so nothing ran' for any REFUSED_STUCK result"
+   }
+  ]
+ },
+ {
+  "cid": "C18-036",
+  "title": "protocol--undocumented-error-codes: Protocol spec x-client-errors omits codes the clients/brain actually return (off_target_app, open_not_found, etc.); adds list and guard test.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1421",
+    "category": "docs",
+    "finding": "Protocol spec x-client-errors omits codes the clients/brain actually return (off_target_app, open_not_found, etc.); adds list and guard test.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "protocol/freefall-protocol.v1.json:27 x-client-errors lacks off_target_app/open_not_found while dispatch.py:381-393 RECOVERY_HINTS uses them; PR does not apply cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C18-041",
+  "title": "repo--missing-gitattributes-crlf-on-windows: Without .gitattributes, Git for Windows autocrlf checks out CRLF and ruff format --check fails on nearly every file; adds `* text=auto eol=lf` with CRLF for .cmd/.bat.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1106",
+    "category": "build-ci",
+    "finding": "Without .gitattributes, Git for Windows autocrlf checks out CRLF and ruff format --check fails on nearly every file; adds `* text=auto eol=lf` with CRLF for .cmd/.bat.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No .gitattributes in worktree root; PR applies cleanly to local main (6-line new file). Windows verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C18-048",
+  "title": "rust-clients--duplicate-command-parser: clients/core keeps its own copy of the command-line parser instead of using freefall-lines, so client and brain grammars can drift.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1884",
+    "category": "refactor",
+    "finding": "clients/core keeps its own copy of the command-line parser instead of using freefall-lines, so client and brain grammars can drift.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PR #1893 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/lines.rs exists; clients/core/Cargo.toml has no freefall-lines dependency"
+   }
+  ]
+ },
+ {
+  "cid": "C19-006",
+  "title": "Tests: the httpx loop-reuse test leaves the displaced pooled client transport unclosed, causing a ResourceWarning under -W error",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2528",
+    "category": "tests-only",
+    "finding": "test_pooled_client_is_not_reused_across_event_loops leaves pooled httpx clients/transports unclosed so pytest exits 1 under -W error despite passing.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; fix PR #2542 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_http_client_loops.py:82-98 unchanged: two asyncio.run(call()) with no client cleanup"
+   },
+   {
+    "id": "pr-2542",
+    "category": "tests-only",
+    "finding": "test_pooled_client_is_not_reused_across_event_loops leaves the first loop's displaced httpx client transport unclosed, so pytest exits 1 under -W error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (reported in #2528)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_http_client_loops.py:82-98 unchanged old version; reproduced locally: -W error on the case exits 1 with ResourceWarning"
+   }
+  ]
+ }
+]

@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C11-063",
+  "title": "linux: keep X11 Private mode working without AT-SPI",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1478",
+    "category": "bug",
+    "finding": "X11 Private mode fails at startup when the AT-SPI bus is missing even though X11 capture/matching does not need it, and the AT-SPI error masks the 'no graphical session' error.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/lib.rs:255-262 DbusSource::connect()? before match server / DisplayServer::None"
+   }
+  ]
+ },
+ {
+  "cid": "C11-064",
+  "title": "Linux: keep Private mode working when a process name ends mid-character",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2063",
+    "category": "bug",
+    "finding": "Reading /proc/PID/stat as UTF-8 string fails when the kernel truncates a process name mid-character, so Private mode cannot bind the app even by PID.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/proc.rs:21 std::fs::read_to_string(/proc/{pid}/stat) then start_time_from_stat(&str)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-065",
+  "title": "Linux: fail before the portal when built without the pipewire feature",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2403",
+    "category": "bug",
+    "finding": "Default (no-pipewire) Linux build opens the Wayland screen-share portal dialog before failing with 'no PipeWire support'.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, independently verified by tester, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/lib.rs:305 Portal::connect()?.start() runs before frame_source() no-pipewire error at :362-367"
+   }
+  ]
+ },
+ {
+  "cid": "C11-069",
+  "title": "Linux: treat AltGr (ISO_Level3_Shift / Mode_switch) as a held modifier in X11 drive mode",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2224",
+    "category": "bug",
+    "finding": "X11 drive-mode modifier guard ignores AltGr (ISO_Level3_Shift / Mode_switch), so input is posted while the user holds AltGr and produces altered keysyms.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asks for fake keymap test",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/keysyms.rs:54 MODIFIERS has 8 entries without 0xfe03/0xff7e; latent because drive mode is refused by runner.rs:71"
+   }
+  ]
+ },
+ {
+  "cid": "C11-073",
+  "title": "Clients: reject port 0 before connecting or starting the bundled brain",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1793",
+    "category": "bug",
+    "finding": "Rust clients accept a brain URL with port 0, so Windows may start a bundled brain then wait on port 0 and Linux may open the Wayland share dialog before the bad destination is rejected.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:35-58 loopback_addr checks loopback only, no port()==0 rejection"
+   }
+  ]
+ },
+ {
+  "cid": "C11-041",
+  "title": "Speed up 2\u00d72 averaging for Linux screen frames",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-694",
+    "category": "perf",
+    "finding": "Faster 2x2 box-average path for Linux frame downscaling (16-bit sums, in-place rows).",
+    "severity": "none",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:136-165 only generic k x k loop with separate output buffer; no 2x2 specialisation"
+   }
+  ]
+ }
+]

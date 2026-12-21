@@ -1,0 +1,433 @@
+{
+ "items": [
+  {
+   "id": "pr-1833",
+   "category": "bug",
+   "finding": "draw.parse rejects lowercase `answer` prose containing an apostrophe (answer It's here) as 'unterminated quoted string', so the answer card never appears.",
+   "root_cause_key": "draw--answer-prose-apostrophe-rejected-by-tokenizer",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 4 failed/34 passed; parse('answer It\\'s here') -> Rejected(reason='unterminated quoted string') in src/freefall/draw.py. Rust draw.rs + lines_cases.json fixture also need the same change.",
+   "related": [
+    "pr-2444",
+    "issue-1768"
+   ]
+  },
+  {
+   "id": "pr-1348",
+   "category": "security",
+   "finding": "Unix deny normalizer did not decode ANSI-C \\uXXXX/\\UXXXXXXXX escapes, so r$'\\u006d' -rf bypassed hard deny.",
+   "root_cause_key": "safety-gate--ansi-c-unicode-escape-bypass",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "closed as obsolete by author: already denied on 0.3.0 main",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "PR's new Python test run against local src (scratch copy): 2 passed; text_rules(\"r$'\\\\u006d' -rf /tmp/proof\") -> deny; clients/brain/gate/src/deny.rs:585 handles 'u' => 4 digits.",
+   "related": []
+  },
+  {
+   "id": "pr-1041",
+   "category": "bug",
+   "finding": "Rust gate rule_check lacked the second deny pass on backslash-newline joined text (r\\<nl>m -rf), a parity gap with Python.",
+   "root_cause_key": "safety-gate--rust-backslash-newline-continuation-parity",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "clients/brain/gate/src/rules.rs:14,332 uses agent::join_continuations for a joined deny pass; #322 entry no longer in pending_rust.json; Python text_rules gate.py:1972-1975 does the same.",
+   "related": []
+  },
+  {
+   "id": "pr-1518",
+   "category": "security",
+   "finding": "cmd.exe `call del /s /q ...` was not denied because `call` was not accepted as a command prefix.",
+   "root_cause_key": "safety-gate--windows-cmd-call-prefix-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "PR's new Python test run against local src (scratch copy): 2 passed; windows text_rules('call del /s /q C:\\\\tmp\\\\proof') -> deny (gate.py:254 _START_AFTER includes call).",
+   "related": [
+    "pr-1514",
+    "pr-1523"
+   ]
+  },
+  {
+   "id": "pr-1523",
+   "category": "security",
+   "finding": "`start \"\" /b format c: /q` style start switches bypassed the Windows deny pattern.",
+   "root_cause_key": "safety-gate--windows-start-switches-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "closed as obsolete: already denied on 0.3.0 main",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "PR's new Python test run against local src (scratch copy): 2 passed; windows text_rules('start \"\" /b format c: /q') -> deny.",
+   "related": [
+    "pr-1518"
+   ]
+  },
+  {
+   "id": "pr-1300",
+   "category": "security",
+   "finding": "Unix hard deny only matches `dd if=` directly; `dd of=... if=...` or `dd bs=... if=` are allowed.",
+   "root_cause_key": "safety-gate--unix-dd-flag-order-bypass",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('dd of=/tmp/p if=/tmp/s') -> None; DENY_TEXT has only \\bdd\\s+if=.",
+   "related": []
+  },
+  {
+   "id": "pr-1520",
+   "category": "security",
+   "finding": "wmic `call stopservice|terminate|uninstall` not in the Windows deny pattern.",
+   "root_cause_key": "safety-gate--windows-wmic-call-verbs-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('wmic process call terminate') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1301",
+   "category": "security",
+   "finding": "mke2fs/mkdosfs/mkntfs/mkswap/wipefs/blkdiscard and diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk are not hard-denied.",
+   "root_cause_key": "safety-gate--unix-disk-wipe-commands-not-denied",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 2 failed; text_rules('mke2fs -F /tmp/p'), ('wipefs -a /dev/sdb'), ('diskutil secureErase 0 /dev/disk2') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1303",
+   "category": "security",
+   "finding": "PowerShell dynamic invocation `& (Get-Command Remove-Item)` / `& (gcm Remove-Item)` bypasses the Windows deny list.",
+   "root_cause_key": "safety-gate--powershell-dynamic-invocation-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('& (gcm Remove-Item) C:\\\\x') -> None.",
+   "related": [
+    "pr-1694"
+   ]
+  },
+  {
+   "id": "pr-1354",
+   "category": "security",
+   "finding": "`eval \"$(echo ... | base64 -d)\"` hides the command from the Unix hard deny.",
+   "root_cause_key": "safety-gate--eval-base64-decode-bypass",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('eval \"$(echo cm0gLXJmIC8= | base64 -d)\"') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1355",
+   "category": "security",
+   "finding": "`find ... -delete` is not in the Unix hard-deny list.",
+   "root_cause_key": "safety-gate--find-delete-not-denied",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('find /tmp/x -delete') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1521",
+   "category": "security",
+   "finding": "icacls with modifying switches (/deny, /reset, /grant, /setowner ...) is not denied on Windows.",
+   "root_cause_key": "safety-gate--windows-icacls-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('icacls dir /deny everyone:(F)') -> None. Hard-denying /grant is a product decision (could be ask instead).",
+   "related": [
+    "pr-1522"
+   ]
+  },
+  {
+   "id": "pr-1352",
+   "category": "security",
+   "finding": "Piped-interpreter rule misses stdin redirections: `curl x | python3 < /dev/stdin`, `0<&0`, `<(cat)`.",
+   "root_cause_key": "safety-gate--piped-interpreter-stdin-redirect-bypass",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('curl x | python3 < /dev/stdin') and ('curl x | python3 0<&0') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1353",
+   "category": "security",
+   "finding": "PowerShell .NET delete APIs [System.IO.File]::Delete / [System.IO.Directory]::Delete are not denied.",
+   "root_cause_key": "safety-gate--powershell-dotnet-delete-api-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules(\"[System.IO.File]::Delete('C:\\\\x\\\\a.txt')\") -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1514",
+   "category": "security",
+   "finding": "PowerShell assignment `$x = Remove-Item C:\\tmp\\proof` is not treated as a command start, so it bypasses deny.",
+   "root_cause_key": "safety-gate--powershell-assignment-command-start-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response (reviewer: overlaps #1514-#1518,#1523,#1524 on same gate.py lines)",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('$x = Remove-Item C:\\\\tmp\\\\proof') -> None. _START_AFTER has '=\\s*+' but local result still None.",
+   "related": [
+    "pr-1518",
+    "pr-1524",
+    "pr-1516",
+    "pr-1517",
+    "pr-1515",
+    "pr-1523"
+   ]
+  },
+  {
+   "id": "pr-1694",
+   "category": "security",
+   "finding": "`& ('Remove'+'-Item')` string-concatenated command names behind the call operator bypass the Windows deny.",
+   "root_cause_key": "safety-gate--powershell-call-operator-string-concat-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "Partially fixed: windows text_rules(\"& ('Remove'+'-Item') C:\\\\x\") -> deny locally (7b05b12d #607 readings), but PR's test_safety_tasks_capture.py: 2 failed incl. \"& ('Rem''ove'+'-Item') C:\\\\x\" still allowed.",
+   "related": [
+    "pr-1303"
+   ]
+  },
+  {
+   "id": "pr-1304",
+   "category": "security",
+   "finding": "PowerShell 7 double-dash switches (--enc, --encodedcommand, --Command) bypass the encoded-command/command deny.",
+   "root_cause_key": "safety-gate--powershell-double-dash-switch-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 6 failed (incl. its test_safety_tasks_capture cases); windows text_rules('pwsh --enc SQBFAFgA') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1524",
+   "category": "security",
+   "finding": "Clear-Content/clc, Clear-Item/cli and Set-Content are not in the Windows deny list.",
+   "root_cause_key": "safety-gate--powershell-content-wipe-cmdlets-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('Clear-Content C:\\\\tmp\\\\proof') -> None. Caution: hard-denying every Set-Content is broad (common file write); product decision, consider ask.",
+   "related": [
+    "pr-1514"
+   ]
+  },
+  {
+   "id": "pr-1516",
+   "category": "security",
+   "finding": "Remove-ItemProperty and alias rp (registry value delete) are not denied.",
+   "root_cause_key": "safety-gate--powershell-remove-itemproperty-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules(\"Remove-ItemProperty -Path 'HKCU:\\\\Software\\\\X' -Name Y\") -> None.",
+   "related": [
+    "pr-1514"
+   ]
+  },
+  {
+   "id": "pr-1302",
+   "category": "security",
+   "finding": "Stop-Process aliases spps and (Windows) kill are not denied though Stop-Process is.",
+   "root_cause_key": "safety-gate--powershell-stop-process-aliases-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('spps -Name notepad') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1519",
+   "category": "security",
+   "finding": "robocopy /mir and /purge (delete destination extras) are not denied.",
+   "root_cause_key": "safety-gate--windows-robocopy-mirror-purge-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('robocopy src dst /mir') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1522",
+   "category": "security",
+   "finding": "takeown (ownership change) is not in the Windows deny list.",
+   "root_cause_key": "safety-gate--windows-takeown-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('takeown /f dir /r') -> None.",
+   "related": [
+    "pr-1521"
+   ]
+  },
+  {
+   "id": "pr-1517",
+   "category": "security",
+   "finding": "Windows service stop commands (Stop-Service, spsv, Restart-Service, sc stop, net/net1 stop) are not denied.",
+   "root_cause_key": "safety-gate--windows-service-stop-not-denied",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open; community Windows test passed (91 tests) but no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('Stop-Service spooler'), ('sc stop spooler'), ('net stop spooler') -> None. Hard deny vs ask for non-Defender services is a product decision.",
+   "related": [
+    "pr-1798",
+    "issue-1797",
+    "pr-1514"
+   ]
+  },
+  {
+   "id": "pr-1350",
+   "category": "security",
+   "finding": "Unquoted empty $@/$* inside command words (rm$@ -rf, s$@udo) bypass the Unix hard deny.",
+   "root_cause_key": "safety-gate--empty-positional-params-bypass",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('rm$@ -rf /tmp/proof') and ('s$@udo ls') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1515",
+   "category": "security",
+   "finding": "cmd set variables / delayed expansion (set x=del&!x! ...) hid del from the Windows deny check.",
+   "root_cause_key": "safety-gate--windows-cmd-variable-expansion-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "PR's new Python test run against local src (scratch copy): 2 passed; windows text_rules('cmd /v:on /c \"set x=del&!x! /q C:\\\\tmp\\\\proof\"') -> deny; gate.py:642-703 expands %name%/!name! (commit 7b05b12d, #607).",
+   "related": [
+    "pr-1514"
+   ]
+  },
+  {
+   "id": "pr-1349",
+   "category": "security",
+   "finding": "Bash brace expansion `{rm,-rf} /tmp/proof` hides the command from the Unix hard deny.",
+   "root_cause_key": "safety-gate--bash-brace-expansion-bypass",
+   "severity": "security",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('{rm,-rf} /tmp/proof') -> None ({sudo,ls} denied only via \\bsudo\\b).",
+   "related": []
+  },
+  {
+   "id": "pr-1356",
+   "category": "security",
+   "finding": "Commands after cmd `for ... do` and `if ...` (with or without cmd /c) bypass the Windows deny pattern.",
+   "root_cause_key": "safety-gate--windows-cmd-for-if-control-flow-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('cmd /c for %f in (C:\\\\x\\\\*) do del %f') and ('cmd /c if exist C:\\\\x del C:\\\\x') -> None.",
+   "related": []
+  },
+  {
+   "id": "pr-1351",
+   "category": "security",
+   "finding": "Quoted executable paths with spaces (cmd /c \"C:\\Program Files\\...\\rm.exe\" -rf) bypass the Windows deny pattern.",
+   "root_cause_key": "safety-gate--windows-quoted-exe-path-with-spaces-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "Partial: windows text_rules('& \"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\" -enc ...') -> deny, but ('cmd /c \"C:\\\\Program Files\\\\Git\\\\usr\\\\bin\\\\rm.exe\" -rf C:\\\\x') -> None; PR test 1 failed.",
+   "related": []
+  },
+  {
+   "id": "pr-2444",
+   "category": "bug",
+   "finding": "commands._clean folds every curly quote to straight before parsing, so typed text like type \"It’s „gut“\" is typed as It's \"gut\".",
+   "root_cause_key": "commands-parser--curly-quotes-folded-inside-typed-text",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's new Python test run against local src (scratch copy): 1 failed/9 passed; test_curly_quotes_inside_typed_text_are_kept: got 'It\\'s \"gut\"' expected 'It’s „gut“'. Rust commands.rs + lines_cases.json need the same change.",
+   "related": [
+    "issue-1768",
+    "pr-1833"
+   ]
+  },
+  {
+   "id": "pr-1798",
+   "category": "security",
+   "finding": "Defender-service ask rule misses quoted WinDefend, quoted/full-path sc.exe, \\\\server targets, display names, spsv and net1/net stop /y forms.",
+   "root_cause_key": "safety-gate--defender-service-ask-quoted-displayname-bypass",
+   "severity": "security",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "PR's test_safety_tasks_capture.py: 34 failed; windows text_rules('sc stop \"WinDefend\"'), ('net1 stop WinDefend'), ('Stop-Service -DisplayName \"Windows Defender Antivirus Service\"') -> None (no ask).",
+   "related": [
+    "issue-1797",
+    "pr-1517"
+   ]
+  }
+ ]
+}

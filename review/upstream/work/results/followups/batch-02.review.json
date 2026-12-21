@@ -1,0 +1,16 @@
+{
+  "verdicts": [
+    {"original_sha": "4055eab2", "decision": "accept", "final_sha": "4055eab2", "reason": "Real defect: gate.py matched the Chromium omnibox only by English accessible name, so localised address bars fell through to the text-input confirm path. Fix at the right stage (search_or_address_field), exact-name match only (no substring widening), curly-apostrophe normalisation is narrow. Upstream patch, no dependency. tests/test_planner_chat_return.py passes."},
+    {"original_sha": "f9857802", "decision": "accept", "final_sha": "f9857802", "reason": "Real but minor perf defect: PATH entries were realpath-resolved eagerly before checking the first candidate. Lazy generator + chain preserves search order, dedupe, owner and trust checks; accounts.py still unpacks _path_dirs into a list so it is unaffected. tests/test_chatgpt_provider.py passes."},
+    {"original_sha": "ab677e28", "decision": "accept", "final_sha": "ab677e28", "reason": "Identical to upstream #2688 diff. Dedupe applies only to an identical anonymous unanchored answer within the same active task while its card is visible; state is touched only on the main queue and reset on any other command, say, confirm, task update or halt. Limits/pause checks still apply. More likely in this fork due to done-verification retries (09b5b9d). DrawClientTests: 16 passed."}
+  ],
+  "item_updates": [
+    {"id": "pr-2683", "disposition": "feature-or-intentional", "evidence": "Onboarding waits for all CLI account checks (bounded by AgentAccounts.timeout = 5 s) before showing rows; showing partial results is a UX/product decision, not a defect. Not applied.", "fix_commit": ""},
+    {"id": "issue-2684", "disposition": "confirmed-fixed", "evidence": "Localised Chromium omnibox names added to gate.py ADDRESS_BAR_NAMES; tests/test_planner_chat_return.py passes. The frozen-countdown part of the issue is a separate cause (hover pauses timer, upstream #2508) and is not addressed here.", "fix_commit": "4055eab2"},
+    {"id": "pr-2686", "disposition": "confirmed-fixed", "evidence": "Upstream patch applied; 4 new cases pass in tests/test_planner_chat_return.py.", "fix_commit": "4055eab2"},
+    {"id": "pr-2685", "disposition": "already-fixed-locally", "evidence": "Fork LIVE_PROMPT already offers open \"App name\" for macOS clients, keyed to client platform (agent.py:44/354, fork 09b5b9d); upstream host-based patch would conflict.", "fix_commit": ""},
+    {"id": "pr-2687", "disposition": "confirmed-fixed", "evidence": "find_codex now resolves PATH lazily; tests/test_chatgpt_provider.py passes incl. new no-extra-resolution case.", "fix_commit": "f9857802"},
+    {"id": "pr-2688", "disposition": "confirmed-fixed", "evidence": "Upstream patch applied unchanged; app scripts/test.sh --filter DrawClientTests: 16 passed incl. 2 new.", "fix_commit": "ab677e28"}
+  ],
+  "lane_head": "ab677e28"
+}

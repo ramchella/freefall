@@ -1,0 +1,56 @@
+[
+ {
+  "cid": "C11-060",
+  "title": "linux(pw): crop GNOME window streams to the VideoCrop region",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-400",
+    "category": "bug",
+    "finding": "GNOME window streams deliver a monitor-sized buffer with VideoCrop metadata; client sends the whole buffer and reports wrong display size in Private mode.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; review raised HiDPI mapping and copy cost issues; not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No VideoCrop/crop handling anywhere in clients/linux/src (grep empty). GNOME runtime verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C11-062",
+  "title": "Linux: keep PipeWire captures consistent across resize and disconnect",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1676",
+    "category": "bug",
+    "finding": "PipeWire capture keeps serving the last cached frame after the source disconnects/pauses or the server exits, and resize can mix bounds and pixels from different frames.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:53-54 latest() clones cached frame; state_changed (:278-284) only reports Error, latest never cleared"
+   }
+  ]
+ },
+ {
+  "cid": "C11-071",
+  "title": "linux: restore temporary XTest keycodes after typing non-keyboard characters",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1428",
+    "category": "bug",
+    "finding": "XTest typing of off-keymap characters never unmaps the borrowed spare keycode on release, so after ~19 distinct characters typing fails with 'no free keycode'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, reviewer follow-ups addressed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/x11.rs:628 release path finds keysym via keycodes_for (now mapped to spare) and returns before set(0) at :666-668"
+   }
+  ]
+ }
+]

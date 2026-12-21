@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C17-020",
+  "title": "Refuse an ambiguous running app name when resolving open on macOS",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2628",
+    "category": "bug",
+    "finding": "open \"Name\" resolves through Apps.find which returns the first running app matching by name, so two different running bundles with the same name pick one by enumeration order.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Executor.swift:786 uses Apps.find(name)?.bundleURL; AX.swift:200-206 apps.first{...} with no tie check"
+   }
+  ]
+ },
+ {
+  "cid": "C17-068",
+  "title": "fix: ignore talk-shortcut modifier release on endAudio and log nack stop reasons",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1625",
+    "category": "bug",
+    "finding": "Releasing the held modifier of the push-to-talk shortcut after endAudio counts as a user takeover (flagsChanged) while the brain is Thinking, so tasks stop 0.1-0.5 s after speaking; computer.input.nack stops tasks with no note or log line.",
+    "severity": "failed-stop",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Safety.swift:128-142 any changed flagsChanged interrupts when agentBusy, no talk-modifier ignore; session.py:864-865 nack calls self.stop() with no note/log"
+   }
+  ]
+ },
+ {
+  "cid": "C15-020",
+  "title": "Mac app crashes on macOS 27.2 when built with 27.3 SDK: weak-imported Date >=/<= operators",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1206",
+    "category": "bug",
+    "finding": "Builds with the macOS 27.3 SDK crash on macOS 27.2 because Date >= / <= are weak-imported back-deployed symbols; PR replaces three uses with !(a < b).",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "closed; equivalent change present in main (#1167 comments in code)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's three sites fixed (Shortcuts.swift:201, Capture.swift:125, Executor.swift:1121 cite #1167) but upstream later reintroduced `if Date() >= deadline` in Executor.waitRunning (Executor.swift:970, blame 7b05b12d); would crash only on that path on 27.2 with 27.3 SDK"
+   },
+   {
+    "id": "issue-1167",
+    "category": "bug",
+    "finding": "Mac app built with the macOS 27.3 SDK crashes on macOS 27.2 at the first `Date >=`/`Date <=` because the back-deployed Foundation operator is weakly imported and absent at runtime.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PRs #1206 (closed) and #1252 (open); partial fix (Shortcuts.swift, Capture.swift) present in upstream main via 4ddb9ab",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Shortcuts.swift:199 and Capture.swift:125 already use `<` only (cite #1167), but Executor.swift:970 `if Date() >= deadline` in waitRunning() was added since and still uses Date >="
+   }
+  ]
+ },
+ {
+  "cid": "C15-065",
+  "title": "mac-app: The app-started brain inherits cwd '/' when Freefall is opened from Finder, so with log_sessions on the relative runs_dir='runs' resolves to the read-only syste",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-353",
+    "category": "bug",
+    "finding": "The app-started brain inherits cwd '/' when Freefall is opened from Finder, so with log_sessions on the relative runs_dir='runs' resolves to the read-only system volume and every app session fails with Errno 30.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open, author addressed reviewer comments; not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BrainProcess.swift:242-246 sets executable/env but no currentDirectoryURL; config.py:288 runs_dir=\"runs\"; telemetry.py:31 mkdir(Path(runs_dir)) relative; session.py:394 Telemetry(cfg.runs_dir) when log_sessions"
+   }
+  ]
+ }
+]

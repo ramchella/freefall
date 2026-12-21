@@ -1,0 +1,2376 @@
+[
+{
+"id": "pr-1915",
+"group": "pr-1915",
+"area": "mac-app",
+"title": "fix(security): never read or print password-field values in AX CLI/debug paths",
+"key": "ax--secure-field-value-read-in-debug-paths",
+"category": "security",
+"platform": "macos",
+"finding": "Password field (AXSecureTextField) values are read or printed in debug/CLI paths: Python act/ax.py reads AXValue unconditionally, Swift AXNode.description prints value, and Probe.read returns secure values.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-167",
+"group": "pr-167",
+"area": "mac-app",
+"title": "Add a macOS FixtureApp click-latency benchmark",
+"key": "bench--fixtureapp-click-latency",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds an opt-in FixtureApp --latency-bench click-latency benchmark mode emitting JSONL.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1505",
+"group": "pr-1505",
+"area": "mac-app",
+"title": "feat(brain): adaptive reasoning + loopback http decider for local models (#1461)",
+"key": "brain--adaptive-reasoning-and-http-decider",
+"category": "feature",
+"platform": "all",
+"finding": "Adaptive reasoning effort for local planner models plus a loopback HTTP decider.",
+"local_status": "n/a",
+"related": [
+"issue-1461"
+]
+},
+{
+"id": "pr-442",
+"group": "pr-442",
+"area": "mac-app",
+"title": "Copy what is on screen as CSV, JSON or Markdown",
+"key": "brain--copy-screen-data-export",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a 'data csv|json|markdown' answer so the user can copy on-screen tables.",
+"local_status": "n/a",
+"related": [
+"issue-129"
+]
+},
+{
+"id": "issue-129",
+"group": "pr-442",
+"area": "misc",
+"title": "Copy what is on screen as a table, list or JSON",
+"key": "brain--structured-data-extraction-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap feature: extract on-screen table/list as CSV/JSON/Markdown to clipboard with validation and repair round.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-60",
+"group": "pr-60",
+"area": "mac-app",
+"title": "Fix ~/.freefall permissions killing serve and MCP, the Swift test runner on Swift 6.3, and --live without a TTY",
+"key": "brain--data-dir-permissions-refuse-serve",
+"category": "bug",
+"platform": "macos",
+"finding": "~/.freefall created 0755 by TaskStore made socket_path refuse it (killing serve and MCP); Swift tests lacked lib_TestingInterop rpath on CLT 6.3; --live without TTY crashed with EOFError.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-177"
+]
+},
+{
+"id": "pr-1030",
+"group": "pr-1030",
+"area": "mac-app",
+"title": "Add decider-driven control over on-screen options with streaming voice",
+"key": "brain--decider-driven-control-mode",
+"category": "feature",
+"platform": "all",
+"finding": "Adds decider-driven control mode (--control decider) with streaming voice partials, plus OpenCode Zen/Go providers.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-189",
+"group": "pr-189",
+"area": "mac-app",
+"title": "feat(brain): point and ask before acting on low-confidence targets",
+"key": "brain--low-confidence-point-and-ask",
+"category": "feature",
+"platform": "all",
+"finding": "Point at a low-confidence target and ask the user before acting (act_min_confidence).",
+"local_status": "n/a",
+"related": [
+"issue-132",
+"pr-1172"
+]
+},
+{
+"id": "pr-1172",
+"group": "pr-189",
+"area": "mac-app",
+"title": "feat(brain): point and ask on low-confidence targets (#132)",
+"key": "brain--low-confidence-point-and-ask",
+"category": "feature",
+"platform": "all",
+"finding": "Duplicate implementation of point-and-ask on low-confidence targets.",
+"local_status": "n/a",
+"related": [
+"issue-132",
+"pr-189"
+]
+},
+{
+"id": "issue-132",
+"group": "pr-189",
+"area": "misc",
+"title": "Ask when unsure: point and ask instead of clicking at low confidence",
+"key": "brain-loop--low-confidence-ask-before-act",
+"category": "feature",
+"platform": "all",
+"finding": "Point and ask instead of acting when target resolution confidence is below a threshold.",
+"local_status": "n/a",
+"related": [
+"pr-1056",
+"pr-1172",
+"pr-189",
+"pr-789",
+"pr-857",
+"pr-873"
+]
+},
+{
+"id": "pr-2340",
+"group": "pr-2340",
+"area": "mac-app",
+"title": "feat(models): add Qwen4 / Qwen3.8 / Qwen3.6 NORM1000 coordinate space and vision hints",
+"key": "brain--model-space-qwen-norm1000-detection",
+"category": "bug",
+"platform": "all",
+"finding": "model_space() maps only qwen3-vl/qwen3.5/holo3 to the 0-1000 grid, so Qwen3.6/3.7/3.8/Qwen4 outputs are treated as raw pixels (clicks land at wrong coordinates) and these models plus gemma4 are not auto-picked as local vision models.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1425"
+]
+},
+{
+"id": "issue-143",
+"group": "issue-143",
+"area": "mac-app",
+"title": "Per-app notes: instructions that apply only in one app",
+"key": "brain--per-app-notes",
+"category": "feature",
+"platform": "all",
+"finding": "Per-app notes: user instructions sent to the planner only when that app is the target/frontmost.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2195"
+]
+},
+{
+"id": "pr-942",
+"group": "pr-942",
+"area": "mac-app",
+"title": "Spend meter + daily budget cap (#152)",
+"key": "brain--planner-spend-meter-and-daily-budget",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a planner spend meter (per-task/day cost in task.updated) and an optional daily USD budget cap that refuses new tasks once reached (#152).",
+"local_status": "n/a",
+"related": [
+"pr-220"
+]
+},
+{
+"id": "pr-220",
+"group": "pr-942",
+"area": "mac-app",
+"title": "Track daily planner spend and request approval before estimated budget overruns on macOS",
+"key": "brain--planner-spend-meter-and-daily-budget",
+"category": "feature",
+"platform": "all",
+"finding": "Tracks estimated daily planner spend in a SQLite ledger and asks one-turn approval before an estimated budget overrun (part of #152).",
+"local_status": "n/a",
+"related": [
+"pr-942"
+]
+},
+{
+"id": "issue-152",
+"group": "pr-942",
+"area": "misc",
+"title": "Spend meter and a daily budget cap",
+"key": "providers--spend-meter-budget-cap",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap feature: spend meter and daily budget cap per model price table.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "pr-548",
+"group": "pr-548",
+"area": "mac-app",
+"title": "Check one opt-in screen watch on changed frames with a rolling rate limit",
+"key": "brain--screen-watch-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in screen watch on changed frames with a rolling rate limit (brain side).",
+"local_status": "n/a",
+"related": [
+"pr-550",
+"issue-141"
+]
+},
+{
+"id": "issue-928",
+"group": "issue-928",
+"area": "mac-app",
+"title": "macOS: a task stopped by a refused line says only \"command failed or denied\"; the line and its reason are missing from b",
+"key": "brain-dispatch--refusal-reason-replaced-by-generic-killswitch-message",
+"category": "bug",
+"platform": "all",
+"finding": "When a refused/failed line stops a task, the brain replaces the client error, gate verdict and verb with the constant 'command failed or denied', and the refused line never gets a History row.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1297"
+]
+},
+{
+"id": "pr-949",
+"group": "issue-928",
+"area": "mac-app",
+"title": "Name the refused line and its reason when a run stops",
+"key": "brain--refused-line-stop-reason-generic",
+"category": "bug",
+"platform": "all",
+"finding": "When a refused/denied line stops a run, overlay, History and brain.log only say 'command failed or denied' without naming the line or reason (#928).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-928"
+]
+},
+{
+"id": "pr-1031",
+"group": "pr-1031",
+"area": "mac-app",
+"title": "Clicks land on screens that keep moving; menu-bar popover fits short screens, holds still across modes, and stays legibl",
+"key": "brain-dispatch--stale-target-byte-compare-on-moving-screen",
+"category": "bug",
+"platform": "all",
+"finding": "stale_target check compares 17x17 px byte-for-byte after 1.5 s, so on any animated screen every click is refused and the run ends at max_turns; also popover layout on short screens.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-853",
+"issue-1007",
+"issue-831"
+]
+},
+{
+"id": "pr-854",
+"group": "pr-1031",
+"area": "mac-app",
+"title": "Keep the macOS command box on screen as task steps accumulate",
+"key": "mac-popover--overflows-screen",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS command popover runs off screen as steps accumulate / when the menu-bar icon is hidden by the notch.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-853",
+"issue-831",
+"pr-1007",
+"pr-199"
+]
+},
+{
+"id": "issue-853",
+"group": "pr-1031",
+"area": "mac-app",
+"title": "macOS menu-bar popover can hide the command field or push the footer off screen",
+"key": "mac-popover--offscreen-placement-and-unbounded-height",
+"category": "bug",
+"platform": "macos",
+"finding": "Menu-bar popover could open partly off screen (notch/crowded menu bar) and grow taller than the screen, hiding the command field and footer.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-831",
+"pr-199"
+]
+},
+{
+"id": "issue-2018",
+"group": "issue-2018",
+"area": "mac-app",
+"title": "macOS Background mode stops before typing into YouTube search in Brave",
+"key": "brain-safety--type-into-search-field-confirmation-or-failure",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS Background mode clicks the YouTube search field in Brave (and cmd+a) but stops with 'command failed or denied' before typing.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2048",
+"pr-2146",
+"pr-2152"
+]
+},
+{
+"id": "issue-1600",
+"group": "issue-1600",
+"area": "mac-app",
+"title": "macOS: configure a local HTTP proxy for ChatGPT plan users",
+"key": "brainlaunch--managed-brain-proxy-setting",
+"category": "feature",
+"platform": "macos",
+"finding": "Request for a Settings option to give the app-managed brain and Codex CLI an explicit loopback HTTP proxy.",
+"local_status": "n/a",
+"related": [
+"pr-1602",
+"pr-1819"
+]
+},
+{
+"id": "pr-1602",
+"group": "issue-1600",
+"area": "mac-app",
+"title": "macOS: configure a local HTTP proxy for the managed brain and Codex CLI",
+"key": "brainlaunch--managed-brain-proxy-setting",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a loopback HTTP proxy port in Settings > Models that is injected into the managed brain and Codex CLI environment.",
+"local_status": "n/a",
+"related": [
+"issue-1600",
+"pr-1819"
+]
+},
+{
+"id": "pr-2108",
+"group": "pr-2108",
+"area": "mac-app",
+"title": "Keep ultrawide displays readable: 2:1+ areas keep a 900 px short edge",
+"key": "capture--ultrawide-frame-downscale-too-small",
+"category": "feature",
+"platform": "macos",
+"finding": "Ultrawide displays are downscaled to a 1280 px long edge (e.g. 1280x360), making text unreadable; proposes keeping a 900 px short edge up to 3840.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1736",
+"issue-343"
+]
+},
+{
+"id": "pr-1513",
+"group": "pr-1513",
+"area": "mac-app",
+"title": "Keep headless Live accurate with no screen capture or microphone",
+"key": "cli-live--no-capture-status-messaging",
+"category": "bug",
+"platform": "macos",
+"finding": "Headless Live with --no-capture: CLI notice wrongly says Live sees the screen, and the overlay shows Listening on user activity even though no microphone is captured.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1182",
+"pr-988"
+]
+},
+{
+"id": "issue-2124",
+"group": "issue-2124",
+"area": "mac-app",
+"title": "macOS: Codex sign-in fails (exit 1) when a broken npm Codex is found first; ChatGPT app's signed-in Codex is ignored",
+"key": "codex-discovery--broken-candidate-shadows-working-codex",
+"category": "bug",
+"platform": "macos",
+"finding": "Codex discovery picks a broken nvm-installed codex wrapper (exit 1) first, reports it as 'not signed in', and never considers the signed-in Codex bundled with ChatGPT.app.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2130"
+]
+},
+{
+"id": "pr-2130",
+"group": "issue-2124",
+"area": "mac-app",
+"title": "Skip a Codex that cannot run and look in the ChatGPT app",
+"key": "chatgpt-plan--codex-discovery-picks-broken-binary",
+"category": "bug",
+"platform": "macos",
+"finding": "Codex discovery picks the first trusted codex binary without checking it runs, so a broken npm wrapper is chosen and reported as signed out while the ChatGPT app's working Codex is never considered.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2124"
+]
+},
+{
+"id": "issue-865",
+"group": "issue-865",
+"area": "mac-app",
+"title": "macOS Background: `open \"Google Chrome\"wait 1000` is accepted as a single app name",
+"key": "command-parser--open-accepts-trailing-text-after-quote",
+"category": "bug",
+"platform": "all",
+"finding": "A model line missing newlines, e.g. open \"Google Chrome\"wait 1000, is parsed as one open command with the whole tail as the app name, so open fails.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-878"
+]
+},
+{
+"id": "pr-878",
+"group": "issue-865",
+"area": "mac-app",
+"title": "Reject text after a quoted open name",
+"key": "commands-parser--open-quoted-name-trailing-text",
+"category": "bug",
+"platform": "all",
+"finding": "Command parsers accept text after a quoted open name (open \"Google Chrome\"wait 1000), so the tail becomes part of the app name and lookup fails instead of rejecting with a one-command-per-line reason.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-865",
+"pr-1764"
+]
+},
+{
+"id": "pr-1511",
+"group": "pr-1511",
+"area": "mac-app",
+"title": "Keep the backtick key in press cmd+`",
+"key": "command-parser--trailing-backtick-key-stripped",
+"category": "bug",
+"platform": "all",
+"finding": "Command parser strips every trailing backtick, so `press cmd+`` and press/hold/release of the backtick key are rejected.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-394",
+"group": "pr-394",
+"area": "mac-app",
+"title": "doctor: save a redacted diagnostics bundle from CLI and app",
+"key": "diagnostics--redacted-bundle",
+"category": "feature",
+"platform": "all",
+"finding": "freefall doctor --bundle and Help > Save Diagnostics producing a redacted zip.",
+"local_status": "n/a",
+"related": [
+"issue-153"
+]
+},
+{
+"id": "issue-153",
+"group": "pr-394",
+"area": "misc",
+"title": "One-click diagnostics bundle for bug reports, with secrets removed",
+"key": "diagnostics--redacted-bug-report-bundle",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap: one-click redacted diagnostics bundle (Help > Save diagnostics, freefall doctor --bundle).",
+"local_status": "n/a",
+"related": [
+"pr-394",
+"pr-902",
+"issue-165"
+]
+},
+{
+"id": "issue-1778",
+"group": "issue-1778",
+"area": "brain/providers",
+"title": "Disclosure and consent treat gemini-decision and gemini-duplex as unknown vendors instead of Google",
+"key": "disclosure--gemini-decision-duplex-vendor-not-mapped-to-google",
+"category": "bug",
+"platform": "all",
+"finding": "Rust company() omits gemini-decision and gemini-duplex and Swift company(vendor:) omits gemini-decision, so session.created deciders show as a new unknown recipient, re-prompting consent and tearing down the macOS session.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1779",
+"pr-2211"
+]
+},
+{
+"id": "pr-2211",
+"group": "issue-1778",
+"area": "mac-app",
+"title": "fix(disclosure): gemini-decision and gemini-duplex are Google",
+"key": "disclosure--gemini-decision-duplex-vendor-unmapped",
+"category": "bug",
+"platform": "all",
+"finding": "Client disclosure vendor maps omit gemini-decision (Swift company(vendor:)) and gemini-decision/gemini-duplex (Rust company()), so a Gemini safety checker is disclosed/consented as an unknown vendor instead of Google.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1779",
+"issue-1778"
+]
+},
+{
+"id": "pr-1779",
+"group": "issue-1778",
+"area": "mac-app",
+"title": "fix(disclosure): map gemini-decision and gemini-duplex to Google",
+"key": "disclosure--gemini-decision-duplex-vendor-unmapped",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #2211: gemini-decision/gemini-duplex not mapped to Google in Rust and Swift disclosure company maps, causing wrong recipient names and re-consent prompts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2211",
+"issue-1778"
+]
+},
+{
+"id": "pr-1299",
+"group": "pr-1299",
+"area": "mac-app",
+"title": "draw: reject answer/card text that only strips to blank",
+"key": "draw-parser--link-only-text-strips-to-blank",
+"category": "bug",
+"platform": "all",
+"finding": "answer/card text consisting only of a markdown link with empty label passes the blank check, strips to empty and serializes as bare 'answer' that does not round-trip (Python/Rust/Swift parsers).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1740",
+"group": "pr-1740",
+"area": "mac-app",
+"title": "Freehand drawing: move before the press, a stroke survives its own ink, Drive brings the app forward",
+"key": "drawing--stale-check-refuses-held-button-stroke-moves",
+"category": "bug",
+"platform": "macos",
+"finding": "Freehand drawing (hold mouse + moves) fails: the stale-target pixel check refuses moves made with the button down because the stroke's own ink changes the pixels, prompt does not say to move to the start point before hold, and Drive mode does not bring the target app forward before the press.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1645",
+"pr-823",
+"pr-1263"
+]
+},
+{
+"id": "issue-1726",
+"group": "issue-1726",
+"area": "mac-app",
+"title": "macOS: element tree (ax.elements) is silently coupled to Private mode \u2014 Background-mode users get blind pixel-clicks wit",
+"key": "elements--ax-table-requires-private-scope-unsignalled",
+"category": "feature",
+"platform": "macos",
+"finding": "Accessibility element table is only accepted when Private mode scopes one app, so Background mode silently gets elements: 0 and pixel-guesses clicks with no UI signal.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-222",
+"group": "pr-222",
+"area": "mac-app",
+"title": "List the front app's elements and the Dock's icons on the whole screen",
+"key": "elements--whole-screen-front-app-and-dock",
+"category": "feature",
+"platform": "macos",
+"finding": "Lists the front app's accessibility elements and Dock icons on whole-screen capture (no target app) so the model can use numbered element refs.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-666",
+"group": "pr-666",
+"area": "brain/pairing",
+"title": "LAN-only phone pairing service and text-only phone page (confirmations stay on the Mac)",
+"key": "feature--phone-pairing-lan-service",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a LAN-only phone pairing HTTP service and phone page (part 1 of #154).",
+"local_status": "n/a",
+"related": [
+"issue-154"
+]
+},
+{
+"id": "issue-154",
+"group": "pr-666",
+"area": "brain/safety",
+"title": "Send tasks and answer confirmations from your phone (local pairing)",
+"key": "mac-app--phone-pairing-remote-control",
+"category": "feature",
+"platform": "macos",
+"finding": "Feature: pair a phone over the local network to send tasks and answer confirmations.",
+"local_status": "n/a",
+"related": [
+"pr-666",
+"pr-670",
+"pr-673",
+"pr-165",
+"pr-762"
+]
+},
+{
+"id": "pr-673",
+"group": "pr-666",
+"area": "mac-app",
+"title": "Add LAN Phone access toggle, pairing QR and device revoke in Mac Settings",
+"key": "remote--lan-phone-pairing",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds LAN phone access toggle, pairing QR and device revoke in Mac Settings (stacked on #666/#670 pairing service).",
+"local_status": "n/a",
+"related": [
+"pr-666",
+"pr-670",
+"issue-154"
+]
+},
+{
+"id": "pr-670",
+"group": "pr-666",
+"area": "mac-app",
+"title": "Wire LAN phone pairing into Hub and sessions (#154)",
+"key": "brain-server--lan-phone-pairing",
+"category": "feature",
+"platform": "all",
+"finding": "Adds pairing.* protocol events and wires a LAN phone pairing service into Hub/Session so a paired phone can view status and submit requests.",
+"local_status": "n/a",
+"related": [
+"issue-154"
+]
+},
+{
+"id": "pr-2044",
+"group": "pr-2044",
+"area": "mac-app",
+"title": "fix(first-model): only gemma3 sizes that can see count as vision models",
+"key": "first-model--gemma3-text-only-sizes-counted-as-vision",
+"category": "bug",
+"platform": "all",
+"finding": "First-launch Ollama model choice treats every gemma3 tag (including text-only 270m/1b) as a vision model, so a text-only model can be picked over a vision-capable one.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1806"
+]
+},
+{
+"id": "issue-1806",
+"group": "pr-2044",
+"area": "mac-app",
+"title": "macOS first launch can pick gemma3:1b over gemma3:4b for screen tasks",
+"key": "first-model--text-only-gemma3-sizes-counted-as-vision",
+"category": "bug",
+"platform": "all",
+"finding": "First-launch Local model pick matches any 'gemma3' name, so text-only gemma3:1b/270m can be chosen over gemma3:4b and the agent cannot see the screen.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1814",
+"pr-2044",
+"pr-2544",
+"pr-2451"
+]
+},
+{
+"id": "pr-1814",
+"group": "pr-2044",
+"area": "mac-app",
+"title": "Never start Local on a text-only gemma3 size",
+"key": "first-model--text-only-gemma3-picked-as-vision",
+"category": "bug",
+"platform": "all",
+"finding": "First-launch Local model selection treats any gemma3 as vision-capable, so it can start on text-only gemma3:1b/270m that cannot see the screen (#1806).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1806"
+]
+},
+{
+"id": "pr-2451",
+"group": "pr-2451",
+"area": "mac-app",
+"title": "Local: a pulled Gemma 4 model counts as a vision model, so the Local pick can choose it",
+"key": "first-model--vision-hint-missing-gemma4",
+"category": "bug",
+"platform": "all",
+"finding": "Local first-model auto-pick ignores pulled Gemma 4 vision models because VISION_HINTS/visionHints list only gemma3.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1806"
+]
+},
+{
+"id": "pr-554",
+"group": "pr-554",
+"area": "mac-app",
+"title": "Guide users through one step at a time without posting input",
+"key": "guide--step-by-step-walkthrough",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a Guide walkthrough mode (step-by-step instructions with visual verification, no input posted).",
+"local_status": "n/a",
+"related": [
+"issue-160",
+"pr-550"
+]
+},
+{
+"id": "issue-160",
+"group": "pr-554",
+"area": "misc",
+"title": "Tutor walkthrough: show one step, wait until I do it, then show the next",
+"key": "guide--step-by-step-walkthrough",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap feature: guide-mode tutor walkthrough that shows one step and waits for the user to do it.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "pr-2422",
+"group": "pr-2422",
+"area": "mac-app",
+"title": "macOS: populate mouse delta fields for drags and hidden-cursor Pointer Lock moves",
+"key": "input--mouse-events-missing-delta-fields",
+"category": "feature",
+"platform": "macos",
+"finding": "Synthesized mouseMoved/mouseDragged events carry zero delta fields, so pointer-lock/3D-look apps ignore movement; PR populates deltas and adds hidden-cursor relative moves.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1653",
+"group": "pr-1653",
+"area": "mac-app",
+"title": "Perf/pixel cursor",
+"key": "junk--foreign-fork-pixel-cursor",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Replaces the Freefall cursor with a personal pixel cursor and palette from an unrelated fork (Yo-Chat).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1773"
+]
+},
+{
+"id": "pr-1773",
+"group": "pr-1773",
+"area": "mac-app",
+"title": "Open Reels and TikTok in Firefox with a five-minute countdown",
+"key": "junk--foreign-fork-social-countdown",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Social-site 'Open Reels/TikTok in Firefox with countdown' feature from an unrelated fork (Yo-Chat), diff of 453 files.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1653"
+]
+},
+{
+"id": "pr-1753",
+"group": "pr-1753",
+"area": "mac-app",
+"title": "Listen locally for \"yes\" or \"no\" during a 10-second confirmation window",
+"key": "junk--mass-unrelated-fork-dump",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Mass PR from another repo (441 files, +8686/-89577) claiming local yes/no confirmation listening; closed seconds after opening.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1767",
+"group": "pr-1767",
+"area": "mac-app",
+"title": "Feat/natural confirmation replies",
+"key": "junk--mistargeted-mass-diff",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Mis-targeted PR from an unrelated fork (Yo-Chat) touching 441 files, +8.7k/-89.6k lines; closed 4 seconds after opening.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1657",
+"group": "pr-1657",
+"area": "mac-app",
+"title": "Add an opt-in passive test that times 100 voice commands without running them",
+"key": "junk--unrelated-fork-dump",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Passive 'shadow100' voice-command resolver observer plus unrelated assistant scripts from another fork (Yo-Chat), 45 files.",
+"local_status": "n/a",
+"related": [
+"pr-1749"
+]
+},
+{
+"id": "pr-1749",
+"group": "pr-1657",
+"area": "mac-app",
+"title": "Add local Mac controls: close and minimise windows, find in page, YouTube search and a hands-free hotkey",
+"key": "junk--unrelated-fork-dump",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Mass dump (440 files, -89573 lines) adding local Mac controls and deleting much of the repo, including .github workflows.",
+"local_status": "n/a",
+"related": [
+"pr-1657"
+]
+},
+{
+"id": "pr-1781",
+"group": "pr-1781",
+"area": "mac-app",
+"title": "Simplified YoChat\u2019s opening screen.",
+"key": "junk--unrelated-fork-mass-diff",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Unrelated YoChat fork diff touching 454 files (+10k/-90k), opened against the wrong repo.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2637",
+"group": "pr-2637",
+"area": "mac-app",
+"title": "feat(live): ChatGPT plan voice backend over Codex realtime v3 (#932)",
+"key": "live--chatgpt-plan-realtime-v3-backend",
+"category": "feature",
+"platform": "macos",
+"finding": "Opt-in ChatGPT-plan Live voice backend over Codex realtime v3 via a hidden WKWebView helper.",
+"local_status": "n/a",
+"related": [
+"issue-932",
+"pr-2447"
+]
+},
+{
+"id": "pr-2447",
+"group": "pr-2637",
+"area": "mac-app",
+"title": "feat(live): ChatGPT plan voice backend over Codex realtime v3 (#932)",
+"key": "live--chatgpt-plan-realtime-v3-backend",
+"category": "feature",
+"platform": "macos",
+"finding": "Same ChatGPT-plan Live voice backend as #2637.",
+"local_status": "n/a",
+"related": [
+"pr-2637",
+"issue-932"
+]
+},
+{
+"id": "pr-117",
+"group": "pr-117",
+"area": "mac-app",
+"title": "Keep one action in flight, and honor the confirmation countdown",
+"key": "live--concurrent-act-shared-cmd-id-and-countdown",
+"category": "bug",
+"platform": "all",
+"finding": "Live act shared one cmd_id with concurrent actions (ack dropped, model retried already-run clicks), outcome parsed from typed text, and Settings countdown ignored by the confirmation pill.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-85"
+]
+},
+{
+"id": "pr-110",
+"group": "pr-110",
+"area": "mac-app",
+"title": "Fix/live voice and open",
+"key": "live--echo-cancel-and-open-without-frame",
+"category": "bug",
+"platform": "macos",
+"finding": "Bundle without description: Live echo cancellation via voice-processing mic, allowing open \"...\" without a screen frame (NO_SCREEN message), plus chatgpt provider and bundle/test script tweaks.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-821"
+]
+},
+{
+"id": "pr-821",
+"group": "pr-821",
+"area": "mac-app",
+"title": "fix(live): gate TTS speaker echo, smooth streaming agent bubble, and deduplicate Gemini output text",
+"key": "live--gemini-transcript-duplicate-and-speaker-echo",
+"category": "bug",
+"platform": "macos",
+"finding": "Live mode: speaker echo can self-interrupt, streaming reply bubble restarts per chunk, and Gemini Live yields both modelTurn text and outputTranscription text so the reply text is duplicated.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-110"
+]
+},
+{
+"id": "pr-585",
+"group": "pr-585",
+"area": "mac-app",
+"title": "feat(live): use separate transcription and vision servers for hands-free requests",
+"key": "live--hands-free-speech-planner",
+"category": "feature",
+"platform": "macos",
+"finding": "Hands-free Live via a wake phrase using separate transcription and vision/chat servers (speech-planner provider).",
+"local_status": "n/a",
+"related": [
+"pr-581",
+"issue-145",
+"pr-265"
+]
+},
+{
+"id": "pr-650",
+"group": "pr-650",
+"area": "mac-app",
+"title": "Live mode on Mistral: a Voxtral and chat cascade",
+"key": "live--mistral-voxtral-cascade",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Mistral Live via a Voxtral STT + chat cascade (stacked on the Mistral provider PR #649).",
+"local_status": "n/a",
+"related": [
+"pr-649"
+]
+},
+{
+"id": "pr-2571",
+"group": "pr-2571",
+"area": "mac-app",
+"title": "Implement the DashScope Qwen-Omni Realtime Live backend",
+"key": "live--qwen-dashscope-realtime-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Implements a working DashScope Qwen-Omni Realtime Live backend (the existing qwen backend is an untested stub).",
+"local_status": "n/a",
+"related": [
+"pr-258",
+"pr-1184",
+"pr-1254",
+"pr-2486",
+"pr-1180"
+]
+},
+{
+"id": "pr-1241",
+"group": "pr-1241",
+"area": "mac-app",
+"title": "Live mode on a self-hosted realtime model (local-realtime, e.g. Qwen3-Omni)",
+"key": "live--self-hosted-realtime-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds self-hosted Live backends (local-realtime OpenAI-Realtime-shaped and local-omni chat-completions) and allows Live with Voice-stays-on-this-Mac on loopback.",
+"local_status": "n/a",
+"related": [
+"pr-2571"
+]
+},
+{
+"id": "pr-2176",
+"group": "pr-2176",
+"area": "mac-app",
+"title": "Live: trace short voice replies from the provider to Mac playback",
+"key": "live-audio--short-reply-playback-cutoff-diagnostics",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Live audio diagnostics (brain live_audio log rows and Mac 'Last Live playback' report counters) to investigate short voice replies being cut off; does not fix the cutoff.",
+"local_status": "n/a",
+"related": [
+"issue-2171",
+"pr-1925"
+]
+},
+{
+"id": "pr-186",
+"group": "pr-186",
+"area": "mac-app",
+"title": "Improve local Ollama/whisper.cpp support, macOS CLI open, and app matching",
+"key": "local-models--ollama-whisper-bundle",
+"category": "feature",
+"platform": "macos",
+"finding": "Bundle: Ollama thinking off, whisper.cpp STT with silence guard, mean-pixel-diff stale check instead of exact crop compare, macOS CLI open and short-name app matching.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1134",
+"group": "pr-1134",
+"area": "mac-app",
+"title": "Add Cohere Transcribe 2 and Nano for on-device push to talk",
+"key": "local-speech--additional-onnx-models",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Cohere Transcribe 2 and Transcribe 2 Nano as on-device push-to-talk speech models.",
+"local_status": "n/a",
+"related": [
+"pr-2574"
+]
+},
+{
+"id": "pr-2015",
+"group": "pr-2015",
+"area": "mac-app",
+"title": "macOS: spell out punctuation and arrow keys in VoiceOver shortcut labels",
+"key": "mac-a11y--shortcut-label-punctuation-not-spelled",
+"category": "bug",
+"platform": "macos",
+"finding": "VoiceOver shortcut labels read punctuation/arrow keys as symbols ('Option and .'), which VoiceOver may skip.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-631",
+"group": "pr-631",
+"area": "mac-app",
+"title": "Ask about a selected screen region with markup and local blur",
+"key": "mac-app--ask-about-screen-region-feature",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a shortcut to ask about a selected/blurred screen region with markup (new protocol 'region' field).",
+"local_status": "n/a",
+"related": [
+"issue-122"
+]
+},
+{
+"id": "issue-122",
+"group": "pr-631",
+"area": "misc",
+"title": "Ask about a part of the screen: select an area, mark it up, then ask",
+"key": "mac-app--ask-about-screen-region",
+"category": "feature",
+"platform": "macos",
+"finding": "Select a screen area, mark it up, and ask about only that crop.",
+"local_status": "n/a",
+"related": [
+"pr-123",
+"pr-631"
+]
+},
+{
+"id": "pr-1700",
+"group": "pr-1700",
+"area": "mac-app",
+"title": "macOS: Recall and edit previous requests with \u2191/\u2193 without losing your draft",
+"key": "mac-app--ask-field-prompt-history",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds up/down-arrow recall of previously typed requests in the Mac ask field.",
+"local_status": "n/a",
+"related": [
+"pr-203"
+]
+},
+{
+"id": "pr-353",
+"group": "pr-353",
+"area": "mac-app",
+"title": "Start the app's brain in ~/.freefall instead of /",
+"key": "mac-app--brain-cwd-root-relative-runs-dir",
+"category": "bug",
+"platform": "macos",
+"finding": "The app-started brain inherits cwd '/' when Freefall is opened from Finder, so with log_sessions on the relative runs_dir='runs' resolves to the read-only system volume and every app session fails with Errno 30.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-910",
+"group": "pr-910",
+"area": "mac-app",
+"title": "app: cover that starting the brain rotates the previous log (#119)",
+"key": "mac-app--brain-log-rotate-failed-move-truncates",
+"category": "bug",
+"platform": "macos",
+"finding": "BrainLogs.rotate calls createFile on brain.log even when moving it aside to brain.1.log failed, truncating the log it was meant to preserve; also adds a restart-rotation test (#119).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-392",
+"issue-119"
+]
+},
+{
+"id": "pr-2031",
+"group": "pr-2031",
+"area": "mac-app",
+"title": "macOS: read only the requested tail of each brain log",
+"key": "mac-app--brain-log-tail-reads-whole-file",
+"category": "perf",
+"platform": "macos",
+"finding": "Copy-a-report and startup failure explanation read whole brain log files into memory on the main actor before taking a 64 KiB / 4000 B suffix.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-392",
+"group": "pr-392",
+"area": "mac-app",
+"title": "app: keep brain.log across brain restarts",
+"key": "mac-app--brain-log-truncated-on-restart",
+"category": "bug",
+"platform": "macos",
+"finding": "brain.log was truncated on every brain start, so a restart after a key/model change erased the failing run's log (#119); proposes O_APPEND with separators.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-910",
+"issue-119"
+]
+},
+{
+"id": "pr-882",
+"group": "pr-882",
+"area": "mac-app",
+"title": "Check that the program on the brain port is the brain the app started",
+"key": "mac-app--brain-port-impersonation-no-proof",
+"category": "security",
+"platform": "macos",
+"finding": "The Mac app connects to whatever program listens on the brain port, so a squatting local process could receive frames and send commands; proposes a per-launch secret/HMAC proof.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-33"
+]
+},
+{
+"id": "pr-1336",
+"group": "pr-1336",
+"area": "mac-app",
+"title": "Wait for our own brain to drop its port before calling the listener foreign",
+"key": "mac-app--brain-restart-port-still-listening",
+"category": "bug",
+"platform": "macos",
+"finding": "After restarting its own brain on a key/model change, the app may see the old port still listening and report a foreign program on the port.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-14",
+"group": "pr-14",
+"area": "mac-app",
+"title": "fix(app): validate the brain address before connecting",
+"key": "mac-app--brain-url-unvalidated-stale-connect",
+"category": "bug",
+"platform": "macos",
+"finding": "Invalid brain WebSocket address was not validated, and a stale connection attempt's completion could override a newer one.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-913",
+"group": "pr-913",
+"area": "mac-app",
+"title": "app: opt-in choice to let the app-managed brain use config.toml",
+"key": "mac-app--brain-use-config-toml",
+"category": "feature",
+"platform": "macos",
+"finding": "Opt-in Settings choice letting the app-managed brain start without --provider so the planner and base_urls come from ~/.config/freefall/config.toml (#800).",
+"local_status": "n/a",
+"related": [
+"issue-800"
+]
+},
+{
+"id": "pr-1175",
+"group": "pr-913",
+"area": "mac-app",
+"title": "feat(app): opt-in config.toml planner with resolved gateway (#800)",
+"key": "mac-settings--config-toml-planner",
+"category": "feature",
+"platform": "macos",
+"finding": "Opt-in config.toml planner choice in the app so the managed brain reads provider/gateway from config.toml.",
+"local_status": "n/a",
+"related": [
+"issue-800"
+]
+},
+{
+"id": "issue-800",
+"group": "pr-913",
+"area": "mac-app",
+"title": "macOS: let the app-managed brain use the planner selected in config.toml",
+"key": "mac-app--brain-launch-ignores-config-toml-planner",
+"category": "feature",
+"platform": "macos",
+"finding": "Request: let the app-managed brain use the planner/provider from ~/.config/freefall/config.toml instead of always passing an explicit --provider from Settings.",
+"local_status": "n/a",
+"related": [
+"pr-1188",
+"pr-1175",
+"pr-1619",
+"pr-1813",
+"pr-913"
+]
+},
+{
+"id": "pr-1025",
+"group": "pr-1025",
+"area": "mac-app",
+"title": "fix / prevent macOS command box clipping, center floating panel, and auto-focus input ",
+"key": "mac-app--command-box-clipped-by-menu-bar",
+"category": "bug",
+"platform": "macos",
+"finding": "Command box popover/floating panel opened at screen top could be clipped by the menu bar/notch and not take focus (#1007).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1007"
+]
+},
+{
+"id": "pr-1741",
+"group": "pr-1741",
+"area": "mac-app",
+"title": "macOS: the command box stays where it opened or where you dragged it",
+"key": "mac-app--command-box-placement",
+"category": "feature",
+"platform": "macos",
+"finding": "The floating command box opens at the top middle of the screen when a task starts instead of where the popover was or where the user last dragged it.",
+"local_status": "n/a",
+"related": [
+"pr-1025",
+"issue-853",
+"issue-854"
+]
+},
+{
+"id": "pr-2199",
+"group": "pr-2199",
+"area": "mac-app",
+"title": "macOS: make the command panel minimizable and movable behind apps",
+"key": "mac-app--command-panel-floating-not-minimizable",
+"category": "feature",
+"platform": "macos",
+"finding": "Command panel is a floating, non-miniaturizable NSPanel; PR makes it minimizable and normal window level.",
+"local_status": "n/a",
+"related": [
+"pr-2128"
+]
+},
+{
+"id": "pr-77",
+"group": "pr-77",
+"area": "mac-app",
+"title": "fix(app): make the command UI reachable on notched Macs via reopen and hotkey",
+"key": "mac-app--command-ui-unreachable-behind-notch",
+"category": "bug",
+"platform": "macos",
+"finding": "On notched Macs the status item can hide behind the notch, leaving no way to reach the command UI.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-199"
+]
+},
+{
+"id": "pr-1282",
+"group": "pr-1282",
+"area": "mac-app",
+"title": "Make the floating macOS microphone compact",
+"key": "mac-app--compact-floating-mic",
+"category": "feature",
+"platform": "macos",
+"finding": "Makes the floating macOS mic a compact icon-only panel (70x38) with a Stop button while a task is active.",
+"local_status": "n/a",
+"related": [
+"pr-766"
+]
+},
+{
+"id": "pr-174",
+"group": "pr-174",
+"area": "mac-app",
+"title": "Add configurable push-to-talk shortcut presets in Settings > Shortcuts",
+"key": "mac-app--configurable-talk-shortcut",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds configurable push-to-talk shortcut presets in Settings > Shortcuts.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-176",
+"group": "pr-176",
+"area": "mac-app",
+"title": "Add Dock icon and standalone panel window for crowded menu bars",
+"key": "mac-app--crowded-menu-bar-fallback",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Dock icon and standalone panel window for users whose crowded menu bar hides the status item.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-877",
+"issue-1007"
+]
+},
+{
+"id": "pr-581",
+"group": "pr-581",
+"area": "mac-app",
+"title": "feat(macOS): configure separate OpenAI-compatible vision and speech servers",
+"key": "mac-app--custom-openai-compatible-endpoints-in-settings",
+"category": "feature",
+"platform": "macos",
+"finding": "macOS Settings gains separate OpenAI-compatible vision and speech server endpoints/model IDs/Keychain credentials for self-hosted models.",
+"local_status": "n/a",
+"related": [
+"pr-586",
+"pr-1648",
+"pr-2104",
+"pr-2220",
+"pr-2153",
+"pr-184"
+]
+},
+{
+"id": "pr-1648",
+"group": "pr-581",
+"area": "mac-app",
+"title": "feat(macos): support custom OpenAI-compatible provider and per-provider base URLs",
+"key": "mac-app--custom-openai-compatible-endpoints-in-settings",
+"category": "feature",
+"platform": "macos",
+"finding": "macOS app adds a Custom openai-compatible provider and per-provider base URL overrides passed via env to the managed brain.",
+"local_status": "n/a",
+"related": [
+"pr-581",
+"pr-586",
+"pr-2104",
+"pr-2220"
+]
+},
+{
+"id": "pr-586",
+"group": "pr-581",
+"area": "mac-app",
+"title": "feat(macOS): test vision and speech connections independently in Settings",
+"key": "mac-app--custom-openai-compatible-endpoints-in-settings",
+"category": "feature",
+"platform": "macos",
+"finding": "Per-service Test connection buttons for custom vision/speech servers in Settings (stacked on #581).",
+"local_status": "n/a",
+"related": [
+"pr-581",
+"pr-1648"
+]
+},
+{
+"id": "pr-2104",
+"group": "pr-581",
+"area": "mac-app",
+"title": "feat: add OpenAI Compatible provider to GUI",
+"key": "mac-app--custom-openai-compatible-endpoints-in-settings",
+"category": "feature",
+"platform": "macos",
+"finding": "Expose 'OpenAI Compatible' provider in macOS Settings/onboarding with OPENAI_COMPATIBLE_API_KEY.",
+"local_status": "n/a",
+"related": [
+"pr-1648",
+"pr-581",
+"pr-2220"
+]
+},
+{
+"id": "pr-2220",
+"group": "pr-581",
+"area": "mac-app",
+"title": "feat: add support for custom providers in configuration",
+"key": "mac-app--custom-openai-compatible-endpoints-in-settings",
+"category": "feature",
+"platform": "all",
+"finding": "User-defined [providers.NAME] custom providers with own base URL/key env plus app settings.",
+"local_status": "n/a",
+"related": [
+"pr-1648",
+"pr-2104",
+"pr-581"
+]
+},
+{
+"id": "pr-1188",
+"group": "pr-1188",
+"area": "mac-app",
+"title": "macOS: save and switch between named OpenAI-compatible planner profiles",
+"key": "mac-app--custom-openai-compatible-planner-profiles",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds named OpenAI-compatible planner profiles (URL, model, key) to Settings > Models.",
+"local_status": "n/a",
+"related": [
+"issue-800",
+"pr-581"
+]
+},
+{
+"id": "pr-19",
+"group": "pr-19",
+"area": "mac-app",
+"title": "feat(app): customizable shortcuts, live model picker, and UI polish",
+"key": "mac-app--custom-shortcuts-ui-polish-bundle",
+"category": "feature",
+"platform": "macos",
+"finding": "Bundle of custom shortcuts, live model picker and UI polish (including a Live hotkey and shorter confirm countdown).",
+"local_status": "n/a",
+"related": [
+"pr-15"
+]
+},
+{
+"id": "pr-2066",
+"group": "pr-2066",
+"area": "mac-app",
+"title": "Add local daily tasks demo",
+"key": "mac-app--daily-tasks-demo",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a local 'daily tasks' demo view to the Mac app.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1206",
+"group": "pr-1206",
+"area": "mac-app",
+"title": "fix(app): compare dates with < only so 27.3 SDK builds launch on macOS 27.2",
+"key": "mac-app--date-ge-backdeploy-weak-symbol-crash",
+"category": "bug",
+"platform": "macos",
+"finding": "Builds with the macOS 27.3 SDK crash on macOS 27.2 because Date >= / <= are weak-imported back-deployed symbols; PR replaces three uses with !(a < b).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1167"
+]
+},
+{
+"id": "issue-1167",
+"group": "pr-1206",
+"area": "mac-app",
+"title": "Freefall.app crashes at launch on macOS 27.2 when built with Xcode's macOS 27.3 SDK (`Date >=` is missing at runtime)",
+"key": "mac-app--date-ge-le-weak-import-crash-macos-27-2",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac app built with the macOS 27.3 SDK crashes on macOS 27.2 at the first `Date >=`/`Date <=` because the back-deployed Foundation operator is weakly imported and absent at runtime.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1206",
+"pr-1252"
+]
+},
+{
+"id": "pr-868",
+"group": "pr-868",
+"area": "mac-app",
+"title": "Cancel a pending macOS answer insert when the user stops Freefall",
+"key": "mac-app--delayed-answer-insert-survives-stop",
+"category": "bug",
+"platform": "macos",
+"finding": "Insert answer's 350 ms delayed callback still sends answer.insert (and resumes input) after the user pressed Stop / Esc twice in the meantime.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-545",
+"group": "pr-545",
+"area": "mac-app",
+"title": "Add optional hold-to-dictate typing for a focused Mac field",
+"key": "mac-app--direct-dictation",
+"category": "feature",
+"platform": "macos",
+"finding": "Draft: adds hold-to-dictate typing into the focused Mac field.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1293",
+"group": "pr-1293",
+"area": "mac-app",
+"title": "macOS: say why Drive is dimmed, and open the setting from it",
+"key": "mac-app--drive-dimmed-without-explanation",
+"category": "feature",
+"platform": "macos",
+"finding": "Dimmed Drive segment in the popover mode selector gave no clear reason; PR adds tooltip/hint and opens Settings > Safety.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-2427",
+"group": "pr-2427",
+"area": "mac-app",
+"title": "Drive's takeover tap refusal names both permissions and where to turn one on",
+"key": "mac-app--drive-input-tap-refusal-message-misleading-and-hidden",
+"category": "bug",
+"platform": "macos",
+"finding": "When Drive mode cannot install the takeover input tap, the session is refused with 'Drive requires Input Monitoring' (wrong: Accessibility also works, and no hint where to fix), and because a pre-open refusal sets only status and not brainNote, the popover/Settings show just 'Not reachable'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2379"
+]
+},
+{
+"id": "pr-1832",
+"group": "pr-1832",
+"area": "mac-app",
+"title": "fix(app): yield focus when submitting a Drive-mode task",
+"key": "mac-app--drive-submit-keeps-freefall-frontmost",
+"category": "bug",
+"platform": "macos",
+"finding": "Submitting a Drive task from the command box leaves Freefall active/frontmost, so HID shortcuts may be swallowed by Freefall instead of the target app.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-199"
+]
+},
+{
+"id": "pr-2544",
+"group": "pr-2544",
+"area": "mac-app",
+"title": "macOS: finish automatic model selection when Ollama cannot change the pick",
+"key": "mac-app--first-model-pick-waits-for-ollama",
+"category": "perf",
+"platform": "macos",
+"finding": "Automatic first-model selection waits for the Ollama list (up to the 1 s timeout) even after Codex confirms a ChatGPT plan that Ollama cannot beat.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-766",
+"group": "pr-766",
+"area": "mac-app",
+"title": "Add a floating hands-free microphone to the macOS app",
+"key": "mac-app--floating-handsfree-mic",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a floating hands-free microphone panel on macOS with brain-side VAD phrase submission (audio.handsfree capability).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-393",
+"group": "pr-393",
+"area": "mac-app",
+"title": "app: fill the ask field from freefall:// ask links",
+"key": "mac-app--freefall-url-ask-links",
+"category": "feature",
+"platform": "macos",
+"finding": "Registers a freefall:// URL scheme so ask links prefill the ask field (#156).",
+"local_status": "n/a",
+"related": [
+"issue-156"
+]
+},
+{
+"id": "issue-156",
+"group": "pr-393",
+"area": "misc",
+"title": "`freefall://` links that open the popover with a request filled in",
+"key": "mac-app--url-scheme-prefill",
+"category": "feature",
+"platform": "macos",
+"finding": "Register a freefall:// URL scheme that opens the popover with a request prefilled.",
+"local_status": "n/a",
+"related": [
+"pr-2206",
+"pr-393"
+]
+},
+{
+"id": "pr-380",
+"group": "pr-380",
+"area": "mac-app",
+"title": "Add optional gaze hints for hands-free voice control",
+"key": "mac-app--gaze-hints",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds optional eye-gaze hints for hands-free voice control (camera-based Gaze module).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-815",
+"group": "pr-815",
+"area": "mac-app",
+"title": "Keep unsent Ask drafts when replaying a task from History on macOS",
+"key": "mac-app--history-replay-clears-ask-draft",
+"category": "bug",
+"platform": "macos",
+"finding": "Replay in Dry-run from History clears the user's unsent Ask draft because ask() always sets draft = \"\".",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1756",
+"pr-203",
+"pr-393"
+]
+},
+{
+"id": "pr-701",
+"group": "pr-701",
+"area": "mac-app",
+"title": "Move Mac history saves off the main queue and coalesce pending updates",
+"key": "mac-app--history-save-on-main-queue",
+"category": "perf",
+"platform": "macos",
+"finding": "Mac history.json is encoded and atomically written synchronously on the main queue for every task/clock event (~44 ms for three events).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-880",
+"group": "pr-880",
+"area": "mac-app",
+"title": "Improve macOS History readability and timing details",
+"key": "mac-app--history-view-layout",
+"category": "feature",
+"platform": "macos",
+"finding": "Redesigns macOS History: action-first rows, wider timing bars with phase breakdown, resizable window, sticky footer.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1148",
+"group": "pr-1148",
+"area": "mac-app",
+"title": "Move macOS UI copy into English string tables",
+"key": "mac-app--i18n-string-tables",
+"category": "refactor",
+"platform": "macos",
+"finding": "Moves macOS UI copy into English .strings tables for future localization.",
+"local_status": "n/a",
+"related": [
+"pr-2332"
+]
+},
+{
+"id": "pr-2065",
+"group": "pr-2065",
+"area": "mac-app",
+"title": "\u4e3a macOS \u7248\u589e\u52a0\u7b80\u4f53\u4e2d\u6587\u754c\u9762\uff0c\u652f\u6301\u5728\u9996\u6b21\u8bbe\u7f6e\u548c\u901a\u7528\u8bbe\u7f6e\u4e2d\u5207\u6362\u8bed\u8a00",
+"key": "mac-app--interface-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Simplified Chinese UI for the macOS app with a language switch in onboarding and settings.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-933",
+"group": "pr-933",
+"area": "mac-app",
+"title": "Choose Gemini Live or OpenAI Realtime independently of the macOS planner",
+"key": "mac-app--live-provider-selection",
+"category": "feature",
+"platform": "macos",
+"finding": "Live always used Gemini on macOS even with OpenAI Realtime key; adds a Live provider picker independent of the planner.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-899"
+]
+},
+{
+"id": "pr-763",
+"group": "pr-763",
+"area": "mac-app",
+"title": "Add a Korean interface to the Mac app",
+"key": "mac-app--localization-i18n",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Korean localization (ko.lproj) to the Mac app with an English-keyed Localization helper.",
+"local_status": "n/a",
+"related": [
+"pr-892"
+]
+},
+{
+"id": "pr-892",
+"group": "pr-763",
+"area": "mac-app",
+"title": "Add extensible multi-language (i18n) support and Simplified Chinese (zh-CN) localization",
+"key": "mac-app--localization-i18n",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds an i18n framework and Simplified Chinese localization for the Mac app and README.",
+"local_status": "n/a",
+"related": [
+"pr-763"
+]
+},
+{
+"id": "pr-175",
+"group": "pr-175",
+"area": "mac-app",
+"title": "Use colored non-template menu-bar icon with running badge",
+"key": "mac-app--menu-bar-icon-style",
+"category": "feature",
+"platform": "macos",
+"finding": "Replaces the template menu-bar icon with a colored non-template drop and a gold running badge.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-877",
+"group": "pr-877",
+"area": "mac-app",
+"title": "Add an opt-in icon-only menu bar while Freefall is idle on macOS",
+"key": "mac-app--menu-bar-idle-icon-only",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds opt-in icon-only menu bar status item while idle (Settings > General).",
+"local_status": "n/a",
+"related": [
+"issue-875",
+"pr-176"
+]
+},
+{
+"id": "issue-875",
+"group": "pr-877",
+"area": "mac-app",
+"title": "macOS feature request \u2014 show only the menu-bar icon while idle",
+"key": "mac-menubar--icon-only-when-idle",
+"category": "feature",
+"platform": "macos",
+"finding": "Request an opt-in 'icon only when idle' menu-bar setting so the 'Shared with ... when you ask' label does not push the icon behind the notch.",
+"local_status": "n/a",
+"related": [
+"pr-877",
+"pr-1682",
+"issue-853"
+]
+},
+{
+"id": "pr-108",
+"group": "pr-108",
+"area": "mac-app",
+"title": "Fix idle status in the macOS menu bar",
+"key": "mac-app--menu-bar-idle-status",
+"category": "bug",
+"platform": "macos",
+"finding": "Menu bar showed an active/listening state while idle; unify activity state for icon, label, popover and capture indicator (#98).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-98",
+"pr-1179"
+]
+},
+{
+"id": "pr-28",
+"group": "pr-28",
+"area": "mac-app",
+"title": "fix(app): install an Edit menu so Cmd+V pastes into the key field",
+"key": "mac-app--missing-edit-menu-paste-shortcuts",
+"category": "bug",
+"platform": "macos",
+"finding": "Cmd+V did nothing in the API-key field because the accessory app had no main menu with Edit key equivalents.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-18"
+]
+},
+{
+"id": "pr-901",
+"group": "pr-901",
+"area": "mac-app",
+"title": "Fix/mode switch reconnect",
+"key": "mac-app--mode-change-no-reconnect-and-disabled-input-tap",
+"category": "bug",
+"platform": "macos",
+"finding": "Changing mode without Live closes the session and leaves the app Not connected until the next request; a disabled CGEvent input tap (no Input Monitoring) is treated as active so Esc/takeover silently do nothing.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1359",
+"group": "issue-1359",
+"area": "brain/live",
+"title": "Drive mode drops the app connection; Live mode talks but never acts (v0.2.0)",
+"key": "mac-app--mode-switch-no-reconnect",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS app: switching mode with Live off closes the session and leaves status 'Not connected' until a new request; Live voice also reported not acting (unconfirmed).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-901"
+]
+},
+{
+"id": "pr-435",
+"group": "issue-1359",
+"area": "mac-app",
+"title": "Reconnect Live after the input mode changes",
+"key": "mac-app--mode-change-closes-session-no-reconnect",
+"category": "bug",
+"platform": "macos",
+"finding": "Changing input mode while connected closes the session; Live keeps the mic on with no session because nothing reconnects.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1837",
+"issue-1359"
+]
+},
+{
+"id": "pr-1837",
+"group": "issue-1359",
+"area": "mac-app",
+"title": "Reconnect the session a mode change closed, and log Live tools (#1359)",
+"key": "mac-app--mode-change-closes-session-no-reconnect",
+"category": "bug",
+"platform": "macos",
+"finding": "A mode change with an open non-Live session leaves status 'Not connected' until the next request; Live state and tool results never reach brain.log.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-435",
+"issue-1359"
+]
+},
+{
+"id": "pr-899",
+"group": "pr-899",
+"area": "mac-app",
+"title": "macOS UX, floating Dock text steering, searchable OpenRouter catalogue, speed modes, live annotations, and stability har",
+"key": "mac-app--ng-ux-speed-bundle",
+"category": "feature",
+"platform": "macos",
+"finding": "Large macOS bundle: floating Dock steering bar, Text/Voice input mode, OpenRouter catalogue search, speed modes, live annotations and assorted hardening (78 files, +10.7k).",
+"local_status": "n/a",
+"related": [
+"pr-172"
+]
+},
+{
+"id": "pr-172",
+"group": "pr-899",
+"area": "mac-app",
+"title": "macOS UX, floating Dock text steering, searchable OpenRouter catalogue, speed modes, live annotations, and stability har",
+"key": "mac-app--ng-ux-speed-bundle",
+"category": "feature",
+"platform": "macos",
+"finding": "Earlier version of the same macOS UX/speed bundle (Dock bar, input modes, OpenRouter catalogue, speed modes).",
+"local_status": "n/a",
+"related": [
+"pr-899"
+]
+},
+{
+"id": "pr-780",
+"group": "pr-780",
+"area": "mac-app",
+"title": "fix(app): add DeepSeek to onboarding's Configure manually list",
+"key": "mac-app--onboarding-manual-provider-list-missing-deepseek",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding 'Configure manually' list omitted DeepSeek, so selecting it showed no key/model field (#759).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-759",
+"pr-768"
+]
+},
+{
+"id": "pr-768",
+"group": "pr-780",
+"area": "mac-app",
+"title": "fix(app): offer DeepSeek under Configure manually in onboarding (#759)",
+"key": "mac-onboarding--manual-provider-list-missing-deepseek",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding 'Configure manually' provider list omitted DeepSeek so its key/model fields never showed.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-759"
+]
+},
+{
+"id": "issue-759",
+"group": "pr-780",
+"area": "misc",
+"title": "Onboarding: \"Configure manually\" cannot pick DeepSeek",
+"key": "mac-onboarding--manual-providers-missing-deepseek",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding 'Configure manually' provider list omitted DeepSeek.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-768",
+"pr-780"
+]
+},
+{
+"id": "pr-31",
+"group": "pr-31",
+"area": "mac-app",
+"title": "fix(app): let screenshot mode pass an initial onboarding page",
+"key": "mac-app--onboardingview-missing-explicit-init",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Swift 6.4 build failed: Shots.swift called OnboardingView(state:page:replied:) but @State props are not in the memberwise init.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-2051",
+"group": "issue-2051",
+"area": "mac-app",
+"title": "`open \"/System/Applications/TextEdit.app\"` fails with `open_not_found` and a misleading hint",
+"key": "mac-app--open-app-bundle-path-misleading-not-found",
+"category": "bug",
+"platform": "macos",
+"finding": "`open \"/System/Applications/TextEdit.app\"` is refused with open_not_found and a misleading 'no app or folder has that name' hint, costing planner turns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2049",
+"pr-2337"
+]
+},
+{
+"id": "pr-2337",
+"group": "issue-2051",
+"area": "mac-app",
+"title": "An app bundle path inside the application folders opens that app",
+"key": "mac-open--app-bundle-path-not-resolved",
+"category": "bug",
+"platform": "macos",
+"finding": "OpenTarget.resolve refuses an explicit app-bundle path (e.g. '/Applications/Safari.app') with open_not_found because paths only resolve to plain folders, even though the same app opens by name.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2051"
+]
+},
+{
+"id": "pr-1158",
+"group": "pr-1158",
+"area": "mac-app",
+"title": "macOS: work on a parallel screen while the user keeps theirs",
+"key": "mac-app--parallel-virtual-screen",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a 'parallel screen' mode using the third-party Agent Screen virtual display via its local MCP server.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1756",
+"group": "pr-1756",
+"area": "mac-app",
+"title": "Keep a second Ask draft while the brain connects",
+"key": "mac-app--pending-ask-queue-sends-multiple-on-connect",
+"category": "bug",
+"platform": "macos",
+"finding": "A second Ask submitted while the brain is connecting is queued in pendingText and all queued texts are sent at once on connect (Hub gets two tasks, bad_event); a mode change while waiting still sends the old-mode request.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1732",
+"pr-815"
+]
+},
+{
+"id": "issue-1732",
+"group": "pr-1756",
+"area": "mac-app",
+"title": "macOS: a second request submitted while connecting disappears from the Ask field and never runs",
+"key": "mac-app--pending-text-flushed-concurrently-on-connect",
+"category": "bug",
+"platform": "macos",
+"finding": "Requests submitted while the app is still connecting are all queued and flushed back-to-back on session.created; the brain accepts one turn, so the second gets bad_event and its text is already cleared from the Ask field.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1756",
+"pr-1837",
+"pr-2541"
+]
+},
+{
+"id": "pr-2509",
+"group": "pr-2509",
+"area": "mac-app",
+"title": "macOS: show when a planner question needs an answer",
+"key": "mac-app--planner-question-shown-as-success",
+"category": "bug",
+"platform": "macos",
+"finding": "When the planner ends a turn with a question, the Mac app shows a success checkmark/animation instead of 'Needs input'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2421"
+]
+},
+{
+"id": "issue-831",
+"group": "issue-831",
+"area": "mac-app",
+"title": "macOS (Apple M5, 26.6.2): menu-bar popover opens in drifting position, permissions re-prompted after granting, commands ",
+"key": "mac-app--popover-drift-permission-reprompt-v020",
+"category": "bug",
+"platform": "macos",
+"finding": "On macOS 26.6.2 M5 with v0.2.0 the menu-bar popover drifts, permissions are re-requested after granting, and commands never execute.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1031",
+"pr-1124",
+"issue-853"
+]
+},
+{
+"id": "issue-1973",
+"group": "issue-1973",
+"area": "mac-app",
+"title": "macOS: optionally duck system output while push-to-talk is active",
+"key": "mac-app--ptt-output-ducking",
+"category": "feature",
+"platform": "macos",
+"finding": "Request: optional ducking of system output volume while push-to-talk is held.",
+"local_status": "n/a",
+"related": [
+"pr-2075"
+]
+},
+{
+"id": "pr-2075",
+"group": "issue-1973",
+"area": "mac-app",
+"title": "macOS: optionally lower system volume during push to talk",
+"key": "mac-app--ptt-output-ducking",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds opt-in cap of system output volume during push-to-talk with restore on all exit paths.",
+"local_status": "n/a",
+"related": [
+"issue-1973"
+]
+},
+{
+"id": "pr-802",
+"group": "pr-802",
+"area": "mac-app",
+"title": "Tie macOS push-to-talk recordings to a ready session",
+"key": "mac-app--push-to-talk-before-session-ready",
+"category": "bug",
+"platform": "macos",
+"finding": "Pressing Talk while the brain is still connecting opens the mic before a session can receive audio (double connect on two presses), and a held recording is not discarded when the session/mode changes, leaving the companion on Thinking.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-203",
+"group": "pr-203",
+"area": "mac-app",
+"title": "feat(app): add replay button in Recent/History and on-demand screen capture",
+"key": "mac-app--replay-button-and-on-demand-capture",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a one-click Replay button in Recent/History and starts ScreenCaptureKit capture on demand (stop 3 s after idle) to remove the persistent sharing indicator.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-551",
+"group": "pr-551",
+"area": "mac-app",
+"title": "Save and manage routines from Mac History and the popover",
+"key": "mac-app--routines-history-ui",
+"category": "feature",
+"platform": "macos",
+"finding": "Mac UI to save routines from History and run/rename/delete them from History and the popover.",
+"local_status": "n/a",
+"related": [
+"issue-138",
+"pr-539"
+]
+},
+{
+"id": "pr-646",
+"group": "pr-646",
+"area": "mac-app",
+"title": "Store saved logins in Keychain and manage them in Settings",
+"key": "mac-app--saved-logins-keychain",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Keychain-backed saved logins with a Settings management UI (part 1 of #151, fill login flow to follow).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1855",
+"group": "issue-1855",
+"area": "mac-app",
+"title": "macOS 14: main-thread deadlock in SecureFieldMask, unstoppable stale task, answer card replays",
+"key": "mac-app--securefieldmask-own-ax-scan-deadlock-and-stale-task",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS 14: (1) main-thread deadlock in SecureFieldMask scanning own AX tree from a utility thread, (2) a stale task from an earlier session cannot be stopped, (3) answer card replays.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1862",
+"pr-1883",
+"pr-1584",
+"pr-2675",
+"pr-1873"
+]
+},
+{
+"id": "pr-456",
+"group": "pr-456",
+"area": "mac-app",
+"title": "app: attach selected text to a request as untrusted context",
+"key": "mac-app--selected-text-context",
+"category": "feature",
+"platform": "macos",
+"finding": "Attaches the current selected text to a request as untrusted context (#128).",
+"local_status": "n/a",
+"related": [
+"issue-128"
+]
+},
+{
+"id": "issue-128",
+"group": "pr-456",
+"area": "misc",
+"title": "Use the selected text as context for a request",
+"key": "mac-app--selected-text-context",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap feature: attach the focused element's AXSelectedText to the request as context.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "pr-2570",
+"group": "pr-2570",
+"area": "mac-app",
+"title": "macOS: keep voice model download progress when switching Settings panes",
+"key": "mac-app--settings-voice-installer-lost-on-pane-switch",
+"category": "bug",
+"platform": "macos",
+"finding": "SpeechRecognitionSection owns its SpeechModels via @StateObject, so switching Settings panes recreates it and loses download progress/Cancel, allowing a second installer for the same model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1938",
+"pr-1943",
+"pr-2024"
+]
+},
+{
+"id": "pr-678",
+"group": "pr-678",
+"area": "mac-app",
+"title": "Add Ask Freefall and Stop Shortcuts actions (App Intents)",
+"key": "mac-app--shortcuts-app-intents",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds macOS App Intents 'Ask Freefall' and 'Stop Freefall' for Shortcuts/Siri.",
+"local_status": "n/a",
+"related": [
+"issue-155"
+]
+},
+{
+"id": "issue-155",
+"group": "pr-678",
+"area": "mac-app",
+"title": "macOS Shortcuts actions: \"Ask Freefall\" and \"Run routine\"",
+"key": "mac-app--shortcuts-app-intents",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap request for macOS App Intents (Ask Freefall, Run Routine, Stop) usable from Shortcuts/Siri.",
+"local_status": "n/a",
+"related": [
+"pr-165",
+"pr-678"
+]
+},
+{
+"id": "pr-1938",
+"group": "pr-1938",
+"area": "mac-app",
+"title": "macOS: keep the latest speech choice when a model download finishes",
+"key": "mac-app--speech-download-completion-overwrites-newer-choice",
+"category": "bug",
+"platform": "macos",
+"finding": "Speech-model download completion callback unconditionally sets state.speechModel, overwriting a newer user choice (Cloud/other model) and can stop the Live mic.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2570",
+"pr-988",
+"pr-594"
+]
+},
+{
+"id": "pr-1032",
+"group": "pr-1032",
+"area": "mac-app",
+"title": "Keep stale tasks out of the Mac popover after reconnecting",
+"key": "mac-app--stale-active-task-after-reconnect",
+"category": "bug",
+"platform": "macos",
+"finding": "After a disconnect mid-task the popover keeps showing the old task as running (AppState.current takes any 'active' record regardless of session/connection).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-235",
+"pr-697"
+]
+},
+{
+"id": "pr-1862",
+"group": "pr-1862",
+"area": "mac-app",
+"title": "App: settle a task an earlier session left running (Now and Stop work again)",
+"key": "mac-app--stale-active-task-record-never-settled",
+"category": "bug",
+"platform": "macos",
+"finding": "Task records left 'active' in history.json by an earlier brain session (app/brain quit mid-task) show under Now forever and Stop cannot settle them.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1855",
+"pr-235",
+"pr-1032"
+]
+},
+{
+"id": "pr-2675",
+"group": "pr-2675",
+"area": "mac-app",
+"title": "macOS: scope Now to the connected session and settle orphaned task records",
+"key": "mac-app--stale-active-task-record-pinned-in-now",
+"category": "bug",
+"platform": "macos",
+"finding": "An orphaned 'active' TaskRecord from a previous brain session stays pinned under Now with a growing timer and cannot be stopped, because AppState.current ignores session.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1855"
+]
+},
+{
+"id": "pr-2174",
+"group": "pr-2174",
+"area": "mac-app",
+"title": "macOS: stop and edit a running request without losing the draft",
+"key": "mac-app--stop-and-edit-request",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a 'Stop & edit' action that stops the running request and puts its text in the popover field for correction.",
+"local_status": "n/a",
+"related": [
+"issue-370"
+]
+},
+{
+"id": "issue-1996",
+"group": "issue-1996",
+"area": "brain/providers",
+"title": "macOS: resolve Swift compiler warnings in Draw.swift, DrawLayer.swift, BuddyModel.swift, and FixtureApp",
+"key": "mac-app--swift-compiler-warnings",
+"category": "build-ci",
+"platform": "macos",
+"finding": "swift build emits four warnings: Draw.swift where-clause applies only to last pattern, deprecated onChange(of:perform:), non-Sendable self capture in BuddyModel, deprecated NSAppearance.current in FixtureApp.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1997",
+"pr-2040"
+]
+},
+{
+"id": "pr-2040",
+"group": "issue-1996",
+"area": "mac-app",
+"title": "fix(macos): clear the four Swift compiler warnings from main",
+"key": "mac-build--swift-compiler-warnings-draw-buddymodel-fixture",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Four Swift compiler warnings on main (Draw.swift where-clause only on last pattern, deprecated onChange in DrawLayer, non-Sendable self capture in BuddyModel.flyAndLand, deprecated NSAppearance.current in FixtureApp).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1997",
+"issue-1996"
+]
+},
+{
+"id": "pr-1997",
+"group": "issue-1996",
+"area": "mac-app",
+"title": "fix(macos): resolve Swift compiler warnings in Draw, DrawLayer, BuddyModel, and FixtureApp",
+"key": "mac-build--swift-compiler-warnings-draw-buddymodel-fixture",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Same four Swift compiler warnings as #2040 (Draw where-clause, DrawLayer onChange, BuddyModel Sendable capture, FixtureApp NSAppearance.current), with a correct performAsCurrentDrawingAppearance fix.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2040",
+"issue-1996"
+]
+},
+{
+"id": "issue-2101",
+"group": "issue-2101",
+"area": "brain/audio",
+"title": "macOS: Let users change the push-to-talk shortcut from Voice settings",
+"key": "mac-app--talk-shortcut-in-voice-settings",
+"category": "feature",
+"platform": "macos",
+"finding": "Request to edit the push-to-talk shortcut from Settings > Voice as well as Shortcuts.",
+"local_status": "n/a",
+"related": [
+"pr-2096"
+]
+},
+{
+"id": "pr-1871",
+"group": "issue-2101",
+"area": "mac-app",
+"title": "macOS: Configure an OpenAI-compatible API in onboarding and Settings",
+"key": "mac-app--custom-openai-compatible-endpoint-ui",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Custom OpenAI-compatible API (base URL + Keychain key + manual model) to macOS onboarding and Settings.",
+"local_status": "n/a",
+"related": [
+"pr-1738",
+"pr-2096"
+]
+},
+{
+"id": "pr-2096",
+"group": "issue-2101",
+"area": "mac-app",
+"title": "macOS: Configure the OpenAI endpoint during setup and change push-to-talk in Voice settings",
+"key": "mac-app--custom-openai-compatible-endpoint-ui",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds an optional OpenAI base URL in manual setup and exposes the push-to-talk shortcut recorder in Settings > Voice.",
+"local_status": "n/a",
+"related": [
+"pr-1871",
+"pr-1738"
+]
+},
+{
+"id": "pr-1738",
+"group": "issue-2101",
+"area": "mac-app",
+"title": "macOS: Custom provider for any OpenAI-compatible server, with its model list",
+"key": "mac-app--custom-openai-compatible-endpoint-ui",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Custom provider for any OpenAI-compatible server with model list, cleartext opt-in per origin and Thinking control in the Mac app.",
+"local_status": "n/a",
+"related": [
+"pr-1871",
+"pr-2096"
+]
+},
+{
+"id": "pr-533",
+"group": "pr-533",
+"area": "mac-app",
+"title": "fix(app): bound the number of finished task records in memory",
+"key": "mac-app--task-history-unbounded-growth",
+"category": "bug",
+"platform": "macos",
+"finding": "Task history (memory and history.json) grows without bound; PR caps finished records at 200 while keeping active/queued ones.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-235"
+]
+},
+{
+"id": "issue-2328",
+"group": "issue-2328",
+"area": "mac-app",
+"title": "Drive click/focus failure on macOS",
+"key": "mac-app--typed-request-keeps-prompt-focus",
+"category": "bug",
+"platform": "macos",
+"finding": "Drive on macOS: clicks on TradingView failed and typed shortcut digits went into Freefall's own prompt instead of the target app.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1832"
+]
+}
+]

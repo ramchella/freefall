@@ -1,0 +1,230 @@
+{
+ "items": [
+  {
+   "id": "issue-1611",
+   "cid": "C02-003",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "bench_live.py stream_audio sent each packet before sleeping (i+1)*CHUNK_S, so packets went early and a short final packet waited a full 40 ms; now paced by end_byte/(2*rate) before send. tests/test_bench_live.py::test_stream_audio_paces_packets_by_sample_count passes (21/21 in file).",
+   "fix_commit": "7308115a"
+  },
+  {
+   "id": "pr-1613",
+   "cid": "C02-003",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "bench_live.py stream_audio sent each packet before sleeping (i+1)*CHUNK_S, so packets went early and a short final packet waited a full 40 ms; now paced by end_byte/(2*rate) before send. tests/test_bench_live.py::test_stream_audio_paces_packets_by_sample_count passes (21/21 in file).",
+   "fix_commit": "7308115a"
+  },
+  {
+   "id": "pr-1020",
+   "cid": "C06-006",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf only; live/agent.py _frames still decodes every JPEG and diff_box rebuilds the prev thumb each call. Caching touches the frame pump shared with fork's scroll verification, beyond a quick safe change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1436",
+   "cid": "C06-006",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf only; live/agent.py _frames still decodes every JPEG and diff_box rebuilds the prev thumb each call. Caching touches the frame pump shared with fork's scroll verification, beyond a quick safe change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-706",
+   "cid": "C06-006",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf only; live/agent.py _frames still decodes every JPEG and diff_box rebuilds the prev thumb each call. Caching touches the frame pump shared with fork's scroll verification, beyond a quick safe change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-2511",
+   "cid": "C06-014",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, bench-only; bench_live.py run_one loop checks the deadline only before read_label, so a late read can count. One-line fix but verifying needs a full run_one mock harness.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-1673",
+   "cid": "C06-015",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, type hygiene; Makefile ci-types still report-only. Upstream batch diffs span 35+ files and do not apply to the diverged fork; mypy not installed in review venv.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1683",
+   "cid": "C06-015",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, type hygiene; Makefile ci-types still report-only. Upstream batch diffs span 35+ files and do not apply to the diverged fork; mypy not installed in review venv.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2110",
+   "cid": "C06-015",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, type hygiene; Makefile ci-types still report-only. Upstream batch diffs span 35+ files and do not apply to the diverged fork; mypy not installed in review venv.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1701",
+   "cid": "C06-015",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, type hygiene; Makefile ci-types still report-only. Upstream batch diffs span 35+ files and do not apply to the diverged fork; mypy not installed in review venv.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-741",
+   "cid": "C06-026",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; live/agent.py:667 user_text grows per fragment, but the fork uses the full user_text as the delegated request, so the PR's 400-char cap would truncate requests; needs a separate display buffer.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1277",
+   "cid": "C06-037",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "resample_pcm16(b'\\x01',24000,16000) raised IndexError at live/base.py a[-1]; now returns b''. tests/test_live_resample.py (2 tests) pass.",
+   "fix_commit": "70ab0b82"
+  },
+  {
+   "id": "pr-714",
+   "cid": "C06-038",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; live/base.py resample_pcm16 is still a per-sample Python loop. A faster path is a rewrite, beyond a small change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2536",
+   "cid": "C06-040",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "live/agent.py tool_act set last_act_t before checking act_denied, so tool_check waited up to 2 s for a frame after an action that never ran; now a denial keeps the previous last_act_t. tests/test_live.py::test_denied_act_does_not_reset_the_screen_check_wait[None,7.0] pass.",
+   "fix_commit": "fc1341da"
+  },
+  {
+   "id": "pr-686",
+   "cid": "C06-042",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor; live/agent.py:1172 tool_draw expands every REF match in the line, including inside quoted text. Fix needs per-verb point parsing in draw lines, beyond a quick safe change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2667",
+   "cid": "C06-044",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; _frames decodes/diffs/crops inline on the event loop. Moving to to_thread changes frame-pump concurrency; not a small change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-285",
+   "cid": "C06-047",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor; frame pump pacing (last_sent after send, keepalive bypass) in live/agent.py _frames. Changing pacing affects all Live backends; needs more than a quick fix.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1792",
+   "cid": "C06-050",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, usage accounting only; live/interactions.py:449-451 resets the baseline to a partial total and :439 cancelled drops usage. Fix spans parsing and delta logic.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-692",
+   "cid": "C06-058",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; live/resolve.py:428 find() has no blank-target early return and the matcher has no perfect-hit break. Low impact.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1371",
+   "cid": "C06-068",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor; live/openai.py:241 json.loads then ev.get without type check, :257 b64decode(None) on null delta. Only malformed server frames; Live already stops with a generic stream error.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-2524",
+   "cid": "C06-070",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor; live/openai.py:259-261 yields transcript_in without item_id, so a late transcript of a previous utterance can overwrite the caption (agent.py:667). Fix needs item tracking across adapter and agent.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2529",
+   "cid": "C06-070",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor; live/openai.py:259-261 yields transcript_in without item_id, so a late transcript of a previous utterance can overwrite the caption (agent.py:667). Fix needs item tracking across adapter and agent.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1254",
+   "cid": "C06-071",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor; live/qwen.py:67 sends input_image_buffer.append with no size check or audio-first wait. Qwen backend is experimental/CLI-only.",
+   "fix_commit": ""
+  }
+ ],
+ "commits": [
+  {
+   "sha": "70ab0b82",
+   "cids": [
+    "C06-037"
+   ],
+   "upstream_refs": [
+    "#1277"
+   ],
+   "user_symptom": "A 1-byte mic chunk crashed the Live audio pump with IndexError for Gemini/Qwen.",
+   "tests_run": "tests/test_live_resample.py (2 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "fc1341da",
+   "cids": [
+    "C06-040"
+   ],
+   "upstream_refs": [
+    "#2536"
+   ],
+   "user_symptom": "After declining a Live action, the next check waited up to 2 s for a screen change from an action that never ran.",
+   "tests_run": "tests/test_live.py -k 'resample or denied' (passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "7308115a",
+   "cids": [
+    "C02-003"
+   ],
+   "upstream_refs": [
+    "#1611",
+    "#1613"
+   ],
+   "user_symptom": "bench live sent audio packets early and padded a short final packet with a full 40 ms wait, skewing latency numbers.",
+   "tests_run": "tests/test_bench_live.py (21 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  }
+ ]
+}

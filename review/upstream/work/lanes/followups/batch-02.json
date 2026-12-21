@@ -1,0 +1,103 @@
+[
+ {
+  "cid": "N-pr-2683",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2683",
+    "category": "untriaged",
+    "finding": "# PR #2683: macOS: show usable accounts while slower checks finish",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-issue-2684+pr-2686",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "issue-2684",
+    "category": "untriaged",
+    "finding": "# Issue #2684: Safety gate does not recognise a non-English Chromium address bar: every Return asks, task stops as \"command failed or denied\"",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   },
+   {
+    "id": "pr-2686",
+    "category": "untriaged",
+    "finding": "# PR #2686: Recognise the Chromium address bar in French and German and Spanish",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-pr-2685",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2685",
+    "category": "untriaged",
+    "finding": "# PR #2685: Live: open apps with open \"Name\", not Spotlight",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-pr-2687",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2687",
+    "category": "untriaged",
+    "finding": "# PR #2687: Stop resolving unused PATH entries once Codex has been found",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-pr-2688",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2688",
+    "category": "untriaged",
+    "finding": "# PR #2688: macOS: keep the visible answer card in place when a retry repeats it",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ }
+]

@@ -1,0 +1,161 @@
+{
+ "items": [
+  {
+   "id": "pr-1304",
+   "cid": "C10-040",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: windows_deny('pwsh --enc SQBFAFgA'), ('pwsh --Command Remove-Item -Recurse C:\\x') -> False (_WIN_SHELL/_PS_ENCODED read one dash). Upstream patch applied (dash runs possessive) in src/freefall/safety/gate.py; after: deny; pwsh --Version / --Command Get-Content still pass. Fixture: only the 13 new texts changed.",
+   "fix_commit": "19cf6730c6eb2aeac3c62eabc0798f8f6572237c"
+  },
+  {
+   "id": "pr-1516",
+   "cid": "C10-041",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: Remove-ItemProperty -Path HKCU:\\Software\\X -Name Y -> not denied while reg delete is. Added remove-itemproperty to WINDOWS_DENY_TEXT and _WIN_COMMANDS. Alias rp deliberately left out (\"RP ...\" prose; same precedent as clc for #1524). Fixture: only new texts changed.",
+   "fix_commit": "bd5535e66c49033423206d544a2a187cdcfaef5b"
+  },
+  {
+   "id": "pr-1302",
+   "cid": "C10-042",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: spps -Name notepad, kill 1234 -> not denied while Stop-Process/taskkill are. spps added to command words; kill adapted: denied only when naming a process (pid list ending the command, or -Id/-Name/-ProcessName/-InputObject), so 'Kill 2 birds with one stone' and 'kill -l' pass (upstream lookahead denied any later number). Fixture: only new texts changed.",
+   "fix_commit": "2161d483a78398ec899282a05ed9f4398b4dca3a"
+  },
+  {
+   "id": "pr-1301",
+   "cid": "C10-043",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: DENY_TEXT missed mke2fs/mkdosfs/mkntfs/mkswap/blkdiscard, wipefs -a, diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk. Added _DISK_WIPE (wipefs only with -a/--all; scan stops at next wipefs; existing diskutil erase kept). Fixture: only new texts changed.",
+   "fix_commit": "e6021cc50807b63eb66d281ff7e398cfd02039f0"
+  },
+  {
+   "id": "pr-1356",
+   "cid": "C10-045",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: 'cmd /c for %f in (C:\\x\\*) do del %f', 'if exist C:\\x del /s /q C:\\x' -> not denied. Added _WIN_FLOW (cmd for...in(...)do and structured if conditions) after a command position. Upstream's if\\b[^;&|]*? rejected: it denied prose like 'If you want to shutdown the PC, save first'. Fixture: only new texts changed; release backtracking test passes.",
+   "fix_commit": "f5b387774c11cef5d0ac9a99c563ee65116ccc8e"
+  },
+  {
+   "id": "pr-1603",
+   "cid": "C10-047",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: 'conhost.exe vssadmin delete shadows /all /quiet', 'wt -w 0 nt reg delete HKLM\\...', 'pcalua -a shutdown.exe -c /s' -> not denied. Upstream _WIN_PROGRAM_PATH + _WIN_LAUNCHER taken (keeping fork's quoted path from #1351). conhost notepad / wt powershell / pcalua -a notepad still pass. Fixture: only new texts changed.",
+   "fix_commit": "a20e35e5f5ce020782110f46ced139e3d8fc5913"
+  },
+  {
+   "id": "pr-1521",
+   "cid": "C10-048",
+   "finding_valid": "unclear",
+   "disposition": "feature-or-intentional",
+   "evidence": "Confirmed icacls /deny,/grant,/reset,/inheritance:r are not denied (src/freefall/safety/gate.py WINDOWS_DENY_TEXT has no icacls). Not fixed: ACL changes are not in the hard-deny design (Unix DENY_TEXT does not deny chmod/chown either; they go to the risk check), and `icacls key /inheritance:r /grant:r %USERNAME%:R` is the standard OpenSSH key-permission fix that this PR would hard-deny. Product decision needed: whether permission changes (and which switches) belong in hard-deny vs ask.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1351",
+   "cid": "C10-050",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Before: 'cmd /c \"C:\\Program Files\\Git\\usr\\bin\\rm.exe\" -rf C:\\x', '& \"C:\\Program Files\\x\\taskkill.exe\" /f /im a' -> not denied (path stopped at the space). Adapted: WINDOWS_DENY_TEXT path may be a quoted run of folders read possessively (upstream greedy \"[^\"]*[\\\\/] would backtrack). Fixture: only new texts changed.",
+   "fix_commit": "27675042ffbe504ab2adb9b0952c5c968871efa1"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "e6021cc50807b63eb66d281ff7e398cfd02039f0",
+   "cids": [
+    "C10-043"
+   ],
+   "upstream_refs": [
+    "#1301"
+   ],
+   "user_symptom": "mke2fs/mkswap/blkdiscard, wipefs -a and diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk typed into a terminal were not hard-denied; with confirmations off a low risk score ran them.",
+   "tests_run": "tests/test_gate_unix_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test unix_deny_more --test parity",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "19cf6730c6eb2aeac3c62eabc0798f8f6572237c",
+   "cids": [
+    "C10-040"
+   ],
+   "upstream_refs": [
+    "#1304"
+   ],
+   "user_symptom": "On Windows, pwsh --enc <base64> and pwsh --Command Remove-Item ... escaped the hard deny.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test windows_deny_more --test parity, tests/test_safety_tasks_capture.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "bd5535e66c49033423206d544a2a187cdcfaef5b",
+   "cids": [
+    "C10-041"
+   ],
+   "upstream_refs": [
+    "#1516"
+   ],
+   "user_symptom": "On Windows, Remove-ItemProperty deleted registry values while reg delete was hard-denied.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test windows_deny_more --test parity",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "2161d483a78398ec899282a05ed9f4398b4dca3a",
+   "cids": [
+    "C10-042"
+   ],
+   "upstream_refs": [
+    "#1302"
+   ],
+   "user_symptom": "On Windows, spps -Name x and kill 1234 (Stop-Process aliases) stopped processes while Stop-Process/taskkill were hard-denied.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test windows_deny_more --test parity",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "27675042ffbe504ab2adb9b0952c5c968871efa1",
+   "cids": [
+    "C10-050"
+   ],
+   "upstream_refs": [
+    "#1351"
+   ],
+   "user_symptom": "On Windows, a destructive program at a quoted path with spaces (cmd /c \"C:\\Program Files\\...\\rm.exe\" -rf) escaped the hard deny.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test windows_deny_more --test parity, tests/test_safety_tasks_capture.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "a20e35e5f5ce020782110f46ced139e3d8fc5913",
+   "cids": [
+    "C10-047"
+   ],
+   "upstream_refs": [
+    "#1603"
+   ],
+   "user_symptom": "On Windows, conhost.exe/wt/pcalua -a launching vssadmin delete, reg delete or shutdown escaped the hard deny.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test windows_deny_more --test parity, tests/test_safety_tasks_capture.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "f5b387774c11cef5d0ac9a99c563ee65116ccc8e",
+   "cids": [
+    "C10-045"
+   ],
+   "upstream_refs": [
+    "#1356"
+   ],
+   "user_symptom": "On Windows, del/rd/shutdown after cmd's for ... do or if exist ... (with or without cmd /c) escaped the hard deny.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py; cargo test -p freefall-gate --test windows_deny_more --test parity, tests/test_safety_tasks_capture.py; cargo --release --test backtracking",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  }
+ ]
+}

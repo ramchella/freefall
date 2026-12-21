@@ -1,0 +1,29 @@
+{
+ "items": [
+  {"id": "pr-595", "cid": "C01-002", "finding_valid": "valid", "disposition": "already-fixed-locally",
+   "evidence": "Positive-rate and whole-sample checks before wave.open are in the fork: src/freefall/audio/sources.py:39-45 (write_wav); tests/test_wav_write_validation.py::test_invalid_pcm_does_not_replace_an_existing_wav[\\x00-16000] and [\\x00\\x00-0] pass.", "fix_commit": ""},
+  {"id": "pr-1794", "cid": "C01-002", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Fixed in 8b0e5ae5: write_wav now rejects rate*2 > 0xFFFFFFFF with ValueError before opening the file (src/freefall/audio/sources.py:41-43). test_invalid_pcm_does_not_replace_an_existing_wav[\\x00\\x00-2147483648] failed before (struct.error, file truncated) and passes after; test_largest_pcm16_byte_rate_that_fits_the_wav_header passes; tests/test_audio_cli.py passes.", "fix_commit": "8b0e5ae5"},
+  {"id": "issue-1791", "cid": "C01-002", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as #1794; reproduced by the new 2**31 parametrize case of tests/test_wav_write_validation.py (fails at HEAD~ with struct.error, passes at 8b0e5ae5).", "fix_commit": "8b0e5ae5"},
+  {"id": "pr-1047", "cid": "C01-072", "finding_valid": "valid", "disposition": "feature-or-intentional",
+   "evidence": "Segmentation is real but designed: EnergyVAD hangover_ms=500 (src/freefall/audio/vad.py:46, docstring lines 11-12 record that shorter values were measured and rejected) and VoicePipeline deliberately fires on_intent from partials before the utterance ends (src/freefall/audio/voice.py:1-8, 142). Any language splits at a >500 ms pause; the PR's remedy is a language-specific endpoint (600 ms for zh) plus disabling partial intents for Chinese in the CLI run --voice path, at about +1 s first-intent latency and with requests <600 ms apart joining. Product decision needed: whether to trade endpoint latency and early intents for a per-language pause allowance (and whether to extend it beyond the CLI path).", "fix_commit": ""},
+  {"id": "issue-1017", "cid": "C01-072", "finding_valid": "valid", "disposition": "feature-or-intentional",
+   "evidence": "Same as #1047: fixed 500 ms VAD hangover (src/freefall/audio/vad.py:46) with no language-aware endpoint in voice.py:168 (EnergyVAD(rate=rate)). Changing it is an endpoint-latency vs. split-risk tuning decision for continuous CLI voice input, not a defect in the stage; needs a product decision on per-language hangover and on suppressing partial intents.", "fix_commit": ""},
+  {"id": "pr-2041", "cid": "C01-083", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Fixed in 53c69514: _norm in src/freefall/audio/utterance.py now uses NFKD and drops Cf as well as Mn. New tests/test_voice_e2e.py::test_stop_words cases (halfwidth katakana, fullwidth STOP, BOM, RLM, FSI/PDI) failed before and pass after; 'ＳＴＯＰ the timer' stays non-stop. test_voice_e2e.py otherwise only the 6 known baseline failures; test_live.py, test_issue264_ptt.py, test_stream_repeats.py, test_audio_cli.py and other is_stop users pass.", "fix_commit": "53c69514"},
+  {"id": "pr-838", "cid": "C01-090", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Fixed in fb95f0d9: added 停一下, 停一停, 先停一下, 停下来, 停下來, 请停止, 請停止, 请停一下, 請停一下, 別動 to _STOP_WORDS (src/freefall/audio/utterance.py). Ten new test_stop_words cases and test_stop_mid_task_stops_before_the_next_command[mandarin] (through the session websocket: task stops, no second command) failed before and pass after; negative cases 停止播放/请不要停止/先停一下音乐/取消订阅 stay non-stop. test_voice_e2e.py otherwise only the 6 known baseline failures.", "fix_commit": "fb95f0d9"}
+ ],
+ "commits": [
+  {"sha": "8b0e5ae5", "cids": ["C01-002"], "upstream_refs": ["#1791", "#1794"],
+   "user_symptom": "write_wav with a sample rate whose PCM16 byte rate overflows the 32-bit WAV header (e.g. 2**31) raised struct.error after truncating an existing recording to a partial header.",
+   "tests_run": "tests/test_wav_write_validation.py, tests/test_audio_cli.py", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "53c69514", "cids": ["C01-083"], "upstream_refs": ["#2041"],
+   "user_symptom": "A spoken stop transcribed with fullwidth/halfwidth forms or surrounding BOM/bidi marks did not stop the task.",
+   "tests_run": "tests/test_voice_e2e.py (6 known baseline failures only), tests/test_live.py, tests/test_issue264_ptt.py, tests/test_stream_repeats.py, tests/test_audio_cli.py, tests/test_vad_noise_escape.py, tests/test_canary_language.py, tests/test_voice_missing_key.py, tests/test_voice_file_stt_errors.py, tests/test_mic_feedback.py", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "fb95f0d9", "cids": ["C01-090"], "upstream_refs": ["#838"],
+   "user_symptom": "Saying a common Mandarin stop such as '请停一下' or '停下来' during a task did not stop it; the phrase was treated as a new request.",
+   "tests_run": "tests/test_voice_e2e.py (6 known baseline failures only, new Mandarin mid-task stop wire test passes)", "fail_before_pass_after": true, "pending_verification": ""}
+ ]
+}

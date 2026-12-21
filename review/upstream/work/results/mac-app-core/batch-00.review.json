@@ -1,0 +1,8 @@
+{
+  "verdicts": [
+    {"original_sha": "856bf2b9", "decision": "accept", "final_sha": "856bf2b9", "reason": "Real wrong-target click: model_space() fell to PIXELS for Qwen3.6-3.8 ids. One-line regex extension at the right stage (coordinate convention by model id), excludes Omni, leaves qwen4/vision-hint feature parts out. No pin or dependency change. tests/test_coordinates.py passes (sanity run)."},
+    {"original_sha": "b3d92ba3", "decision": "accept", "final_sha": "b3d92ba3", "reason": "Full-display borderless overlay/draw panels should not let NSHostingView size the window or apply safe-area insets; sizingOptions=[] and safeAreaRegions=[] (available on the macOS 14 target) are the minimal fit from #2677, limited to these two panels (popover/menu hosts keep .preferredContentSize). OverlayHostingTests pass (sanity run). macOS 26.2 runtime confirmation of the SIGABRT remains pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "b3d92ba3373be4cbf575a6b23546faf66b08e00e"
+}

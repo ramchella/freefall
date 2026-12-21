@@ -1,0 +1,356 @@
+[
+ {
+  "cid": "C05-033",
+  "title": "doctor: SQLite URI built from raw path, special chars open wrong file",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2270",
+    "category": "bug",
+    "finding": "doctor opens tasks.sqlite via f'file:{path}?mode=ro' URI, so '#', '?' or '%' in the data folder path opens the wrong file, reports a false problem, and can create an empty DB read-write.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:120 sqlite3.connect(f\"file:{path}?mode=ro\", uri=True)"
+   },
+   {
+    "id": "pr-1817",
+    "category": "bug",
+    "finding": "doctor builds the task-store SQLite URI by pasting the raw path, so special characters open/create the wrong file instead of read-only checking the real store.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:120 unencoded file: URI; duplicate of pr-2270"
+   }
+  ]
+ },
+ {
+  "cid": "C05-035",
+  "title": "doctor (Windows): data folder privacy ACL never checked",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1803",
+    "category": "bug",
+    "finding": "On Windows doctor always reports the data folder as private without checking its ACL, though a FREEFALL_DATA_DIR under C:\\ is readable by Users/Authenticated Users.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:72-73 if sys.platform=='win32': return 'private' unconditionally"
+   }
+  ]
+ },
+ {
+  "cid": "C05-046",
+  "title": "decide FakeDecider: stale scripted choice not validated, KeyError in ground_target",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2482",
+    "category": "bug",
+    "finding": "FakeDecider returns a scripted choice even when it is no longer among the turn's options, causing KeyError in Brain.ground_target.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "decide/fake.py:33-34 a.choice = v without options check; reproduced FakeDecider({'pick':'zzz'}) returns 'zzz' for options [a,b]. Test-harness only"
+   }
+  ]
+ },
+ {
+  "cid": "C05-051",
+  "title": "decide/local imperative(): no Unicode normalization (NFD)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1975",
+    "category": "bug",
+    "finding": "local.imperative() matches raw text only, so NFD-decomposed transcripts ('\u00d6ffne Safari') miss accented imperative words and the addressed-to-agent check scores 0.3 instead of 0.85.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer feedback addressed by author, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local.py:213-214 imperative() searches raw text; reproduced imperative(NFD('\u00d6ffne Safari'))=False vs NFC True. Whether real STT emits NFD is unproven"
+   }
+  ]
+ },
+ {
+  "cid": "C05-055",
+  "title": "decide/local risky(): duplicate regex scans (perf)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1327",
+    "category": "perf",
+    "finding": "local.risky() runs the same regexes up to four times on identical readings for plain ASCII text; dedup would cut scan time ~3.5x.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local.py:206-209 loops over (n, strip_marks(...)) each with _match(t) and _match(t.translate(_LOOKALIKES)) without dedup"
+   }
+  ]
+ },
+ {
+  "cid": "C05-056",
+  "title": "decide Nemotron: 3xx responses parsed as answers",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2472",
+    "category": "bug",
+    "finding": "Nemotron decider parses 3xx responses as decisions (pooled httpx client does not follow redirects), so a 308 carrying answers is accepted and a 307 loses its status in the error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "nemotron.py:50 only checks status_code >= 400; providers/_http.py:54 AsyncClient without follow_redirects (httpx default False)"
+   }
+  ]
+ },
+ {
+  "cid": "C05-058",
+  "title": "decide structured.answers(): duplicate choice option overwrites probability",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2466",
+    "category": "bug",
+    "finding": "structured.answers() turns a choice probabilities list into a dict where a duplicated option silently overwrites the earlier entry, so entry order changes the reported probability.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "structured.py:79-87; reproduced [a:0.1,b:0.2,a:0.8] accepted as {'a':0.8,'b':0.2}"
+   }
+  ]
+ },
+ {
+  "cid": "C05-060",
+  "title": "providers Anthropic: default thinking delays first command",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1639",
+    "category": "perf",
+    "finding": "Claude planners think by default, delaying the first command; PR sends the lowest accepted thinking setting per known Claude model.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; author untested against real API",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep 'thinking' in providers/anthropic.py: none; unmeasured latency/quality tradeoff, needs real-API check"
+   }
+  ]
+ },
+ {
+  "cid": "C06-079",
+  "title": "fix(mcp): handle empty or malformed brain control responses",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-653",
+    "category": "bug",
+    "finding": "Bridge.call passes reader.readline() straight to json.loads and assumes a dict, so an early EOF, non-JSON, invalid UTF-8 or non-object reply raises an unhandled JSONDecodeError/AttributeError instead of a clear error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:99 response = json.loads(await reader.readline()); then response.get(...) with no type check"
+   }
+  ]
+ },
+ {
+  "cid": "C06-080",
+  "title": "MCP on Windows: try a stale brain endpoint once, not on every call",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1209",
+    "category": "perf",
+    "finding": "On Windows a stale control-<port>.json left by a killed brain makes every MCP call wait ~2 s for a refused loopback connect before falling back; PR remembers the refused endpoint until the file changes.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; community review only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:65-78 _open_windows reconnects on every call with no stale cache; Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C06-081",
+  "title": "fix(mcp): validate point instructions and HTTP listen address",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-655",
+    "category": "bug",
+    "finding": "freefall_point accepted empty/multiline instructions and `mcp --http` crashed with an unpack/int ValueError on a malformed host:port instead of a clear message.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for changes",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "point blank check present (mcp/__init__.py:180-184) but multiline still reaches parser; run() at :212 `host, port = http.rsplit(':',1)` and int(port) unvalidated"
+   },
+   {
+    "id": "pr-2257",
+    "category": "bug",
+    "finding": "`freefall mcp --http 8766` (or a non-numeric/out-of-range port) crashes with an unpack/int ValueError that names neither the flag nor the expected 127.0.0.1:<port> form.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community review only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:212 `host, port = http.rsplit(':', 1)`; int(port) at :220 inside serve_http"
+   },
+   {
+    "id": "pr-1535",
+    "category": "bug",
+    "finding": "freefall_point with a blank instruction returned 'invalid command batch' instead of naming the missing instruction.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; change present in upstream main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "digest reverse_applies=True; src/freefall/mcp/__init__.py:180-184 raises \"point needs an instruction, e.g. ...\""
+   }
+  ]
+ },
+ {
+  "cid": "C06-086",
+  "title": "MCP: reject malformed task status IDs before they become task 1",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2458",
+    "category": "bug",
+    "finding": "freefall_task_status id is parsed by pydantic lax int, so true, 1.0, '+1', ' 1', '0_1', '1.0' all resolve to task 1.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "mcp/__init__.py `freefall_task_status(id: int)`; local pydantic TypeAdapter(int) maps True,1.0,'+1',' 1','0_1','1.0' -> 1"
+   }
+  ]
+ },
+ {
+  "cid": "C06-087",
+  "title": "mcp: the tools' input contract - names, required fields, and one printable line",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1453",
+    "category": "bug",
+    "finding": "MCP tool input contract: run_task says poll with task_id but task_status takes id; decide accepts choice without options/score without levels; point lets multiline/tab instructions through to be refused.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community review only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "mcp/__init__.py run_task docstring says 'Poll freefall_task_status with task_id' while tool param is `id`; Decision model :48-53 has no options/levels requirement per kind"
+   }
+  ]
+ },
+ {
+  "cid": "C06-090",
+  "title": "Close the in-memory task stores in three MCP outcome tests on Python 3.13",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2200",
+    "category": "tests-only",
+    "finding": "Three tests in tests/test_mcp_task_outcome.py create TaskStore() without closing it, so on Python 3.13+ with -W error pytest exits 1 on unclosed SQLite connections.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; contributor offered test-only PR",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_mcp_task_outcome.py:115,130,137 `store = TaskStore()` with no closing(); fork venv is Python 3.13"
+   },
+   {
+    "id": "pr-2242",
+    "category": "tests-only",
+    "finding": "Three direct TaskStore() tests in tests/test_mcp_task_outcome.py never close their SQLite connections, so with -W error on Python 3.13+ the module passes but exits 1 with unclosed-connection warnings (#2200).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (reporter confirmed on macOS)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Reproduced: .venv python3.13 pytest -W error tests/test_mcp_task_outcome.py exits 1 with PytestUnraisableExceptionWarning on sqlite3.Connection; tests/test_mcp_task_outcome.py:115,130,137 bare TaskStore()"
+   }
+  ]
+ },
+ {
+  "cid": "C09-000",
+  "title": "update download: OSError saving the download escapes instead of a JSON UpdateError",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-529",
+    "category": "bug",
+    "finding": "Failures saving the update download (destination is a file, unwritable) escape download() as raw OSError tracebacks instead of the structured JSON error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, contributor review asks for best-effort cleanup and narrower handler; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py download(): out_dir.mkdir, tempfile.mkstemp, fh.write, os.replace unguarded; cmd_update catches only UpdateError"
+   },
+   {
+    "id": "pr-2437",
+    "category": "bug",
+    "finding": "update download disk failures (mkdir of read-only parent, mkstemp, ENOSPC mid-write) escape as OSError, breaking the one-JSON-object contract of `update download --json`.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py download() lines ~484-519 no except OSError; cmd_update handles only UpdateError"
+   }
+  ]
+ },
+ {
+  "cid": "C09-001",
+  "title": "update check: non-list releases payload (GitHub error dict) read as zero releases, reports 'up to date'",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-532",
+    "category": "bug",
+    "finding": "A non-list JSON reply from the releases endpoint (e.g. an error object) is read as zero releases and reported as 'up to date' instead of an error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py _find ~436: json.loads then pick_release, which iterates `releases if isinstance(releases, list) else []` -> up_to_date"
+   },
+   {
+    "id": "pr-2039",
+    "category": "bug",
+    "finding": "A GitHub rate-limit/error dict payload parses as JSON and is treated as an empty release list, so update check says 'up to date'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py _find/pick_release: no isinstance(list) check that raises; 403/429 status are handled but a 200 dict body is not"
+   }
+  ]
+ }
+]

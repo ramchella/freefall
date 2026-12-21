@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C01-041",
+  "title": "brain/audio: On-device speech audio prep builds full np.interp grids for 24->16 kHz; proposes exact stride/averaging path for faster prep with identical output.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-704",
+    "category": "perf",
+    "finding": "On-device speech audio prep builds full np.interp grids for 24->16 kHz; proposes exact stride/averaging path for faster prep with identical output.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:361 still uses np.interp over the whole wave; ms-level gain only, not a defect"
+   }
+  ]
+ },
+ {
+  "cid": "C01-071",
+  "title": "brain/audio: heard_speech computes RMS for every 30 ms window even for digital silence (up to ~177 ms for a 120 s muted recording).",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-702",
+    "category": "perf",
+    "finding": "heard_speech computes RMS for every 30 ms window even for digital silence (up to ~177 ms for a 120 s muted recording).",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:29-31 rms_dbfs on every window, no zero-buffer shortcut"
+   }
+  ]
+ }
+]

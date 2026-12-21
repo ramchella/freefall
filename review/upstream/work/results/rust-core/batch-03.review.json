@@ -1,0 +1,9 @@
+{
+ "verdicts": [
+  {"original_sha": "1aadea0f", "decision": "accept", "final_sha": "1aadea0f", "reason": "Real defect: non-Windows Private branch hard-coded display 1, so an X11 target on another monitor failed every capture plan. Reuses existing private_display helper with a safe fallback (first listed display, else 1) that keeps failing closed until the window paints; Windows path untouched; no deps. Runner tests 12/12 pass."},
+  {"original_sha": "b33e2a19", "decision": "accept", "final_sha": "b33e2a19", "reason": "KEEP_FRAMES 16 -> 64 matches macOS ClientSession.swift (frames.count > 64); mappings/bounds are small structs, still bounded, frame_bounds evicted in step. Minimal one-constant change plus tests; session_fake 52/52 pass."},
+  {"original_sha": "134ec8a1", "decision": "accept", "final_sha": "134ec8a1", "reason": "Real defect: wait_for_task ended on any task's done/stopped. The brain adds the submitted text with activate=True (server/session.py:1154) and ends it by its own id (tasks.done(t.id)), so tracking the first active task id is correct; a model-added/activated side task no longer ends the run. Brain that never sends active still ends the wait as before. Runner tests 12/12 pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "134ec8a18b4b4a43bf8ede9d589e2a19bc3b22c4"
+}

@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C10-012",
+  "title": "Rust client propagates transient capture/AX failures with ?, ending the whole run",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1394",
+    "category": "bug",
+    "finding": "Rust capture_once turns a missing display (monitor unplugged, lid closed, resolution change) into Err('unknown display'), ending the whole run instead of skipping the frame.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:302 display_bounds(display).ok_or(\"unknown display\")?"
+   },
+   {
+    "id": "pr-1399",
+    "category": "bug",
+    "finding": "Rust send_table propagates an accessibility tree read failure with ?, so a busy/hung target app ends capture_once and the run after the frame was sent.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; author revised after review to publish an empty table",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:355 let tree = self.b.ax.tree(target, region, size)?; capture_once:349 send_table(...)?"
+   },
+   {
+    "id": "pr-1450",
+    "category": "bug",
+    "finding": "Rust session turns transient failures (failed capture grab, unparseable brain event, failed ax.query read) into the end of the run via ? propagation.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:314 grab(...)?; :405 BrainEvent::parse(&text)?; :444 self.b.ax.tree(...)? in AxQuery handler"
+   },
+   {
+    "id": "pr-401",
+    "category": "bug",
+    "finding": "A single failed screen grab (window moved/closed) ends the whole Linux/Windows client run because capture_once propagates grab errors with `?`.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open; coordinated retry limit (30) with #1450, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:314 `let frame = self.b.capture.grab(display, &plan)?;` no failure counter (no MAX_CAPTURE_FAILURES)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-081",
+  "title": "clients/core: Rust WsTransport has no write timeout, so a frame write to a brain that stopped reading blocks forever and the client hangs.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1547",
+    "category": "bug",
+    "finding": "Rust WsTransport has no write timeout, so a frame write to a brain that stopped reading blocks forever and the client hangs.",
+    "severity": "hang",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:80-86 'Writes stay blocking writes on the socket'; no set_write_timeout in transport.rs (only owner.rs:85). Transport diverged (reader thread to avoid Windows SO_RCVTIMEO os error 997), so PR does not apply; SO_SNDTIMEO on Windows needs the same scrutiny"
+   }
+  ]
+ },
+ {
+  "cid": "C10-058",
+  "title": "clients/core: Linux AT-SPI walk never reads Text interface for static text nodes and dialog_text() lets a blank title shadow the value, so destructive dialog warnin",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1923",
+    "category": "bug",
+    "finding": "Linux AT-SPI walk never reads Text interface for static text nodes and dialog_text() lets a blank title shadow the value, so destructive dialog warning text is dropped before the safety floor.",
+    "severity": "security",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:299 src.text() only for field|terminal; clients/core/src/privacy.rs:243-244 n.title.or(n.value) without blank filter"
+   }
+  ]
+ },
+ {
+  "cid": "C10-064",
+  "title": "clients/core: Windows/Linux Rust clients decide whether a self-hosted planner is local only from FREEFALL_<VENDOR>_BASE_URL env, ignoring [base_urls] in ~/.config/f",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2123",
+    "category": "bug",
+    "finding": "Windows/Linux Rust clients decide whether a self-hosted planner is local only from FREEFALL_<VENDOR>_BASE_URL env, ignoring [base_urls] in ~/.config/freefall/config.toml, so the hosted-services disclosure says 'none' while frames go to a remote Ollama gateway.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/disclosure.rs:141 env_base_url only; no base_urls/config.toml parsing in disclosure.rs; diff applies cleanly, not present"
+   }
+  ]
+ }
+]

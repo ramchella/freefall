@@ -1,0 +1,175 @@
+[
+ {
+  "cid": "C00-039",
+  "title": "Reject unsupported Windows shortcuts before pressing any modifier -- On Windows, 'press win+fn+f2' presses Win before discovering fn has no VK, then cleanup releases Win (opening Start); dry-run reports success.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-454",
+    "category": "bug",
+    "finding": "On Windows, 'press win+fn+f2' presses Win before discovering fn has no VK, then cleanup releases Win (opening Start); dry-run reports success.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "windows.py:260-262 raises 'unavailable key on Windows' per event at post time; executor.py has no pre-validation against VK_NAMES before posting the modifier key_downs"
+   }
+  ]
+ },
+ {
+  "cid": "C00-054",
+  "title": "doctor: readiness.json's strings are reduced to one printable line each -- readiness.json strings (app_path, microphone, talk_shortcut_problem) are printed unsanitized in doctor, so embedded newlines forge extra 'ok' rows.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2256",
+    "category": "bug",
+    "finding": "readiness.json strings (app_path, microphone, talk_shortcut_problem) are printed unsanitized in doctor, so embedded newlines forge extra 'ok' rows.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer feedback addressed by author",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_status.py:47-49 only type checks; :86-91 f-strings print raw values"
+   }
+  ]
+ },
+ {
+  "cid": "C00-055",
+  "title": "doctor: a status file left by a removed Freefall.app is not an installed app -- After Freefall.app is removed its leftover readiness.json still counts as an installed app, so doctor reports stale grants as ok and says 'All good'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2022",
+    "category": "bug",
+    "finding": "After Freefall.app is removed its leftover readiness.json still counts as an installed app, so doctor reports stale grants as ok and says 'All good'.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_status.py:119-124 check returns installed = app is not None or status is not None; app_path not compared to searched places"
+   }
+  ]
+ },
+ {
+  "cid": "C04-009",
+  "title": "Make capture shutdown safe inside callbacks and across restarts",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-987",
+    "category": "bug",
+    "finding": "Capturer.stop() called from a frame callback joins its own thread; after a join timeout the slow worker handle is dropped, the stop event is never reset for restart, and a late grab can still publish after stop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, contributor review iterated, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/capturer.py:97-109 stop() joins unconditionally, sets _thread=None after timeout, _stop never cleared; capture_once publishes without rechecking _stop. No current caller restarts or stops from on_frame (latent)"
+   }
+  ]
+ },
+ {
+  "cid": "C04-011",
+  "title": "fix(capture): treat an explicitly empty display snapshot as real",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2151",
+    "category": "bug",
+    "finding": "display_at(x,y,[]) treats an explicit empty display snapshot as 'not given' and re-enumerates displays.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed positively by contributor Theskr142, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/displays.py:69 'for d in displays or list_displays()'; pick_display guards empty list so impact is limited to direct callers"
+   }
+  ]
+ },
+ {
+  "cid": "C04-013",
+  "title": "capture: fit_size never returns a zero edge",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1406",
+    "category": "bug",
+    "finding": "fit_size returns zero/negative edges unchanged for degenerate display sizes or max_edge<=0, which PIL/SCK then reject inside the capture loop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; conflicts with #662 (raise vs clamp)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:12-18 returns (w,h) unchanged when long_edge<=max_edge incl. 0; max_edge not validated in config.py (only ring_size/frames_per_turn)"
+   },
+   {
+    "id": "pr-662",
+    "category": "bug",
+    "finding": "fit_size accepts non-positive width/height/max_edge; PR makes it raise ValueError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; conflicts with #1406 (clamp)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:12-18 no validation; raising inside capture loop is worse than clamping (#1406) for callers"
+   }
+  ]
+ },
+ {
+  "cid": "C04-015",
+  "title": "Retry a changed screen after JPEG encoding fails",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-317",
+    "category": "bug",
+    "finding": "ChangeGate advances its reference before JPEG encode/push, so if encoding fails the next identical capture marks the old (different) stored frame as freshly verified.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/capturer.py:57-66 gate.check updates last_thumb before encode_jpeg/ring.push; not-keep path sets newest.meta['verified_t']. Encode failure is rare"
+   }
+  ]
+ },
+ {
+  "cid": "C04-029",
+  "title": "Keep Windows display IDs distinct when device names lack a number",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2461",
+    "category": "bug",
+    "finding": "Windows display ids fall back to enumeration index when the device name has no number, so e.g. 'Remote' before DISPLAY1 gives two displays id 1.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/displays_win.py:49-52,64 _display_number(szDevice, len(found)+1) with no uniqueness check. pick_display selects by list index so impact limited to id-based matching"
+   }
+  ]
+ },
+ {
+  "cid": "C05-000",
+  "title": "brain/commands: copy 8-pixel minimum checked in model units before norm1000 scaling",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-494",
+    "category": "bug",
+    "finding": "copy's 8-pixel minimum is checked in model units before norm1000 scaling, so valid regions are rejected and too-small pixel regions pass to the Mac client.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "commands.py:497 checks v[2],v[3] < MIN_COPY_PX in parse_line; LineParser._line (commands.py:675-678) parses on the grid then grid_to_frame converts afterwards."
+   }
+  ]
+ }
+]

@@ -1,0 +1,125 @@
+[
+ {
+  "cid": "C03-103",
+  "title": "brain/brain: The brain pops FREEFALL_OWNER_TOKEN from os.environ, but the kernel's copy of the exec environment (KERN_PROCARGS2 / /proc/pid/environ) still exposes it to same-uid processes, undermining the...",
+  "severity": "security",
+  "members": [
+   {
+    "id": "issue-2275",
+    "category": "security",
+    "finding": "The brain pops FREEFALL_OWNER_TOKEN from os.environ, but the kernel's copy of the exec environment (KERN_PROCARGS2 / /proc/pid/environ) still exposes it to same-uid processes, undermining the owner-token HMAC.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; linked PR #2376 open; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/__init__.py:60-62 os.environ.pop only; app/Sources/FreefallCore/BrainLaunch.swift:107 passes token via env; fix needs launcher+brain change (e.g. stdin)"
+   },
+   {
+    "id": "pr-2376",
+    "category": "security",
+    "finding": "Brain owner token is passed to the brain via the FREEFALL_OWNER_TOKEN environment variable (readable from the process environ block); PR adds --owner-token-stdin for Python and the Windows launcher.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community-tested on Windows/Linux)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/brain.rs:57 .env(owner::TOKEN_ENV, token); no owner_token_stdin anywhere in src/ or clients/; server/__init__.py:50 OWNER_TOKEN_ENV only"
+   }
+  ]
+ },
+ {
+  "cid": "C03-003",
+  "title": "Brain answer-only done turn sent to step_done verifier, low verdict re-sends answer card",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1870",
+    "category": "bug",
+    "finding": "Brain sends every `done` to step_done; an answer-only turn (answer \"...\" + done, nothing mutated) gets a low verdict, so the run replans and re-sends the same answer card up to max_turns.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #1584 (still open, not merged)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:2532-2566 done branch always calls _verify_done when cfg.verify_done; no answer-only skip (no _answered_only / answer check near done); p<threshold -> continue"
+   },
+   {
+    "id": "pr-1584",
+    "category": "bug",
+    "finding": "A written answer-only turn (`answer` + `done`, no actions) is still run through _settle/step_done, so a low or missing verdict re-sends the answer card up to max_turns or ends 'no verdict'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewer raised action-task-answered-by-card bypass concern",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2522-2556 done path always calls _verify_done when verify_done; no answer-only skip (only _asked for say-only). Possibly related to fork's test_voice_e2e 'no verdict' baseline failures"
+   }
+  ]
+ },
+ {
+  "cid": "C03-009",
+  "title": "brain/brain: A successful clipboard `copy` becomes _last_mutating_cmd and hides a preceding click that changed nothing; a failed done check can re-send copy and click on retry.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2415",
+    "category": "bug",
+    "finding": "A successful clipboard `copy` becomes _last_mutating_cmd and hides a preceding click that changed nothing; a failed done check can re-send copy and click on retry.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open (moved back to draft by author), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1485-1494 every successful MUTATING line incl. copy overwrites _last_mutating_cmd; no _copied_this_turn guard"
+   }
+  ]
+ },
+ {
+  "cid": "C03-010",
+  "title": "brain/brain: A long typed task containing 'this/that' (e.g. pasted resume) is grounded to the element under the pointer, steering the planner to click it prematurely.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1953",
+    "category": "bug",
+    "finding": "A long typed task containing 'this/that' (e.g. pasted resume) is grounded to the element under the pointer, steering the planner to click it prematurely.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:614-617 ground_target fires on any DEICTIC match; no typed_task flag in loop/session/cli"
+   }
+  ]
+ },
+ {
+  "cid": "C03-011",
+  "title": "brain/brain: In Drive mode `open \"Safari\"` loops: no feedback that the app is now in front, and re-activation frame changes reset the repeat guard so the run never ends.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2638",
+    "category": "bug",
+    "finding": "In Drive mode `open \"Safari\"` loops: no feedback that the app is now in front, and re-activation frame changes reset the repeat guard so the run never ends.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (moved from #2514)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1510-1515 only appends BACKGROUND_OPENED when cfg.background; _after_repeat 2045 resets streak whenever ring changes moved"
+   },
+   {
+    "id": "pr-2514",
+    "category": "bug",
+    "finding": "Same as #2638: Drive-mode reopen loop on `open <app>` because no Drive 'opened' feedback and repeat guard reset by frame changes.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "closed by author, moved to #2638",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "identical diff to #2638; loop.py:1510-1515 background-only opened note"
+   }
+  ]
+ }
+]

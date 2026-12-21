@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C05-002",
+  "title": "brain/commands: streaming parser executes lines drafted inside inline <think> blocks",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1580",
+    "category": "bug",
+    "finding": "Planner streaming parser executes command lines a model drafts inside an inline <think>...</think> block (e.g. local servers returning reasoning in content), so draft typing/Enter/done run before the real reply.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no '<think' handling anywhere in src/freefall (grep); fork adds LM Studio provider, which can return inline reasoning; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C05-007",
+  "title": "brain model_space(): norm1000 grid models (Qwen3+/Holo/Nemotron) misdetected as pixel models",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1529",
+    "category": "bug",
+    "finding": "model_space() treated Qwen3.5 and Holo3.1 ids as pixel models, so their 0-1000 grid clicks landed in the wrong place on frames over 1000 px.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "closed; maintainer re-implemented in 8fc22dd (for #1509)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/commands.py:714 regex already matches qwen3\\.5 and holo-?3(\\.\\d+)?"
+   },
+   {
+    "id": "pr-1425",
+    "category": "bug",
+    "finding": "model_space() still treats Qwen3.6-3.8 (non-Omni) ids as pixel models although Qwen documents them as 0-999 normalized, so their clicks would be misplaced.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (rebased after 8fc22dd)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/commands.py:714 regex covers qwen3-vl|qwen3\\.5|holo3 only; no qwen3\\.[6-8]; diff applies cleanly"
+   },
+   {
+    "id": "pr-623",
+    "category": "feature",
+    "finding": "Auto-detect norm1000 grid for Qwen3+/Flash-Next models and add a reasoning_effort config for OpenAI-compatible servers.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "reasoning_effort taken into 736c8378 with co-author credit; grid auto-detect declined in favour of #613",
+    "finding_valid": "n/a-feature",
+    "local_status": "present-in-local-main",
+    "evidence": "openai_compatible.py:55-64 reasoning_effort; commands.py:713-716 model_space maps qwen3-vl/qwen3.5/holo3 to norm1000."
+   },
+   {
+    "id": "pr-2058",
+    "category": "bug",
+    "finding": "nemotron-3.5-super-vl is claimed to use a 0-1000 grid, so its clicks are rejected as outside a 1280x720 screenshot.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for documented evidence and a narrower pattern",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "commands.py:713-716 model_space has no nemotron case; whether that model really uses norm1000 is not documented in the PR."
+   }
+  ]
+ },
+ {
+  "cid": "C05-066",
+  "title": "elements: older AX table accepted after newer frame",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2676",
+    "category": "bug",
+    "finding": "ElementStore.receive accepts a delayed older full ax.elements table (or older unchanged update) after a newer frame, so #N could map to an obsolete control.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/elements.py:206-221 receive() has no frame_seq ordering check for full tables, session.py calls receive(d) unordered; author admits no field evidence of client reordering over a single WebSocket"
+   }
+  ]
+ },
+ {
+  "cid": "C05-081",
+  "title": "instant is_browser() (Windows): full exe paths missed, installers/helpers over-matched",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1256",
+    "category": "bug",
+    "finding": "Windows browser detection: full exe path target (C:\\Apps\\chrome.exe) misses browser shortcuts while family regex treats 'Firefox Installer'/'Firefox Helper.exe' as browsers and sends Ctrl+R etc.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local is_browser('C:\\\\Apps\\\\chrome.exe')=False, is_browser('Firefox Installer')=True, is_browser('Firefox Helper.exe')=True (instant.py:139-144); Windows runtime verification pending"
+   }
+  ]
+ }
+]

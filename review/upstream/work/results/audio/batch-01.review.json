@@ -1,0 +1,16 @@
+{
+  "verdicts": [
+    {"original_sha": "a08f66be", "decision": "accept", "final_sha": "a08f66be",
+     "reason": "Real failed-stop: is_stop only accepted one phrase or one word repeated 2-3 times. DP requires every word to belong to a stop phrase, so 'stop stop the music' stays a task; minimal, in utterance.py only. tests/test_voice_e2e.py -k stop_words passes."},
+    {"original_sha": "ab2b1433", "decision": "accept-with-fixup", "final_sha": "ab2b1433",
+     "reason": "finished_callback fix for the run --voice hang is correct and CLI-only. But aborting on any input_overflow also ends the stream after the first request, which silently disables spoken 'stop' for the rest of a task on a loaded machine. Fixup 5285669d keeps the hang fix and makes overflow non-fatal again (test replaced by one asserting an overflow keeps listening). tests/test_mic_source.py: 4 passed."},
+    {"original_sha": "a4733f3e", "decision": "accept", "final_sha": "a4733f3e",
+     "reason": "Test-only change; idle/limit watchdog ends the render without the closing buffer, so swift test cannot hang. No production code touched. macOS 27.3 verification pending."}
+  ],
+  "item_updates": [
+    {"id": "pr-315", "disposition": "confirmed-fixed",
+     "evidence": "Hang half fixed (ab2b1433: finished_callback raises so run --voice exits with 'voice input unavailable'). The overflow half (speech merged across a dropped-sample gap) is deliberately NOT fixed: aborting on overflow would also stop listening for spoken 'stop' mid-task (fixup 5285669d). A proper fix would drop the current utterance in VoicePipeline instead; left open.",
+     "fix_commit": "ab2b1433, 5285669d"}
+  ],
+  "lane_head": "5285669d"
+}

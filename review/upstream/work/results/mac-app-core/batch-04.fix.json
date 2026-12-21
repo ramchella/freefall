@@ -1,0 +1,34 @@
+{
+  "items": [
+    {"id": "issue-2673", "cid": "C16-038", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Partly fixed in the fork: Background vertical scroll already tries an Accessibility scroll-bar set first (app/Sources/FreefallClient/Executor.swift:443-446, axScroll at :486, via ax-scroll; from fork commits 4ec19d8/6cb00aa), which covers the Safari and TextEdit rows of the report. Still broken: horizontal scroll (dx != 0) and Chromium/Electron web areas that expose no scroll bar fall back to postToPid (Executor.swift:470), which the reporter measured never moves the page. Not fixed here: the AXScrollToVisible step loop (reference-element tracking, step limit, deadline) is a new behaviour that needs manual verification in Chrome and an Electron app, too large and risky for this pass.",
+     "fix_commit": ""},
+    {"id": "pr-1124", "cid": "C16-058", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Fork still has the gap: ClientSession.captureStartFailed (app/Sources/FreefallClient/ClientSession.swift:452-470) reports a permission loss as a plain capture_start error, and AppState's events.error handler (app/Sources/FreefallApp/AppState.swift:1126-1133) only traces it and shows a card. The session stays connected and Live or push-to-talk can keep recording into it. The request-time permission check narrows this to a capture failure after that check. Not fixed here: the upstream patch retires the session, cancels reconnects, ends Live and stops the microphone across AppState and ClientSession lifetimes that this fork changed (Live confirmations, native voice stop on cancel 079de0b/b04ae70). Its tests need test seams the fork does not have (sentTap/sentFrames, onboardingState(mic:)). That is a broad, risky change, and it needs FreefallAppTests runs plus a manual check where Screen Recording is revoked.",
+     "fix_commit": ""},
+    {"id": "issue-2671", "cid": "C16-059", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "The same hold path exists in the fork: SecureFieldMask .noAccess leads to needsAccessibility (app/Sources/FreefallClient/Capture.swift), and with no frame the brain reports 'no frames captured'. An upstream commenter could not reproduce the blind 'successful' task on 67d3757: a no-frame task ends as stopped. Why AX reports .noAccess intermittently when only per-app System & App Protection Override is granted is not established. Reproducing it needs macOS 27.3 with that per-app permission configuration and Obsidian in Private mode, which this host does not have.",
+     "fix_commit": ""},
+    {"id": "issue-2379", "cid": "C16-064", "finding_valid": "invalid", "disposition": "invalid-finding",
+     "evidence": "The stated root cause does not hold. CGEventPoster.canPost (app/Sources/FreefallClient/EventPoster.swift:50) is not referenced anywhere in the app's sources; only the freefall-client diagnostics print it (app/Sources/freefall-client/Connect.swift:135). input_backend 'none' with modes ['dry-run'] comes only from an effective dry-run or guide mode (Executor.swift:218-223), and BrainLaunch.effectiveMode maps Drive to dry-run for some providers or without consent. 'Drive requires Input Monitoring' comes from a failed takeover tap before connect (ClientSession.swift:304-307), not from post-event access. Adding CGRequestPostEventAccess would change neither symptom.",
+     "fix_commit": ""},
+    {"id": "pr-481", "cid": "C16-078", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "SessionCreate had no platform field (app/Sources/FreefallCore/Protocol.swift), and server/session.py:492-495 leaves platform as None, which makes a brain assume its own OS. A Windows or Linux brain therefore planned ctrl shortcuts for the Mac app. Applied the upstream patch, which sends platform 'macos'. A brain on the Mac already resolved to macos, so local behaviour is unchanged. Sanity check: scripts/test.sh --filter 'ProtocolTests|ProtocolSpecTests' passed, including the new platform assertion and the check that only spec keys are sent.",
+     "fix_commit": "e7ec2255"},
+    {"id": "pr-817", "cid": "C16-098", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "ElementOrdering.sameTable compared only the wire info, which holds crop-relative rects (ElementTable.swift:91). ClientSession.publishTable (ClientSession.swift:786-789) therefore kept the old entries and their stale global snapshots after a Private-mode window moved. ElementCheck.changed (1 pt tolerance) then rejected press #N as stale_target. Applied the upstream patch: sameTable also requires each snapshot to pass ElementCheck.changed. Sanity check: scripts/test.sh --filter ElementTableTests passed, including the new test where a 2 pt move republishes the table and a 1 pt move reuses it.",
+     "fix_commit": "9842fab6"}
+  ],
+  "commits": [
+    {"sha": "e7ec2255", "cids": ["C16-078"], "upstream_refs": ["#481"],
+     "user_symptom": "With the Mac app connected to a brain on Windows or Linux, spoken shortcuts such as 'zoom in' were planned as control+= instead of cmd+=.",
+     "tests_run": "app/scripts/test.sh --filter 'ProtocolTests|ElementTableTests|ProtocolSpecTests' (25 tests in 4 suites passed)",
+     "fail_before_pass_after": false,
+     "pending_verification": "No before/after run, because the user asked for speed. A Mac app against a Windows or Linux brain was not run live."},
+    {"sha": "9842fab6", "cids": ["C16-098"], "upstream_refs": ["#817"],
+     "user_symptom": "In Private mode, after the shared window moved, pressing a numbered element on the latest frame failed with stale_target.",
+     "tests_run": "app/scripts/test.sh --filter 'ProtocolTests|ElementTableTests|ProtocolSpecTests' (25 tests in 4 suites passed)",
+     "fail_before_pass_after": false,
+     "pending_verification": "No before/after run, because the user asked for speed. Moving a window in Private mode was not checked by hand."}
+  ]
+}

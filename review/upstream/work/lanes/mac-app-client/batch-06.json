@@ -1,0 +1,121 @@
+[
+ {
+  "cid": "C16-080",
+  "title": "macOS: release stale click regions after clearing or replacing drawings",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2535",
+    "category": "bug",
+    "finding": "Replacing a named card or clearing drawings leaves stale card rects / click-taking panels, so Drive keeps refusing clicks at the old drawing location.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "DrawOverlay.swift:319 rects = Array(store.cardFrames.values) unfiltered; DrawGeometry.swift:326-329 replacement returns [] (old id not evicted); no onEmpty release"
+   }
+  ]
+ },
+ {
+  "cid": "C16-081",
+  "title": "Stale-click check: look at the cells that changed, not their bounding box",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2218",
+    "category": "bug",
+    "finding": "FrameHistory.isStale tests a click target against one bounding rect of all changes, so two small unrelated changes (spinner + clock) make the rect the whole screen and every click older than 1.5 s is refused as stale_target.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, reviewer asked for more edge tests",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Safety.swift:231-246 isStale only uses Entry.changedRect bbox with 48px radius; FrameGate returns a single changed rect"
+   }
+  ]
+ },
+ {
+  "cid": "C16-102",
+  "title": "macOS: complete Background Select All support for WebKit fields",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-540",
+    "category": "bug",
+    "finding": "Background Select-All replacement writes AXSelectedText first; WebKit fields accept that write as a no-op so the replacement fails as replacement_unverified instead of using the AXValue whole-value write.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (earlier Cmd+A fix e9277459 is a separate change)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Executor.swift:663 order [kAXSelectedTextAttribute, kAXValueAttribute]; patch applies cleanly (fails safe: ok:false, no wrong text)"
+   }
+  ]
+ },
+ {
+  "cid": "C17-000",
+  "title": "macOS confirmation pill: unbounded width on long summaries pushes buttons off screen, plus dropped/takeover after Approve",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1805",
+    "category": "bug",
+    "finding": "macOS confirmation pill grows without bound for long summaries (fixedSize + lineLimit(1)) pushing Cancel/approve off screen, first click on non-activating panel can be dropped, and pointer motion right after approving triggers takeover pause.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BuddyViews.swift:227 Text(summary).lineLimit(1) and :242 .fixedSize() with no max width; no acceptsFirstMouse on overlay hosting view (only DrawOverlay.swift:239); no post-approval move grace. Fork renamed 'Now' to 'Approve' and changed confirmation flow, so adapt carefully"
+   },
+   {
+    "id": "issue-1804",
+    "category": "bug",
+    "finding": "Confirmation pill with a long summary grows past the overlay/screen (lineLimit(1)+fixedSize, unclamped 600pt frame) so Cancel/Approve can be unreachable; also Approve click can be dropped or followed by takeover.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PRs #1805, #2291 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BuddyViews.swift:227 Text(summary).lineLimit(1) with .fixedSize() at :241; Overlay.swift:117 fixed .frame(width:600) with no screen clamp; Overlay.swift:280 plain NSHostingView; ClientSession.swift:137 acceptsTakeover ignores confirm != nil. Takeover part needs runtime check."
+   }
+  ]
+ },
+ {
+  "cid": "C17-021",
+  "title": "open: find an app by one whole word of its name",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-209",
+    "category": "bug",
+    "finding": "'open Chrome' fails with open_not_found because the Mac client only matches exact app bundle names (Google Chrome).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer agreed with idea, requested guards against generic words; author revised (d810930), reviewer confirmed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:776-788 resolveOpen: OpenTarget.resolve exact filename, Apps.find (exact localizedName/bundle id/executable), ApplicationNames.installed (exact/localized/whitespace-collapsed full name only). No whole-word match. Fix carries wrong-app risk (maintainer found 'code','vpn','pdf' opening wrong apps in first version)."
+   }
+  ]
+ },
+ {
+  "cid": "C17-023",
+  "title": "macOS: keep confirmation pill visible when Show the buddy is off",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1780",
+    "category": "bug",
+    "finding": "With 'Show the buddy' off, the confirmation pill is never mounted, so the overlay ignores clicks and safety confirmations silently time out to deny.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Overlay.swift:95 'if model.visible && onThisScreen' wraps PillContent (:112-117); AppState.swift:187 showBuddy sets overlay.model.visible. Fails safe (deny) but blocks all confirmed actions."
+   }
+  ]
+ }
+]

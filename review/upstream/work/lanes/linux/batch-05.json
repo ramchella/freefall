@@ -1,0 +1,194 @@
+[
+ {
+  "cid": "C11-060",
+  "title": "linux(pw): crop GNOME window streams to the VideoCrop region",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-400",
+    "category": "bug",
+    "finding": "GNOME window streams deliver a monitor-sized buffer with VideoCrop metadata; client sends the whole buffer and reports wrong display size in Private mode.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; review raised HiDPI mapping and copy cost issues; not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No VideoCrop/crop handling anywhere in clients/linux/src (grep empty). GNOME runtime verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C11-062",
+  "title": "Linux: keep PipeWire captures consistent across resize and disconnect",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1676",
+    "category": "bug",
+    "finding": "PipeWire capture keeps serving the last cached frame after the source disconnects/pauses or the server exits, and resize can mix bounds and pixels from different frames.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:53-54 latest() clones cached frame; state_changed (:278-284) only reports Error, latest never cleared"
+   }
+  ]
+ },
+ {
+  "cid": "C11-071",
+  "title": "linux: restore temporary XTest keycodes after typing non-keyboard characters",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1428",
+    "category": "bug",
+    "finding": "XTest typing of off-keymap characters never unmaps the borrowed spare keycode on release, so after ~19 distinct characters typing fails with 'no free keycode'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, reviewer follow-ups addressed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/x11.rs:628 release path finds keysym via keycodes_for (now mapped to spare) and returns before set(0) at :666-668"
+   }
+  ]
+ },
+ {
+  "cid": "C11-001",
+  "title": "Linux AppImage AppRun starts the bundled brain before handling bare launch or --help, so no usage is shown",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-833",
+    "category": "question-support",
+    "finding": "Bare AppImage launch starts the brain, runs a connection check and exits 0 with no GUI, which users read as broken; the Linux client is terminal-only.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #887 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppRun:55-70 no-arg path starts brain and execs client; clients/linux/src/lib.rs:194-198 no --text => connection check only"
+   },
+   {
+    "id": "pr-887",
+    "category": "bug",
+    "finding": "Linux AppImage launched with no arguments starts the brain, captures once and exits 0, looking like a crash; PR prints usage instead.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (reviewer asks to keep no-arg connection check)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun: case only handles brain/client; no $# == 0 usage branch; no tests/test_appimage_apprun.py"
+   },
+   {
+    "id": "pr-530",
+    "category": "bug",
+    "finding": "`Freefall.AppImage --help` starts the bundled brain before forwarding to the client instead of printing usage offline.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun:55-58 case handles only brain|client; --help falls through to brain startup (patch no longer applies cleanly due to need_pipewire)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-002",
+  "title": "Linux build-appimage.sh path-leak check matches HOME=/root against AT-SPI root object path",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2114",
+    "category": "bug",
+    "finding": "build-appimage.sh path-leak check greps for $HOME as a substring, so building as root (HOME=/root) matches the AT-SPI object path /org/a11y/atspi/accessible/root and fails the build.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, fixes proposed in #2118 and #1122",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:93 grep -rlF -e \"$HOME\"; clients/linux/src/atspi_dbus.rs:18 ROOT=\"/org/a11y/atspi/accessible/root\""
+   },
+   {
+    "id": "pr-2118",
+    "category": "bug",
+    "finding": "Fixes the AppImage path-leak check by matching ${HOME%/}/ with a trailing slash so HOME=/root no longer matches the AT-SPI root object path.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer noted it lets a bare non-root home path through; #1122 is a narrower alternative",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:93 still greps bare \"$HOME\"; diff applies cleanly"
+   },
+   {
+    "id": "pr-1122",
+    "category": "bug",
+    "finding": "Fixes the root AppImage build false positive by matching /root/ and bare /root only at a path boundary, keeping literal matching for non-root homes, with offline packaging tests.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:93 unchanged; no tests/test_linux_appimage_build_paths.py locally; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C11-007",
+  "title": "Linux fit_width floor division yields zero-height canvas for shallow frames",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1525",
+    "category": "bug",
+    "finding": "Linux fit_width uses floor division for output size, dropping partial right/bottom blocks and turning very shallow frames (e.g. 3840x1) into zero-height images that fail JPEG encoding.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, approved by a non-maintainer reviewer",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:141 (w,h) = (width / k, height / k) floor division"
+   },
+   {
+    "id": "pr-990",
+    "category": "bug",
+    "finding": "Canvas::fit_width yields a 0-height canvas for shallow ultra-wide frames (e.g. 3840x1), producing an empty/unencodable frame.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:141 h = self.height / k with no .max(1); no panic in current code (loop skipped) but 0-height output"
+   }
+  ]
+ },
+ {
+  "cid": "C11-016",
+  "title": "Linux ScreenCast portal grants not persisted (no persist_mode/restore_token), dialog every run",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-432",
+    "category": "feature",
+    "finding": "Persist ScreenCast/RemoteDesktop grants with portal restore tokens so the share dialog does not appear every Wayland run.",
+    "severity": "none",
+    "platform": "linux",
+    "upstream_outcome": "open; review raised symlink/permission concerns on token storage",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "No persist_mode/restore_token in clients/linux/src; UX feature with security trade-off."
+   },
+   {
+    "id": "issue-2608",
+    "category": "bug",
+    "finding": "KDE Wayland ScreenCast consent dialog reappears every run because the client never sends persist_mode nor reuses restore_token.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep persist_mode|restore_token in clients/linux/src: no matches; portal_dbus.rs:150-164 SelectSources options lack persist_mode (persisting consent is also a privacy product decision)"
+   }
+  ]
+ }
+]

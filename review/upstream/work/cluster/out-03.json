@@ -1,0 +1,834 @@
+{
+ "clusters": [
+  {
+   "title": "brain/brain: Add global per-app notes stored under `*` that reach the planner in every app.",
+   "members": [
+    "pr-2346",
+    "issue-2343"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: Per-app notes: user instructions shown to the planner only while a given app is targeted (#143).",
+   "members": [
+    "pr-247"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Proposal for an opt-in benchmark comparing first-click accuracy and latency across planners on synthetic frames.",
+   "members": [
+    "issue-818"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Brain answer-only done turn sent to step_done verifier, low verdict re-sends answer card",
+   "members": [
+    "pr-1870",
+    "pr-1584"
+   ],
+   "note": "Competing PRs for the same defect: answer-only done routed through _settle/step_done"
+  },
+  {
+   "title": "brain/brain: On ax_focus_failed the brain re-sends the line under the same cmd_id, which the macOS client's SeenCommands drops, so WireSink waits 30 s for 'no acknowledgement'; typed_line is also...",
+   "members": [
+    "pr-1772"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Opt-in text-only AX fast path that tries an element-table-only planner turn before a vision turn.",
+   "members": [
+    "pr-65"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Brain _small_change multiplies unchecked changed_rect values, crashing replan watcher",
+   "members": [
+    "pr-2267",
+    "pr-1377"
+   ],
+   "note": "Competing PRs for the same missing type check on changed_rect"
+  },
+  {
+   "title": "brain/brain: build_context keeps only confirmed[-12:], so wait-heavy runs evict earlier real actions (e.g. press ctrl+c) from the planner's confirmed history.",
+   "members": [
+    "pr-1843"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Compact older turns into a summary when the prompt nears the model context window (#136).",
+   "members": [
+    "pr-1173",
+    "pr-182",
+    "issue-136"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A successful clipboard `copy` becomes _last_mutating_cmd and hides a preceding click that changed nothing; a failed done check can re-send copy and click on retry.",
+   "members": [
+    "pr-2415"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: A long typed task containing 'this/that' (e.g. pasted resume) is grounded to the element under the pointer, steering the planner to click it prematurely.",
+   "members": [
+    "pr-1953"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: In Drive mode `open \"Safari\"` loops: no feedback that the app is now in front, and re-activation frame changes reset the repeat guard so the run never ends.",
+   "members": [
+    "pr-2638",
+    "pr-2514"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A reply that inspects A, B, A uploads the identical crop A twice in the next planner request.",
+   "members": [
+    "pr-2614"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When the planner stream fails after commands were dispatched, RunResult.commands and run_done.commands omit that turn's command count.",
+   "members": [
+    "issue-1637",
+    "pr-1686",
+    "pr-1680",
+    "pr-1670"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A done with a failed step_done bypassed repeat tracking, so an unchanged-screen click was repeated every turn; also a skipped repeat left a pending client check.",
+   "members": [
+    "pr-416"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Gemini planner sometimes emits literal newlines inside quoted answer text / multiple commands per line; PR adds a Gemini-only formatting reminder to the system prompt.",
+   "members": [
+    "pr-2390"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: In Guide mode the brain starts a gate risk assessment (sending the full screenshot to the decider) for streamed clicks that dispatch will refuse anyway.",
+   "members": [
+    "pr-2678"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: inspect feedback only says zooms use pixel bounds; PR spells out each zoom's screen region and corner anchor pixels to help the model map zoom coordinates back to the screen.",
+   "members": [
+    "pr-2208"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: _inspect never downscales crops whose long side exceeds 640 because of the `if scale > 1` guard.",
+   "members": [
+    "pr-2020",
+    "pr-2083"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: Interrupt recovery is reason-blind and turn-boundary only: idle wait for user has no deadline, a client-rejected line is reported to the model as 'The user interrupted', a takeover on the last...",
+   "members": [
+    "pr-1460"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Claims the session-scoped KillSwitch is never reset, so after one stop every later task in the session stops immediately with the old reason.",
+   "members": [
+    "pr-2580"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Lines after a planner-rejected line in the same reply still run under possibly invalid assumptions.",
+   "members": [
+    "pr-1646",
+    "pr-1672",
+    "pr-1504",
+    "issue-1503",
+    "pr-1608"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A done whose final step_done returned no verdict was reported as done, and a probability of None crashed formatting.",
+   "members": [
+    "pr-16"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: _settle gives no 'no visible change' feedback (and accepts same-turn done) after bare pageup/pagedown/home/end or scroll that did not move the screen.",
+   "members": [
+    "pr-1723",
+    "issue-1663"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A click or Return that changed nothing gave the planner no feedback and a done after it was accepted.",
+   "members": [
+    "pr-624"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Ollama Qwen tool-call parser error (XML syntax error) ends the planner task instead of retrying the turn once when nothing ran.",
+   "members": [
+    "pr-1077"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: After an accepted HTTP(S) open on an unchanged shared screen, tell the planner the page may have opened elsewhere so it does not reopen the link.",
+   "members": [
+    "pr-2627"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Proposal for an action-linked EvidenceSelector choosing planner images by role instead of recency.",
+   "members": [
+    "issue-1661",
+    "pr-1864"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: build_context inserts task, transcript, notes, feedback and hints raw, so text containing role tags/code fences/chat-template tokens can look like prompt structure; only app notes go through...",
+   "members": [
+    "pr-1044"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Planner prompt does not document doubling backslashes in type text, so \\n/\\t escapes break paths",
+   "members": [
+    "pr-1766",
+    "pr-2445",
+    "issue-1765",
+    "pr-1537"
+   ],
+   "note": "Issue plus PRs for the same missing backslash guidance; shared prompt/parser path across platforms"
+  },
+  {
+   "title": "brain/brain: A release line after a rejected line in the same reply is skipped, leaving a held key (e.g. shift) down into the next turn's typing.",
+   "members": [
+    "pr-1885"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Repeated-step guard compares cmd.as_written, so a model that rewords the identical action (extra spaces, comma, 'left', case) evades the guard and loops to max_turns.",
+   "members": [
+    "pr-2306"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Repeat guard missing or defeated: any frame change (animation) counts as progress, identical actions loop",
+   "members": [
+    "pr-2607",
+    "pr-274",
+    "issue-95",
+    "pr-107",
+    "pr-1991",
+    "pr-1989"
+   ],
+   "note": "Original #95 repeat-guard PRs plus PRs fixing the guard treating unrelated animation as progress"
+  },
+  {
+   "title": "brain/brain: A planner can request the same inspect box repeatedly with no new information (repeat guard covers mutating lines only), looping to max_turns; PR adds same-box/same-pixels detection.",
+   "members": [
+    "pr-2230"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: The replan watch records a changed area as 'already animating' even when that change forced a replan, so a later dialog drawn inside that area with an unchanged AX table skips the needs_replan check.",
+   "members": [
+    "pr-1126"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: In Drive/Background, `type \"youtube.com\"` then `press return` in one reply asks for confirmation (focused element unknown) because typing marks the client focus report stale and the address bar...",
+   "members": [
+    "pr-2146",
+    "issue-2048"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "Say-only question turn re-plans and repeats question until max_turns",
+   "members": [
+    "pr-106",
+    "pr-111"
+   ],
+   "note": "Competing PRs for the same say-only turn loop"
+  },
+  {
+   "title": "brain/brain: Read-only planner turns (inspect, wait) re-run _settle on the previous dispatch, so one click can incur the full app_response_timeout several times.",
+   "members": [
+    "pr-717"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: In CLI voice mode, an early step_done verdict computed for a partial transcript is accepted even after the final transcript extends the request, ending the run before the rest is done.",
+   "members": [
+    "pr-950"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Brain MCP tool lane: gated planner verb for calling MCP tools",
+   "members": [
+    "pr-471",
+    "pr-1230"
+   ],
+   "note": "Competing PRs implementing the same requested MCP tool-calling feature"
+  },
+  {
+   "title": "brain/brain: Undescribed PR changing step_done to compare start vs latest frame, capping verifier vetoes at 2, clearing target hints after mutation, and tolerant JSON parsing in the structured decider.",
+   "members": [
+    "pr-2261"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: On a stop, _turn still awaits the dispatcher, which is blocked on an in-flight gate assessment (risk call or confirmation up to 60 s), so the run stays 'working' and the model call outlives the stop.",
+   "members": [
+    "pr-1367"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: StreamGuard.feed treats an empty Delta as a repeat or stores it as pending at a future offset, so a later real chunk at that offset falsely diverges and stops the stream.",
+   "members": [
+    "pr-2477",
+    "issue-2476"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A user takeover during a pending gate decision could still prompt for obsolete text, accept a stale done, or raise IndexError in batch timing.",
+   "members": [
+    "pr-327"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: max_seconds is only checked between turns, so a slow first token, a long stream, settle or final verify can run and act past the planner time limit.",
+   "members": [
+    "pr-304"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: A planner whose replies contain no parseable/runnable line (prose only, all lines rejected) never trips the stuck stop and burns every turn to max_turns.",
+   "members": [
+    "pr-2030"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: `freefall run --live` has no overlay, but the planner is told it can draw and box/circle/point lines are reported as (ok).",
+   "members": [
+    "pr-937"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: The deictic target decider ('this' under the cursor) received the first buffered frame instead of the newest, so it could judge a screen from before a menu opened.",
+   "members": [
+    "pr-760"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When the dispatcher (input backend, e.g. Windows SendInput refused by UIPI) raises, the CLI prints 'provider error:' and logs provider_error although the model did not fail.",
+   "members": [
+    "pr-1471"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Standalone CLI continued queued lines (type, return, done) after an action failed or was declined, putting text into the previous app.",
+   "members": [
+    "pr-296"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: A double-Esc stop or user takeover that lands while step_done (early-done or verify_done) is pending is ignored: a late high score declares the run done, or a missing verdict returns unverified,...",
+   "members": [
+    "pr-495"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Decider exception text (str(exc)) logged and printed unredacted, leaking API keys",
+   "members": [
+    "pr-1341",
+    "pr-2265",
+    "pr-571"
+   ],
+   "note": "Same unredacted decision_error defect"
+  },
+  {
+   "title": "brain/brain: When no first frame arrives, the error always suggests the macOS Screen Recording permission, even for Windows/Linux clients.",
+   "members": [
+    "pr-409"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: With no recorder, the planner still builds a second log-only context and serializes timings each turn.",
+   "members": [
+    "pr-685"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When every reply line is ignored as prose, the 'no valid command lines' feedback does not quote the offending line, so the model cannot learn what was wrong.",
+   "members": [
+    "pr-1427"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: The planner can pair a screenshot with an element table/coordinates from a different frame when capture advances or pauses during the table wait, and the replan watcher starts from ring.newest()...",
+   "members": [
+    "pr-781"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: The repeat guard exempts turns that changed the screen, so an identical `type` into an appending field changes the screen every time and is retyped until max_turns.",
+   "members": [
+    "pr-1313"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Adds opt-in settle_quiet_s and a browser 'Stop loading' check so the settle wait after Return/open waits for the result rather than the first changed frame, plus prompt lines about type appending...",
+   "members": [
+    "pr-1821"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Double-Esc during the post-action settle wait is not observed until the wait ends (up to app_response_timeout_s), leaving held keys down and possibly reporting max_turns instead of stopped.",
+   "members": [
+    "pr-1409"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: The unreadable-reply retry in Brain.run does not restore feedback_before (unlike the blip retry), so the retried turn loses the previous turn's feedback.",
+   "members": [
+    "pr-2450"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When a `point` line fails (no pointer, error, timeout, impossible), the rest of the turn (type, press return, done) still runs, typing into the previous field and possibly claiming success.",
+   "members": [
+    "pr-485"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When a session has no element store (Background mode, no target app), the planner context gives no signal that #N element commands cannot exist, so the model may reference elements that never arrive.",
+   "members": [
+    "pr-1858"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: If a provider restarts a stream (new attempt) with a shorter reply, the parser flushes the previous attempt's unfinished buffered line at EOF (e.g. 'click 300 4'), executing a click the model...",
+   "members": [
+    "pr-2496"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: `task activate N`/`task done N` for a nonexistent task only adds 'not found' feedback; queued lines (note, type, return) still run and a note lands on the previously active task.",
+   "members": [
+    "pr-547"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: A note was saved to task history and published in task.updated before the client accepted the command, so rejected/cancelled notes persisted.",
+   "members": [
+    "pr-526"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: _watch_app_response calls ring.wait_change_after without the client's post time, so the app/fb timing columns and clock.report can attribute a pre-click frame as the response or miss the real one.",
+   "members": [
+    "pr-2168"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: timing_table pads each clock to 7 columns with no separator, so values of >=1,000,000 ms run into the adjacent cell or command.",
+   "members": [
+    "pr-2159"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: An instant scroll can be reported done on a changed frame captured before the scroll was posted when frame metadata lags >50 ms, evicted frames count as moves, and grace is keyed by reusable...",
+   "members": [
+    "pr-2133",
+    "pr-2135",
+    "issue-2082"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: Capture thread writes newest.meta['verified_t'] into a dict shared with the event loop (copied by Live/server), risking 'dictionary changed size during iteration'.",
+   "members": [
+    "pr-1363"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Decoded RGB JPEGs are copied again by Image.convert('RGB') on pointer-lane, Live, copy-crop and inspect paths, costing ~5 ms per frame on the event loop.",
+   "members": [
+    "pr-1432"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: ChatGPT/Codex provider cached a signed-out app-server, so `codex login` was ignored until the brain restarted.",
+   "members": [
+    "issue-1533",
+    "pr-1757"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: The Windows prompt example path C:\\Users\\me\\new.txt tripped the leak scanner (make ci-leaks failed).",
+   "members": [
+    "pr-1718"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Successive one-shot `freefall run --text` commands shared the first request's task, so the second planner read and wrote the first job's notes.",
+   "members": [
+    "pr-425"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: `freefall replay` keeps every decoded event of a long log in memory before printing.",
+   "members": [
+    "pr-647"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: A separately started brain with a remote self-hosted endpoint (FREEFALL_OLLAMA_BASE_URL or --config) does not report the endpoint in session.created, so the Rust client's disclosure::recipient...",
+   "members": [
+    "issue-2286",
+    "pr-2320"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: A refused line (Guide click, Background global shortcut) has no cmd_id but still gets an app-response watcher, and report_updates raised KeyError('cmd_id'), failing the task.",
+   "members": [
+    "pr-328"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: DrawBudget keeps kept-drawing slots after a pause wipes the board (client sends `paused`, not `cleared`) or after kept draw lines are skipped past the stroke limit, so later kept draws are refused...",
+   "members": [
+    "pr-2012"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Rank and trim large accessibility element tables by task relevance under a prompt budget (#127).",
+   "members": [
+    "pr-187",
+    "pr-961",
+    "issue-127"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: In Guide on a client without draw, a refused `answer` card followed by `done` sets _showed and ends Guide, so the user gets only `done` and no answer.",
+   "members": [
+    "pr-2391"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Linux Background mode accepts only element commands, but the planner gets no Linux hint and a single elements-only refusal ends the task instead of becoming recovery feedback.",
+   "members": [
+    "pr-2117",
+    "issue-2113"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: Live `task delegate` while a planner job runs returns a bare busy error and drops the request; voice model can also delegate a clipped tail of the sentence.",
+   "members": [
+    "pr-2639",
+    "pr-2515"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: open_links.SCHEME treats a Windows drive path like C:\\Users\\me as the one-letter scheme 'c:', so 'open \"C:\\...\"' is refused with open_scheme_refused on the instant path and in the planner.",
+   "members": [
+    "pr-1196"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Planner sees only the captured display so windows opened on other displays cause repeated opens; request for a user-level instructions file (AGENTS.md-style).",
+   "members": [
+    "issue-2620"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: DEICTIC regex knows only English pointing words, so Portuguese utterances never trigger ground_target.",
+   "members": [
+    "pr-2602"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When the repeat guard skips every action of a turn that ends with `done`, the run can be reported as done although the skipped action never ran.",
+   "members": [
+    "pr-936"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: An overlapped early step_done that passes the threshold cancels a fully parsed answer+done or clarifying `say` turn before it reaches the user.",
+   "members": [
+    "pr-2352",
+    "issue-2033"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: In Background mode an early step_done check could cancel the recovery turn after a client refusal (open_not_found) and report success.",
+   "members": [
+    "pr-391"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: With several screenshots, inspect zooms were labeled with wrong image numbers and edge-crossing crops queried the wrong accessibility point.",
+   "members": [
+    "pr-509"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When the planner retries a turn after an unreadable model reply, the inspect zoom crops requested in the previous turn are dropped (and blip retry restores them without checking the frame is...",
+   "members": [
+    "pr-1606"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When a planner reply contains a parser-rejected line, Guide narration or a question before it can end the task as done/asked and the early step_done check can cancel the corrected plan.",
+   "members": [
+    "pr-289"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: The repeat guard compares only action lines and `move` is not recorded, so three `hold mouse left` strokes starting at different points look identical and the third stroke is skipped.",
+   "members": [
+    "pr-823"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Esc twice during the post-takeover idle wait ends the wait but the loop still starts another planner turn (and early step_done can report success).",
+   "members": [
+    "pr-1585"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: A parse error returned as HTTP 500 qualifies for both the unreadable-reply retry and the blip retry, so the same turn is planned three times and a third reply's click runs.",
+   "members": [
+    "pr-1879",
+    "pr-1801",
+    "issue-1789"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: platforms.local_platform() returns 'macos' on Linux, so a Linux brain with no client platform uses the macOS prompt and gate rules and labels display coords as pt.",
+   "members": [
+    "pr-1689",
+    "pr-1599",
+    "pr-2300",
+    "pr-1596",
+    "pr-842",
+    "issue-2269",
+    "issue-1594"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: In Background mode the planner loops on inspect trying to see an app hidden behind the front window until max_turns; BACKGROUND_HINT does not say inspect cannot reveal it.",
+   "members": [
+    "pr-2109"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: On Linux the planner prompt used macOS cmd shortcuts and the ChatGPT tool description says 'user's Mac' / 'press cmd+t'.",
+   "members": [
+    "pr-206"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Notes written by the planner during a run are re-injected every turn as a bare `Notes:` line indistinguishable from the user's words, a persistent prompt-injection channel.",
+   "members": [
+    "pr-1446"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Adds Windows Downloads/Photos/navigation shortcut hints to planner and Live prompts.",
+   "members": [
+    "pr-2262"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: OpenAI-compatible providers send only reasoning_effort/think to turn thinking off, which llama.cpp and some hosted servers ignore, so a thinking model exhausts the token budget and the turn fails...",
+   "members": [
+    "pr-1737"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: When an Anthropic planner reply has no text, the error says only 'the planner returned no text' and drops the stream's stop_reason (e.g. max_tokens, refusal).",
+   "members": [
+    "pr-2313"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Private Drive/Background shortcut refusal checks only a single `press` line, so split hold+press chords and Windows screenshot/system chords (win+shift+s, win+g, win+v) bypass it.",
+   "members": [
+    "pr-1146"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Safety gate floor has no credentials check: typing into fields named Card number, CVV, Recovery phrase, Account number proceeds without confirmation when the decider scores low.",
+   "members": [
+    "pr-2309",
+    "issue-2290"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: Planner failures are shown to client/history/log without a meaningful reason and without credential redaction; stuck runs must not leak typed text.",
+   "members": [
+    "pr-276",
+    "issue-96",
+    "pr-102"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: The brain pops FREEFALL_OWNER_TOKEN from os.environ, but the kernel's copy of the exec environment (KERN_PROCARGS2 / /proc/pid/environ) still exposes it to same-uid processes, undermining the...",
+   "members": [
+    "issue-2275",
+    "pr-2376"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: StreamGuard._emit re-compares the whole emitted prefix on every in-order chunk (quadratic in reply length).",
+   "members": [
+    "pr-969"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: StreamGuard stops the turn when two matching out-of-order fragments at the same pending offset have different lengths (a retry ending at another chunk boundary).",
+   "members": [
+    "pr-2485"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: After freefall_stop, a planner `task activate`/`task done` on the stopped task leaves it reported as `stopped`, and the task change happens before the client accepts the command.",
+   "members": [
+    "pr-461"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: Rewrite an unambiguous centered click on a lone named Windows button into `press #N` so UI Automation revalidates the target.",
+   "members": [
+    "pr-971"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/brain: On Windows live the y/N confirmation can only be answered when the terminal has focus, which the agent's first command takes away; PR lets the input hook answer with F8/F9.",
+   "members": [
+    "pr-2394",
+    "issue-2551"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: Windows MSI put only bin\\ on PATH, so freefall-brain.cmd was not runnable by name in CMD.",
+   "members": [
+    "issue-1105",
+    "pr-1131"
+   ],
+   "note": "Pre-linked group: same triage key or PR closing issue"
+  },
+  {
+   "title": "brain/brain: On Windows with Smart App Control / signed-only policy, the unsigned MSI's Python .pyd files and client exe are blocked so the brain cannot start.",
+   "members": [
+    "issue-810"
+   ],
+   "note": "single"
+  }
+ ]
+}

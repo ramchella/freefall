@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C06-077",
+  "title": "MCP: listing tasks can stop an active local dry run when the app connects",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2630",
+    "category": "bug",
+    "finding": "An MCP freefall_tasks call answered by a newly connected app makes Bridge.call close its local session, cancelling an active local dry run and leaving its id unknown to the caller.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:104-106 `if \"value\" in response: await self.close()` closes self.local (Session.close stops active job) on any successful app reply"
+   }
+  ]
+ },
+ {
+  "cid": "C09-026",
+  "title": "A signed update manifest that lists a new platform still updates the known ones",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2157",
+    "category": "bug",
+    "finding": "update.parse_manifest refuses the whole signed manifest when it lists a platform key unknown to this build, so a release adding e.g. macos-x86_64 would break updates for every existing install.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py:341 `if plat not in ASSET_KEYS ... raise UpdateError(asset ...)`; ASSET_KEYS lacks macos-x86_64"
+   }
+  ]
+ }
+]

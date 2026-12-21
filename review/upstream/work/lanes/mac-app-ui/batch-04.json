@@ -1,0 +1,157 @@
+[
+ {
+  "cid": "C17-102",
+  "title": "Codex/intel rdcore",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2314",
+    "category": "bug",
+    "finding": "Intel/Swift 5.10 build tweaks plus OpenAI Responses handling for an 'rdcore' gateway that returns text only in response.completed output (empty deltas).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, empty description; reviewer showed it doubles image-bearing requests on the default endpoint",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "openai_responses.py:89-94 returns on response.completed without reading response.output, so a gateway that only fills output yields empty text; niche third-party gateway, patch has a known regression"
+   }
+  ]
+ },
+ {
+  "cid": "C15-066",
+  "title": "mac-app: Copy-a-report and startup failure explanation read whole brain log files into memory on the main actor before taking a 64 KiB / 4000 B suffix.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2031",
+    "category": "perf",
+    "finding": "Copy-a-report and startup failure explanation read whole brain log files into memory on the main actor before taking a 64 KiB / 4000 B suffix.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BrainProcess.swift:287-289 Data(contentsOf: logURL).suffix; AppState+Report.swift:13 Data(contentsOf:).suffix(maxBytes)"
+   }
+  ]
+ },
+ {
+  "cid": "C15-080",
+  "title": "mac-app: When Drive mode cannot install the takeover input tap, the session is refused with 'Drive requires Input Monitoring' (wrong: Accessibility also works, and no hi",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2427",
+    "category": "bug",
+    "finding": "When Drive mode cannot install the takeover input tap, the session is refused with 'Drive requires Input Monitoring' (wrong: Accessibility also works, and no hint where to fix), and because a pre-open refusal sets only status and not brainNote, the popover/Settings show just 'Not reachable'.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (community reviewer confirmed the brainNote gap)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:306 still sends 'Drive requires Input Monitoring' while InputTap.swift:75/93 says Accessibility or Input Monitoring; AppState.swift:1039-1050 disconnected handler sets status but never brainNote"
+   }
+  ]
+ },
+ {
+  "cid": "C15-081",
+  "title": "mac-app: Automatic first-model selection waits for the Ollama list (up to the 1 s timeout) even after Codex confirms a ChatGPT plan that Ollama cannot beat.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2544",
+    "category": "perf",
+    "finding": "Automatic first-model selection waits for the Ollama list (up to the 1 s timeout) even after Codex confirms a ChatGPT plan that Ollama cannot beat.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState+FirstModel.swift:27-42 'remaining = 2' waits for both checkCodexSignIn and listOllamaModels. Must re-check priority vs fork's LM Studio selection before adopting."
+   }
+  ]
+ },
+ {
+  "cid": "C15-084",
+  "title": "mac-app: Replay in Dry-run from History clears the user's unsent Ask draft because ask() always sets draft = \"\".",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-815",
+    "category": "bug",
+    "finding": "Replay in Dry-run from History clears the user's unsent Ask draft because ask() always sets draft = \"\".",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewers tested it with #1756",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1133 `draft = \"\"` unconditional in ask(_:replay:)"
+   }
+  ]
+ },
+ {
+  "cid": "C15-085",
+  "title": "mac-app: Mac history.json is encoded and atomically written synchronously on the main queue for every task/clock event (~44 ms for three events).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-701",
+    "category": "perf",
+    "finding": "Mac history.json is encoded and atomically written synchronously on the main queue for every task/clock event (~44 ms for three events).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1612,1630 call HistoryStore.save synchronously; :1674-1676 encodes and writes .atomic inline; no HistoryWriter"
+   }
+  ]
+ },
+ {
+  "cid": "C15-093",
+  "title": "mac-app: When the planner ends a turn with a question, the Mac app shows a success checkmark/animation instead of 'Needs input'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2509",
+    "category": "bug",
+    "finding": "When the planner ends a turn with a question, the Mac app shows a success checkmark/animation instead of 'Needs input'.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "needs_input outcome exists only for MCP (src/freefall/server/session.py:951-959); no task.outcome event or 'Needs input' in app/Sources"
+   }
+  ]
+ },
+ {
+  "cid": "C16-021",
+  "title": "Mac History: dry-run steps worded as performed actions",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1894",
+    "category": "bug",
+    "finding": "History steps for a Dry-run task say 'Clicked'/'Typed' and the final summary can claim a click happened, because Step.words reads only the command line and ignores the dry-run mode/route.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response; community tester found task notes summary still unprefixed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1617 commandDone calls Step.words(for: c.line) with no dry-run flag; AppState.swift:1636 words(for:) has no dryRun parameter"
+   },
+   {
+    "id": "issue-1889",
+    "category": "bug",
+    "finding": "In Dry-run the step text says 'Clicked'/'Typed' and the model's past-tense done summary is shown as is, misleading users into thinking actions ran.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; PR #1894 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:1640 `case .click: return \"Clicked\"` with no via/mode check"
+   }
+  ]
+ }
+]

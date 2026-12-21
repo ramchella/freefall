@@ -1,0 +1,39 @@
+{
+ "items": [
+  {"id": "pr-1110", "cid": "C08-054", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Hub.control (src/freefall/server/__init__.py) awaited Session.call(act) without watching the caller's connection; an MCP cancel closes it, so remaining lines still went to the app and the next act was refused busy. Applied upstream _while_connected for op=act only (run_task/stop unchanged). brain_ctl.py and the MCP Bridge never half-close, so no client is affected. tests/test_control_cancel.py (from PR) + test_shutdown_control.py + test_windows_control.py pass.",
+   "fix_commit": "2ffc962c"},
+  {"id": "pr-2600", "cid": "C08-042", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Swift HeldState.names (app/Sources/FreefallCore/EventPlan.swift:74) and Rust held.names() append mouse_<button>; dispatch.py and Session.brain copied state['held'] raw into HeldState.keys and release_all did KEY_CODES['mouse_left'] -> KeyError. Added act/events.sync_held (canonical key names, unknown dropped, recognised button routed to button slot; a report without a button keeps the tracked one since clients do not report while busy). tests/test_held_sync.py (incl. Session.brain() release with a held drag) + tests/test_server.py pass.",
+   "fix_commit": "a714dcbd"},
+  {"id": "issue-2582", "cid": "C08-042", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as pr-2600: raw held report copied into HeldState.keys at dispatch.py SessionBrain sync and session.py Session.brain; fixed by sync_held.",
+   "fix_commit": "a714dcbd"},
+  {"id": "pr-1645", "cid": "C08-042", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Earlier closed PR for the same KeyError('mouse_left') in release_all; fixed by sync_held (adapted from #2600).",
+   "fix_commit": "a714dcbd"},
+  {"id": "pr-1545", "cid": "C08-070", "finding_valid": "valid", "disposition": "already-fixed-locally",
+   "evidence": "Session.close() leaves self.pending unresolved, but in this fork it awaits stop(False) (src/freefall/server/session.py Session.close -> stop), which cancels self.job (planner/instant/MCP act, which own every computer.commands, confirm and focus ax.query wait) and the transcription, and live_stop -> LiveAgent.close cancels every Live tool (resolver ax_query). Scratch check: a job waiting on request('computer.commands', 30) ends 0.001 s after close(), pending={}. Only the background frame-guard refresh (ax.query, 2 s, no user-visible effect after disconnect) is not cancelled; not worth a change.",
+   "fix_commit": ""},
+  {"id": "pr-2310", "cid": "C08-078", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Session.start set self.mode = mode or self.mode and only restored it when brain() raised; start_instant never restored. Added Session.task_job (restore in the job's finally plus a done callback for a job cancelled before its first step, as the PR review found) and restore_mode (no return to Drive after consent revoked). tests/test_task_mode_restore.py (13, from PR; fake instant runner takes the fork's pointer kwarg) + tests/test_server.py + tests/test_firstrun.py pass.",
+   "fix_commit": "0da00905"},
+  {"id": "issue-2268", "cid": "C08-078", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as pr-2310: MCP run_task(mode=...) and instant commands permanently changed Session.mode; fixed by restoring the previous mode when the task job ends.",
+   "fix_commit": "0da00905"}
+ ],
+ "commits": [
+  {"sha": "2ffc962c", "cids": ["C08-054"], "upstream_refs": ["#1110"],
+   "user_symptom": "Cancelling freefall_act in an MCP host did not stop it: the remaining lines still clicked/typed in the app, and the next freefall_act was refused as busy.",
+   "tests_run": "pytest tests/test_control_cancel.py tests/test_shutdown_control.py tests/test_windows_control.py (pass, 1 skip)",
+   "fail_before_pass_after": false, "pending_verification": "Not tried with a real MCP host; Windows loopback path runtime verification pending."},
+  {"sha": "a714dcbd", "cids": ["C08-042"], "upstream_refs": ["#2582", "#2600", "#1645"],
+   "user_symptom": "A drag or hold-mouse task crashed at its end with KeyError 'mouse_left' when the client reported a held button, leaving the task failed.",
+   "tests_run": "pytest tests/test_held_sync.py tests/test_server.py (pass)",
+   "fail_before_pass_after": false, "pending_verification": "Windows/Linux client runtime pending (brain-side fix only)."},
+  {"sha": "0da00905", "cids": ["C08-078"], "upstream_refs": ["#2268", "#2310"],
+   "user_symptom": "One MCP freefall_run_task(mode=...) call permanently changed the app's mode: later user requests silently ran in dry-run, or were elevated to Drive.",
+   "tests_run": "pytest tests/test_task_mode_restore.py tests/test_server.py tests/test_firstrun.py (pass)",
+   "fail_before_pass_after": false, "pending_verification": "none"}
+ ]
+}

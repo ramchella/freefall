@@ -1,0 +1,14 @@
+{
+  "verdicts": [
+    {"original_sha": "744a02f5dd88d5836ea2b01aa79180abdf935d0c", "decision": "accept", "final_sha": "744a02f5dd88d5836ea2b01aa79180abdf935d0c",
+     "reason": "Real wrong-target defect (upstream #2406/#2407): int(d['task_id']) truncated 1.5/1.0/True to task 1, and task_status passed >=2**63 to SQLite (OverflowError). _lookup_task is fixed at the right stage (id parsing before lookup), still accepts the protocol's integer|string form the macOS app sends (Protocol.swift task_id: String), no dependency, minimal. tests/test_task_updates.py passes."},
+    {"original_sha": "b87fd4ccf08e4f60b4c0452884f60587acbd0ab6", "decision": "accept", "final_sha": "b87fd4ccf08e4f60b4c0452884f60587acbd0ab6",
+     "reason": "Real failed-stop (upstream #1034): is_stop only split repeats on whitespace/punctuation, so 停停停/やめてやめて became a new task. _JOINED_STOPS is a small whole-utterance set (CJK words x2/x3, one optional pause); embedded uses, x4, Korean/Latin joined words stay non-stops. Minimal, no dependency. Stop-word tests in tests/test_voice_e2e.py pass."},
+    {"original_sha": "aa03032af240b4b84a96fbc7c1269a332a07244d", "decision": "accept", "final_sha": "aa03032af240b4b84a96fbc7c1269a332a07244d",
+     "reason": "Real hang (upstream #1272): httpx read timeout is per read, so an SSE heartbeat stream kept doctor --ping waiting. A 60 s asyncio.timeout wraps only the doctor call (benchmark _ping unchanged); asyncio.timeout fits requires-python >=3.11. Minimal, no dependency. tests/test_doctor_ping_deadline.py and tests/test_doctor_ping.py pass."},
+    {"original_sha": "af6ce9bd05c7c1894e4e3d19dec82e9700d2281b", "decision": "accept", "final_sha": "af6ce9bd05c7c1894e4e3d19dec82e9700d2281b",
+     "reason": "Real failed-stop on Wayland (upstream #1684): the monitor only listened for Activated, so a removed or cleared binding, a closed session or a portal restart left a Background/Drive run with no stop key. The fix ends the run through the existing ChannelMonitor disconnect-is-a-stop path. Ending after the first activation is safe because the Linux client runs one request per process (runner::run_with_output). The Portal connection has no Drop and the MessageIterator keeps it alive. The patch is upstream's code, uses the pinned zbus 5.13.2 and adds no dependency. Linux unit tests passed in a container (author). Live KDE/GNOME portal runtime verification is still pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "af6ce9bd05c7c1894e4e3d19dec82e9700d2281b"
+}

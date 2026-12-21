@@ -1,0 +1,23 @@
+{
+  "verdicts": [
+    {"original_sha": "b8e7df1d", "decision": "accept", "final_sha": "b8e7df1d",
+     "reason": "Real data-loss defect: MemoryStore.load() fell back to empty Contents on any read/decode failure and record() then save() overwrote memory.json. Fix is at the right stage (load/record/save in MemoryStore): missing file stays a first run, other failures or an unknown version set loadFailed, record() returns early and save() refuses. Only caller AppState.record uses record(), so no new user-facing error path. No dependency or pin change. CompanionTests pass."},
+    {"original_sha": "504ccbdc", "decision": "accept", "final_sha": "504ccbdc",
+     "reason": "Real failed-stop defect: the 350 ms Insert callback checked only session identity, and Stop/Esc twice keep the session. prepareInsert captures ClientSession.generation, which halt() bumps on every stop path (userStop, escape, takeover interrupt, Paused/Listening label). Interrupts only fire while the agent is busy, so normal Inserts are not cancelled spuriously. Minimal, fork behaviour preserved. CompanionClientTests.aStopCancelsAnInsertStillWaitingForFocus passes."},
+    {"original_sha": "d870c18a", "decision": "accept", "final_sha": "d870c18a",
+     "reason": "Real defect: the mode didSet closed the session and reconnected only if Live was on, leaving the app at Not connected. Reconnecting when disclosureAccepted is true matches the pointer-tolerance path. connect() still guards disclosure/first look, and a first-look session only ends. One-line change; Live behaviour from a6bd2ef7 (#435) kept. Input-tap part of #901 correctly not taken (unproven). LiveReconnectFailureTests pass."},
+    {"original_sha": "8a52f6de", "decision": "accept", "final_sha": "8a52f6de",
+     "reason": "Real wrong-target defect: Executor.swift only checks the frontmost app for keys in Private mode (targetApp + restrictClicksToTarget). Whole-display Drive posts HID keys to the frontmost app, which is Freefall after a typed ask(). The fix yields focus with NSApp.deactivate (as insertAnswer already does), only for non-replay effective Drive with the disclosure accepted, and only when the request is sent or queued on a connecting session. Background, Dry run, Guide and failed connects keep focus. It adds a test hook and no dependency. Accepted trade-off: the transient popover closes on a Drive submit. Progress and confirmations appear on the non-activating overlay. AskFocusTests pass. A manual GUI check is still pending."}
+  ],
+  "item_updates": [
+    {"id": "pr-2087", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted b8e7df1d; CompanionTests (truncated, version-2, unreadable path) pass.", "fix_commit": "b8e7df1d"},
+    {"id": "pr-868", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 504ccbdc; stop generation ticket cancels the delayed Insert; aStopCancelsAnInsertStillWaitingForFocus passes (both cases).", "fix_commit": "504ccbdc"},
+    {"id": "pr-901", "disposition": "confirmed-fixed", "evidence": "Mode-switch reconnect fixed and accepted in d870c18a. The disabled-input-tap half is still unconfirmed and needs a Mac without Input Monitoring.", "fix_commit": "d870c18a"},
+    {"id": "issue-1359", "disposition": "confirmed-fixed", "evidence": "The Not-connected-after-mode-switch bug is fixed in d870c18a. 'Live never acts' is still unconfirmed because there is no trace.", "fix_commit": "d870c18a"},
+    {"id": "pr-1837", "disposition": "confirmed-fixed", "evidence": "Reconnect half fixed in d870c18a. The Live brain.log logging was not taken: it is a feature/product decision.", "fix_commit": "d870c18a"},
+    {"id": "pr-435", "disposition": "already-fixed-locally", "evidence": "Already in the fork via upstream a6bd2ef7 (`if live { connect() }`), now generalised by d870c18a.", "fix_commit": ""},
+    {"id": "pr-1832", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 8a52f6de. Whole-display Drive keys go to the frontmost app (Executor.swift guards only Private mode). AskFocusTests pass. Manual GUI check pending.", "fix_commit": "8a52f6de"},
+    {"id": "issue-2328", "disposition": "confirmed-fixed", "evidence": "The typed-digits-into-Freefall's-prompt symptom is fixed by 8a52f6de. The TradingView click failures are still unconfirmed: no logs.", "fix_commit": "8a52f6de"}
+  ],
+  "lane_head": "8a52f6dec489d9b0768eb92d76e8b5aaaa4799d6"
+}

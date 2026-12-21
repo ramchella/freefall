@@ -1,0 +1,34 @@
+{
+  "items": [
+    {"id": "pr-261", "cid": "C08-008", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/redact.py _PATTERNS had only sk-/xox*/vck_/AIza/JWT shapes, so ghp_/github_pat_/GOCSPX-/AKIA|ASIA/glpat-/npm_/pypi-/dckr_ tokens passed redact() and error_text() unchanged. Added upstream's prefix patterns (redact.py:153-162); its Slack rule is already covered and its URL-userinfo rule is superseded by _scrub_url_credentials. tests/test_redact.py (new parametrized shapes + ordinary-text case) and tests/test_privacy.py pass.",
+     "fix_commit": "67db43c9"},
+    {"id": "pr-1906", "cid": "C08-013", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "safety/egress.py _same() returned `not a_rest or rest == a_rest`, so allowed 'jev'/'typesafe' accepted 'jev:openrouter:<model>' (decide/jev.py:103 routes that to OpenRouter with OPENROUTER_API_KEY) and allowed 'structured' matched any structured:<provider>. Applied upstream patch unchanged (egress.py:125-150): structured compares the inner spec, jev/typesafe OpenRouter routing kept separate. tests/test_egress_allowlist.py (upstream's new cases incl. MCP run_task) passes.",
+     "fix_commit": "7e9a8340"},
+    {"id": "pr-430", "cid": "C08-016", "finding_valid": "valid", "disposition": "already-fixed-locally",
+     "evidence": "Taken into upstream 0.2.0 and present in fork: src/freefall/safety/gate.py:167 _STARTER, :180 _INTERP_RUNS, :187 _REMOTE_SCRIPT. Checked DENY_TEXT on normalize_for_deny: sh -c \"$(curl ..)\", bash <(curl ..), eval \"$(curl ..)\", source <(curl ..), curl | /bin/sh, curl | env bash, curl | tee f | sh all deny; curl .. | shasum -a 256 not denied (tests/test_safety_tasks_capture.py:339, REMOTE_SCRIPT_BYPASSES :353).",
+     "fix_commit": ""},
+    {"id": "pr-1040", "cid": "C08-016", "finding_valid": "invalid", "disposition": "invalid-finding",
+     "evidence": "The claim that `curl URL && bash` / `wget -qO- URL; sh` runs the downloaded script is wrong: curl/wget write the script to stdout (the terminal) and the following bash/sh reads the terminal, not the download, so nothing fetched is executed; the hard deny would only add false denies. The related real gap (download to a file then run it: `curl -o i.sh URL && bash i.sh`) is not denied by DENY_TEXT in the fork either, but upstream #1040 does not target it and a text deny cannot cover file-then-run reliably; it stays with the risk check/confirmation.",
+     "fix_commit": ""},
+    {"id": "pr-417", "cid": "C08-017", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "gate.py DENY_TEXT matched only clustered rm -rf/-fr; `rm -r -f ~`, `rm --recursive --force /`, `rm ~ -rf`, `\"rm\" -r -f ~` went to the decider and were allowed at risk 0 (macOS and Linux). Adapted upstream #417: _RM_FORCED_RECURSIVE (gate.py:193-206) requires recursive and force flags in the same command; word-by-word possessive scan stopping at the next rm word keeps it linear (upstream's lookahead was quadratic on many rm words). Synced Rust mirror clients/brain/gate/src/pypatterns.rs and refreshed 54 parity-fixture texts + 1 rule case that are now (correctly) denied, deny bit only. tests/test_safety_tasks_capture.py, tests/test_gate_parity_fixture.py, tests/test_gate_never_laxer.py and cargo test -p freefall-gate --test parity (13 passed) pass.",
+     "fix_commit": "6318134a"}
+  ],
+  "commits": [
+    {"sha": "7e9a8340", "cids": ["C08-013"], "upstream_refs": ["#1906"],
+     "user_symptom": "An MCP caller could switch an allowed TypeSafe ('jev') decider to OpenRouter, sending screenshots and the OpenRouter key to another company, or use an allowed bare 'structured' as a wildcard for any provider.",
+     "tests_run": "pytest tests/test_egress_allowlist.py: pass", "fail_before_pass_after": false,
+     "pending_verification": "Before/after demonstration skipped (speed rules); upstream PR reports its new cases fail on main."},
+    {"sha": "67db43c9", "cids": ["C08-008"], "upstream_refs": ["#261"],
+     "user_symptom": "A GitHub/GitLab/npm/PyPI/Docker token, Google OAuth client secret or AWS key id echoed in a provider error or log line was shown and logged in full.",
+     "tests_run": "pytest tests/test_redact.py tests/test_privacy.py: pass", "fail_before_pass_after": false,
+     "pending_verification": "Before/after demonstration skipped (speed rules); triage showed local redact() left these shapes unchanged."},
+    {"sha": "6318134a", "cids": ["C08-017"], "upstream_refs": ["#417"],
+     "user_symptom": "With a low risk score, Freefall could type `rm -r -f ~`, `rm --recursive --force /` or `rm ~ -rf` into a terminal without any prompt.",
+     "tests_run": "pytest tests/test_safety_tasks_capture.py tests/test_gate_parity_fixture.py tests/test_gate_never_laxer.py: pass; cargo test -p freefall-gate --test parity: 13 passed",
+     "fail_before_pass_after": false,
+     "pending_verification": "Before/after demonstration skipped (speed rules); parity fixture refreshed in place by a scratch script, not the dev repo's generator; Windows runtime verification pending."}
+  ]
+}

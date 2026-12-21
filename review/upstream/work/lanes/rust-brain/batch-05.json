@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C10-045",
+  "title": "clients/brain: Commands after cmd `for ... do` and `if ...` (with or without cmd /c) bypass the Windows deny pattern.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1356",
+    "category": "security",
+    "finding": "Commands after cmd `for ... do` and `if ...` (with or without cmd /c) bypass the Windows deny pattern.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('cmd /c for %f in (C:\\\\x\\\\*) do del %f') and ('cmd /c if exist C:\\\\x del C:\\\\x') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-047",
+  "title": "clients/brain: Windows deny rules miss destructive programs launched through conhost, wt (new-tab) or pcalua -a (e.g. `conhost.exe vssadmin delete shadows /all /quie",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1603",
+    "category": "security",
+    "finding": "Windows deny rules miss destructive programs launched through conhost, wt (new-tab) or pcalua -a (e.g. `conhost.exe vssadmin delete shadows /all /quiet`).",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, community-reviewed, awaiting maintainer",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no conhost/pcalua in src/freefall/safety/gate.py; local windows_deny('conhost.exe vssadmin delete shadows ...'), ('wt -w 0 nt reg delete HKLM\\\\...'), ('pcalua -a shutdown.exe -c /s') -> False"
+   }
+  ]
+ },
+ {
+  "cid": "C10-048",
+  "title": "clients/brain: icacls with modifying switches (/deny, /reset, /grant, /setowner ...) is not denied on Windows.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1521",
+    "category": "security",
+    "finding": "icacls with modifying switches (/deny, /reset, /grant, /setowner ...) is not denied on Windows.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('icacls dir /deny everyone:(F)') -> None. Hard-denying /grant is a product decision (could be ask instead)."
+   }
+  ]
+ },
+ {
+  "cid": "C10-050",
+  "title": "clients/brain: Quoted executable paths with spaces (cmd /c \"C:\\Program Files\\...\\rm.exe\" -rf) bypass the Windows deny pattern.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1351",
+    "category": "security",
+    "finding": "Quoted executable paths with spaces (cmd /c \"C:\\Program Files\\...\\rm.exe\" -rf) bypass the Windows deny pattern.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Partial: windows text_rules('& \"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\" -enc ...') -> deny, but ('cmd /c \"C:\\\\Program Files\\\\Git\\\\usr\\\\bin\\\\rm.exe\" -rf C:\\\\x') -> None; PR test 1 failed."
+   }
+  ]
+ }
+]

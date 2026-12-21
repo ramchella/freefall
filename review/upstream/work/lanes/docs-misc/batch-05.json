@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C14-077",
+  "title": "installer: Linux installer moves the AppImage inside a directory when ~/.local/bin/freefall is a directory (or symlink to one) and reports success.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-534",
+    "category": "bug",
+    "finding": "Linux installer moves the AppImage inside a directory when ~/.local/bin/freefall is a directory (or symlink to one) and reports success.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asked to skip symlink case on Windows error 1314",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:156 mv \"$TMP/$APPIMAGE_NAME\" \"$DEST/freefall\" with no [ -d ] guard; mv into an existing dir nests the file. Linux runtime verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C14-081",
+  "title": "linux-appimage: Linux AppImage AppRun treats `mcp` as a desktop-client argument (PipeWire check, brain start) instead of running the bundled Python MCP server, so Claude Code registration gets CONNECTION_CLOSED.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2349",
+    "category": "bug",
+    "finding": "Linux AppImage AppRun treats `mcp` as a desktop-client argument (PipeWire check, brain start) instead of running the bundled Python MCP server, so Claude Code registration gets CONNECTION_CLOSED.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, community testing, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun:55-58 case handles only brain|client; need_pipewire then client exec for everything else"
+   }
+  ]
+ },
+ {
+  "cid": "C14-083",
+  "title": "live: Live's delegated-task end note says 'ended (done)' for both a planner question and a completed task, so Live cannot tell it needs user input; stale watcher can also report a reactivated task.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2421",
+    "category": "bug",
+    "finding": "Live's delegated-task end note says 'ended (done)' for both a planner question and a completed task, so Live cannot tell it needs user input; stale watcher can also report a reactivated task.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, community testing, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1127-1134 _watch_delegate reports d['state'] only; session.py:951-959 already computes outcome needs_input but Live ignores it"
+   }
+  ]
+ },
+ {
+  "cid": "C14-096",
+  "title": "planner-retry: Raw ssl.SSLError (bad record MAC / SSLEOFError) from the model stream ends the task instead of the one pre-dispatch retry, and wrapped certificate failures may be retried; no warning after an acknowledged ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2068",
+    "category": "bug",
+    "finding": "Raw ssl.SSLError (bad record MAC / SSLEOFError) from the model stream ends the task instead of the one pre-dispatch retry, and wrapped certificate failures may be retried; no warning after an acknowledged action.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/base.py:112-119 _network only checks httpx Timeout/Connect/Read/RemoteProtocol errors; no ssl handling or certificate_failure"
+   }
+  ]
+ },
+ {
+  "cid": "C14-114",
+  "title": "speech: Pinned Hugging Face revisions for Parakeet v3 and Canary 180M return 404 so model download fails; PR also adds bundled-model lookup in the .app.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2281",
+    "category": "bug",
+    "finding": "Pinned Hugging Face revisions for Parakeet v3 and Canary 180M return 404 so model download fails; PR also adds bundled-model lookup in the .app.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Parakeet already repinned in fork 59be9e4 (local_speech.py:74 676e7dfc...). Canary still a9b578f6... (local_speech.py:98); curl HEAD of that revision's config.json -> 404, PR's a5a8427c -> 307. New Canary revision changes file sizes/hashes, must re-verify. Bundled-models part is a feature."
+   }
+  ]
+ },
+ {
+  "cid": "C18-013",
+  "title": "executor--release-all-swallows-failed-release: Python Executor.release_all clears HeldState before posting releases and swallows backend.post exceptions, so a failed release leaves a key/button held with no report and no retry.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1796",
+    "category": "bug",
+    "finding": "Python Executor.release_all clears HeldState before posting releases and swallows backend.post exceptions, so a failed release leaves a key/button held with no report and no retry.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PR #1850 open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/executor.py:155-169 release_all(self.held) clears state, then `except Exception: pass` around backend.post"
+   }
+  ]
+ }
+]

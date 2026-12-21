@@ -1,0 +1,15 @@
+{"clusters":[
+{"title":"Windows --private: app name not trimmed of surrounding whitespace, so padded names match nothing","members":["pr-2652"],"note":"single"},
+{"title":"Windows --private: add --list-apps to print candidate executable names locally","members":["pr-1296"],"note":"single"},
+{"title":"Windows Private mode: minimized target window not bound (reported as no visible Notepad window)","members":["issue-1240"],"note":"single"},
+{"title":"Windows Private mode: explorer binding pulls in shell surfaces (desktop, taskbar, other apps' names)","members":["pr-891"],"note":"single"},
+{"title":"Windows --private: full executable path matched by file stem only, so the wrong installed copy is bound","members":["pr-1671"],"note":"single"},
+{"title":"Windows client: native desktop/tray app (tray UI, setup, packaging)","members":["pr-2335","pr-1227"],"note":"Competing PRs for the same requested change: a native Windows tray/desktop app shell for the client"},
+{"title":"Windows UIA Insert: unreadable current field value treated as empty, so SetValue overwrites existing text","members":["pr-437"],"note":"single"},
+{"title":"Windows uia::locate clones candidate subtrees into owned AxNodes, O(tree size) allocations per lookup","members":["pr-707"],"note":"single"},
+{"title":"Windows UIA element table keeps offscreen/scrolled-away controls, long lists exhaust node budget before visible rows","members":["pr-1591"],"note":"single"},
+{"title":"Windows Background mode: hard UIA error or stale element aborts the task instead of re-observing or falling back","members":["issue-2399"],"note":"single"},
+{"title":"Windows UIA read uses TreeScope_Subtree cache, snapshotting the whole window before MAX_NODES applies and stalling on huge lists","members":["pr-1845"],"note":"single"},
+{"title":"Windows client: microphone hold-to-talk voice input","members":["issue-1861","pr-2502"],"note":"Issue plus the PR implementing it (pre-linked group)"},
+{"title":"Windows winlist::owner binds a Store-app frame to the first CoreWindow child, may bind the wrong app","members":["pr-1905"],"note":"single"}
+]}

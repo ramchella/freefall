@@ -1,0 +1,29 @@
+{
+ "items": [
+  {"id": "pr-1438", "cid": "A-pr-1438", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "The Rust Windows client parses the raw line. clients/windows/src/keys.rs mapped delete->0x08 (VK_BACK) and had no 'del', while the Windows prompt says 'press del removes the next character' (src/freefall/brain/prompt.py:37) and the brain and gate treat delete as forwarddelete on Windows (act/keys.py:176, gate reported_name). Applied the upstream patch: delete/del -> 0x2E, extended. cargo test -p freefall-windows --lib keys: 21 passed. Windows runtime verification pending.",
+   "fix_commit": "a593a7f6"},
+  {"id": "pr-521", "cid": "A-pr-521", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "build-msi.ps1:207 used Get-Item -Path (Join-Path $SitePackages $Pattern), so brackets in the checkout path acted as wildcards, nothing was pruned and the build threw at the setuptools/pythonwin check. Fixed by escaping the base with [WildcardPattern]::Escape. Not run (no pwsh on host); Windows packaging verification pending.",
+   "fix_commit": "8b0f8efd"},
+  {"id": "pr-378", "cid": "A-pr-378", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "src/freefall/live/resolve.py words() already handled CJK/Cyrillic but had no NFC normalisation and split words at combining marks (Devanagari 'दीन' matched a 'दिन' button; 'Cafe'+U+0301 matched 'Cafe'). Adopted the upstream NFC + mark-continuation logic and its tests. New tests fail before (2 cases) and tests/test_live.py passes after.",
+   "fix_commit": "65b5a863"},
+  {"id": "pr-1582", "cid": "A-pr-1582", "finding_valid": "unclear", "disposition": "unconfirmed",
+   "evidence": "27.3+ half is already handled (app/Sources/FreefallCore/ControlPermission.swift:11-26 names System & App Protection Override). The remaining claim, that macOS 27.0-27.2 shows 'Device Control and Data Access', rests on one contributor's 27.2.1 observation. The host runs macOS 26.6.2, so it can't be confirmed, and it is unknown whether 27.0/27.1 share that name. Renaming the permission on an unverified OS range could mislabel it. Needs a check on macOS 27.0-27.2.",
+   "fix_commit": ""},
+  {"id": "pr-1647", "cid": "A-pr-1647", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Auto-start ON was already fixed (BrainProcess isFreefallBrain probe, AppState .alreadyRunning branch). With auto-start OFF, AppState set brainNote = externalBrainNote and the disconnected handler never replaced it, so the popover showed a warning with 'Using the brain already running...'. Adopted the narrowed upstream change: when a session fails before it opens and the app did not start the brain, replace the note with BrainLaunch.externalBrainFailedNote. The message is neutral: it does not claim another program holds the port, since a real brain can refuse too. scripts/test.sh --filter CompanionRecoveryTests: 6 passed, including the new test.",
+   "fix_commit": "1cc3fe6f"},
+  {"id": "pr-298", "cid": "A-pr-298", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Slow-move accumulation is already in src/freefall/point/gestures.py. However, its trailing else bound only to the move chain, so click/double/right/scroll never updated Lane.cursor, and a move back to the earlier point was dropped (the reviewer's regression case). Now the cursor updates for every non-move gesture. The new test in tests/test_gestures.py fails before the change; test_gestures.py and test_pointer.py pass after it.",
+   "fix_commit": "5b122e03"}
+ ],
+ "commits": [
+  {"sha": "a593a7f6", "cids": ["A-pr-1438"], "upstream_refs": ["#1438"], "user_symptom": "On the Windows client 'press del' failed as an unsupported key and 'press delete' erased the previous character instead of the next one.", "tests_run": "cargo test -p freefall-windows --lib keys (21 passed)", "fail_before_pass_after": false, "pending_verification": "Windows runtime verification pending"},
+  {"sha": "8b0f8efd", "cids": ["A-pr-521"], "upstream_refs": ["#521"], "user_symptom": "Building the MSI from a checkout path with brackets (e.g. build[2026]) failed at the prune step.", "tests_run": "none (no PowerShell on macOS host)", "fail_before_pass_after": false, "pending_verification": "Windows packaging run (build-msi.ps1 in a bracketed path) pending"},
+  {"sha": "65b5a863", "cids": ["A-pr-378"], "upstream_refs": ["#378"], "user_symptom": "Live could click the wrong control when labels differed only by Indic vowel signs or decomposed accents.", "tests_run": "pytest tests/test_live.py (pass; new unicode cases failed before the fix)", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "5b122e03", "cids": ["A-pr-298"], "upstream_refs": ["#298"], "user_symptom": "After a pointer-lane click or scroll, moving back to the previous point was dropped and the pointer stayed at the click.", "tests_run": "pytest tests/test_gestures.py tests/test_pointer.py (pass; new test failed before the fix)", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "1cc3fe6f", "cids": ["A-pr-1647"], "upstream_refs": ["#1647"], "user_symptom": "With auto-start off and a non-Freefall program on the brain port, the popover showed a warning with 'Using the brain already running'.", "tests_run": "app/scripts/test.sh --filter CompanionRecoveryTests (6 passed)", "fail_before_pass_after": false, "pending_verification": ""}
+ ]
+}

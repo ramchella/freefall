@@ -1,0 +1,26 @@
+diff --git a/src/freefall/brain/loop.py b/src/freefall/brain/loop.py
+index 4b7cb959..6219d738 100644
+--- a/src/freefall/brain/loop.py
++++ b/src/freefall/brain/loop.py
+@@ -2253,7 +2253,7 @@ class Brain:
+         was skipped): the run is stuck. A repeat counts only when the screen
+         did not change during the turn: the same click on a wizard's Next, or
+         the same scroll down a page, that keeps changing the screen is making
+-        progress, not stuck."""
++        progress, not stuck. Typing the same text again is never progress."""
+         acts = self._turn_actions
+         if not acts:
+             # A refused line is never recorded as an action, so a planner that
+@@ -2280,7 +2280,11 @@ class Brain:
+             and all(k.startswith("open ") for k in self._turn_keys)
+         ):
+             moved = False
+-        if self._turn_keys == self._prev_keys and not moved:
++        # Typing the same text again changes the screen every time in a field
++        # that appends, so for a typing turn a changed screen is no progress
++        # (upstream #1313): retyped text would pile up until max_turns.
++        types = any(k.split(" ", 1)[0] in ("type", "el_type") for k in self._turn_keys)
++        if self._turn_keys == self._prev_keys and (not moved or types):
+             self._repeat_streak += 1
+         else:
+             self._repeat_streak = 0

@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C07-041",
+  "title": "brain/providers: The chatgpt: tool description hardcodes \"user's Mac\" and 'press cmd+t', contradicting the platform-aware prompt on Linux/Windows brains.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2517",
+    "category": "bug",
+    "finding": "The chatgpt: tool description hardcodes \"user's Mac\" and 'press cmd+t', contradicting the platform-aware prompt on Linux/Windows brains.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:56-58 TOOL_DESCRIPTION fixed to Mac/cmd+t; no effect on the macOS fork's primary platform"
+   }
+  ]
+ },
+ {
+  "cid": "C07-046",
+  "title": "brain/providers: doctor says 'No model is reachable' for a keyless openai-compatible: planner on a custom base_url because usable only considers env keys and the three hardcoded local vendors.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2453",
+    "category": "bug",
+    "finding": "doctor says 'No model is reachable' for a keyless openai-compatible: planner on a custom base_url because usable only considers env keys and the three hardcoded local vendors.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2232, #2462 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:571 usable = bool(key_vendors) or bool(local_up); _local_servers (cli.py:349) probes only ollama/lmstudio/vllm"
+   }
+  ]
+ },
+ {
+  "cid": "C07-048",
+  "title": "brain/providers: Fake provider accepts inf/NaN/negative FREEFALL_FAKE_CHUNK_MS/TTFT_MS, allowing an offline run to wait forever, and errors omit the setting name.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-233",
+    "category": "bug",
+    "finding": "Fake provider accepts inf/NaN/negative FREEFALL_FAKE_CHUNK_MS/TTFT_MS, allowing an offline run to wait forever, and errors omit the setting name.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for rebase",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/fake.py:144-145 float(os.environ.get(...))/1000 with no finiteness/sign check; test/dev-only path"
+   }
+  ]
+ },
+ {
+  "cid": "C07-050",
+  "title": "brain/providers: Fake provider reads FREEFALL_FAKE_SCRIPT_FILE as plain utf-8, so a BOM written by Windows PowerShell becomes part of the first verb and that command is silently skipped.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-305",
+    "category": "bug",
+    "finding": "Fake provider reads FREEFALL_FAKE_SCRIPT_FILE as plain utf-8, so a BOM written by Windows PowerShell becomes part of the first verb and that command is silently skipped.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by a contributor, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/fake.py:134 Path(path).read_text(encoding=\"utf-8\") (not utf-8-sig). Test/dev tooling only."
+   }
+  ]
+ },
+ {
+  "cid": "C07-052",
+  "title": "brain/providers: Gemini Computer Use denormalize_coord divides before multiplying, so float error lands clicks one pixel short (350,145 on 1440x800 -> 503,115 instead of 504,116).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2474",
+    "category": "bug",
+    "finding": "Gemini Computer Use denormalize_coord divides before multiplying, so float error lands clicks one pixel short (350,145 on 1440x800 -> 503,115 instead of 504,116).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:91 int((clamped/1000)*size); python: int(350/1000*1440)=503"
+   }
+  ]
+ },
+ {
+  "cid": "C07-055",
+  "title": "brain/providers: Gemini Computer Use flushes the whole text buffer when a part contains a newline, so 'Ready.\\nWhich re' + 'port?' becomes two wrong say lines and the question is cut.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-700",
+    "category": "bug",
+    "finding": "Gemini Computer Use flushes the whole text buffer when a part contains a newline, so 'Ready.\\nWhich re' + 'port?' becomes two wrong say lines and the question is cut.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:539-541 appends text then flush_text_buffer() on any '\\n', joining partial tail into the say"
+   }
+  ]
+ },
+ {
+  "cid": "C07-064",
+  "title": "brain/providers: openai_compatible streams text from every choice (n>1 / interleaved) and passes non-text deltas to the planner without validation.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-986",
+    "category": "bug",
+    "finding": "openai_compatible streams text from every choice (n>1 / interleaved) and passes non-text deltas to the planner without validation.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer requested changes then approved revision",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_compatible.py:109-115 iterates all choices, no index/type checks; Freefall never requests n>1, so only a misbehaving server triggers it"
+   }
+  ]
+ },
+ {
+  "cid": "C07-070",
+  "title": "brain/providers: An HTTP 401/403 whose body quotes 'tool call parsing failed' is classified as an unreadable reply and the screenshot is resent; a body read failure can mask the 403 as a network blip.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2674",
+    "category": "bug",
+    "finding": "An HTTP 401/403 whose body quotes 'tool call parsing failed' is classified as an unreadable reply and the screenshot is resent; a body read failure can mask the 403 as a network blip.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "base.py:149-160 unreadable_reply matches text only, no status check; _http.py:142-143 resp.aread() before raising can throw ReadError"
+   }
+  ]
+ },
+ {
+  "cid": "C07-073",
+  "title": "brain/providers: DeepSeek provider reports supports_images=True for deepseek-v4-pro, which is text-only.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2457",
+    "category": "bug",
+    "finding": "DeepSeek provider reports supports_images=True for deepseek-v4-pro, which is text-only.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "deepseek.py:15-22 never overrides supports_images (inherits True from openai_compatible.py:44); README says v4-pro cannot read images. supports_images has no consumer in src/ (grep), so reporting only."
+   }
+  ]
+ }
+]

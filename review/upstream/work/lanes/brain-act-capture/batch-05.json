@@ -1,0 +1,158 @@
+[
+ {
+  "cid": "C00-033",
+  "title": "Stop Windows actions when the input monitor exits unexpectedly -- Windows input monitor that receives an unexpected WM_QUIT removes its hooks silently and leaves the kill switch clear, so the run continues without the Esc-twic",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-323",
+    "category": "bug",
+    "finding": "Windows input monitor that receives an unexpected WM_QUIT removes its hooks silently and leaves the kill switch clear, so the run continues without the Esc-twice listener.",
+    "severity": "failed-stop",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/interrupt_win.py:162-171 breaks on GetMessageW==0 and unhooks without setting error or tripping killswitch; stop_hook (174-183) records no shutdown-requested flag"
+   }
+  ]
+ },
+ {
+  "cid": "C00-053",
+  "title": "Avoid blocking on non-regular app readiness files -- freefall doctor blocks forever when readiness.json is a FIFO/non-regular file because read_status reads it unconditionally.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-2338",
+    "category": "bug",
+    "finding": "freefall doctor blocks forever when readiness.json is a FIFO/non-regular file because read_status reads it unconditionally.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open; independently reproduced by a reviewer",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_status.py:42 path.read_text with no is_file/S_ISREG check"
+   }
+  ]
+ },
+ {
+  "cid": "C04-012",
+  "title": "capture: one contract for backend selection, refusals and frame shape",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1491",
+    "category": "bug",
+    "finding": "Capture backend contract: on macOS --exclude-app silently falls back to mss which captures excluded apps; SCK selected on macOS 12/13 where SCScreenshotManager is missing; raw driver errors escape as non-CaptureError; clipped mss frames accepted; Linux accepts sck.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/backends.py:141-160 make_backend only refuses exclusions on win32; mss path ignores exclude list; SCKBackend.__init__ only imports module (:56); grab errors not wrapped"
+   },
+   {
+    "id": "pr-1623",
+    "category": "security",
+    "finding": "On macOS --capture-backend mss or an auto->mss fallback ignores --exclude-app and captures excluded apps (e.g. password manager) to send to the model.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/backends.py:141-160: exclusions refused only on win32; auto falls through to MSSBackend() with exclusions dropped"
+   },
+   {
+    "id": "pr-316",
+    "category": "security",
+    "finding": "make_backend refuses --exclude-app on Windows but on macOS mss (explicit or auto fallback) silently captures excluded apps.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/backends.py:141-160 darwin path: mss returned with exclusions ignored"
+   }
+  ]
+ },
+ {
+  "cid": "C00-002",
+  "title": "act plan_events chunks typed text by code points instead of 20 UTF-16 units, mistyping emoji/accents on macOS",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-219",
+    "category": "bug",
+    "finding": "plan_events chunks typed text every 20 Python code points, but CGEventKeyboardSetUnicodeString limit is 20 UTF-16 units, so emoji-heavy text produces over-long events that can be truncated or mistyped.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (overlaps #1543 which a maintainer said they would take)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/events.py:132-133 `for i in range(0, len(text), TYPE_CHUNK)`; app/Sources/FreefallClient/EventPoster.swift:139-144 passes units.count straight through"
+   },
+   {
+    "id": "pr-1543",
+    "category": "bug",
+    "finding": "plan_events cuts typed text every 20 code points, exceeding the 20 UTF-16-unit limit and splitting grapheme clusters (ZWJ emoji, flags, skin tones, combining accents), so typed text arrives altered.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer-side commenter (dahani9091) said they would take the Python part into main with Rust plan_events parity; not yet in upstream main",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/events.py:132-133 code-point slicing; no type_chunks()/utf16 helper locally"
+   }
+  ]
+ },
+ {
+  "cid": "C00-003",
+  "title": "Windows Python SendInput unicode typing sends a burst of characters per call, dropping/repeating characters in Notepad",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1270",
+    "category": "bug",
+    "finding": "Windows Python backend sent all KEYEVENTF_UNICODE inputs of a chunk in one SendInput batch, corrupting text in Windows 11 Notepad (#1260); PR dispatches one character per call.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; upstream main later implemented per-character dispatch itself (public #1260)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/act/windows.py:266-289 dispatches one character per SendInput with TYPE_GAP_S=0.015 (line 112), surrogate pair kept in one call, comment cites public #1260"
+   },
+   {
+    "id": "pr-1659",
+    "category": "bug",
+    "finding": "Windows unicode typing sent many characters per SendInput, dropping/repeating characters in Notepad; PR paces per character and makes typing interruptible; review also found CRLF split across 20-char chunks yields two Returns.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, author asked maintainer about merge order with #1262; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "Per-char pacing present at windows.py:266-289. Side finding still present: events.py:131-133 splits type text every TYPE_CHUNK chars without keeping \\r\\n together and windows.py:272 normalizes CRLF per event, so a CR/LF straddling a chunk boundary sends two VK_RETURN (Windows-only, tracked by #1262)"
+   },
+   {
+    "id": "pr-2493",
+    "category": "bug",
+    "finding": "Even with per-char KEYEVENTF_UNICODE pacing, Notepad can still corrupt VK_PACKET input under UI stalls; PR maps BMP chars to real VKs via VkKeyScanExW with Unicode fallback.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer found Caps Lock inverts letter case with VK mapping; no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Local windows.py:266-289 uses KEYEVENTF_UNICODE per char with 15ms gap; residual Notepad corruption claim unverifiable on macOS; proposed fix introduces Caps Lock/layout regression risk"
+   },
+   {
+    "id": "pr-1205",
+    "category": "bug",
+    "finding": "Windows SendInput backend sent a whole 20-char chunk in one SendInput call, dropping/repeating characters in Notepad; PR sends one character per call with 15 ms gap.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, but equivalent fix landed upstream as public #1260",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/act/windows.py:111-112 TYPE_GAP_S = 0.015 and l.267-275 'One character per SendInput call, TYPE_GAP_S apart (public #1260)'"
+   }
+  ]
+ }
+]

@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C06-092",
+  "title": "open: treat a Windows drive path as a folder, not a scheme",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-921",
+    "category": "bug",
+    "finding": "Instant open refuses Windows drive paths (C:\\Users\\me, D:/data) as an unknown URL scheme instead of passing them to the client as folders.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community Windows check only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "open_links.py SCHEME regex matches 'C:'; local run: instant_link('C:\\Users\\me') -> link_error open_scheme_refused; same for 'D:/data'"
+   }
+  ]
+ },
+ {
+  "cid": "C06-095",
+  "title": "Pointer lane: a drag Dexter finishes in its last step is sent, and one still held is not done",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2061",
+    "category": "bug",
+    "finding": "Rows of a Dexter step marked complete are never classified, so a drag released in the final step is not sent and a still-held drag ends as 'done'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, stacked on #2013, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/dexter.py:394-396 returns on complete/impossible before classify(); pending lane hold is discarded"
+   }
+  ]
+ },
+ {
+  "cid": "C06-100",
+  "title": "Pointer lane: a click right after a drag in the same step is not lost",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2054",
+    "category": "bug",
+    "finding": "When a held press is released and a new click follows inside the same Dexter step, classify returns only the release and the click is lost (or two presses replace the drag with a double).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, stacked on #2013, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gestures.py:47-55 with held=True a step [1,0,1,0] gives presses=1 -> 'release' only; second press dropped; with 2 presses -> 'double' and drag lost"
+   }
+  ]
+ },
+ {
+  "cid": "C06-104",
+  "title": "Keep return moves after clicks and scrolls in the pointer lane",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-452",
+    "category": "bug",
+    "finding": "Pointer lane only updates its last-commanded point on sent moves, so a move back after a click/double/right/scroll is dropped as jitter.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/gestures.py:104-112 cursor set only in move branch and trailing else (hold/release); click/double/right/scroll leave cursor stale"
+   },
+   {
+    "id": "pr-2299",
+    "category": "bug",
+    "finding": "Click/double/right/scroll position the pointer but Lane.cursor is not updated, so a following small move is measured from a stale point and dropped.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gestures.py:104-112 'else: self.cursor = (x, y)' covers only hold/release"
+   },
+   {
+    "id": "pr-1865",
+    "category": "bug",
+    "finding": "Clicks/doubles/right clicks/scrolls do not set Lane.cursor, so the next move is measured from the old position and small corrective moves are dropped.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gestures.py:104-112 cursor only updated for move/hold/release"
+   }
+  ]
+ }
+]

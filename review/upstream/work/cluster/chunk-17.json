@@ -1,0 +1,2106 @@
+[
+{
+"id": "pr-1058",
+"group": "pr-1058",
+"area": "mac-app",
+"title": "feat(app): skip setup when everything is already set",
+"key": "mac-onboarding--skip-setup-when-ready",
+"category": "feature",
+"platform": "macos",
+"finding": "Skips onboarding at launch when permissions, model, consent and speech are already set up, showing a ready note instead.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-15",
+"group": "pr-15",
+"area": "mac-app",
+"title": "fix(app): cancel stale onboarding permission transitions",
+"key": "mac-onboarding--stale-permission-auto-advance",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding permission auto-advance could fire after the user clicked Not now / left the page, since the transition was not tied to the page that scheduled it.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-24"
+]
+},
+{
+"id": "pr-2628",
+"group": "pr-2628",
+"area": "mac-app",
+"title": "Refuse an ambiguous running app name when resolving open on macOS",
+"key": "mac-open--ambiguous-running-app-name-first-match",
+"category": "bug",
+"platform": "macos",
+"finding": "open \"Name\" resolves through Apps.find which returns the first running app matching by name, so two different running bundles with the same name pick one by enumeration order.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-209",
+"pr-217"
+]
+},
+{
+"id": "pr-209",
+"group": "pr-209",
+"area": "mac-app",
+"title": "open: find an app by one whole word of its name",
+"key": "mac-open--app-name-single-word-match",
+"category": "bug",
+"platform": "macos",
+"finding": "'open Chrome' fails with open_not_found because the Mac client only matches exact app bundle names (Google Chrome).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-217",
+"pr-186"
+]
+},
+{
+"id": "pr-2503",
+"group": "pr-2503",
+"area": "mac-app",
+"title": "Mac: expose Stop task separately from the floating status for VoiceOver",
+"key": "mac-overlay--accessibility-hidden-stop-button",
+"category": "bug",
+"platform": "macos",
+"finding": "During a task without a confirmation prompt the overlay hides its whole accessibility tree, so VoiceOver users cannot reach the Stop task button.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2500"
+]
+},
+{
+"id": "pr-1780",
+"group": "pr-1780",
+"area": "mac-app",
+"title": "macOS: keep confirmation pill visible when Show the buddy is off",
+"key": "mac-overlay--confirm-pill-hidden-when-buddy-off",
+"category": "bug",
+"platform": "macos",
+"finding": "With 'Show the buddy' off, the confirmation pill is never mounted, so the overlay ignores clicks and safety confirmations silently time out to deny.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1804"
+]
+},
+{
+"id": "pr-1805",
+"group": "pr-1805",
+"area": "mac-app",
+"title": "fix(mac): keep confirmation pill buttons visible and prevent post-Now pause",
+"key": "mac-overlay--confirm-pill-overflow-and-post-approve-takeover",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS confirmation pill grows without bound for long summaries (fixedSize + lineLimit(1)) pushing Cancel/approve off screen, first click on non-activating panel can be dropped, and pointer motion right after approving triggers takeover pause.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1804",
+"pr-1780"
+]
+},
+{
+"id": "issue-1804",
+"group": "pr-1805",
+"area": "mac-app",
+"title": "macOS: confirmation pill overflows on long summaries and clicking Now can trigger takeover (Paused)",
+"key": "mac-overlay--confirm-pill-overflow-and-post-approve-takeover",
+"category": "bug",
+"platform": "macos",
+"finding": "Confirmation pill with a long summary grows past the overlay/screen (lineLimit(1)+fixedSize, unclamped 600pt frame) so Cancel/Approve can be unreachable; also Approve click can be dropped or followed by takeover.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1780"
+]
+},
+{
+"id": "pr-2677",
+"group": "pr-2677",
+"area": "mac-app",
+"title": "Keep full-display overlays aligned when the Mac safe area changes",
+"key": "mac-overlay--hosting-view-safe-area-offset",
+"category": "bug",
+"platform": "macos",
+"finding": "Full-display overlay NSHostingViews adopt safe-area insets and size themselves, so SwiftUI controls and their AppKit hit areas are offset when the top safe area changes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2672",
+"pr-1805"
+]
+},
+{
+"id": "issue-2672",
+"group": "issue-2672",
+"area": "mac-app",
+"title": "macOS 26.2: Freefall 0.3.0 crashes (SIGABRT) in NSDisplayCycle via NSHostingView.invalidateSafeAreaInsets() -> _postWind",
+"key": "mac-overlay--hostingview-safe-area-constraint-update-crash",
+"category": "bug",
+"platform": "macos",
+"finding": "Freefall 0.3.0 on macOS 26.2 crashes with SIGABRT in NSDisplayCycle via NSHostingView.invalidateSafeAreaInsets during overlay/floating UI updates.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2677",
+"issue-142"
+]
+},
+{
+"id": "pr-1242",
+"group": "pr-1242",
+"area": "mac-app",
+"title": "macOS companion: show \"Listening\" only while the microphone is open",
+"key": "mac-overlay--listening-label-while-mic-closed",
+"category": "bug",
+"platform": "macos",
+"finding": "The companion overlay showed 'Listening' while idle with the microphone closed.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1904",
+"group": "pr-1904",
+"area": "mac-app",
+"title": "macOS: continue Live reply bubble type-on instead of replaying from char 0",
+"key": "mac-overlay--live-reply-bubble-typeon-restarts",
+"category": "bug",
+"platform": "macos",
+"finding": "Live agent transcript snapshots call BuddyModel.say on every chunk, resetting the type-on start so the bubble replays from char 0 each update.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2565"
+]
+},
+{
+"id": "pr-22",
+"group": "pr-22",
+"area": "mac-app",
+"title": "Fix/speech bubble crash and live close",
+"key": "mac-overlay--speech-bubble-crash-and-layout-thread",
+"category": "bug",
+"platform": "macos",
+"finding": "Speech bubble crash (unclamped geometry), keyboard layout table built off the main thread, and noisy Live close.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-29"
+]
+},
+{
+"id": "pr-2565",
+"group": "pr-2565",
+"area": "mac-app",
+"title": "macOS: dismiss the last Live input caption when the session ends",
+"key": "mac-overlay--stale-live-caption-after-session-end",
+"category": "bug",
+"platform": "macos",
+"finding": "Ending Live right after a user transcript leaves the last user caption (transcript-style bubble, never expires) on the companion; late captions can overwrite newer content.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1904"
+]
+},
+{
+"id": "pr-23",
+"group": "pr-23",
+"area": "mac-app",
+"title": "feat(app): add top-center no-cursor HUD overlay style and auto-start \u2026",
+"key": "mac-overlay--top-center-hud-and-auto-live",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a top-center no-cursor HUD overlay style and auto-start of Live mode at launch.",
+"local_status": "n/a",
+"related": [
+"pr-22"
+]
+},
+{
+"id": "pr-21",
+"group": "pr-21",
+"area": "mac-app",
+"title": "feat(app): add macOS AppIcon.icns and make install target",
+"key": "mac-packaging--app-icon",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds macOS AppIcon.icns, Info.plist icon key, bundle copy step and icon generator (plus a make install target).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2490",
+"group": "pr-2490",
+"area": "mac-app",
+"title": "Mac: keep quotes out of typed text that starts with a combining mark",
+"key": "mac-parser--quote-delimiter-grapheme-combining-mark",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac command parser compares quote delimiters by Swift Character, so a quoted text starting with a combining mark (quote+U+0301 grapheme) types the quotes or rejects numbered/point-label commands.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1595",
+"group": "pr-1595",
+"area": "mac-app",
+"title": "Show the correct macOS privacy pane when password masking pauses screen sharing",
+"key": "mac-permissions--accessibility-pane-name-by-os-version",
+"category": "bug",
+"platform": "macos",
+"finding": "Runtime capture warning for password masking tells users to open Privacy & Security > Accessibility, which is renamed on newer macOS (27.3 System & App Protection Override), leading to a dead end.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1508",
+"pr-1582"
+]
+},
+{
+"id": "pr-2679",
+"group": "pr-2679",
+"area": "mac-app",
+"title": "Show a recent capture separately from macOS Screen Recording access",
+"key": "mac-permissions--screen-recording-frame-evidence-vs-grant",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings shows Screen Recording green based on a recent frame while onboarding says the permission is missing, and the row can re-prompt for access; PR shows 'Frame received' separately.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-814",
+"issue-2593",
+"pr-2530"
+]
+},
+{
+"id": "pr-1830",
+"group": "pr-1830",
+"area": "mac-app",
+"title": "macOS popover: show active recording state on the mic button",
+"key": "mac-popover--mic-button-listening-state-unclear",
+"category": "bug",
+"platform": "macos",
+"finding": "Popover click-to-talk mic button shows the same mic.fill icon and a 'Talk: hold <shortcut>' tooltip while listening, so an open microphone is easy to miss.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1454",
+"group": "pr-1454",
+"area": "mac-app",
+"title": "Switch between Local and ChatGPT from the Mac command box",
+"key": "mac-popover--planner-switch-local-chatgpt",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Local/ChatGPT planner switch in the Mac popover command box, remembering both model names.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-697",
+"group": "pr-697",
+"area": "mac-app",
+"title": "Reuse current and recent tasks between Mac popover updates",
+"key": "mac-popover--recent-tasks-recomputed-per-render",
+"category": "perf",
+"platform": "macos",
+"finding": "Mac popover refilters full task history on every redraw to find active and three recent tasks; PR caches them.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-716",
+"pr-739"
+]
+},
+{
+"id": "pr-1284",
+"group": "pr-1284",
+"area": "mac-app",
+"title": "Keep the macOS command popover readable over dark windows",
+"key": "mac-popover--transparent-background-low-contrast",
+"category": "bug",
+"platform": "macos",
+"finding": "Command popover background is fully transparent by default, so muted text and the footer are hard to read over dark windows; ink3 contrast is low.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1031"
+]
+},
+{
+"id": "pr-1536",
+"group": "pr-1536",
+"area": "mac-app",
+"title": "Private mode: follow the shared app to another display",
+"key": "mac-private-capture--display-follow",
+"category": "bug",
+"platform": "macos",
+"finding": "Private mode capture picks a display once; moving the shared window to another display stops frames until restart.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2195",
+"pr-1445"
+]
+},
+{
+"id": "pr-1583",
+"group": "pr-1583",
+"area": "mac-app",
+"title": "Private Drive on macOS: clicks and keys reach the shared app",
+"key": "mac-private-drive--target-not-front-before-press",
+"category": "bug",
+"platform": "macos",
+"finding": "Private Drive on macOS: clicks on a non-front shared app are lost but reported done, keys are refused because nothing brings the app forward, the macOS 27 pointer window and Freefall's own pill block clicks.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2195",
+"issue-1297"
+]
+},
+{
+"id": "pr-1232",
+"group": "pr-1232",
+"area": "mac-app",
+"title": "Private mode: pick the app by clicking a window",
+"key": "mac-private-mode--window-picker",
+"category": "feature",
+"platform": "macos",
+"finding": "Private mode: pick the shared app by clicking a window via SCContentSharingPicker.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2195"
+]
+},
+{
+"id": "issue-1812",
+"group": "issue-1812",
+"area": "mac-app",
+"title": "macOS push to talk: ignore an on-device transcript that finishes after Stop",
+"key": "mac-ptt--late-on-device-transcript-after-stop",
+"category": "bug",
+"platform": "macos",
+"finding": "A late Apple on-device fallback transcript that completes after the user pressed Stop is still sent to the brain as a spoken request.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1788",
+"pr-1927",
+"pr-1983",
+"pr-2029"
+]
+},
+{
+"id": "pr-2029",
+"group": "issue-1812",
+"area": "mac-app",
+"title": "macOS: ignore late on-device transcript after Stop",
+"key": "mac-speech--late-on-device-transcript-after-stop",
+"category": "bug",
+"platform": "macos",
+"finding": "A late Apple on-device speech fallback result after Stop/Esc/close could still append text and resume input.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1927",
+"group": "pr-1927",
+"area": "mac-app",
+"title": "macOS: cancel push to talk instead of ending audio when a silent mic stalls",
+"key": "mac-ptt--mic-stall-submits-empty-or-truncated-audio",
+"category": "bug",
+"platform": "macos",
+"finding": "When push-to-talk gets no mic PCM for 12 s, the watchdog calls stopListening(), which sends input.audio.end so the brain transcribes an empty or truncated stale recording (and overwrites the 'no sound' message).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1812"
+]
+},
+{
+"id": "pr-1883",
+"group": "pr-1883",
+"area": "mac-app",
+"title": "Probe our own AX tree on main; stop stale task records (#1855)",
+"key": "mac-secure-focus--own-pid-probe-off-main-deadlock",
+"category": "bug",
+"platform": "macos",
+"finding": "Focused-field probe of Freefall's own AX tree runs off main and can deadlock with SwiftUI (beachball); unfinished task records from a dead session stay 'active' and show under Now with a Stop that does nothing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1855",
+"pr-1584",
+"issue-1873"
+]
+},
+{
+"id": "pr-1771",
+"group": "pr-1771",
+"area": "mac-app",
+"title": "macOS: identify non-focus system owners by executable path across locales",
+"key": "mac-secure-mask--nonfocus-owner-matched-by-localized-name",
+"category": "bug",
+"platform": "macos",
+"finding": "SecureFieldMask.frontIsOnTop matches system non-focus window owners by English kCGWindowOwnerName; on localized macOS (e.g. zh_CN Dock) the fallback never passes and frames are held indefinitely.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1217",
+"group": "issue-1217",
+"area": "mac-app",
+"title": "Every frame held with \"can't check the focused field\": system-wide AXFocusedApplication fails with -25204 while the fron",
+"key": "mac-securefield--systemwide-ax-focused-app-fails-holds-every-frame",
+"category": "bug",
+"platform": "macos",
+"finding": "In whole-screen mode the system-wide AXFocusedApplication read fails with -25204 on some Macs, so SecureFieldMask returns unknown and every frame is held ('can't check the focused field'); no task reaches the brain.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1278",
+"pr-1280",
+"pr-1855",
+"pr-1949",
+"pr-1950"
+]
+},
+{
+"id": "pr-1278",
+"group": "issue-1217",
+"area": "mac-app",
+"title": "Fall back to the frontmost app when the system-wide AX read fails",
+"key": "mac-securefield--systemwide-ax-focused-app-fails-holds-every-frame",
+"category": "bug",
+"platform": "macos",
+"finding": "When the system-wide AXFocusedApplication read fails (-25204), every whole-screen frame is held; PR falls back to querying the frontmost app's element.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1217"
+]
+},
+{
+"id": "issue-1995",
+"group": "issue-1995",
+"area": "mac-app",
+"title": "Freefall v0.3.0 repeatedly stops mid-task, freezes screen capture, and disconnects from brain on macOS",
+"key": "mac-session--tasks-stop-midway-frozen-capture-reconnect",
+"category": "question-support",
+"platform": "macos",
+"finding": "v0.3.0 on macOS 27.2.1 with ChatGPT Plan repeatedly stops mid-task, reports frozen TextEdit view / cannot verify text target, and brain reconnects drop running tasks.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1625"
+]
+},
+{
+"id": "pr-13",
+"group": "pr-13",
+"area": "mac-app",
+"title": "fix(app): preserve API keys while editing replacements",
+"key": "mac-settings--api-key-lost-during-replace",
+"category": "bug",
+"platform": "macos",
+"finding": "Replacing a saved API key cleared the existing key while editing, and a failed save lost the draft.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-588",
+"group": "pr-588",
+"area": "mac-app",
+"title": "fix(app): preserve per-app note edits made during save",
+"key": "mac-settings--app-note-draft-cleared-after-async-save",
+"category": "bug",
+"platform": "macos",
+"finding": "Adding a per-app note clears the note field on success even if the user edited the app/note while the save was in flight.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-605"
+]
+},
+{
+"id": "pr-605",
+"group": "pr-605",
+"area": "mac-app",
+"title": "fix(app): keep saved and selected apps in the notes picker",
+"key": "mac-settings--app-notes-picker-drops-saved-closed-apps",
+"category": "bug",
+"platform": "macos",
+"finding": "Per-app notes picker lists only running apps, so a saved app that is closed (or the current selection when its app quits) disappears from the picker.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-588"
+]
+},
+{
+"id": "pr-1127",
+"group": "pr-1127",
+"area": "mac-app",
+"title": "fix(app): keep Settings and History content below the title bar",
+"key": "mac-settings--content-scrolls-under-title-bar",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings form rows (and History detail) scroll under the transparent title bar and pane heading because the heading is a safeAreaInset over the form.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-523",
+"group": "pr-523",
+"area": "mac-app",
+"title": "fix(app): expose native accessibility controls in Settings",
+"key": "mac-settings--controls-missing-accessibility",
+"category": "bug",
+"platform": "macos",
+"finding": "Custom Settings switches and sliders are not exposed to VoiceOver as named toggles / labelled sliders.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1643",
+"group": "pr-1643",
+"area": "mac-app",
+"title": "\u5728 macOS \u8bbe\u7f6e\u4e2d\u652f\u6301\u81ea\u5b9a\u4e49 OpenAI \u517c\u5bb9\u63a5\u53e3\u5e76\u6309\u5730\u5740\u9694\u79bb\u5bc6\u94a5",
+"key": "mac-settings--custom-openai-compatible-endpoint",
+"category": "feature",
+"platform": "macos",
+"finding": "macOS settings option for a custom OpenAI-compatible endpoint (base URL, key, vision model) with keychain keys isolated per URL.",
+"local_status": "n/a",
+"related": [
+"pr-1188",
+"pr-581"
+]
+},
+{
+"id": "pr-1244",
+"group": "pr-1244",
+"area": "mac-app",
+"title": "Onboarding and Settings: point a provider at your own endpoint",
+"key": "mac-settings--custom-provider-endpoint-ui",
+"category": "feature",
+"platform": "macos",
+"finding": "App has no UI to set a per-provider custom base URL (gateway); PR adds Endpoint fields passed as FREEFALL_<VENDOR>_BASE_URL with disclosure naming the gateway.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-1497",
+"group": "pr-1497",
+"area": "mac-app",
+"title": "feat(app): add Settings > Safety toggle for input takeover (#371)",
+"key": "mac-settings--input-takeover-toggle",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Settings > Safety toggle to let user input interrupt a running task (interruptOnUserInput), previously only settable via CLI.",
+"local_status": "n/a",
+"related": [
+"issue-371",
+"pr-1361"
+]
+},
+{
+"id": "pr-197",
+"group": "pr-197",
+"area": "mac-app",
+"title": "Start the API key picker on the selected model's key",
+"key": "mac-settings--key-picker-defaults-to-openai",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings > Models > API keys picker always opens on OPENAI_API_KEY regardless of the selected model, so a user who saved e.g. an Anthropic key sees an empty OpenAI field and thinks the save failed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1615",
+"group": "pr-1615",
+"area": "mac-app",
+"title": "Keep the macOS Memory list in sync while Settings stays open",
+"key": "mac-settings--memory-list-stale-while-open",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings Memory pane shows a stale list (loaded only onAppear) while Settings stays open, and a failed clear is silently ignored.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-588",
+"pr-476"
+]
+},
+{
+"id": "pr-1649",
+"group": "pr-1649",
+"area": "mac-app",
+"title": "fix(macos): keep Settings pane header outside grouped Form on macOS 26",
+"key": "mac-settings--pane-header-overlaps-form-macos26",
+"category": "bug",
+"platform": "macos",
+"finding": "On macOS 26 with fullSizeContentView, Settings pane heading attached via safeAreaInset floats over the grouped Form so the first section header is overlapped.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2530",
+"group": "pr-2530",
+"area": "mac-app",
+"title": "macOS: identify each permission and its state on the Settings buttons",
+"key": "mac-settings--permission-buttons-unlabeled-a11y",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings > Privacy > Permissions buttons are all named 'Open' for VoiceOver with status only in an unlabeled icon, so assistive users cannot tell which permission each controls.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-814",
+"group": "pr-814",
+"area": "mac-app",
+"title": "Refresh macOS privacy permission indicators after returning to Freefall",
+"key": "mac-settings--permission-rows-not-refreshed-on-activation",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS Settings Privacy pane refreshes only the Microphone row on app activation; Screen Recording and Accessibility rows read permissions at render and can stay stale after the user changes grants in System Settings and returns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2679",
+"pr-1595"
+]
+},
+{
+"id": "pr-1111",
+"group": "pr-1111",
+"area": "mac-app",
+"title": "Move Permissions into its own Settings pane",
+"key": "mac-settings--permissions-pane",
+"category": "feature",
+"platform": "macos",
+"finding": "Moves Screen Recording/Accessibility/Microphone grants from Privacy into a separate Permissions settings pane.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1070",
+"group": "pr-1070",
+"area": "mac-app",
+"title": "feat(app): give every provider the priced model menu",
+"key": "mac-settings--priced-model-menu",
+"category": "feature",
+"platform": "macos",
+"finding": "Gives every provider a priced model pop-up menu, Ollama listing installed vision models.",
+"local_status": "n/a",
+"related": [
+"pr-1069"
+]
+},
+{
+"id": "pr-1069",
+"group": "pr-1070",
+"area": "mac-app",
+"title": "feat(app): pick the model from a priced menu of models that can see the screen",
+"key": "mac-settings--priced-model-menu",
+"category": "feature",
+"platform": "macos",
+"finding": "OpenRouter model selection becomes a priced pop-up of vision-capable models and changes OpenRouter default to DeepSeek V4.1 Flash.",
+"local_status": "n/a",
+"related": [
+"pr-1070"
+]
+},
+{
+"id": "pr-805",
+"group": "pr-805",
+"area": "mac-app",
+"title": "Restore the selected model when switching macOS providers",
+"key": "mac-settings--provider-switch-forgets-model",
+"category": "bug",
+"platform": "macos",
+"finding": "Switching macOS providers resets the model to the provider default instead of restoring the last model chosen for that provider, so a custom Ollama model is lost on round trip.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-594",
+"group": "pr-594",
+"area": "mac-app",
+"title": "fix(app): keep on-device speech selected if removal fails",
+"key": "mac-settings--speech-model-selection-cleared-before-remove",
+"category": "bug",
+"platform": "macos",
+"finding": "Removing the in-use on-device speech model clears the selection before removal; if removal fails the model stays on disk but is no longer selected.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-600"
+]
+},
+{
+"id": "pr-600",
+"group": "pr-600",
+"area": "mac-app",
+"title": "fix(app): show speech model status failures with a retry",
+"key": "mac-settings--speech-model-status-failure-silent",
+"category": "bug",
+"platform": "macos",
+"finding": "When the speech-model status command fails, Settings shows spinners forever with no error or retry.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-594"
+]
+},
+{
+"id": "issue-2100",
+"group": "issue-2100",
+"area": "mac-app",
+"title": "macOS Settings pane headings overlap controls while scrolling",
+"key": "mac-settings--transparent-pane-heading-overlaps-scroll",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings pane heading is a transparent safeAreaInset overlay, so scrolled form rows pass behind it and the heading text becomes unreadable.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2098",
+"pr-1649"
+]
+},
+{
+"id": "pr-2098",
+"group": "issue-2100",
+"area": "mac-app",
+"title": "macOS: Scroll Settings pane headings with the controls",
+"key": "mac-settings--pinned-heading-overlaps-scrolled-rows",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings pane heading is pinned in a transparent top safe-area inset and overlaps form rows while scrolling (#2100).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2100",
+"pr-1649"
+]
+},
+{
+"id": "pr-2303",
+"group": "pr-2303",
+"area": "mac-app",
+"title": "Mac: a shortcut turned off or moved in System Settings frees those keys (Spotlight on \u2318Space)",
+"key": "mac-shortcuts--static-system-shortcut-conflict-ignores-symbolichotkeys",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings > Shortcuts refuses Cmd+Space as Spotlight's even when Spotlight was disabled/moved in System Settings, and a saved Cmd+Space is reset to Ctrl+Space on load.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1836",
+"group": "pr-1836",
+"area": "mac-app",
+"title": "Keep the moved talk shortcut on a fresh install (#1774)",
+"key": "mac-shortcuts--talk-shortcut-move-not-persisted",
+"category": "bug",
+"platform": "macos",
+"finding": "On a fresh install the \u2303Space\u2192\u2303\u21e7Space talk-shortcut move is not saved but the move flag is, so the next launch reverts to the clashing \u2303Space.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1774",
+"pr-552"
+]
+},
+{
+"id": "issue-1774",
+"group": "pr-1836",
+"area": "misc",
+"title": "Talk shortcut goes back to \u2303Space after a relaunch when \u2303Space switches input sources",
+"key": "mac-app--talk-shortcut-move-not-persisted",
+"category": "bug",
+"platform": "macos",
+"finding": "On a Mac where Ctrl+Space switches input sources, a fresh install moves the talk shortcut in memory but never saves it while setting talkMovedOffControlSpace, so after relaunch the shortcut reverts to Ctrl+Space and readiness reports talk-shortcut.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2589",
+"group": "pr-2589",
+"area": "mac-app",
+"title": "macOS: explain when Cloud speech is off on the ChatGPT plan",
+"key": "mac-speech--cloud-stt-off-on-chatgpt-plan-unexplained",
+"category": "bug",
+"platform": "macos",
+"finding": "On the ChatGPT plan, Cloud speech-to-text is off without a separate API key, but onboarding/Settings give no hint, so holding the talk key does nothing explained.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2093",
+"group": "pr-2093",
+"area": "mac-app",
+"title": "macOS: use the on-device voice when a cloud reply has no playable audio",
+"key": "mac-speech--empty-cloud-reply-no-fallback",
+"category": "bug",
+"platform": "macos",
+"finding": "A cloud TTS stream that ends successfully with no complete PCM16 sample (empty or 1 byte) silently drops the spoken line with no fallback or diagnostic.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1612",
+"pr-1710"
+]
+},
+{
+"id": "pr-2402",
+"group": "pr-2402",
+"area": "mac-app",
+"title": "macOS \u2014 add opt-in Core ML for short Parakeet commands on Apple silicon",
+"key": "mac-speech--parakeet-coreml-opt-in",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds experimental opt-in parakeet:coreml speech backend with a warm Swift helper on Apple silicon, falling back to ONNX.",
+"local_status": "n/a",
+"related": [
+"pr-2401",
+"issue-1526"
+]
+},
+{
+"id": "pr-1574",
+"group": "pr-1574",
+"area": "mac-app",
+"title": "Support Siri voices and editable pronunciations on macOS",
+"key": "mac-speech--siri-voices-and-pronunciations",
+"category": "feature",
+"platform": "macos",
+"finding": "Exposes installed Siri voices in the voice picker via a separate process and adds editable pronunciation substitutions.",
+"local_status": "n/a",
+"related": [
+"pr-2347"
+]
+},
+{
+"id": "pr-368",
+"group": "pr-368",
+"area": "mac-app",
+"title": "Make spoken replies opt-in in the Swift client",
+"key": "mac-speech--spoken-replies-default-on",
+"category": "bug",
+"platform": "macos",
+"finding": "Shared Swift SpeechSettings enabled spoken replies by default although the app toggle defaulted off.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-321"
+]
+},
+{
+"id": "pr-1943",
+"group": "pr-1943",
+"area": "mac-app",
+"title": "Prevent an immediate speech download cancellation from crashing Freefall on macOS",
+"key": "mac-speech-model--cancel-before-launch-crash",
+"category": "bug",
+"platform": "macos",
+"finding": "Settings > Voice: cancelling a speech-model download immediately after starting calls terminate() on a Process not yet launched, crashing the app with NSInvalidArgumentException.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2024",
+"group": "pr-2024",
+"area": "mac-app",
+"title": "macOS: disable Download and Remove while checking speech models",
+"key": "mac-speech-models--actions-enabled-during-status-check",
+"category": "bug",
+"platform": "macos",
+"finding": "Speech model Download/Remove are enabled while the 'status' helper still runs; Remove clears the selected model to Cloud even though the busy helper rejects the removal.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1625",
+"group": "pr-1625",
+"area": "mac-app",
+"title": "fix: ignore talk-shortcut modifier release on endAudio and log nack stop reasons",
+"key": "mac-takeover--talk-modifier-release-interrupts-task",
+"category": "bug",
+"platform": "macos",
+"finding": "Releasing the held modifier of the push-to-talk shortcut after endAudio counts as a user takeover (flagsChanged) while the brain is Thinking, so tasks stop 0.1-0.5 s after speaking; computer.input.nack stops tasks with no note or log line.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-371",
+"pr-497",
+"pr-1346"
+]
+},
+{
+"id": "pr-2558",
+"group": "pr-2558",
+"area": "mac-app",
+"title": "macOS: time the simulated click at the executor in the flight test",
+"key": "mac-tests--flight-dispatch-timing-flaky",
+"category": "tests-only",
+"platform": "macos",
+"finding": "FlightDispatchTests compares main-queue completion time against the landing deadline, so a busy main queue makes it flaky even when the click was posted in time.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2577",
+"group": "issue-2577",
+"area": "mac-app",
+"title": "OnboardingAccessibilityTests fails on macOS 27.3: the permission is called \"System & App Protection Override\", the test ",
+"key": "mac-tests--permission-label-hardcoded-accessibility",
+"category": "tests-only",
+"platform": "macos",
+"finding": "OnboardingAccessibilityTests expects 'Accessibility: ' label but on macOS 27.3+ ControlPermission.name() returns 'System & App Protection Override', so the test fails.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1914"
+]
+},
+{
+"id": "pr-1914",
+"group": "pr-1914",
+"area": "mac-app",
+"title": "fix(tests): unblock SpokenReplyTests and OnboardingAccessibilityTests on macOS 27.3",
+"key": "mac-tests--spokenreply-hang-and-permission-label-macos27",
+"category": "tests-only",
+"platform": "macos",
+"finding": "On macOS 27.3 SpokenReplyTests.render hangs waiting for a 0-frame sentinel buffer that no longer arrives, and OnboardingAccessibilityTests hardcodes 'Accessibility: ' instead of ControlPermission.name().",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1508"
+]
+},
+{
+"id": "pr-25",
+"group": "pr-25",
+"area": "mac-app",
+"title": "fix(test): find the swift-testing interop library with Command Line Tools 6.3",
+"key": "mac-tests--swift-testing-interop-rpath-clt",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Swift test script crashed with Command Line Tools 6.3 because lib_TestingInterop.dylib folder was not on the rpath.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-60"
+]
+},
+{
+"id": "pr-2213",
+"group": "pr-2213",
+"area": "mac-app",
+"title": "Mac tests: check click, drawing and speech progress under load",
+"key": "mac-tests--timing-dependent-flaky-dispatch-draw-speech",
+"category": "tests-only",
+"platform": "macos",
+"finding": "Mac Swift tests for click dispatch, drawing limits and cloud speech assume scheduling speed and flake under load; PR makes them order-based.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2176"
+]
+},
+{
+"id": "pr-1656",
+"group": "pr-1656",
+"area": "mac-app",
+"title": "Optional accentColor default recolors the cursor",
+"key": "mac-ui--cursor-accent-color-default",
+"category": "feature",
+"platform": "macos",
+"finding": "Optional accentColor user default to recolor the cursor.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-822",
+"group": "pr-822",
+"area": "mac-app",
+"title": "Customize the on-screen pointer appearance",
+"key": "mac-ui--custom-pointer-appearance",
+"category": "feature",
+"platform": "macos",
+"finding": "Settings to customize the on-screen pointer shape and color (stacked on macOS 13 compat).",
+"local_status": "n/a",
+"related": [
+"pr-813"
+]
+},
+{
+"id": "pr-1873",
+"group": "pr-1873",
+"area": "mac-app",
+"title": "Drawing layer: stop re-rendering settled drawings 60 times a second",
+"key": "mac-ui--draw-layer-redraws-every-frame",
+"category": "perf",
+"platform": "macos",
+"finding": "DrawingStore.tick publishes now and board every frame (60 Hz) while any drawing is shown, re-rendering the answer card and using 40-100% CPU.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1855",
+"pr-1870",
+"pr-1584"
+]
+},
+{
+"id": "pr-905",
+"group": "pr-905",
+"area": "mac-app",
+"title": "app: cover the reply bubble animation against stale timestamps",
+"key": "mac-ui--speech-bubble-negative-prefix-crash",
+"category": "tests-only",
+"platform": "macos",
+"finding": "Adds regression tests that a speech bubble rendered before its reply's start timestamp does not pass a negative count to String.prefix and crash (#210).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-210"
+]
+},
+{
+"id": "issue-210",
+"group": "pr-905",
+"area": "mac-app",
+"title": "macOS: regression coverage for reply bubble crash after text submission",
+"key": "mac-client--speech-bubble-negative-prefix-crash",
+"category": "tests-only",
+"platform": "macos",
+"finding": "Reply bubble crashed with negative String.prefix length when a timeline frame predated the reply; issue asks for regression coverage.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-212",
+"pr-905",
+"pr-1904"
+]
+},
+{
+"id": "pr-212",
+"group": "pr-905",
+"area": "mac-app",
+"title": "Test macOS reply bubble rendering with stale animation frames",
+"key": "mac-overlay--speech-bubble-stale-animation-frame",
+"category": "tests-only",
+"platform": "macos",
+"finding": "Adds a SwiftUI regression test that the reply bubble types correctly when the animation timestamp is older than the reply (#210; runtime fix already in 73a42cc).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2028",
+"group": "pr-2028",
+"area": "mac-app",
+"title": "macOS updater: check install location before downloading",
+"key": "mac-updater--install-location-preflight-after-download",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS updater only checks App Translocation at install time and never checks read-only volumes / non-writable parent, so the ~140 MB DMG is downloaded before the in-place replace fails.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-531",
+"group": "pr-531",
+"area": "mac-app",
+"title": "fix(app): let idle listeners restart for updates",
+"key": "mac-updates--idle-listening-blocks-update-restart",
+"category": "bug",
+"platform": "macos",
+"finding": "Update install was deferred as 'task running' whenever the label said Listening even with the mic closed and Freefall idle.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2128",
+"group": "pr-2128",
+"area": "mac-app",
+"title": "macOS: Keep hold-to-talk by default and offer continuous listening with queued requests",
+"key": "mac-voice--continuous-listening-mode",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds an opt-in continuous listening mode with queued voice requests (36 files incl. protocol and brain session).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2105",
+"group": "pr-2105",
+"area": "mac-app",
+"title": "macOS app: double-tap the talk shortcut to lock the microphone open",
+"key": "mac-voice--hands-free-talk-lock",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds double-tap of the talk shortcut to lock the microphone open until the next press.",
+"local_status": "n/a",
+"related": [
+"pr-265",
+"issue-145"
+]
+},
+{
+"id": "pr-265",
+"group": "pr-265",
+"area": "mac-app",
+"title": "macOS app: hands-free listening with a \"Freefall\" wake word",
+"key": "mac-voice--hands-free-wake-word",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds hands-free listening with a 'Freefall' wake word using on-device speech recognition.",
+"local_status": "n/a",
+"related": [
+"pr-208",
+"pr-2105",
+"issue-145"
+]
+},
+{
+"id": "pr-208",
+"group": "pr-208",
+"area": "mac-app",
+"title": "macOS app: turn push-to-talk speech into text on the Mac",
+"key": "mac-voice--on-device-push-to-talk-stt",
+"category": "feature",
+"platform": "macos",
+"finding": "Transcribe push-to-talk on the Mac with the Speech framework so voice works without a cloud transcription key.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-265"
+]
+},
+{
+"id": "pr-1925",
+"group": "pr-1925",
+"area": "mac-app",
+"title": "Mac: pick the speaker Freefall's voice plays on",
+"key": "mac-voice--output-device-selection",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Speaker output-device picker in Settings > Voice so Freefall voice can play on a chosen device.",
+"local_status": "n/a",
+"related": [
+"pr-2176"
+]
+},
+{
+"id": "pr-2504",
+"group": "pr-2504",
+"area": "mac-app",
+"title": "Mac: show the local Whisper server instead of Cloud when configured",
+"key": "mac-voice--stt-fallback-label-shows-cloud-for-whisper-server",
+"category": "bug",
+"platform": "macos",
+"finding": "With 'Voice stays on this Mac' on and no downloaded model, Settings and onboarding still label speech recognition as Cloud even though the app launches the brain with --stt whisper-local.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1320"
+]
+},
+{
+"id": "pr-2064",
+"group": "pr-2064",
+"area": "mac-app",
+"title": "macOS: add local Voicebox replies, optional K2 style and verified Desktop folder creation",
+"key": "mac-voice--voicebox-replies-and-desktop-folder-shortcut",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds local Voicebox spoken replies, an optional K2 reply style, and a Drive shortcut that creates a Desktop folder.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-739",
+"group": "pr-739",
+"area": "mac-app",
+"title": "Reuse the Mac system voice and save the speech rate once per drag",
+"key": "mac-voice-settings--rate-slider-rebuilds-engine-per-change",
+"category": "perf",
+"platform": "macos",
+"finding": "Dragging the Mac speech rate slider saves the setting and rebuilds the synthesizer per value, and the system voice picker re-enumerates voices per redraw.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-697",
+"pr-716"
+]
+},
+{
+"id": "pr-479",
+"group": "pr-479",
+"area": "mac-app",
+"title": "Harden the MCP server and control channel",
+"key": "mcp--bridge-and-control-channel-hardening",
+"category": "security",
+"platform": "all",
+"finding": "MCP hardening: client-chosen provider/decider in run_task, freefall_act needing a planner key, bridge hangs/crashes on bad input or EOF, unquoted freefall_point text, OpenAIDecisions KeyError on missing key, brain_ctl.py POSIX-only.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-240"
+]
+},
+{
+"id": "pr-2026",
+"group": "pr-2026",
+"area": "mac-app",
+"title": "macOS & MCP: dynamic capture switching and cross-Space single-window capture",
+"key": "mcp-capture--dynamic-capture-switching",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds MCP capture.list/capture.set protocol and tools for dynamic display/capture switching and cross-Space single-window capture on macOS.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-217",
+"group": "pr-217",
+"area": "mac-app",
+"title": "open: a site without https:// opens in the browser opened last",
+"key": "open--bare-domain-and-recent-browser",
+"category": "feature",
+"platform": "macos",
+"finding": "A bare site name issued by the planner (open \"gmail.com\") is looked up as an app on the client, and pages open in the default browser instead of the browser just opened.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-209",
+"pr-543"
+]
+},
+{
+"id": "pr-543",
+"group": "pr-543",
+"area": "mac-app",
+"title": "Open web links and mail drafts with the Mac open command",
+"key": "open--web-links-and-mailto",
+"category": "feature",
+"platform": "macos",
+"finding": "open with http/https links, bare domains and mailto drafts via the Mac open command without a planner call.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-217",
+"issue-134"
+]
+},
+{
+"id": "issue-1238",
+"group": "issue-1238",
+"area": "mac-app",
+"title": "Support for Intel Macs (macOS x86_64) + Developer Help Wanted",
+"key": "packaging--intel-mac-support",
+"category": "feature",
+"platform": "macos",
+"finding": "Request for Intel Mac (x86_64) support; blocker is cryptography having no Intel wheel and DMG being arm64-only.",
+"local_status": "n/a",
+"related": [
+"pr-813"
+]
+},
+{
+"id": "pr-813",
+"group": "pr-813",
+"area": "mac-app",
+"title": "Support macOS 13 Ventura",
+"key": "packaging--macos-ventura-support",
+"category": "feature",
+"platform": "macos",
+"finding": "Lowers the macOS requirement to 13 Ventura / Swift 5.9 builds and adds an installer min-version check.",
+"local_status": "n/a",
+"related": [
+"issue-1238"
+]
+},
+{
+"id": "pr-1974",
+"group": "pr-1974",
+"area": "mac-app",
+"title": "Speed: cut per-action round-trips and capture latency",
+"key": "perf--phase1-round-trip-fastpath",
+"category": "perf",
+"platform": "all",
+"finding": "Large speed PR (77 files) cutting per-action round trips and capture latency across brain, protocol, decide, providers and clients.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2195",
+"group": "pr-2195",
+"area": "mac-app",
+"title": "Private mode: 20 PRs in one batch, tested together",
+"key": "private-mode--batch-of-20-prs",
+"category": "bug",
+"platform": "all",
+"finding": "Batch of 20 Private-mode PRs (macOS, Windows, Linux) merged together: element-table reuse, privacy rect validation, Windows/Linux binding, window picker, Private Drive fixes.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1583",
+"pr-1232",
+"pr-1536",
+"pr-410",
+"pr-1929"
+]
+},
+{
+"id": "pr-649",
+"group": "pr-649",
+"area": "mac-app",
+"title": "Add Mistral: planner provider and Voxtral speech-to-text",
+"key": "providers--add-mistral",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Mistral as planner provider and Voxtral speech-to-text.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1604",
+"group": "pr-1604",
+"area": "mac-app",
+"title": "Add Nous Portal (nous:) as a first-class provider",
+"key": "providers--add-nous-portal",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Nous Portal (nous:) as a first-class planner provider.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2495",
+"group": "pr-2495",
+"area": "mac-app",
+"title": "Add oMLX and FluidVoice local integration",
+"key": "providers--add-omlx-local-server",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds oMLX local model server and FluidVoice local speech integration.",
+"local_status": "n/a",
+"related": [
+"pr-2193"
+]
+},
+{
+"id": "pr-2193",
+"group": "pr-2495",
+"area": "mac-app",
+"title": "Add oMLX vision model selection on macOS and an omlx: CLI provider",
+"key": "providers--add-omlx-local-server",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds oMLX vision model selection in the macOS app and an omlx: CLI provider.",
+"local_status": "n/a",
+"related": [
+"pr-2495"
+]
+},
+{
+"id": "pr-546",
+"group": "pr-546",
+"area": "mac-app",
+"title": "Add OpenCode and OpenCode Go providers with live model catalog",
+"key": "providers--add-opencode",
+"category": "feature",
+"platform": "all",
+"finding": "Adds OpenCode and OpenCode Go providers with a live model catalog.",
+"local_status": "n/a",
+"related": [
+"pr-1825",
+"pr-2006",
+"pr-1527"
+]
+},
+{
+"id": "pr-1825",
+"group": "pr-546",
+"area": "mac-app",
+"title": "Add OpenCode API support with plan-specific endpoints",
+"key": "providers--add-opencode",
+"category": "feature",
+"platform": "all",
+"finding": "Adds OpenCode API support with plan-specific endpoints and an app model chooser.",
+"local_status": "n/a",
+"related": [
+"pr-546",
+"pr-2006",
+"pr-1527"
+]
+},
+{
+"id": "pr-2006",
+"group": "pr-546",
+"area": "mac-app",
+"title": "Add OpenCode Go support for planner and safety check",
+"key": "providers--add-opencode",
+"category": "feature",
+"platform": "all",
+"finding": "Adds OpenCode Go support for planner and safety check.",
+"local_status": "n/a",
+"related": [
+"pr-546",
+"pr-1825",
+"pr-1527"
+]
+},
+{
+"id": "pr-1527",
+"group": "pr-546",
+"area": "mac-app",
+"title": "Add OpenCode provider: plan with your OpenCode subscription, no API key",
+"key": "providers--add-opencode",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an OpenCode provider that plans via the user's OpenCode subscription without an API key.",
+"local_status": "n/a",
+"related": [
+"pr-546",
+"pr-1825",
+"pr-2006"
+]
+},
+{
+"id": "pr-1210",
+"group": "pr-1210",
+"area": "mac-app",
+"title": "Add Requesty as a native provider",
+"key": "providers--add-requesty",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Requesty as a native planner provider.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2260",
+"group": "pr-2260",
+"area": "mac-app",
+"title": "Gemini plan provider through the user's own Antigravity CLI (antigravity:)",
+"key": "providers--antigravity-cli-plan-provider",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an `antigravity:` plan provider that runs the user's signed-in Antigravity CLI (text only) for Gemini-plan users.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2366",
+"group": "pr-2366",
+"area": "mac-app",
+"title": "Add cc-switch as a provider: use the proxy Claude Code and Codex already run",
+"key": "providers--cc-switch-proxy",
+"category": "feature",
+"platform": "all",
+"finding": "Adds cc-switch local proxy as a planner provider (Anthropic/Responses wire) reusing Claude Code/Codex proxy.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1813",
+"group": "pr-1813",
+"area": "mac-app",
+"title": "Add a custom OpenAI-compatible provider (app Settings + config/CLI)",
+"key": "providers--custom-openai-compatible-app-slot",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a user-defined OpenAI-compatible Custom provider slot in app Settings > Models plus any-unknown-vendor-with-base_url in config/CLI.",
+"local_status": "n/a",
+"related": [
+"pr-1103"
+]
+},
+{
+"id": "pr-1103",
+"group": "pr-1813",
+"area": "mac-app",
+"title": "Add custom model configuration and redesign the Models settings pane",
+"key": "providers--custom-openai-compatible-app-slot",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Custom OpenAI-compatible model configuration and redesigns the Models settings pane.",
+"local_status": "n/a",
+"related": [
+"pr-1813"
+]
+},
+{
+"id": "pr-68",
+"group": "pr-68",
+"area": "mac-app",
+"title": "Add DeepSeek: planner (deepseek-flash) and push-to-talk dictation",
+"key": "providers--deepseek-planner-and-asr",
+"category": "feature",
+"platform": "all",
+"finding": "Adds DeepSeek planner (deepseek-flash) and DeepSeek ASR for push-to-talk.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-988",
+"group": "pr-988",
+"area": "mac-app",
+"title": "Support interruptible Doubao Seed voice turns in Live mode",
+"key": "providers--doubao-ark-live-voice",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Doubao Seed (Ark) provider and interruptible Live voice turns with local VAD segmentation.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-396",
+"group": "pr-396",
+"area": "mac-app",
+"title": "Add Doubao Seed support via Volcengine Ark for screen planning and push to talk",
+"key": "providers--doubao-seed-ark",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Doubao Seed via Volcengine Ark as planner and push-to-talk STT.",
+"local_status": "n/a",
+"related": [
+"pr-69",
+"pr-2411"
+]
+},
+{
+"id": "pr-1275",
+"group": "pr-1275",
+"area": "mac-app",
+"title": "Add Fireworks.ai Nexus provider",
+"key": "providers--fireworks",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Fireworks.ai Nexus as a planner provider.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-444",
+"group": "pr-444",
+"area": "mac-app",
+"title": "Add Gemini, Groq and OmniRoute model support",
+"key": "providers--groq-omniroute-planner",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Groq and OmniRoute planner providers and Gemini model catalog changes.",
+"local_status": "n/a",
+"related": [
+"pr-301"
+]
+},
+{
+"id": "pr-2377",
+"group": "pr-2377",
+"area": "mac-app",
+"title": "Add LiteLLM support: integrate proxy configuration and update related\u2026",
+"key": "providers--litellm-proxy",
+"category": "feature",
+"platform": "all",
+"finding": "Adds LiteLLM proxy as a planner provider with app settings.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1629",
+"group": "pr-1629",
+"area": "mac-app",
+"title": "Check and dry-run Magpie and CC Switch planners from macOS Settings",
+"key": "providers--local-gateway-preflight-ui",
+"category": "feature",
+"platform": "macos",
+"finding": "Settings UI to check and dry-run Magpie / CC Switch local model gateways.",
+"local_status": "n/a",
+"related": [
+"pr-1621",
+"pr-1619"
+]
+},
+{
+"id": "pr-1107",
+"group": "pr-1107",
+"area": "mac-app",
+"title": "Choose a quality-tested local vision preset",
+"key": "providers--local-vision-preset-choice",
+"category": "feature",
+"platform": "macos",
+"finding": "Suggest Qwen3-VL 4B as the Local preset with a local vision benchmark.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2604",
+"group": "pr-2604",
+"area": "mac-app",
+"title": "Mistral as a planner provider (mistral-5-nano), plus two OpenAI-compatible fixes",
+"key": "providers--mistral-provider-and-list-delta-content",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Mistral planner provider; also fixes OpenAI-compatible stream parsing to flatten list-valued delta.content and omit temperature for mistral-5 models.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2411",
+"group": "pr-2411",
+"area": "mac-app",
+"title": "Add first-party Ollama Cloud model setup on macOS",
+"key": "providers--ollama-cloud",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds first-party Ollama Cloud model setup on macOS (draft).",
+"local_status": "n/a",
+"related": [
+"pr-396"
+]
+},
+{
+"id": "pr-1026",
+"group": "pr-1026",
+"area": "mac-app",
+"title": "feat: OpenCode Go planner provider and decision decider",
+"key": "providers--opencode-go-provider",
+"category": "feature",
+"platform": "all",
+"finding": "Adds OpenCode Go as planner provider and decision decider.",
+"local_status": "n/a",
+"related": [
+"pr-546"
+]
+},
+{
+"id": "pr-1697",
+"group": "pr-1697",
+"area": "mac-app",
+"title": "feat(providers): add OpenDesign Go BYOK provider support",
+"key": "providers--opendesign-go-provider",
+"category": "feature",
+"platform": "all",
+"finding": "Adds OpenDesign Go as a built-in OpenAI-compatible BYOK provider, with affiliate referral links in README/onboarding.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2314",
+"group": "pr-2314",
+"area": "mac-app",
+"title": "Codex/intel rdcore",
+"key": "providers--responses-text-only-in-completed-event",
+"category": "bug",
+"platform": "macos",
+"finding": "Intel/Swift 5.10 build tweaks plus OpenAI Responses handling for an 'rdcore' gateway that returns text only in response.completed output (empty deltas).",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1165"
+]
+},
+{
+"id": "pr-1695",
+"group": "pr-1695",
+"area": "mac-app",
+"title": "Windows arm64",
+"key": "repo--divergent-fork-mass-diff",
+"category": "junk-spam",
+"platform": "windows",
+"finding": "'Windows arm64' PR from a separate divergent fork with an empty template body; deletes 195 files (macOS app, ClientSession/AppState/Executor) and rewrites workflows.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-749",
+"group": "pr-749",
+"area": "mac-app",
+"title": "feat(app): awake reporting, RoutineSchedule type, recorder model (#139/#140 app slice)",
+"key": "routines--schedules-and-teach-recorder",
+"category": "feature",
+"platform": "macos",
+"finding": "App slice for routine schedules and teach-by-showing: awake reporting, RoutineSchedule type, Recorder model.",
+"local_status": "n/a",
+"related": [
+"issue-139",
+"issue-140",
+"pr-723",
+"pr-745"
+]
+},
+{
+"id": "pr-924",
+"group": "pr-924",
+"area": "mac-app",
+"title": "perf(runtime): bound Live diagnostics and avoid redundant task, frame and history work",
+"key": "runtime--perf-umbrella-split",
+"category": "perf",
+"platform": "all",
+"finding": "Umbrella perf PR: bound Live diagnostics, reuse frames, coalesce history writes, share provider/Rust client code.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1018",
+"pr-1020",
+"pr-1021",
+"pr-1022"
+]
+},
+{
+"id": "pr-2187",
+"group": "pr-2187",
+"area": "mac-app",
+"title": "Gate: refuse a non-finite risk threshold; Mac app: don't pass other services' secrets to the brain",
+"key": "safety-gate--non-finite-risk-threshold-disables-check",
+"category": "security",
+"platform": "all",
+"finding": "SafetyGate accepts a non-finite risk threshold (nan/inf), which silently disables the risk-score confirmation; also the Mac app passes other services' *_TOKEN/*_SECRET/*PASSWORD env vars to the brain.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2071",
+"pr-926",
+"pr-2141",
+"pr-2152",
+"pr-1250"
+]
+},
+{
+"id": "pr-33",
+"group": "pr-33",
+"area": "mac-app",
+"title": "fix: harden safety gate, brain-client auth, loop lifecycle, and supply chain",
+"key": "security--hardening-audit-bundle",
+"category": "security",
+"platform": "all",
+"finding": "Large hardening audit: deny-list obfuscation, untrusted-screen prompt, cwd freefall.toml trust, base URL cleartext/userinfo, done ends turn, key release on cancel, owner-only logs, mcp 1.30.0 pin, plus CI/deps and fail-closed decider.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-550",
+"group": "pr-550",
+"area": "mac-app",
+"title": "Show opt-in screen watches and their cost in the Mac app",
+"key": "server--screen-watch-feature",
+"category": "feature",
+"platform": "macos",
+"finding": "Opt-in screen watches with cost display in the Mac app plus backend watch checker and protocol.",
+"local_status": "n/a",
+"related": [
+"issue-141",
+"pr-548"
+]
+},
+{
+"id": "pr-184",
+"group": "pr-184",
+"area": "mac-app",
+"title": "feat(voice): support local and OpenAI-compatible TTS endpoints for spoken replies",
+"key": "speech--custom-openai-compatible-tts-endpoint",
+"category": "feature",
+"platform": "macos",
+"finding": "Spoken replies can use a local/self-hosted OpenAI-compatible /v1/audio/speech endpoint.",
+"local_status": "n/a",
+"related": [
+"pr-2153",
+"pr-581"
+]
+},
+{
+"id": "pr-2153",
+"group": "pr-184",
+"area": "mac-app",
+"title": "feat: support custom OpenAI-compatible TTS and local STT endpoints",
+"key": "speech--custom-openai-compatible-tts-endpoint",
+"category": "feature",
+"platform": "macos",
+"finding": "Settings > Voice support for custom OpenAI-compatible TTS endpoint and local loopback STT server URL/model.",
+"local_status": "n/a",
+"related": [
+"pr-184",
+"pr-581"
+]
+},
+{
+"id": "pr-115",
+"group": "pr-115",
+"area": "mac-app",
+"title": "Push to talk with a speech model on this Mac (Parakeet, Canary, Whisper), no key needed",
+"key": "speech--local-on-device-stt",
+"category": "feature",
+"platform": "macos",
+"finding": "On-device push-to-talk speech models (Parakeet, Canary, Whisper) with pinned hash-checked downloads in an optional local-stt extra.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1943"
+]
+},
+{
+"id": "pr-1742",
+"group": "pr-1742",
+"area": "mac-app",
+"title": "Explain unavailable on-device speech model downloads",
+"key": "speech--model-download-failure-reason-lost",
+"category": "bug",
+"platform": "macos",
+"finding": "A failed speech-model download gives a generic 'Download failed (HTTPStatusError)' without file name or HTTP status, and a later 'missing' status refresh overwrites the failure state so the explanation disappears from Settings/onboarding.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1720",
+"pr-2430",
+"pr-1724",
+"pr-1809",
+"pr-2570"
+]
+},
+{
+"id": "pr-267",
+"group": "pr-267",
+"area": "mac-app",
+"title": "feat(speech): streaming sentence TTS and voice barge-in with echo guard (#149)",
+"key": "speech--streaming-sentence-tts-barge-in",
+"category": "feature",
+"platform": "macos",
+"finding": "Stream `say` replies sentence-by-sentence to TTS with voice barge-in and echo guard (closes #149).",
+"local_status": "n/a",
+"related": [
+"issue-149"
+]
+},
+{
+"id": "issue-149",
+"group": "pr-267",
+"area": "misc",
+"title": "Spoken replies start with the first sentence, and talking cuts them off",
+"key": "voice--sentence-streaming-tts-barge-in",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap feature: stream spoken replies per sentence and allow voice barge-in.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "pr-1012",
+"group": "pr-1012",
+"area": "mac-app",
+"title": "Add Sarvam speech to text for Gujarati, Hindi and mixed speech",
+"key": "stt--add-sarvam",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Sarvam speech-to-text for Gujarati, Hindi and mixed speech.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1507",
+"group": "pr-1507",
+"area": "mac-app",
+"title": "Transcribe push to talk with Apple's on-device recognizer: --stt apple",
+"key": "stt--apple-on-device-recognizer",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds `--stt apple` brain backend using a Swift helper with macOS 26 SpeechAnalyzer for on-device transcription.",
+"local_status": "n/a",
+"related": [
+"pr-198"
+]
+},
+{
+"id": "pr-198",
+"group": "pr-1507",
+"area": "mac-app",
+"title": "Turn push-to-talk into text on the Mac with Apple's on-device recognizer",
+"key": "stt--apple-on-device-recognizer",
+"category": "feature",
+"platform": "macos",
+"finding": "Transcribes push-to-talk in the Mac app with SFSpeechRecognizer on-device and sends text via input.text.append.",
+"local_status": "n/a",
+"related": [
+"pr-1507"
+]
+},
+{
+"id": "pr-69",
+"group": "pr-69",
+"area": "mac-app",
+"title": "Add Doubao realtime ASR as a speech-to-text backend",
+"key": "stt--doubao-asr",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Doubao (Volcengine) realtime ASR as a speech-to-text backend.",
+"local_status": "n/a",
+"related": [
+"pr-396"
+]
+},
+{
+"id": "pr-552",
+"group": "pr-552",
+"area": "mac-app",
+"title": "fix: Gemini 4 STT thinking budget, shortcut fallback persistence, and trailing app-name matching",
+"key": "stt--gemini-thinking-budget-empty-transcript",
+"category": "bug",
+"platform": "macos",
+"finding": "Three bugs: Gemini STT sends maxOutputTokens 256 with no thinkingConfig so thinking models return empty transcripts; unsaved talk-shortcut fallback (Ctrl+Shift+Space) reverts to Ctrl+Space on second launch; open \"Edge\"/\"Code\" requires exact .app name.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-254",
+"group": "pr-254",
+"area": "mac-app",
+"title": "Use Groq for speech-to-text when none was chosen and it is the only voice key",
+"key": "stt--groq-default-fallback",
+"category": "feature",
+"platform": "all",
+"finding": "Falls back to Groq whisper-large-v3-turbo for speech-to-text when only a Groq key exists and no STT was chosen, and adds GROQ_API_KEY/base URL defaults.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1942",
+"group": "pr-1942",
+"area": "mac-app",
+"title": "Voice: add nine Indian languages to the speech list, app picker and s\u2026",
+"key": "stt--indian-language-names-and-stop-words",
+"category": "feature",
+"platform": "all",
+"finding": "Adds nine Indian languages to the STT language list, app picker and spoken stop words.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1390",
+"group": "pr-1390",
+"area": "mac-app",
+"title": "Keep Swift JSON integer conversion within range",
+"key": "swift-core--jsonvalue-int-overflow-trap",
+"category": "bug",
+"platform": "macos",
+"finding": "JSONValue.int traps (crashes the Swift process) when a number or numeric string is outside Int range or non-finite, because it uses Int(_:) instead of Int(exactly:).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-359",
+"group": "pr-359",
+"area": "mac-app",
+"title": "Expose the shared task queue through the protocol and Mac popover",
+"key": "tasks--shared-task-queue-protocol-and-popover",
+"category": "feature",
+"platform": "all",
+"finding": "Exposes a shared persistent task queue over the protocol and Mac popover (queue, pause/resume, reorder, cancel).",
+"local_status": "n/a",
+"related": [
+"issue-142",
+"pr-338",
+"pr-347",
+"pr-551",
+"pr-545"
+]
+},
+{
+"id": "pr-301",
+"group": "pr-301",
+"area": "mac-app",
+"title": "Add Groq (Orpheus) as a cloud voice for spoken replies",
+"key": "tts--groq-orpheus-voice",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Groq Orpheus as a cloud TTS voice for spoken replies (stacked on #254).",
+"local_status": "n/a",
+"related": [
+"pr-254",
+"pr-444"
+]
+},
+{
+"id": "pr-2327",
+"group": "pr-2327",
+"area": "mac-app",
+"title": "macOS: keep Unicode events within 20 UTF-16 units for long graphemes",
+"key": "typing--unicode-event-chunk-exceeds-20-utf16-for-long-grapheme",
+"category": "bug",
+"platform": "macos",
+"finding": "Swift EventPlanner .type flushes an empty unicode event and then appends a single grapheme longer than 20 UTF-16 units to one event, exceeding CGEventKeyboardSetUnicodeString's limit.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1262",
+"pr-1622",
+"pr-1543"
+]
+},
+{
+"id": "pr-1878",
+"group": "pr-1878",
+"area": "mac-app",
+"title": "Custom voice and transcription engines: command spec + loopback server (#1598)",
+"key": "voice--custom-stt-tts-engines",
+"category": "feature",
+"platform": "all",
+"finding": "Custom STT command spec and loopback TTS server for user-supplied voice engines.",
+"local_status": "n/a",
+"related": [
+"issue-1598"
+]
+},
+{
+"id": "issue-544",
+"group": "issue-544",
+"area": "mac-app",
+"title": "App not running smoothly on mac",
+"key": "voice--generic-transcribe-failure-message",
+"category": "bug",
+"platform": "macos",
+"finding": "On Mac, push-to-talk shows generic 'Cannot transcribe or start task' and nothing works (local Ollama, 'Voice stays on this Mac' with no Whisper server, non-vision model).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-628",
+"pr-469",
+"pr-574",
+"pr-831",
+"pr-1156",
+"pr-1177",
+"pr-1459"
+]
+},
+{
+"id": "pr-116",
+"group": "pr-116",
+"area": "mac-app",
+"title": "Choose local Parakeet or Whisper for push-to-talk and review transcripts on macOS",
+"key": "voice--local-stt-choice-and-ptt-errors",
+"category": "feature",
+"platform": "macos",
+"finding": "Local Parakeet/Whisper push-to-talk choice plus clearer push-to-talk errors.",
+"local_status": "n/a",
+"related": [
+"pr-367",
+"pr-370",
+"pr-115"
+]
+},
+{
+"id": "pr-794",
+"group": "pr-794",
+"area": "mac-app",
+"title": "feat(voice): add Persian (fa) to the speech language lists and stop words",
+"key": "voice--persian-language-support",
+"category": "feature",
+"platform": "all",
+"finding": "Add Persian (fa) to speech-language lists, language_name and stop words.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-959",
+"group": "issue-959",
+"area": "mac-app",
+"title": "Discussion: plan and act while the user is still speaking (app sessions)",
+"key": "voice--plan-while-user-speaking",
+"category": "feature",
+"platform": "all",
+"finding": "Discussion: plan (and maybe act) from partial speech in app sessions to cut latency.",
+"local_status": "n/a",
+"related": [
+"pr-63",
+"pr-930",
+"issue-71",
+"issue-72"
+]
+},
+{
+"id": "pr-370",
+"group": "pr-370",
+"area": "mac-app",
+"title": "Review and edit voice commands beside the macOS pointer before running",
+"key": "voice--review-transcript-before-running",
+"category": "feature",
+"platform": "macos",
+"finding": "Optional 'Review before running' editable transcript bubble for voice commands with a new audio_review protocol capability.",
+"local_status": "n/a",
+"related": [
+"pr-116",
+"pr-115",
+"pr-367"
+]
+},
+{
+"id": "pr-78",
+"group": "pr-78",
+"area": "mac-app",
+"title": "Choose and test a wake word, for hands-free Live with DeepSeek",
+"key": "voice--wake-word-handsfree-live",
+"category": "feature",
+"platform": "all",
+"finding": "Configurable wake word and hands-free Live for DeepSeek.",
+"local_status": "n/a",
+"related": [
+"pr-68"
+]
+}
+]

@@ -1,0 +1,10 @@
+{
+  "verdicts": [
+    {"original_sha": "97b37c4a0c8723ac67d9a6c4f2579bf0de08e49f", "decision": "accept", "final_sha": "97b37c4a0c8723ac67d9a6c4f2579bf0de08e49f",
+     "reason": "Real defects (#1988, #2282): the Response waiter thread was spawned before call_method, so a rejected call left a thread holding a Connection clone; a 120 s timeout likewise left the waiter blocked; the AT-SPI launcher GetAddress had no method timeout. The fix is at the right stage: subscribe first, start the waiter only after the call succeeds, close the connection on timeout, and use a 1.5 s session method_timeout. Matches the upstream patch, adds no dependency, and keeps the pins. Callers (Portal::start, start_shortcut_monitor) treat a request error as fatal, so closing the connection is safe. One minor point: after a timeout, the SelectSources cursor-less retry now fails fast with a closed-connection error instead of opening a second 120 s picker. This is acceptable. The new tests are #[ignore] and need dbus-daemon. Sanity check: cargo check --locked -p freefall-linux --target x86_64-unknown-linux-gnu --tests passes. Linux runtime verification is pending."},
+    {"original_sha": "7e7f57ea2fb58802e80e66942b2513b67e6b368c", "decision": "accept", "final_sha": "7e7f57ea2fb58802e80e66942b2513b67e6b368c",
+     "reason": "Real Private-mode spoofing hole (#84): _NET_WM_PID is written by the app, and windows::owned bound windows to the target only by pid plus /proc start time. verified_pid now requires a single nonzero CARDINAL that matches XRes LocalClientPID for the client that created the window, and fails closed otherwise. X11::list() is used only by Private-mode candidates and owned(), so full-screen capture is unaffected. Remote, sandboxed and no-XRes windows lose Private-mode eligibility, and their /proc binding was already meaningless. The change only enables the x11rb 'res' feature on the pinned =0.14.0, leaves Cargo.lock unchanged, and adds no new crates. It is minimal and adapted to the fork's X11 backend. The Linux check passes. Xvfb runtime verification is pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "7e7f57ea2fb58802e80e66942b2513b67e6b368c"
+}

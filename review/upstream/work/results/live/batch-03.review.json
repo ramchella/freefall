@@ -1,0 +1,13 @@
+{
+  "verdicts": [
+    {"original_sha": "2b090361", "decision": "accept", "final_sha": "2b090361", "reason": "Real defect: lower-case 'https://' replace left loopback http:// (allowed by check_base_url) or HTTPS:// as an invalid ws URL, and an ssl context was always passed. realtime_ws_url maps scheme case-insensitively, query-encodes model; TLS only for wss. No pin or dependency change; no codebase base URL carries a query. Tests pass incl. loopback handshake."},
+    {"original_sha": "913b6669", "decision": "accept", "final_sha": "913b6669", "reason": "Real (defensive) defect: score_candidate defaulted missing w/h to 1 and _choose checked only size while _found reads x/y/w/h unguarded -> KeyError. One placed() rule at both tiers is minimal and keeps zero/negative/float coordinates valid. Tests pass."},
+    {"original_sha": "47ddcb3a", "decision": "accept", "final_sha": "47ddcb3a", "reason": "Real defect: fallbacks() looked up raw model while gemini.py/interactions.py strip 'models/' and default empty models to gemini-live-1 / gemini-live-duplex-1 (defaults match). Scoped to Gemini families only. Tests pass."},
+    {"original_sha": "a3c767e1", "decision": "accept", "final_sha": "a3c767e1", "reason": "Real defect: Qwen (beta-style session in qwen.py) emits response.text/audio_transcript/audio.delta which the shared decoder dropped. Pure alias addition; GA names unchanged; replay-window part of #1184 rightly not taken. Live Qwen service run still pending (no key)."},
+    {"original_sha": "e667f752", "decision": "accept", "final_sha": "e667f752", "reason": "Real defect: tool_check/tool_find had no frames_held guard while live_act refuses on held frames. Guard reuses Session.frame_hold/held_message; consistent with fork's act behaviour. Tests pass."},
+    {"original_sha": "e4ecbc29", "decision": "accept", "final_sha": "e4ecbc29", "reason": "Real defect (fail-before shown by author): a delegate job cancelled before its first step, or inside an error handler's emit, left the task active. Single job wrapper's CancelledError handler runs after plan/run_instant normal handlers; cancel_delegate only acts when s.job is the delegate's job and finishes an unstarted job; Session.stop unchanged (stopping guard). Watcher shielding is safe because close now cancels the job explicitly and stop cancels s.job directly. Fork declined-turn/confirmation behaviour untouched. tests/test_live.py passes."}
+  ],
+  "item_updates": [],
+  "lane_head": "e4ecbc29252f44340bd39cb29bf34df5f24b7439",
+  "sanity_tests": "tests/test_http_client_loops.py tests/test_live_resolve_geometry.py tests/test_live_duplex.py tests/test_live.py tests/test_frames_held.py: all pass (199)"
+}

@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C08-119",
+  "title": "brain/server: If writing task_start to an open run log fails, the task is already active without a job, so a typed request gets a generic error and the task stays active even after Stop.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-610",
+    "category": "bug",
+    "finding": "If writing task_start to an open run log fails, the task is already active without a job, so a typed request gets a generic error and the task stays active even after Stop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed without comment (bulk-closed with #574)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1154-1156 tasks.add(activate) then telemetry.event('task_start') before job creation; only when log_sessions is on (default False)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-121",
+  "title": "brain/server: On Windows, a locked control endpoint file makes unlink raise before the loopback control listener is closed (shutdown) and tmp.unlink can raise before server.close (startup), leaving the listener serving.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1253",
+    "category": "bug",
+    "finding": "On Windows, a locked control endpoint file makes unlink raise before the loopback control listener is closed (shutdown) and tmp.unlink can raise before server.close (startup), leaving the listener serving.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; tested by contributor on Win11, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/__init__.py:238-241 __aexit__ unlinks before server.close(); :256-260 tmp.unlink before server.close() in except"
+   }
+  ]
+ }
+]

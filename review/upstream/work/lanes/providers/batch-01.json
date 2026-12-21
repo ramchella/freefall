@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C07-051",
+  "title": "brain/providers: Gemini 3.5/3.6 quantize notched-MacBook frame aspect ratios to a 41x26 patch grid, shifting normalized Y clicks up ~3.7%.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1635",
+    "category": "bug",
+    "finding": "Gemini 3.5/3.6 quantize notched-MacBook frame aspect ratios to a 41x26 patch grid, shifting normalized Y clicks up ~3.7%.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "no aspect-ratio nudge in providers/gemini*.py; claim is empirical model behaviour that needs live Gemini calls on a notched Mac to confirm"
+   }
+  ]
+ },
+ {
+  "cid": "C07-053",
+  "title": "brain/providers: Gemini Computer Use scroll_at with missing/invalid x,y silently falls back to the screen centre, scrolling an unintended panel.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2531",
+    "category": "bug",
+    "finding": "Gemini Computer Use scroll_at with missing/invalid x,y silently falls back to the screen centre, scrolling an unintended panel.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (independent reviewer verified)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:234-237 `if pt is None: pt = denormalize_point(500, 500, ...)` for scroll/scroll_at with bad coords"
+   }
+  ]
+ },
+ {
+  "cid": "C07-040",
+  "title": "brain/providers: ChatGPT/Codex provider: pressing Stop while awaiting the turn/start reply sends no turn/interrupt (turn_id unknown), so Codex keeps working on a cancelled request.",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-2443",
+    "category": "bug",
+    "finding": "ChatGPT/Codex provider: pressing Stop while awaiting the turn/start reply sends no turn/interrupt (turn_id unknown), so Codex keeps working on a cancelled request.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:940 interrupt only 'if turn_id and not finished'"
+   }
+  ]
+ },
+ {
+  "cid": "C07-047",
+  "title": "brain/providers: Bundle: a 'wait' sleeps through a tripped kill switch with keys held; doctor treats a local Whisper HTTP error as healthy; loopback OpenAI Responses/Jev clients follow HTTP_PROXY (local bearer key ...",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1328",
+    "category": "bug",
+    "finding": "Bundle: a 'wait' sleeps through a tripped kill switch with keys held; doctor treats a local Whisper HTTP error as healthy; loopback OpenAI Responses/Jev clients follow HTTP_PROXY (local bearer key via proxy); AX focus failure double-records a line.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open; a commenter noted user takeover also not honored in wait",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "act/executor.py:110-112 sleep events await asyncio.sleep(ev.ms/1000) with no killswitch wakeup; openai_responses.py:54 and decide/jev.py:92 AsyncClient default trust_env=True even for loopback (shared _http.client uses trust_env=not loopback); audio/stt.py:329 returns 'answers' on any HTTP status. Whether macOS app path uses this executor wait needs confirmation."
+   }
+  ]
+ }
+]

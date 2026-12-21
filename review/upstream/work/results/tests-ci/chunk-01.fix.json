@@ -1,0 +1,239 @@
+{
+ "items": [
+  {
+   "id": "pr-2518",
+   "cid": "C19-021",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "everyday_cases.py safari_and_mail only counted Safari/Mail opens; upstream patch adds len(opens)==2 and finder_window checks plus a parametrized scoring test (passes).",
+   "fix_commit": "a3b78cdf"
+  },
+  {
+   "id": "pr-2238",
+   "cid": "C19-022",
+   "finding_valid": "unclear",
+   "disposition": "unconfirmed",
+   "evidence": "Draft test depends on #2109 prompt wording ('says the command was sent') absent from src; whether the planner is misled by a Background '(ok)' receipt needs #2109 and a prompt trace.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2046",
+   "cid": "C19-024",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, cli.py early returns (return 1/2/3 near :1056-1075) skip tele.close()/tasks.close() which run only at the end; process exit reclaims handles, and moving closes into finally needs ordering review; depends on #2008.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2519",
+   "cid": "C19-042",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, server/session.py:959 reports needs_input when t.id in self.asked while brain/loop.py:1632 tasks.done never clears session.asked; fix needs brain->session plumbing (depends on #2509), not a small change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2492",
+   "cid": "C19-043",
+   "finding_valid": "unclear",
+   "disposition": "unconfirmed",
+   "evidence": "Draft test depends on unmerged #2352; the race between an early step_done verdict and a streamed say-question needs tracing in brain loop and session.asked, not done in minor mode.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2078",
+   "cid": "C19-044",
+   "finding_valid": "valid",
+   "disposition": "inapplicable-to-fork",
+   "evidence": "Tests cover SDK cancellation of the wait added by #2019; fork still refuses with 'busy' (server/session.py:1102-1103), so the cancelled-wait path these tests exercise does not exist locally.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2318",
+   "cid": "C19-047",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py mcp --http \"\" reached mcp.run where `if not http` started stdio. Added argparse type _mcp_http_address rejecting empty/blank (exit 2); new tests/test_mcp_http_empty.py passes (would build stdio before).",
+   "fix_commit": "85cc798e"
+  },
+  {
+   "id": "pr-2554",
+   "cid": "C19-052",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, providers/chatgpt.py:57-58 tool description hard-codes 'the user's Mac ... press cmd+t'; making it platform-aware is the #2517 fix (not here), harmless on macOS brains; Linux/Windows verification pending.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2055",
+   "cid": "C19-061",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, server/dispatch.py:636 still reports measured-looking zeros for automatic mouse release timings; the tests need behaviour from unmerged #2023.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2665",
+   "cid": "C19-063",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_check_msi.py lacked a non-ASCII exe name case; applied upstream patch running the child with -X utf8 and encoding utf-8, parametrized with a CJK filename (passes on macOS; Windows runtime verification pending).",
+   "fix_commit": "5125aef9"
+  },
+  {
+   "id": "pr-796",
+   "cid": "C19-064",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_cli_capture_loss.py used a 2 s wait and default heartbeat (frame 2 before first turn on slow runners); applied patch: heartbeat_s=max_seconds, 30 s hang bound, release timed from failed grab (passes).",
+   "fix_commit": "c669eeac"
+  },
+  {
+   "id": "pr-840",
+   "cid": "C19-065",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_cli_stops_on_refusal.py started the key Timer at prompt close, which could fire after typing or after the loop closed; patch queues it during the first chunk using brain._answered_t (exists, loop.py:1148) and asserts 2 user events (passes).",
+   "fix_commit": "2e4f819b"
+  },
+  {
+   "id": "pr-1907",
+   "cid": "C19-066",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_cli_task_input.py:38 inherited the developer's speech model; added --stt fake:test (passes).",
+   "fix_commit": "13baab94"
+  },
+  {
+   "id": "pr-1984",
+   "cid": "C19-067",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_chatgpt_provider.py:108-109 used host /usr/bin on PATH; patch uses an isolated tmp bin folder and also checks a PATH install is found (passes on macOS; Linux run pending).",
+   "fix_commit": "a9577b00"
+  },
+  {
+   "id": "pr-2543",
+   "cid": "C19-068",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "tests/test_chatgpt_provider.py:261 asserted 'sk-'/'1234' absent from the whole line including the stub path; patch strips the known exe path first (passes).",
+   "fix_commit": "6a46ac58"
+  },
+  {
+   "id": "pr-1405",
+   "cid": "C19-071",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, tests/test_gate_backtracking.py:44,91,109 time with wall-clock perf_counter; upstream patch is ~130 changed lines, over the small-fix bar.",
+   "fix_commit": ""
+  }
+ ],
+ "commits": [
+  {
+   "sha": "a3b78cdf",
+   "cids": [
+    "C19-021"
+   ],
+   "upstream_refs": [
+    "#2518"
+   ],
+   "user_symptom": "Benchmark passed the Safari+Mail case even when Notes or Downloads also opened.",
+   "tests_run": "pytest tests/bench/everyday_requests/test_open_safari_and_mail_scoring.py (6 pass)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "5125aef9",
+   "cids": [
+    "C19-063"
+   ],
+   "upstream_refs": [
+    "#2665"
+   ],
+   "user_symptom": "No coverage that check_msi prints a non-ASCII exe name; on CP1252 Windows it could fail unseen.",
+   "tests_run": "pytest tests/test_check_msi.py pass",
+   "fail_before_pass_after": false,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "c669eeac",
+   "cids": [
+    "C19-064"
+   ],
+   "upstream_refs": [
+    "#796"
+   ],
+   "user_symptom": "Capture-loss CLI test flaked on slow machines.",
+   "tests_run": "pytest tests/test_cli_capture_loss.py pass",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "2e4f819b",
+   "cids": [
+    "C19-065"
+   ],
+   "upstream_refs": [
+    "#840"
+   ],
+   "user_symptom": "Stop-on-refusal CLI test flaked (45<45 / Event loop is closed).",
+   "tests_run": "pytest tests/test_cli_stops_on_refusal.py pass",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "13baab94",
+   "cids": [
+    "C19-066"
+   ],
+   "upstream_refs": [
+    "#1907"
+   ],
+   "user_symptom": "CLI voice argument test failed on Macs configured with Parakeet/Whisper.",
+   "tests_run": "pytest tests/test_cli_task_input.py pass",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "a9577b00",
+   "cids": [
+    "C19-067"
+   ],
+   "upstream_refs": [
+    "#1984"
+   ],
+   "user_symptom": "Codex discovery test failed on Linux hosts with /usr/bin/codex.",
+   "tests_run": "pytest tests/test_chatgpt_provider.py pass",
+   "fail_before_pass_after": false,
+   "pending_verification": "Linux run pending"
+  },
+  {
+   "sha": "6a46ac58",
+   "cids": [
+    "C19-068"
+   ],
+   "upstream_refs": [
+    "#2543"
+   ],
+   "user_symptom": "Codex doctor test failed when the temp path contained 'sk-' or '1234'.",
+   "tests_run": "pytest tests/test_chatgpt_provider.py pass",
+   "fail_before_pass_after": false,
+   "pending_verification": ""
+  },
+  {
+   "sha": "85cc798e",
+   "cids": [
+    "C19-047"
+   ],
+   "upstream_refs": [
+    "#2318",
+    "#1415"
+   ],
+   "user_symptom": "`freefall mcp --http \"\"` from a launcher silently started stdio instead of reporting an error.",
+   "tests_run": "pytest tests/test_mcp_http_empty.py (4 pass)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  }
+ ]
+}

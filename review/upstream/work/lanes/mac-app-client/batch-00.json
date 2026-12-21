@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C16-061",
+  "title": "Background on the whole screen follows an app opened behind other windows",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2510",
+    "category": "bug",
+    "finding": "Background mode whole-screen capture: an app opened behind the front window is not captured, and pixel clicks meant for it land on the front window.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewers found lifecycle edge cases (second open, Paused not unfollowing, unguarded onError)",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "No CaptureFollow.swift / followPID in fork; whether stale_target + fork's native-focus verification (09b5b9d) already prevents misclicks needs a live trace"
+   }
+  ]
+ },
+ {
+  "cid": "C16-065",
+  "title": "macOS: recheck a numbered control's dialog before acting",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2625",
+    "category": "bug",
+    "finding": "The Mac executor's element snapshot drops the listed dialog text, so a numbered OK button whose dialog question changed (same name/pid/frame) still passes the stale check and is pressed.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (Rust counterpart #2609)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no dialog field in ElementSnapshot (ElementTable.swift) and no dialog recheck in Executor.swift; patch does not apply cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C16-076",
+  "title": "macOS: keep Executor and ClientSession bound to the Private target process",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1929",
+    "category": "bug",
+    "finding": "Executor/ClientSession resolve the Private target by name (Apps.find) instead of the bound ProcessIdentity, so with two same-name instances or after the bound app exits, input/element checks can target an unbound instance; numeric PID targets fail.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:88, :233, :999 and ClientSession.swift:635, :1212 use Apps.find(name); boundTarget only used in keyTarget path (Executor.swift:144-150). Edge case (duplicate instances); fork's 09b5b9d focus verification should be checked before porting."
+   }
+  ]
+ },
+ {
+  "cid": "C16-097",
+  "title": "Drive: verify keyboard focus before typing",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1368",
+    "category": "bug",
+    "finding": "In Drive mode a plain `type` is posted as HID key events without verifying an editable input has keyboard focus, so text lands in the wrong field (e.g. browser address bar) when the preceding click missed, yet reports success; brain also lacks verified focus so type+Return hits the 'focused element is unknown' confirm floor.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response; community tester noted return_may_send check skipped by with_verified_focus",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No app/Sources/FreefallClient/InputFocus.swift, no input_not_focused/with_verified_focus anywhere; Executor.swift focus checks only on background AX paths (lines 450-560); gate.py:2201/2218 still 'the focused element is unknown'. Large (+757) change: needs deep check before adopting"
+   }
+  ]
+ }
+]

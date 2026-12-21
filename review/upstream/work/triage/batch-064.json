@@ -1,0 +1,491 @@
+{
+ "items": [
+  {
+   "id": "pr-74",
+   "category": "build-ci",
+   "finding": "make app signs ad-hoc so each rebuild gets a new signature and macOS TCC grants (Screen Recording, Accessibility, Mic) stop applying; adds opt-in stable self-signed local identity (make app-stable).",
+   "root_cause_key": "mac-build--adhoc-signing-loses-tcc-grants",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "merged (upstream commit fdbc9aa3, maintainer fixed keychain search-list restore)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "Makefile:36 'app-stable: app'; app/scripts/bundle.sh:64 FREEFALL_LOCAL_SIGN=1 -> SIGNING=stable; app/scripts/local-identity.sh exists",
+   "related": []
+  },
+  {
+   "id": "pr-649",
+   "category": "feature",
+   "finding": "Adds Mistral as planner provider and Voxtral speech-to-text.",
+   "root_cause_key": "providers--add-mistral",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'mistral provider' in src/ or app/Sources (only a Disclosure.swift:35 vendor label and an Ollama model name)",
+   "related": []
+  },
+  {
+   "id": "pr-2090",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Proposes a general i18n architecture with Localizable.strings.",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2562",
+    "pr-2158",
+    "pr-874",
+    "pr-798",
+    "pr-682",
+    "pr-2027"
+   ]
+  },
+  {
+   "id": "pr-1604",
+   "category": "feature",
+   "finding": "Adds Nous Portal (nous:) as a first-class planner provider.",
+   "root_cause_key": "providers--add-nous-portal",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'nous provider' in src/ or app/Sources",
+   "related": []
+  },
+  {
+   "id": "pr-2495",
+   "category": "feature",
+   "finding": "Adds oMLX local model server and FluidVoice local speech integration.",
+   "root_cause_key": "providers--add-omlx-local-server",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "grep -ri omlx/fluidvoice in src/ and app/ finds nothing; fork already has LM Studio/Ollama local providers",
+   "related": [
+    "pr-2193"
+   ]
+  },
+  {
+   "id": "pr-2193",
+   "category": "feature",
+   "finding": "Adds oMLX vision model selection in the macOS app and an omlx: CLI provider.",
+   "root_cause_key": "providers--add-omlx-local-server",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "grep -ri omlx/fluidvoice in src/ and app/ finds nothing; fork already has LM Studio/Ollama local providers",
+   "related": [
+    "pr-2495"
+   ]
+  },
+  {
+   "id": "pr-546",
+   "category": "feature",
+   "finding": "Adds OpenCode and OpenCode Go providers with a live model catalog.",
+   "root_cause_key": "providers--add-opencode",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'opencode' in src/ or app/Sources",
+   "related": [
+    "pr-1825",
+    "pr-2006",
+    "pr-1527"
+   ]
+  },
+  {
+   "id": "pr-1825",
+   "category": "feature",
+   "finding": "Adds OpenCode API support with plan-specific endpoints and an app model chooser.",
+   "root_cause_key": "providers--add-opencode",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'opencode' in src/ or app/Sources",
+   "related": [
+    "pr-546",
+    "pr-2006",
+    "pr-1527"
+   ]
+  },
+  {
+   "id": "pr-2006",
+   "category": "feature",
+   "finding": "Adds OpenCode Go support for planner and safety check.",
+   "root_cause_key": "providers--add-opencode",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'opencode' in src/ or app/Sources",
+   "related": [
+    "pr-546",
+    "pr-1825",
+    "pr-1527"
+   ]
+  },
+  {
+   "id": "pr-1527",
+   "category": "feature",
+   "finding": "Adds an OpenCode provider that plans via the user's OpenCode subscription without an API key.",
+   "root_cause_key": "providers--add-opencode",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'opencode' in src/ or app/Sources",
+   "related": [
+    "pr-546",
+    "pr-1825",
+    "pr-2006"
+   ]
+  },
+  {
+   "id": "pr-380",
+   "category": "feature",
+   "finding": "Adds optional eye-gaze hints for hands-free voice control (camera-based Gaze module).",
+   "root_cause_key": "mac-app--gaze-hints",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no Gaze.swift or gaze code in app/Sources; new camera input is a privacy/product decision",
+   "related": []
+  },
+  {
+   "id": "pr-545",
+   "category": "feature",
+   "finding": "Draft: adds hold-to-dictate typing into the focused Mac field.",
+   "root_cause_key": "mac-app--direct-dictation",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open (draft), no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no Dictation.swift in app/Sources/FreefallClient; feature absent",
+   "related": []
+  },
+  {
+   "id": "pr-1210",
+   "category": "feature",
+   "finding": "Adds Requesty as a native planner provider.",
+   "root_cause_key": "providers--add-requesty",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no such provider in src/freefall/providers/ (anthropic, chatgpt, deepseek, gemini*, openai*, openrouter, vercel only); grep finds no 'requesty' in src/ or app/Sources",
+   "related": []
+  },
+  {
+   "id": "pr-1012",
+   "category": "feature",
+   "finding": "Adds Sarvam speech-to-text for Gujarati, Hindi and mixed speech.",
+   "root_cause_key": "stt--add-sarvam",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "closed unmerged, no maintainer comment",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "grep sarvam in src/ and app/ finds nothing",
+   "related": []
+  },
+  {
+   "id": "pr-2562",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Also adds permission-pane recheck and Live failure hints; fork already rechecks permissions on didBecomeActive (SettingsView.swift:294, OnboardingView.swift:85).",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2090",
+    "pr-2158",
+    "pr-874",
+    "pr-798",
+    "pr-682",
+    "pr-2027"
+   ]
+  },
+  {
+   "id": "pr-2158",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI.",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2090",
+    "pr-2562",
+    "pr-874",
+    "pr-798",
+    "pr-682",
+    "pr-2027"
+   ]
+  },
+  {
+   "id": "pr-874",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Large mass edit of Swift UI strings (51 files).",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2090",
+    "pr-2562",
+    "pr-2158",
+    "pr-798",
+    "pr-682",
+    "pr-2027"
+   ]
+  },
+  {
+   "id": "pr-798",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Also bundles an owner-only key file replacing Keychain and a DeepSeek default (product decisions, security-relevant).",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2090",
+    "pr-2562",
+    "pr-2158",
+    "pr-874",
+    "pr-682",
+    "pr-2027"
+   ]
+  },
+  {
+   "id": "pr-682",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Also adds a Volcengine Ark provider.",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2090",
+    "pr-2562",
+    "pr-2158",
+    "pr-874",
+    "pr-798",
+    "pr-2027"
+   ]
+  },
+  {
+   "id": "pr-2027",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Runtime-switchable English/Chinese UI.",
+   "root_cause_key": "mac-app--zh-hans-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no *.lproj under app/ and no Localizable.strings in app/Resources; UI strings are hard-coded English. Needs a product decision on i18n (one of 7 competing PRs).",
+   "related": [
+    "pr-2090",
+    "pr-2562",
+    "pr-2158",
+    "pr-874",
+    "pr-798",
+    "pr-682"
+   ]
+  },
+  {
+   "id": "pr-2337",
+   "category": "bug",
+   "finding": "OpenTarget.resolve refuses an explicit app-bundle path (e.g. '/Applications/Safari.app') with open_not_found because paths only resolve to plain folders, even though the same app opens by name.",
+   "root_cause_key": "mac-open--app-bundle-path-not-resolved",
+   "severity": "functional",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response (third-party verified red/green on macOS arm64)",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "app/Sources/FreefallCore/OpenTarget.swift:65-68 path branch still 'return isFolder(path) ? .folder(path: path) : nil'; diff applies_cleanly=True. Reviewer asks about duplicate copies/case-only differences.",
+   "related": [
+    "issue-2051"
+   ]
+  },
+  {
+   "id": "pr-2284",
+   "category": "security",
+   "finding": "ClientSession.answerAX uses 'config.targetApp ?? q.app', so in a session without a target an ax.query naming another app reads that app's accessibility tree, contradicting the comment/schema that the query's app is ignored.",
+   "root_cause_key": "mac-client--ax-query-honours-query-app",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "app/Sources/FreefallClient/ClientSession.swift:669-672 still 'let target = config.targetApp ?? q.app'; latent: brain sends only query_id (src/freefall/server/session.py:1608), so not reachable with the shipped brain.",
+   "related": [
+    "issue-2274"
+   ]
+  },
+  {
+   "id": "issue-544",
+   "category": "bug",
+   "finding": "On Mac, push-to-talk shows generic 'Cannot transcribe or start task' and nothing works (local Ollama, 'Voice stays on this Mac' with no Whisper server, non-vision model).",
+   "root_cause_key": "voice--generic-transcribe-failure-message",
+   "severity": "functional",
+   "platform": "macos",
+   "upstream_outcome": "open; maintainer says v0.3.0 replaces the generic message with specific causes and falls back to a downloaded speech model; awaiting reporter confirmation",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "fork contains upstream main (v0.3.0): src/freefall/audio/stt.py:283 'No local Whisper server. See Settings.'; server/dispatch.py:250 'No key for {name}...'; server/session.py:699 speech key message. Original root cause beyond diagnostics unconfirmed (reporter env).",
+   "related": [
+    "pr-628",
+    "pr-469",
+    "pr-574",
+    "pr-831",
+    "pr-1156",
+    "pr-1177",
+    "pr-1459"
+   ]
+  },
+  {
+   "id": "pr-456",
+   "category": "feature",
+   "finding": "Attaches the current selected text to a request as untrusted context (#128).",
+   "root_cause_key": "mac-app--selected-text-context",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no SelectionContext.swift; no selected-text capture in app/Sources (only Executor.swift mention)",
+   "related": [
+    "issue-128"
+   ]
+  },
+  {
+   "id": "pr-910",
+   "category": "bug",
+   "finding": "BrainLogs.rotate calls createFile on brain.log even when moving it aside to brain.1.log failed, truncating the log it was meant to preserve; also adds a restart-rotation test (#119).",
+   "root_cause_key": "mac-app--brain-log-rotate-failed-move-truncates",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "rotation itself is present (BrainProcess.swift:251 BrainLogs.rotate(log)), but app/Sources/FreefallCore/BrainLogs.swift:35-38 still 'try? fm.moveItem(...)' then unconditional fm.createFile -> failed move truncates. Rare edge case. Diff applies cleanly.",
+   "related": [
+    "pr-392",
+    "issue-119"
+   ]
+  },
+  {
+   "id": "pr-905",
+   "category": "tests-only",
+   "finding": "Adds regression tests that a speech bubble rendered before its reply's start timestamp does not pass a negative count to String.prefix and crash (#210).",
+   "root_cause_key": "mac-ui--speech-bubble-negative-prefix-crash",
+   "severity": "crash",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "app/Sources/FreefallClient/UI/BuddyModel.swift:37 clamps 'max(0, Int((time - start) / per))'; ClientTests.swift:952 bubbleTypesOnThenFades expects visible(at: 0) == 0 for start 10",
+   "related": [
+    "issue-210"
+   ]
+  },
+  {
+   "id": "pr-393",
+   "category": "feature",
+   "finding": "Registers a freefall:// URL scheme so ask links prefill the ask field (#156).",
+   "root_cause_key": "mac-app--freefall-url-ask-links",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no CFBundleURLSchemes in app/Resources/Freefall-Info.plist; no 'freefall://' handling in app/Sources. URL-triggered input is a security/product decision.",
+   "related": [
+    "issue-156"
+   ]
+  },
+  {
+   "id": "pr-903",
+   "category": "build-ci",
+   "finding": "app/scripts/test.sh on the macOS 27 Command Line Tools fails with 'plugin for module TestingMacros not found' because the plugin lives in usr/lib/swift/host/plugins/testing; adds -plugin-path.",
+   "root_cause_key": "mac-build--clt-testingmacros-plugin-path",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "unclear",
+   "local_status": "needs-deep-check",
+   "evidence": "fork test.sh lacks -plugin-path; but on this CLT-only machine (Swift 6.3.3, macOS 26 target, plugins/testing/libTestingMacros.dylib present) the worktree already built app/.build/debug/FreefallPackageTests.xctest with the unchanged script, so not reproducible here; needs macOS 27 CLT.",
+   "related": [
+    "issue-119"
+   ]
+  },
+  {
+   "id": "pr-392",
+   "category": "bug",
+   "finding": "brain.log was truncated on every brain start, so a restart after a key/model change erased the failing run's log (#119); proposes O_APPEND with separators.",
+   "root_cause_key": "mac-app--brain-log-truncated-on-restart",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open, superseded upstream by log rotation (BrainLogs.rotate to brain.1.log)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "app/Sources/FreefallClient/BrainProcess.swift:248-251 rotates the previous log via BrainLogs.rotate before reopening; BrainLogsTests cover rotation. Different approach, same finding fixed.",
+   "related": [
+    "pr-910",
+    "issue-119"
+   ]
+  },
+  {
+   "id": "pr-913",
+   "category": "feature",
+   "finding": "Opt-in Settings choice letting the app-managed brain start without --provider so the planner and base_urls come from ~/.config/freefall/config.toml (#800).",
+   "root_cause_key": "mac-app--brain-use-config-toml",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response; reviewer asked to surface resolved model/vendor (done in fb39078)",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no config-file planner choice in app/Sources (only AppState.swift:614 reads config.toml path); interacts with fork's LM Studio provider selection and disclosure \u2014 product decision",
+   "related": [
+    "issue-800"
+   ]
+  }
+ ]
+}

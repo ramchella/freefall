@@ -1,0 +1,459 @@
+{
+ "items": [
+  {
+   "id": "pr-101",
+   "category": "bug",
+   "finding": "openai-compatible STT raised 'no API key' for keyless local servers, so push-to-talk failed against LiteLLM/vLLM without a dummy key.",
+   "root_cause_key": "stt--openai-compatible-requires-api-key",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "merged; also landed in upstream b7c4e74e",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "src/freefall/audio/stt.py:140-152 key_missing exempts KEYLESS_VENDORS={'openai-compatible'}; auth header only when key set",
+   "related": [
+    "issue-80"
+   ]
+  },
+  {
+   "id": "pr-644",
+   "category": "bug",
+   "finding": "STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+   "root_cause_key": "stt--malformed-success-response-not-validated",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "stt.py:160,212,380 still bare resp.json(); but voice.py:222-228 catches Exception and reports stt_error with type name (JSONDecodeError), so impact is only a less clear reason",
+   "related": [
+    "pr-234",
+    "pr-326"
+   ]
+  },
+  {
+   "id": "pr-234",
+   "category": "bug",
+   "finding": "OpenAI-style STT treats a 2xx body without a string 'text' ({} / {\"text\":null}) as silence instead of an error.",
+   "root_cause_key": "stt--malformed-success-response-not-validated",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "stt.py:160 `(resp.json().get('text') or '').strip()` -> '' for {} ; voice.py _final returns silently on empty text",
+   "related": [
+    "pr-644",
+    "pr-326"
+   ]
+  },
+  {
+   "id": "pr-251",
+   "category": "bug",
+   "finding": "--voice/--voice-file reported 'no utterance addressed' when every transcription attempt failed (outage hidden), and HTTP error bodies could leak keys.",
+   "root_cause_key": "voice-cli--stt-outage-reported-as-no-utterance",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "closed; fixed on upstream via #180 fix in b015caac",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "cli.py:1055-1059 catches TranscriptionFailed -> 'speech-to-text failed' exit 3; stt.py uses _safe_error_text; voice.py stt_failure_reason never includes provider text",
+   "related": [
+    "issue-166",
+    "issue-180"
+   ]
+  },
+  {
+   "id": "pr-12",
+   "category": "bug",
+   "finding": "Late partial transcription work could fire an intent after the final transcript / during teardown.",
+   "root_cause_key": "voice--stale-partial-intent-after-final",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "maintainer landed as-is in 73a42ccf (co-author)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "voice.py:148-163 finish_utterance cancels unpublished partials (pending_fired, accept_partials=False); finally block cancels pending",
+   "related": [
+    "pr-297"
+   ]
+  },
+  {
+   "id": "pr-1005",
+   "category": "junk-spam",
+   "finding": "Grab-bag of env-var 'validation' unrelated to its title (doctor UnboundLocalError); among others it turns an invalid FREEFALL_MCP_TOKEN into an empty token (no auth) instead of an error.",
+   "root_cause_key": "config--env-var-validation-grab-bag",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, on hold: maintainer asked to split per area",
+   "finding_valid": "likely-invalid",
+   "local_status": "n/a",
+   "evidence": "diffs/1005.diff mcp/__init__.py hunk replaces ValueError with token='' (would weaken MCP auth); no doctor code touched; empty PR body",
+   "related": [
+    "pr-994"
+   ]
+  },
+  {
+   "id": "pr-2348",
+   "category": "bug",
+   "finding": "EnergyVAD.flush() closes the utterance without resetting _voiced_samples, _peak_db and _pre, so a reused detector starts the next utterance from stale onset/pre-roll/peak state.",
+   "root_cause_key": "vad--flush-does-not-reset-onset-state",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, discussion only",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "vad.py:135-140 flush resets only _active/_buf (natural end at 105-112 resets all). Latent in fork: only caller voice.py:203-205 flushes at end of stream and discards the VAD",
+   "related": [
+    "pr-982",
+    "pr-1589",
+    "pr-773"
+   ]
+  },
+  {
+   "id": "pr-982",
+   "category": "bug",
+   "finding": "EnergyVAD accepts odd-length PCM16 chunks (misaligning later samples) and does not end an utterance whose pre-roll already exceeds max_utterance_s on the opening chunk.",
+   "root_cause_key": "vad--odd-pcm-and-max-length-at-onset",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "vad.py:70-90 no len(pcm)%2 check, no max-length check in start branch; real sources deliver whole samples and 10-chunk pre-roll rarely reaches 20 s, so edge-case only",
+   "related": [
+    "pr-2348"
+   ]
+  },
+  {
+   "id": "pr-1008",
+   "category": "feature",
+   "finding": "Adds hold-F8 push-to-talk to the Windows Python CLI (freefall run --push-to-talk).",
+   "root_cause_key": "windows-cli--push-to-talk-hold-key",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer decision",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "no src/freefall/audio/push_to_talk.py in fork; needs product decision on a CLI PTT mode and Windows key hooks",
+   "related": []
+  },
+  {
+   "id": "pr-418",
+   "category": "bug",
+   "finding": "On-device Canary ignored the selected speech language (always English with an English system locale).",
+   "root_cause_key": "canary--stt-language-not-forwarded",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "closed; taken into upstream main (a6bd2ef7)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "digest: reverse_applies(already present)=True; upstream commit a6bd2ef7 cites #418",
+   "related": []
+  },
+  {
+   "id": "pr-351",
+   "category": "bug",
+   "finding": "clean_transcript does not strip fullwidth noise tags like （音楽） ［雑音］ 【拍手】, so a wordless recording can become a request.",
+   "root_cause_key": "transcript--fullwidth-noise-tags-not-filtered",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/audio/utterance.py:35 _TAGS only ASCII [] () ** and notes; CJK letters inside fullwidth brackets pass the L/N check at :41",
+   "related": [
+    "pr-1540",
+    "pr-363"
+   ]
+  },
+  {
+   "id": "pr-363",
+   "category": "bug",
+   "finding": "clean_transcript strips parenthesised/bracketed text inside a quoted `type \"...\"` command, so 'Type \"Call (212) 555-0147\"' types 'Call 555-0147'.",
+   "root_cause_key": "transcript--noise-tag-filter-strips-dictated-brackets",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/audio/utterance.py:35-43 _TAGS.sub applied to whole transcript, no exemption for quoted type text; GitGuardian flag on PR is a test phone number",
+   "related": [
+    "pr-1540",
+    "pr-351"
+   ]
+  },
+  {
+   "id": "pr-1047",
+   "category": "bug",
+   "finding": "500 ms VAD hangover splits a Mandarin request across a pause before a negation ('读出标题，不要点击'), so the first half can start a task alone.",
+   "root_cause_key": "vad--endpoint-splits-request-at-short-pause",
+   "severity": "wrong-target-action",
+   "platform": "all",
+   "upstream_outcome": "open; listed by maintainer on #1017, not merged",
+   "finding_valid": "likely-valid",
+   "local_status": "needs-deep-check",
+   "evidence": "voice.py:168 EnergyVAD(rate=rate) uses fixed hangover_ms=500, no language-specific endpoint; impact depends on partial-intent firing and fork's action confirmations",
+   "related": [
+    "issue-1017",
+    "pr-773"
+   ]
+  },
+  {
+   "id": "pr-870",
+   "category": "bug",
+   "finding": "In push-to-talk early STT, a soft word rising after a pause lifts the noise floor window by window, so the early (truncated) transcript is reused and the end of the request is dropped.",
+   "root_cause_key": "early-stt--noise-floor-creeps-over-soft-rising-word",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/audio/early.py:112-115 floor still moves on every 'quiet' window after voice with no cap at snapshot level (diff's pre-image matches local)",
+   "related": [
+    "pr-914"
+   ]
+  },
+  {
+   "id": "pr-914",
+   "category": "bug",
+   "finding": "EarlyTranscriber.take() ignores the carried partial window (_rest), so speech in the last <30 ms after the snapshot does not invalidate the early transcript.",
+   "root_cause_key": "early-stt--residual-window-ignored-on-take",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "early.py:156-170 take() never inspects self._rest (WINDOW_MS=30); tail is at most one window, so low impact",
+   "related": [
+    "pr-870"
+   ]
+  },
+  {
+   "id": "pr-326",
+   "category": "bug",
+   "finding": "Gemini STT accepts HTTP 200 with finishReason MAX_TOKENS/SAFETY or blocked prompts, and joins multiple candidates into one command.",
+   "root_cause_key": "stt--gemini-incomplete-finish-reason-accepted",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "stt.py:210-216 joins parts of all candidates with no finishReason/promptFeedback check (planner providers/gemini.py checks MAX_TOKENS, STT does not)",
+   "related": [
+    "pr-644",
+    "pr-234"
+   ]
+  },
+  {
+   "id": "pr-580",
+   "category": "bug",
+   "finding": "speech-model status can crash mid-list if a model file disappears between is_file() and stat(), or stat raises an access error.",
+   "root_cause_key": "local-speech--installed-check-toctou-stat-race",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/audio/local_speech.py:236 `is_file() and stat().st_size` unguarded",
+   "related": []
+  },
+  {
+   "id": "pr-773",
+   "category": "bug",
+   "finding": "Steady-noise escape counts the peaks of quiet syllables that dip below the gate as continuous noise and ends a voice request early.",
+   "root_cause_key": "vad--noise-escape-cuts-quiet-syllables",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "vad.py:118-133 _steady returns on unvoiced chunks without resetting the run (no dip tracking); matches diff pre-image",
+   "related": [
+    "pr-1589",
+    "pr-2348",
+    "pr-1047"
+   ]
+  },
+  {
+   "id": "pr-1540",
+   "category": "bug",
+   "finding": "clean_transcript drops every bracketed group, so dictated brackets ('translate (hello)', '(2024) revenue', area codes) are silently removed from the request.",
+   "root_cause_key": "transcript--noise-tag-filter-strips-dictated-brackets",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "utterance.py:35 `\\([^)]*\\)|\\[[^\\]]*\\]` strips any group regardless of content",
+   "related": [
+    "pr-363",
+    "pr-351"
+   ]
+  },
+  {
+   "id": "pr-297",
+   "category": "bug",
+   "finding": "VoicePipeline awaits an async on_intent before delivering on_final (a handler waiting for the final hangs) and can drop a failed intent task's exception.",
+   "root_cause_key": "voice--callback-lifetime-hang-and-lost-exception",
+   "severity": "hang",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "not-applicable-to-fork",
+   "evidence": "voice.py:243-246 still awaits on_intent then on_final, but the only VoicePipeline caller (cli.py:1155-1170) passes synchronous non-raising callbacks, so the hang/lost exception is unreachable",
+   "related": [
+    "pr-12"
+   ]
+  },
+  {
+   "id": "pr-1589",
+   "category": "bug",
+   "finding": "A fan loud enough to cross the speech gate from the first frame is never learned as noise, so the VAD keeps opening 20-second utterances.",
+   "root_cause_key": "vad--loud-steady-noise-from-startup-not-learned",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open, under review (reviewer found regressions, revised)",
+   "finding_valid": "likely-valid",
+   "local_status": "needs-deep-check",
+   "evidence": "vad.py:76-77 floor only updates on unvoiced chunks while inactive; no floor_window_ms; noise escape (750 ms) partly mitigates after first utterance",
+   "related": [
+    "pr-773",
+    "pr-2348"
+   ]
+  },
+  {
+   "id": "pr-2358",
+   "category": "bug",
+   "finding": "local_speech.install() publishes the verified .part with a single replace(); a transient Windows sharing violation (winerror 5/32) fails the install and deletes the 652 MB download.",
+   "root_cause_key": "local-speech--windows-replace-sharing-violation-no-retry",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "local_speech.py:278 `part.replace(target)` with no retry (catalog.py has a sharing-retry helper); Windows runtime verification pending",
+   "related": []
+  },
+  {
+   "id": "issue-2156",
+   "category": "bug",
+   "finding": "Pinned Hugging Face revisions for parakeet:v3 and canary:180m-flash return 404, so on-device model download fails.",
+   "root_cause_key": "local-speech--pinned-hf-revision-404",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open; proposals #2134/#2147 not merged",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "parakeet fixed by fork 59be9e4 (rev 676e7dfc, HEAD 200 today); canary rev a9b578f6... at local_speech.py:98 still 404 (curl 2026-12-21; HF API main sha a5a8427c)",
+   "related": [
+    "issue-1720",
+    "pr-2134",
+    "pr-2147"
+   ]
+  },
+  {
+   "id": "issue-1156",
+   "category": "bug",
+   "finding": "macOS app keeps showing Listening when microphone PCM never arrives or stops arriving.",
+   "root_cause_key": "mac-app--listening-shown-when-no-mic-audio",
+   "severity": "functional",
+   "platform": "macos",
+   "upstream_outcome": "open; watch landed upstream (local main contains upstream/main)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "app/Sources/FreefallApp/AppState.swift:445 noAudioWarning 'No microphone audio', :1397 stalled watch; tests app/Tests/FreefallAppTests/ListeningAudioWatchTests.swift",
+   "related": [
+    "issue-1642"
+   ]
+  },
+  {
+   "id": "issue-1612",
+   "category": "bug",
+   "finding": "Cloud TTS failure after the first audio block logs 'using the on-device voice' even though fallback is skipped.",
+   "root_cause_key": "mac-app--cloud-voice-fallback-log-misleading",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open; #1710 proposed, not merged",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "app/Sources/FreefallClient/Speech.swift:215-216 logs fallback unconditionally, speaks fallback only if !played",
+   "related": [
+    "pr-1710"
+   ]
+  },
+  {
+   "id": "issue-1597",
+   "category": "build-ci",
+   "finding": "Swift 6 toolchain emits Sendable/capture warnings in Capture.swift (ScreenCaptureKit import, closures) and SpeechModel.swift (weak/strong capture).",
+   "root_cause_key": "mac-app--swift6-concurrency-warnings",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open; maintainer: not fixed in v0.3.0",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "Capture.swift:6 plain `import ScreenCaptureKit`; SpeechModel.swift:108 inner `[weak self]` under outer async; warnings only, no behaviour change",
+   "related": []
+  },
+  {
+   "id": "issue-2285",
+   "category": "bug",
+   "finding": "Freefall.app crashed (SIGSEGV in CoreAudio IO thread) inside MicStreamer.stop() on talk-key release; stop removes the tap then stops the engine.",
+   "root_cause_key": "mac-app--micstreamer-stop-coreaudio-crash",
+   "severity": "crash",
+   "platform": "macos",
+   "upstream_outcome": "open; #2367/#2522 proposed, not merged",
+   "finding_valid": "unclear",
+   "local_status": "needs-deep-check",
+   "evidence": "app/Sources/FreefallClient/Audio.swift:212-218 identical (removeTap then engine.stop); seen once by reporter, no repro; root cause in CoreAudio not proven",
+   "related": [
+    "pr-2367",
+    "pr-2522"
+   ]
+  },
+  {
+   "id": "issue-2101",
+   "category": "feature",
+   "finding": "Request to edit the push-to-talk shortcut from Settings > Voice as well as Shortcuts.",
+   "root_cause_key": "mac-app--talk-shortcut-in-voice-settings",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open; draft #2096",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "UI placement decision; shortcut already configurable in Shortcuts pane",
+   "related": [
+    "pr-2096"
+   ]
+  },
+  {
+   "id": "issue-1642",
+   "category": "question-support",
+   "finding": "macOS reports 'No speech heard' with a Focusrite Clarett+ interface at 96 kHz/24-bit even though levels show in the interface app.",
+   "root_cause_key": "mac-app--multichannel-interface-input-silent",
+   "severity": "functional",
+   "platform": "macos",
+   "upstream_outcome": "open; triage questions, #2564 proposed",
+   "finding_valid": "unclear",
+   "local_status": "needs-deep-check",
+   "evidence": "Audio.swift:11-20 maps channel 0 only for DiscreteInOrder layouts; reporter's mic is on input 1 on v0.2.0; needs the hardware to confirm",
+   "related": [
+    "issue-1156",
+    "pr-2564"
+   ]
+  },
+  {
+   "id": "issue-1526",
+   "category": "feature",
+   "finding": "Proposal to run Parakeet v3 via Core ML/Neural Engine on Apple silicon instead of ONNX on CPU.",
+   "root_cause_key": "local-speech--parakeet-coreml-backend",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open; proposals #2258/#2401/#2402",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "product decision: new Swift dependency (FluidAudio) and model download; fork keeps onnxruntime pins",
+   "related": []
+  }
+ ]
+}

@@ -1,0 +1,179 @@
+{
+ "items": [
+  {
+   "id": "pr-427",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/core/src/privacy.rs:87 private_display picks the display with the largest area of the bound instance's top visible window; used by runner.rs:219-226 for Windows Private mode (single display -> its id, none visible -> error); session.rs:219-224 rotates the chosen display to the front of session.create displays (the PR's session.rs hunk). Test privacy.rs:383 private_display_follows_the_top_window_of_the_bound_instance; freefall-client-core tests pass. Windows runtime verification pending."
+  },
+  {
+   "id": "pr-561",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/protocol/src/lib.rs:458-467 fills cmd.frame_seq from batch.frame_seq when missing; session.rs:547 c.frame_seq.or(c.seq). Covered by clients/core/tests/session_fake.rs:129 (batch frame_seq, per-command override); cargo test -p freefall-client-core -p freefall-protocol all pass."
+  },
+  {
+   "id": "pr-612",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/core/src/session.rs:466-485 run_queue stops at an unexpired Line::Wait using self.wake and never sleeps; :413-419 a Paused/Listening label clears the queue, resets wake and calls release_input. Tests session_fake.rs:840 a_wait_holds_back_later_commands_and_the_session_stays_responsive and :876 stop_cuts_a_wait_short_and_drops_what_follows pass."
+  },
+  {
+   "id": "pr-753",
+   "verdict": "claim-fails-other",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "The Windows half is in the fork: clients/windows/src/uia.rs:276-290 plan_act(...background) refuses Focus and Press-on-field (called with self.background at win/ax.rs:259), test uia.rs:591. The PR's actual remaining delta against upstream main is NOT in the fork: clients/core/src/session.rs:692-704 still refuses Focus/Press-on-field in Background mode on EVERY platform (no cfg.platform == \"windows\" check). Linux Background acts only through AT-SPI focus #N / GrabFocus (clients/linux/src/input.rs:3-5, lib.rs:17-18, ax.rs:55), so `focus #N` in Linux Background is refused with background_focus, and its advice to 'use coordinates' cannot work because Linux Background refuses coordinates. The upstream commit b015caac itself says 'on Windows'. Also still present: uia.rs:284 refuses Press on a combobox that has ExpandCollapse (reviewer point 2)."
+  },
+  {
+   "id": "pr-806",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/core/src/runner.rs:262-270 checks capture_once()'s bool, drains capture log lines and prints 'first capture sent no frame' (#793); :250-253 prints NO_SCREEN_SENT for a bare run; :296-300 prints the remaining session log at exit (log_lines, cites #806/#907). The PR author confirmed it is superseded by 9f629e4. Exit codes are unchanged, as the PR intended."
+  },
+  {
+   "id": "pr-900",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/core/src/session.rs:91-117 POINTER/KEYBOARD_REFUSAL_HINT and refusal_hint(); :566-577 records the hint for Windows Background off_target_window; runner.rs:292-294 prints refusal_hints() at exit. Unit test session.rs:802-804."
+  },
+  {
+   "id": "pr-907",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Same code as #806: runner.rs:97 NO_SCREEN_SENT printed at :251 for a run with no --text; :269 'first capture sent no frame' when capture_once returns false; capture/log lines drained via log_lines. The author closed the PR as superseded."
+  },
+  {
+   "id": "issue-1142",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/linux/src/atspi_dbus.rs:169-181 do_action reads GetActions, queries untranslated GetName(i), and passes both to atspi.rs:192-210 press_action_index, which prefers the untranslated name and falls back to the localized one. Tests atspi.rs:388 a_press_is_found_whatever_the_desktop_language and :404 an_unknown_action_is_never_pressed_in_any_language pass (cargo test -p freefall-linux --lib, 54 passed). Live non-English GTK verification pending."
+  },
+  {
+   "id": "issue-1185",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/linux/src/pw.rs:233 connects to the portal's fd (connect_fd_rc); :240-264 link_target (portal.rs:112-133) links by object.serial via target.object (pw.rs:260-261), using the portal's ScreenCast v6 serial or the serial the remote lists for the portal's node id, and refuses rather than guessing; pw.rs:386 reads object.serial from the registry. Linux runtime not run."
+  },
+  {
+   "id": "issue-1225",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/providers/_http.py:21 LOCAL_TIMEOUT read=300 s, chosen by timeout_for() for loopback URLs (:24-30) and used by the pooled client (:52-55) that sse_json uses for openai_compatible (ollama maps to it at providers/__init__.py:30). clients/linux/src/lib.rs:115-145 --max-width, applied at :181 via pixels::set_frame_width; test the_frame_width_defaults_to_1920_and_follows_the_flag passes."
+  },
+  {
+   "id": "issue-793",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/core/src/runner.rs:250-253 a bare run prints NO_SCREEN_SENT ('no --text: connection check only'); :262-270 a refused first capture prints its capture log lines and 'first capture sent no frame'; the remaining log is printed at exit. Exit code is still 0 for a connection check, which the reporter accepted as a suggested option and the maintainer confirmed."
+  },
+  {
+   "id": "pr-1143",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Equivalent fix: atspi_dbus.rs:174-180 calls the untranslated GetName(i) closure and passes it into press_action_index (atspi.rs:192), with a localized fallback. Tests pass on host."
+  },
+  {
+   "id": "pr-1211",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/linux/packaging/AppRun:75-120: owned() PPid check, cleanup trap on EXIT that kills and reaps CLIENT_PID/BRAIN/$!, trap 'exit 130' INT and 'exit 143' TERM, client started in the background and the shell waits on it. Note, not this finding: the closed-stdin remainder (#1494) is still broken in the fork. At AppRun:114-117, `{ \"$CLIENT\" ... <&3 3<&- & } 3<&0` fails with 'Bad file descriptor' when stdin is closed, so the client never starts. Reproduced with sh and bash under 0<&-: P empty, wait fails."
+  },
+  {
+   "id": "pr-1214",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/linux/src/target.rs:40-54 resolve_waiting asks again for fresh candidates until a match or the deadline; lib.rs:234 REGISTER_WAIT 5 s, used for both X11 (:270) and Wayland (:301) Private targets after DbusSource::connect turns on IsEnabled (atspi_dbus.rs:44-51). Tests target.rs:144 and following pass."
+  },
+  {
+   "id": "pr-1222",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Same as issue-1185: portal.rs:58-61 Stream.serial, :112-133 link_target; pw.rs:35-36 OBJECT_SERIAL/TARGET_OBJECT, :260-261 Link::Serial sets target.object on the stream props. The stream connects to the portal-fd core (pw.rs:233)."
+  },
+  {
+   "id": "pr-1334",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Same fix as #1142: atspi_dbus.rs:174-180 uses GetName(i) through press_action_index (atspi.rs:192-210). Test a_press_is_found_whatever_the_desktop_language passes."
+  },
+  {
+   "id": "pr-322",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/core/src/plan.rs:185-197 SCROLL_PX_PER_LINE=40 and scroll_lines() (round_ties_even, negated, minimum one line), used for dx/dy at :213-218. Windows keys.rs:578-597 and background.rs:93-105 convert lines to wheel units with the HWHEEL sign flip and refuse an out-of-range distance. Linux input.rs:55-58 uses keysyms::scroll_buttons, tested at input.rs:122-155. Windows runtime verification pending."
+  },
+  {
+   "id": "pr-626",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/linux/src/lib.rs:61-66 and clients/windows/src/lib.rs:38-43 build CLIENT_NAME with concat!(CARGO_PKG_VERSION_MAJOR, '.', CARGO_PKG_VERSION_MINOR); test lib.rs:420 checks it."
+  },
+  {
+   "id": "pr-671",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/linux/src/pixels.rs:64-73 has the BGRX/RGBX fast path, identical to the PR; test common_layouts_ignore_alpha_and_padding_between_rows at pixels.rs:214 passes."
+  },
+  {
+   "id": "issue-1213",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/windows/src/lib.rs:87 calls brain::ensure for real runs; brain.rs:201-211 ensure/ensure_with starts the bundled brain (StartedBrain::start at :75) with an owner token when nothing listens, or on the next free port, and lib.rs:127 adds START_HINT to errors. Windows runtime verification pending."
+  },
+  {
+   "id": "issue-1226",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/server/dispatch.py:622-630 report() returns when cmd_id is None; session.py:854-860 computer.command.results uses r.get('cmd_id') with an isinstance check. No r['cmd_id'] indexing remains in src/freefall (grep). tests/test_clock_report_without_cmd_id_1226.py and tests/test_refused_turns_stop_1226.py pass (5 passed)."
+  },
+  {
+   "id": "issue-1260",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Point 1: src/freefall/act/events.py:36-44 describes key events with the Windows VK code on win32 (cites #290/#1260). Point 2: act/windows.py:265-290 sends one character per SendInput call, TYPE_GAP_S apart; the reporter confirmed this in v0.3.0. Point 3 is unchanged: safety/gate.py:2199-2200 'the focused element is unknown' still asks for every type and press Return on the Windows Python CLI. The maintainer left this as intended safety behaviour; it is not a fix gap."
+  },
+  {
+   "id": "issue-1440",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "clients/windows/packaging/build-msi.ps1:242 stages freefall.cmd, freefall-brain.cmd and bin\\freefall-brain.cmd; Freefall.wxs:37-39 includes everything staged, and :49-57 adds the FreefallStart shortcut to [INSTALLFOLDER]freefall.cmd. check-msi.ps1:68 and scripts/ci/check_msi.py (ci.yml:312, release.yml:234) check the built MSI. No MSI was built here."
+  },
+  {
+   "id": "issue-1462",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Freefall.wxs:67-74 WixUI_Minimal with WixUILicenseRtf and WIXUI_EXITDIALOGOPTIONALTEXT, so there is a license page and a finish page; :49-57 adds the Start menu shortcut; the release CI checks the built MSI tables. Windows install verification pending."
+  },
+  {
+   "id": "issue-2173",
+   "verdict": "claim-holds",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Same root cause as #1226 (timing reporter for a refused line without cmd_id): dispatch.py:622-630 guard. tests/test_clock_report_without_cmd_id_1226.py and test_refused_turns_stop_1226.py pass in the fork."
+  }
+ ]
+}

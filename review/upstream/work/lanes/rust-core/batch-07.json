@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C10-103",
+  "title": "clients/core: Brain's session.created greeting hard-codes brain='freefall/0.2' while the package is 0.3.0, misleading diagnostics.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1947",
+    "category": "bug",
+    "finding": "Brain's session.created greeting hard-codes brain='freefall/0.2' while the package is 0.3.0, misleading diagnostics.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community-verified backward compatible, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:501 brain=\"freefall/0.2\"; pyproject.toml:7 version 0.3.0; clients/core/tests/brain_e2e.rs:120 asserts old string"
+   }
+  ]
+ },
+ {
+  "cid": "C10-105",
+  "title": "clients/core: Windows MSI client with no planner key shows the screen-sharing consent prompt and starts capture before the brain refuses the request for a missing k",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2588",
+    "category": "bug",
+    "finding": "Windows MSI client with no planner key shows the screen-sharing consent prompt and starts capture before the brain refuses the request for a missing key.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no planner.key capability in clients/core/src or src/freefall/server/session.py; diff does not apply cleanly (protocol divergence)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-066",
+  "title": "clients/core: Rust element_table fully sorts up to 3000 eligible nodes and clones dialog text per candidate before truncating to 150; PR partitions at the cap.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2095",
+    "category": "perf",
+    "finding": "Rust element_table fully sorts up to 3000 eligible nodes and clones dialog text per candidate before truncating to 150; PR partitions at the cap.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/privacy.rs:301-305 found.sort_by_key then take(MAX_ELEMENTS); dialog.map(str::to_string) per node; microsecond-level gain only"
+   }
+  ]
+ },
+ {
+  "cid": "C10-068",
+  "title": "clients/core: Rust protocol envelope serializes every payload through serde_json::to_value before writing, an extra tree walk per message.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-731",
+    "category": "perf",
+    "finding": "Rust protocol envelope serializes every payload through serde_json::to_value before writing, an extra tree walk per message.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:487 data: serde_json::to_value(data); sub-millisecond gain, changes field order"
+   }
+  ]
+ },
+ {
+  "cid": "C10-069",
+  "title": "clients/core: Rust client copies each JPEG into a second buffer to prepend the 13-byte media header; PR reserves header space in the Windows encoder to avoid the co",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-744",
+    "category": "perf",
+    "finding": "Rust client copies each JPEG into a second buffer to prepend the 13-byte media header; PR reserves header space in the Windows encoder to avoid the copy.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/media.rs:29 Vec::with_capacity(HEADER_BYTES + payload.len()) copy still present; memory-only optimisation"
+   }
+  ]
+ },
+ {
+  "cid": "C10-070",
+  "title": "clients/core: Rust capture enumerates OS windows every frame even in full-screen mode where only Private mode uses them, and rebuilds/clones element tables.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-410",
+    "category": "perf",
+    "finding": "Rust capture enumerates OS windows every frame even in full-screen mode where only Private mode uses them, and rebuilds/clones element tables.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:303 self.b.capture.windows() called unconditionally; unchanged-table reuse partly exists (:357 last_table compare)"
+   }
+  ]
+ }
+]

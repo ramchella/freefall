@@ -1,0 +1,132 @@
+[
+ {
+  "cid": "C04-032",
+  "title": "catalog: an empty answer is not a catalog, and the size cap holds while reading",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1387",
+    "category": "bug",
+    "finding": "A 200 with an empty model list is cached for 24 h (model picker empty all day), and the MAX_BYTES cap is checked only after the full body is in memory.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, community testers confirmed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 c.get() then len(resp.content) > MAX_BYTES (no streaming); :243-247 writes cache for any parsed model list incl. empty"
+   }
+  ]
+ },
+ {
+  "cid": "C05-009",
+  "title": "config _service(): vendor aliases (claude/google) not normalized, app model overrides config",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1730",
+    "category": "bug",
+    "finding": "_service compares raw vendor names, so a config planner spelled claude:/google: is treated as a different service than the app's anthropic/gemini choice and the app model overrides the user's config model.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:505-516 _service uses split_spec vendor verbatim; providers/__init__.py:21,23 map claude->anthropic, google->gemini; no alias normalization in _service"
+   },
+   {
+    "id": "issue-1727",
+    "category": "bug",
+    "finding": "_service() compares raw vendor names, so a config provider spelled 'claude:' is treated as a different service from the app's 'anthropic:' choice and the app's model overrides the user's config model.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PR #1730 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Reproduced in worktree: load_config with provider='claude:claude-sonnet-5-5', app_provider='anthropic:claude-haiku-5-5' -> anthropic:claude-haiku-5-5 (anthropic: spelling -> sonnet). src/freefall/config.py:505 _service uses split_spec vendor without alias map (providers/__init__.py:21 'claude'->'anthropic')."
+   }
+  ]
+ },
+ {
+  "cid": "C05-014",
+  "title": "config: dangling ~/.config symlink silently loads defaults",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1990",
+    "category": "bug",
+    "finding": "When ~/.config or ~/.config/freefall is a symlink/junction whose target is missing, load_config silently loads built-in defaults (other provider, data folder, safety settings) instead of reporting the broken link.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:549-552 `if not p.is_file(): if path is None: continue` with no dangling-link check; mainly Windows junctions, symlinks also on macOS"
+   }
+  ]
+ },
+ {
+  "cid": "C05-028",
+  "title": "config (Windows): %VAR% in data_dir not expanded",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1969",
+    "category": "bug",
+    "finding": "On Windows a data_dir/runs_dir written as %LOCALAPPDATA%\\Freefall is not expanded and becomes a relative folder under each process's cwd, so brain, doctor and restarts use different data folders.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py load_config has only blank checks for data_dir/runs_dir (:596-599), no %NAME% handling; Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C05-057",
+  "title": "decide structured (Anthropic): prose reply instead of JSON",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2448",
+    "category": "bug",
+    "finding": "Claude structured safety checker sometimes returns prose instead of the JSON answers, so risk checks fall back to asking and step_done/needs_replan answers are lost; PR uses Anthropic structured outputs (output_config.format).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "no output_config/json_schemas in providers/anthropic.py or decide/structured.py; prose-reply rate claim needs real-API evidence; large change (+244)"
+   }
+  ]
+ },
+ {
+  "cid": "C06-075",
+  "title": "macOS: typing text with a space is denied in a focused Safari web field over MCP",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2539",
+    "category": "bug",
+    "finding": "On macOS over MCP Drive, `type` with a space into a focused Safari web field is denied 'focused element is unknown (not confirmed)' because a focus report inside the 1.2 s settle window stays stale.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "fork commit 09b5b9d added dispatch.py:654-683 refresh_focus (waits past FOCUS_REPORT_LAG_S then focus_only ax.query) and raw() calls it before presses_focus lines (:727); not in upstream/main; Safari web-field AX focus reporting not verified at runtime"
+   },
+   {
+    "id": "issue-2288",
+    "category": "bug",
+    "finding": "macOS MCP: Background typing denied 'focused element is unknown' with TextEdit focused, and set_mode drive returns 'mode unavailable on this client' after enabling Allow Drive.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; community diagnosis only (Drive error explained by modes advertised at connection time)",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "typing part: fork's refresh_focus in raw() (dispatch.py:727, commit 09b5b9d) targets the stale-focus mechanism; Drive part is intentional (session advertises modes at connect, Allow Drive separate); TextEdit runtime not reproduced"
+   }
+  ]
+ }
+]

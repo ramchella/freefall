@@ -1,0 +1,173 @@
+[
+ {
+  "cid": "C07-012",
+  "title": "Provider SSE adapters treat a stream ending without terminal event ([DONE]/message_stop/finish) as complete, executing a cut last line",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2655",
+    "category": "bug",
+    "finding": "SSE adapters (openai-compatible, vercel, gemini, gemini computer use) treat a stream that ends without [DONE]/finish_reason as complete, so a cut last line like 'click 640 3' is parsed and executed.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (third-party verified)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:1939-1952 only withholds the buffered last line when timing.truncated; otherwise handle(parser.flush()); no terminated/finished flag in providers/*.py (grep)"
+   },
+   {
+    "id": "pr-1970",
+    "category": "bug",
+    "finding": "A planner reply that ends early (dropped stream, content filter/SAFETY/OTHER finish) runs its unfinished last line, e.g. 'click 640 3' instead of 'click 640 300'.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:1939-1952 withholds the cut last line only for timing.truncated (token limit); no finished/stop-reason tracking in openai_compatible.py/vercel.py/gemini.py"
+   },
+   {
+    "id": "pr-7",
+    "category": "bug",
+    "finding": "Anthropic stream ending without message_stop was treated as a complete reply.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "maintainer ported as-is (commit 73a42cc), PR closed",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/providers/anthropic.py:91 raise ProviderError('Anthropic stream ended before message_stop')"
+   }
+  ]
+ },
+ {
+  "cid": "C07-022",
+  "title": "Output-token-limit cutoff (max_tokens/length/MAX_TOKENS) treated as complete, dispatching a half-written last command",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1588",
+    "category": "bug",
+    "finding": "Planner flushes an unfinished last line (e.g. 'click 640 3') when Anthropic/OpenAI-compatible/Gemini streams stop at the output token limit, dispatching a wrong command.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, not merged; equivalent fix shipped in upstream 0.3.0 (8fc22dd)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/brain/loop.py:1939 reply_cut branch drops buffer when provider.timing.truncated; truncated set in anthropic.py:84, openai_compatible.py:114, gemini.py:144, vercel.py:124"
+   },
+   {
+    "id": "pr-470",
+    "category": "bug",
+    "finding": "On Chat Completions finish_reason=length the planner still parses the cut-off last line (click 40 5) and clicks the wrong spot.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, not merged; equivalent truncated flag + reply_cut guard shipped in upstream 0.3.0",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "openai_compatible.py:114 and vercel.py:124 set timing.truncated on length; loop.py:1939 drops unfinished tail and sends feedback"
+   },
+   {
+    "id": "pr-1674",
+    "category": "bug",
+    "finding": "gemini-computer-use adapter never reads finishReason MAX_TOKENS, so a text reply cut at the limit still flushes its half-written last command.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/gemini_computer_use.py has no finishReason/truncated handling (grep empty) while it buffers text parts and flushes the remainder at :552-557"
+   },
+   {
+    "id": "issue-1483",
+    "category": "bug",
+    "finding": "A reply cut at max_tokens ran its half-written last line (e.g. click 640 3) because adapters ignored the stop reason.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "maintainer says fixed: cut reply's last line no longer runs; model told to resend",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/brain/loop.py:1939 drops parser.buffer when timing.truncated; anthropic.py:84, openai_compatible.py:114, gemini.py:144, vercel.py:124 set truncated"
+   },
+   {
+    "id": "pr-1484",
+    "category": "bug",
+    "finding": "finish_reason 'max_tokens' (some compatible servers) and Gemini Computer Use MAX_TOKENS do not set timing.truncated, so a cut last line is not flagged.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (follow-up to #1483 which is in main)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_compatible.py:114 and vercel.py:124 check only == \"length\"; gemini_computer_use.py has no finishReason/truncated handling"
+   },
+   {
+    "id": "pr-770",
+    "category": "bug",
+    "finding": "Gemini HTTP stream with finishReason MAX_TOKENS returned the cut-off reply as a success, so a truncated last line could run.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; upstream instead added timing.truncated handling in 0.3.0",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "gemini.py:144-145 sets timing.truncated on MAX_TOKENS; brain/loop.py:1939-1950 drops the unfinished last line ('reply cut at the token limit') and feeds back. Different mechanism than PR (raising), same protection."
+   },
+   {
+    "id": "pr-722",
+    "category": "bug",
+    "finding": "Anthropic stream with stop_reason max_tokens then message_stop was treated as complete, letting a cut-off last line (e.g. 'click 40 5') execute.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; upstream instead added timing.truncated handling",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "anthropic.py:82-85 sets timing.truncated on max_tokens; brain/loop.py:1939-1950 refuses to run the unfinished buffered last line and asks model to resend."
+   }
+  ]
+ },
+ {
+  "cid": "C07-026",
+  "title": "Gemini Computer Use key_combination splits on '+', losing the plus key (Control++ becomes control)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1137",
+    "category": "bug",
+    "finding": "Gemini Computer Use key_combination splits on '+' and drops empty parts, so 'cmd++' or '+' loses the plus key.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:285 `[p for p in raw_keys.split(\"+\") if p]` -> 'cmd++' becomes ['cmd']"
+   },
+   {
+    "id": "pr-248",
+    "category": "bug",
+    "finding": "gemini-computer-use maps 'Control++' to 'press control', types without clicking when only x or y is given, crashes on error:null/content:null, and ignores blockReason.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:285 split('+') filtering empty drops '+' key; :257 requires x AND y so partial coords skip the click and type into focus; :502-503 event['error'].get on None -> AttributeError"
+   }
+  ]
+ },
+ {
+  "cid": "C07-038",
+  "title": "brain/providers: ChatGPT adapter releases buffered chat text as commands when Codex ends a turn as interrupted/incomplete (only 'failed' raises), and uses per-message rather than per-turn deadlines.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-693",
+    "category": "bug",
+    "finding": "ChatGPT adapter releases buffered chat text as commands when Codex ends a turn as interrupted/incomplete (only 'failed' raises), and uses per-message rather than per-turn deadlines.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:924-935 turn/completed raises only on status=='failed', then yields joined text if not sent_lines; deadline part needs deeper check"
+   }
+  ]
+ }
+]

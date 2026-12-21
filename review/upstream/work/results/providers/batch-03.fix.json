@@ -1,0 +1,162 @@
+{
+ "items": [
+  {
+   "id": "pr-915",
+   "cid": "C07-009",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/providers/openrouter.py reasoning_mandatory() + stream() retries once with MANDATORY_REASONING (effort low, excluded, +REASONING_HEADROOM); tests/test_openrouter_reasoning.py passes. Cross-task memory added in 80748736.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-934",
+   "cid": "C07-009",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Same retry as #915 already in fork: openrouter.py reasoning_mandatory()/stream(); tests/test_openrouter_reasoning.py::test_mandatory_reasoning_retries_once_at_low_effort_with_headroom passes.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2532",
+   "cid": "C07-009",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "reasoning_required lived on the provider instance and the session builds a provider per task, so each task repeated the rejected reasoning-off request. Fixed with a process-wide (base_url, model) set in openrouter.py (simpler than upstream's session hint plumbing). New test test_a_new_provider_for_the_next_task_skips_the_known_refusal; tests/test_openrouter_reasoning.py 7 passed.",
+   "fix_commit": "80748736"
+  },
+  {
+   "id": "issue-423",
+   "cid": "C07-009",
+   "finding_valid": "unclear",
+   "disposition": "already-fixed-locally",
+   "evidence": "The narrowed, actionable cause (OpenRouter mandatory-reasoning 400) is fixed in the fork (openrouter.py retry) and per-task repeat removed in 80748736. Rest of the report ('onboarding not smooth', 'Gemini not working') has no error details; not reproducible.",
+   "fix_commit": "80748736"
+  },
+  {
+   "id": "pr-2215",
+   "cid": "C07-016",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "src/freefall/providers/chatgpt.py ownership_issue() returns an issue when os.getuid is missing, so find_codex() returns None on Windows, and discovery only looks for 'codex' (not codex.cmd). Fail-closed by design. Not fixed: the fix is ~300 lines of security-sensitive ctypes NTFS owner/DACL parsing for a binary trust check that cannot be run or verified on this macOS host. Windows runtime verification pending.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-2194",
+   "cid": "C07-016",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "Same root cause as #2215: chatgpt.py ownership_issue() refuses platforms without os.getuid; no codex.cmd discovery. ChatGPT provider unavailable on Windows (fails closed with a clear message). Needs a reviewed Windows ACL trust check verified on Windows.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1785",
+   "cid": "C07-016",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "Competing implementation (621-line diff) of the same Windows NTFS owner/DACL check as #2215/#1948. Security-sensitive, unverifiable here; left unfixed pending a Windows-verified implementation.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-79",
+   "cid": "C07-018",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/providers/_http.py client() uses trust_env=trusts_env(base_url) (False for loopback); pool keyed by _origin(url); tests/test_http_client_loops.py::test_loopback_skips_proxy_but_remote_still_uses_it passes.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-433",
+   "cid": "C07-018",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "src/freefall/providers/openai_responses.py:54 httpx.AsyncClient(timeout=60, trust_env=trusts_env(self.base_url)), from fork commit 9a35bf41 (upstream #1328). Triage hint was stale.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-980",
+   "cid": "C07-019",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "_http.client() cached one AsyncClient per base URL+loop; httpx resolves env/macOS system proxies at construction, so a proxy change broke all later remote calls until restart. Now keyed on a hash of urllib getproxies(); old client kept for in-flight streams and closed in aclose_all(). New test test_a_changed_proxy_gets_a_new_remote_client fails before, passes after; test_http_client_loops/test_model_blip_retry/test_gemini_providers/test_provider_sse pass.",
+   "fix_commit": "47653c48"
+  },
+  {
+   "id": "pr-1049",
+   "cid": "C07-019",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as #980. Upstream's lease/retire wrapper (377-line diff) replaced by a smaller adaptation with the same behavior: proxy fingerprint in the pool key, no replay, loopback unaffected.",
+   "fix_commit": "47653c48"
+  },
+  {
+   "id": "pr-475",
+   "cid": "C07-024",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "_http._sse_data and openai_responses.stream used httpx aiter_lines(), which splits at U+2028/U+2029/NEL; a raw separator in a JSON string dropped the delta (shared reader) or failed the turn (Responses). New sse_lines() splits only at CRLF/CR/LF incl. across chunks. New tests fail before, pass after.",
+   "fix_commit": "cd4a172f"
+  },
+  {
+   "id": "pr-2167",
+   "cid": "C07-024",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as #475; adapted the upstream _sse_lines idea into a shorter regex-based reader used by both readers. tests/test_provider_sse.py, test_openai_responses_stream.py, test_openai_adapters.py pass.",
+   "fix_commit": "cd4a172f"
+  },
+  {
+   "id": "issue-2294",
+   "cid": "C07-033",
+   "finding_valid": "unclear",
+   "disposition": "unconfirmed",
+   "evidence": "User report of claude-haiku task failures (Calculator sequence replays, TextEdit typing 'command failed or denied'). The task failures are model behavior with no logs and cannot be reproduced offline. Fork anthropic.py already marks max_tokens (truncated) and refusal (finished=False) stop reasons; the 'planner returned no text' message (brain/loop.py:1945) does not name the stop reason, which is a diagnostic enhancement tracked by #2313/#2315, not a confirmed defect.",
+   "fix_commit": ""
+  }
+ ],
+ "commits": [
+  {
+   "sha": "80748736",
+   "cids": [
+    "C07-009"
+   ],
+   "upstream_refs": [
+    "#2532",
+    "#915",
+    "#934",
+    "#423"
+   ],
+   "user_symptom": "With an OpenRouter model that requires reasoning, every new task first got an HTTP 400 and resent the screenshot before working: one wasted round trip per task.",
+   "tests_run": "pytest tests/test_openrouter_reasoning.py (7 passed)",
+   "fail_before_pass_after": true,
+   "pending_verification": "none"
+  },
+  {
+   "sha": "cd4a172f",
+   "cids": [
+    "C07-024"
+   ],
+   "upstream_refs": [
+    "#2167",
+    "#475"
+   ],
+   "user_symptom": "Model text containing a raw U+2028/U+2029/NEL was silently dropped (OpenAI-compatible providers) or ended the turn with 'not valid JSON' (OpenAI Responses).",
+   "tests_run": "pytest tests/test_provider_sse.py tests/test_openai_responses_stream.py tests/test_openai_adapters.py tests/test_http_client_loops.py (43 passed)",
+   "fail_before_pass_after": true,
+   "pending_verification": "none"
+  },
+  {
+   "sha": "47653c48",
+   "cids": [
+    "C07-019"
+   ],
+   "upstream_refs": [
+    "#980",
+    "#1049"
+   ],
+   "user_symptom": "After a VPN/system or env proxy change, every later remote model call failed with a connection error until the app was restarted.",
+   "tests_run": "pytest tests/test_http_client_loops.py tests/test_model_blip_retry.py tests/test_gemini_providers.py tests/test_provider_sse.py (all passed)",
+   "fail_before_pass_after": true,
+   "pending_verification": "Live macOS system-proxy toggle not exercised (covered by a getproxies() monkeypatch test)"
+  }
+ ]
+}

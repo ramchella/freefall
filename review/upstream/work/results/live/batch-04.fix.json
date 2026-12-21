@@ -1,0 +1,31 @@
+{
+ "items": [
+  {"id": "pr-1924", "cid": "C06-030", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "LiveAgent.close() called cancel_tools() without awaiting; live_stop returned while a cancelled act was still in live_act's finally (label send), so Session.acting/turn_busy stayed true, and the cancelled tool replied to the closed backend. Fixed: bounded wait (TOOL_CLOSE_WAIT_S=1s) for cancelled tools, backend.close in finally, no reply once closed. tests/test_live_close_tools.py fails before, passes after.",
+   "fix_commit": "de72de03"},
+  {"id": "pr-2363", "cid": "C06-032", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Batch of 5. #947 already local (e4ecbc29 cancel_delegate/_start_job); #204 already local (agent.py _run_stream ends Live on a dead pump). #329 fixed in bbb8018e (check waits for act_lock + fresher frame; tests/test_live_check_fresh.py fail->pass). #496 fixed in a7e6f7b2 (fresh_after cutoff by ring seq; tests/test_fresh_after_stop.py fail->pass). #1346 fixed in 5d9830cc (publish stopped before Paused/Listening; tests/test_stop_publish_order.py fail->pass).",
+   "fix_commit": "bbb8018e,a7e6f7b2,5d9830cc"},
+  {"id": "pr-945", "cid": "C06-033", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "task(stop)+task(status) in one message: Session.stop cancelled the queued status task before its first step, so _tool's cancellation reply never ran and the call went unanswered. Fixed by tracking unstarted tool tasks (_queued) and having stop mark them to raise CancelledError inside _tool; Session.close passes closing=True. tests/test_live_queued_stop.py fails before, passes after.",
+   "fix_commit": "9319d862"},
+  {"id": "pr-2235", "cid": "C06-035", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Delegate watcher was in self.tasks (agent.py tool_task), so Session.stop's cancel_tools cancelled it and the 'Delegated task ended' note was lost; final _reply not shielded so a stop mid-send dropped the answer. Watchers moved to self.delegates (cancelled on close), stopped state reported, final reply shielded unless withdrawn/closed. Upstream tests test_live_tool_reply.py and test_live_delegate_note.py fail before, pass after.",
+   "fix_commit": "dedc0f06"},
+  {"id": "pr-329", "cid": "C06-041", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "tool_check ignored act_lock: a check sent with an act judged the pre-action frame. Fixed: wait until act_lock is free and a frame newer than last_act_t (fork's strict >, 2 s timeout kept; fork already errors on timeout). tests/test_live_check_fresh.py fails before, passes after. The +0.15 s margin was not reintroduced (fork's own timing).",
+   "fix_commit": "bbb8018e"},
+  {"id": "pr-1722", "cid": "C06-045", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "diff_box compared grayscale thumbs; red #ff0000 and green #008200 both map to 76 so the status change frame was skipped. Upstream patch applied cleanly: per-RGB-channel diff, box clamped to frame. tests/test_live_frame_color.py passes.",
+   "fix_commit": "117753ed"}
+ ],
+ "commits": [
+  {"sha": "117753ed", "cids": ["C06-045"], "upstream_refs": ["#1722"], "user_symptom": "Live model kept reporting an old status when an indicator changed colour (red->green) with the same brightness.", "tests_run": "tests/test_live_frame_color.py", "fail_before_pass_after": false, "pending_verification": ""},
+  {"sha": "bbb8018e", "cids": ["C06-041", "C06-032"], "upstream_refs": ["#329", "#2363"], "user_symptom": "Live 'check' sent with an action judged the screen from before the action and gave a wrong answer.", "tests_run": "tests/test_live_check_fresh.py; tests/test_live.py, tests/test_frames_held.py -k check", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "de72de03", "cids": ["C06-030"], "upstream_refs": ["#1924"], "user_symptom": "Right after turning Live off, the next request could be refused as busy; a tool-reply error was logged to a closed socket.", "tests_run": "tests/test_live_close_tools.py; tests/test_live.py; tests/test_stream_repeats.py", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "9319d862", "cids": ["C06-033"], "upstream_refs": ["#945"], "user_symptom": "When the Live model sent stop together with another call, that call never got a result and the model was left waiting.", "tests_run": "tests/test_live_queued_stop.py; tests/test_live.py; tests/test_server.py; tests/test_stream_repeats.py", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "dedc0f06", "cids": ["C06-035"], "upstream_refs": ["#2235"], "user_symptom": "After a stop, the Live model never heard that its delegated task ended, and an action that ran could lose its answer if a stop landed during the send.", "tests_run": "tests/test_live_tool_reply.py; tests/test_live_delegate_note.py; tests/test_live.py; tests/test_server.py", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "a7e6f7b2", "cids": ["C06-032"], "upstream_refs": ["#496", "#2363"], "user_symptom": "On a coarse clock (Windows) the first request after Stop could wait for another heartbeat or fail with 'waiting for a fresh frame'.", "tests_run": "tests/test_fresh_after_stop.py; tests/test_server.py; tests/test_frames_held.py; tests/test_live.py", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (coarse clock simulated by a frozen clock in tests)"},
+  {"sha": "5d9830cc", "cids": ["C06-032"], "upstream_refs": ["#1346", "#2363"], "user_symptom": "A stopped task could be reported as done by a client waiting for its run, because the idle label arrived before the 'stopped' update.", "tests_run": "tests/test_stop_publish_order.py; tests/test_server.py; tests/test_live.py; tests/test_live_delegate_note.py (combined run of all touched files: 290 passed)", "fail_before_pass_after": true, "pending_verification": "macOS app UI ordering not exercised live (Swift client halts on the label, which still follows)"}
+ ]
+}

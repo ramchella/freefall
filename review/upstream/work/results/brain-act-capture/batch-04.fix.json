@@ -1,0 +1,23 @@
+{
+  "items": [
+    {"id": "pr-2013", "cid": "C06-105", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/point/gestures.py classify() read each 4-row step alone: left [0,1,1,1] then [1,1,0,0] gave click+click (left[0] -> click), right over two steps gave two right clicks. Fork's src/freefall/point is identical to the upstream base, so the upstream stacked patch (#2456 head, includes #2013/#2043) applied cleanly. tests/test_pointer_press_steps.py fails before, passes after; tests/test_pointer.py passes.",
+     "fix_commit": "b2604817"},
+    {"id": "pr-2043", "cid": "C06-103", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "'double' did not record that the second press was still down, so the next step with left[0] down was a new click at the same spot (third click). Fixed via double_held in Lane/classify (same commit as #2013). tests/test_pointer_double_held.py fails before, passes after.",
+     "fix_commit": "b2604817"},
+    {"id": "pr-2456", "cid": "C06-094", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Lane.lines dropped hold_from on a scroll/right gesture with no memory of the still-down left button; the next step counted it as a new press and the release clicked where no press began. Fixed by remembering a dropped hold as double_held while left_kept (same commit). tests/test_pointer_dropped_hold.py fails before, passes after.",
+     "fix_commit": "b2604817"},
+    {"id": "pr-1627", "cid": "C06-099", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Confirmed in code: Brain._point's dispatch closure (src/freefall/brain/loop.py:1557) uses f = self.ring.newest() or frame for every Dexter line, so the line is assessed/dispatched against the newest frame rather than the frame Dexter read (read_frame_id). Not fixed in this pass: the upstream fix is +322 lines over 6 files (source-frame history keyed by observation id with a 16 MiB JPEG budget, new refusal paths for unknown/evicted ids, batch abort on pointer failure) in fork-modified loop.py and dexter.py; it needs a design review and broader testing than the speed-limited pass allows. Dexter is optional and off by default.",
+     "fix_commit": ""}
+  ],
+  "commits": [
+    {"sha": "b2604817", "cids": ["C06-105", "C06-103", "C06-094"], "upstream_refs": ["#2013", "#2043", "#2456"],
+     "user_symptom": "With the Dexter pointer lane, one press spanning two model steps became two clicks (or two clicks instead of a drag) and used up the press limit; a held double click got a third click; a hold cancelled by a scroll/right click later clicked where no press began.",
+     "tests_run": "pytest tests/test_pointer_press_steps.py tests/test_pointer_double_held.py tests/test_pointer_dropped_hold.py tests/test_pointer.py: all pass after; new files fail on the parent code (sanity).",
+     "fail_before_pass_after": true,
+     "pending_verification": "None for Python; no live Dexter model run."}
+  ]
+}

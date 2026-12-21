@@ -1,0 +1,213 @@
+[
+{
+"id": "pr-2652",
+"group": "pr-2652",
+"area": "clients/windows",
+"title": "windows: trim whitespace around --private app names",
+"key": "windows-private--app-name-not-trimmed",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows --private does not trim whitespace around the app name, so `--private \"  notepad  \"` finds nothing (Linux client trims).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1671"
+]
+},
+{
+"id": "pr-1296",
+"group": "pr-1296",
+"area": "clients/windows",
+"title": "Windows: list local app names for --private before sharing anything",
+"key": "windows-private--list-candidate-apps",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds `freefall-windows --list-apps` to print Private-mode candidate executable names locally.",
+"local_status": "n/a",
+"related": [
+"pr-1671",
+"pr-1308"
+]
+},
+{
+"id": "issue-1240",
+"group": "issue-1240",
+"area": "clients/windows",
+"title": "Freefall v0.2.0 on Windows 11: Private Mode Fails to Detect Visible Notepad Window",
+"key": "windows-private--minimized-target-not-bound",
+"category": "question-support",
+"platform": "windows",
+"finding": "Windows Private mode reports no visible window for Notepad; reporter later confirmed Notepad was minimized.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-891",
+"group": "pr-891",
+"area": "clients/windows",
+"title": "Keep the taskbar and desktop out of Windows Private mode",
+"key": "windows-private--shell-surfaces-included-for-explorer",
+"category": "security",
+"platform": "windows",
+"finding": "Windows --private explorer binds to the shell's explorer.exe so frames/element table include desktop, taskbar and other apps' names; PR filters shell classes from window_infos for all Private paths.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1671",
+"group": "pr-1671",
+"area": "clients/windows",
+"title": "Windows: honor the executable path when selecting a Private app",
+"key": "windows-private--target-match-ignores-exe-directory",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows --private with a full executable path only matches the file stem, so with two installed copies of Editor.exe the topmost copy in the other directory is bound and shared.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1296",
+"pr-2652"
+]
+},
+{
+"id": "pr-2335",
+"group": "pr-2335",
+"area": "clients/windows",
+"title": "Windows: add a native WPF desktop preview with a tray panel, setup and History",
+"key": "windows-ui--native-desktop-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a native WPF Windows desktop preview with tray panel, setup, History, ChatGPT plan sign-in.",
+"local_status": "n/a",
+"related": [
+"pr-1227",
+"pr-2502",
+"issue-1861",
+"issue-2194"
+]
+},
+{
+"id": "pr-1227",
+"group": "pr-1227",
+"area": "clients/windows",
+"title": "Windows/tray app",
+"key": "windows-ui--native-tray-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a Windows tray app (new bin, tray UI, mic, MSI changes) with empty PR template.",
+"local_status": "n/a",
+"related": [
+"pr-2335",
+"pr-2502",
+"issue-1861"
+]
+},
+{
+"id": "pr-437",
+"group": "pr-437",
+"area": "clients/windows",
+"title": "Windows: refuse to append text when the current field value is unreadable",
+"key": "windows-uia--insert-overwrites-on-unreadable-value",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows UIA Insert treated an unreadable current field value as empty and SetValue overwrote existing text.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-707",
+"group": "pr-707",
+"area": "clients/windows",
+"title": "Avoid copying subtrees when locating Windows UI Automation controls",
+"key": "windows-uia--locate-clones-subtrees-perf",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows uia::locate clones each candidate element subtree and builds an owned AxNode per node, making lookup O(tree size) allocations.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1591",
+"group": "pr-1591",
+"area": "clients/windows",
+"title": "Windows: keep visible controls reachable after scrolling a long list",
+"key": "windows-uia--offscreen-elements-kept-in-table",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows UIA element table keeps offscreen/scrolled-away controls (e.g. a scrolled link overlapping the address bar, hidden combo options) and a long list can exhaust the 3000-node budget before any visible row.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2399",
+"group": "issue-2399",
+"area": "clients/windows",
+"title": "[Windows] Brain aborts task on stale / UIA element errors instead of re-observing (Firefox heavily affected)",
+"key": "windows-uia--stale-or-failed-element-aborts-task",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background mode: a UIA action failing with a hard UIA error (e.g. 'uia: act: 0x80131509') or repeatedly stale element aborts the whole task instead of re-observing / falling back to coordinates (Firefox heavily affected).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1313",
+"pr-2400",
+"pr-2609"
+]
+},
+{
+"id": "pr-1845",
+"group": "pr-1845",
+"area": "clients/windows",
+"title": "fix(windows): bound UIA walk with TreeScope_Element and 250ms budget",
+"key": "windows-uia--subtree-cache-unbounded-walk",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows UIA read uses ElementFromHandleBuildCache with TreeScope_Subtree, snapshotting the whole window subtree in one COM call before MAX_NODES applies, stalling on huge virtualized lists.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "issue-1861",
+"group": "issue-1861",
+"area": "clients/windows",
+"title": "Windows: add microphone input for voice conversations",
+"key": "windows-voice--microphone-input",
+"category": "feature",
+"platform": "windows",
+"finding": "Request for push-to-talk microphone input in the Windows client.",
+"local_status": "n/a",
+"related": [
+"pr-2502",
+"pr-1227",
+"pr-2335"
+]
+},
+{
+"id": "pr-2502",
+"group": "issue-1861",
+"area": "clients/windows",
+"title": "Windows: freefall talk, a hold-to-talk session with a bar, drawing and an app",
+"key": "windows-voice--microphone-input",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds `freefall talk` Windows hold-to-talk session with bar, overlay, drawing and a packaged app.",
+"local_status": "n/a",
+"related": [
+"issue-1861",
+"pr-1227",
+"pr-2335"
+]
+},
+{
+"id": "pr-1905",
+"group": "pr-1905",
+"area": "clients/windows",
+"title": "Windows \u2014 wait for a unique CoreWindow before binding a Store app",
+"key": "windows-winlist--frame-host-first-corewindow-ambiguous",
+"category": "bug",
+"platform": "windows",
+"finding": "winlist::owner binds a Store-app frame to the first CoreWindow child in enumeration order, so an ambiguous/transient frame may bind the wrong app; PR requires exactly one valid candidate.",
+"local_status": "likely-still-broken-locally",
+"related": []
+}
+]

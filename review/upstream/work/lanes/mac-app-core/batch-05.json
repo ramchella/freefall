@@ -1,0 +1,157 @@
+[
+ {
+  "cid": "C17-112",
+  "title": "fix: Gemini 4 STT thinking budget, shortcut fallback persistence, and trailing app-name matching",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-552",
+    "category": "bug",
+    "finding": "Three bugs: Gemini STT sends maxOutputTokens 256 with no thinkingConfig so thinking models return empty transcripts; unsaved talk-shortcut fallback (Ctrl+Shift+Space) reverts to Ctrl+Space on second launch; open \"Edge\"/\"Code\" requires exact .app name.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:198 maxOutputTokens 256 and no thinkingConfig; Companion.swift:39-46 sets talkMovedKey true but saves only if stored, so second launch guard skips and default Ctrl+Space returns; OpenTarget.swift:76-78 exact <name>.app match only (trailing-name match is a feature decision)"
+   }
+  ]
+ },
+ {
+  "cid": "C15-016",
+  "title": "Mac app: brain.log truncated/lost when the brain restarts (#119)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-392",
+    "category": "bug",
+    "finding": "brain.log was truncated on every brain start, so a restart after a key/model change erased the failing run's log (#119); proposes O_APPEND with separators.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, superseded upstream by log rotation (BrainLogs.rotate to brain.1.log)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "app/Sources/FreefallClient/BrainProcess.swift:248-251 rotates the previous log via BrainLogs.rotate before reopening; BrainLogsTests cover rotation. Different approach, same finding fixed."
+   },
+   {
+    "id": "pr-910",
+    "category": "bug",
+    "finding": "BrainLogs.rotate calls createFile on brain.log even when moving it aside to brain.1.log failed, truncating the log it was meant to preserve; also adds a restart-rotation test (#119).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "rotation itself is present (BrainProcess.swift:251 BrainLogs.rotate(log)), but app/Sources/FreefallCore/BrainLogs.swift:35-38 still 'try? fm.moveItem(...)' then unconditional fm.createFile -> failed move truncates. Rare edge case. Diff applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C15-046",
+  "title": "command-parser: Command parser strips every trailing backtick, so `press cmd+`` and press/hold/release of the backtick key are rejected.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1511",
+    "category": "bug",
+    "finding": "Command parser strips every trailing backtick, so `press cmd+`` and press/hold/release of the backtick key are rejected.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked to regenerate Rust fixture",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "commands.py:264 s.rstrip('`'); parse_line('press cmd+`') -> Rejected(reason=\"unknown key in 'cmd+'\") reproduced in worktree venv"
+   }
+  ]
+ },
+ {
+  "cid": "C15-047",
+  "title": "draw-parser: answer/card text consisting only of a markdown link with empty label passes the blank check, strips to empty and serializes as bare 'answer' that does not round",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1299",
+    "category": "bug",
+    "finding": "answer/card text consisting only of a markdown link with empty label passes the blank check, strips to empty and serializes as bare 'answer' that does not round-trip (Python/Rust/Swift parsers).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers supplied Rust/Swift follow-up",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/draw.py:223-229 `if not text` check precedes `text = strip_links(text)` with no re-check"
+   }
+  ]
+ },
+ {
+  "cid": "C15-051",
+  "title": "first-model: Local first-model auto-pick ignores pulled Gemma 4 vision models because VISION_HINTS/visionHints list only gemma3.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2451",
+    "category": "bug",
+    "finding": "Local first-model auto-pick ignores pulled Gemma 4 vision models because VISION_HINTS/visionHints list only gemma3.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/first_model.py:53 VISION_HINTS and ModelChoice.swift:77 visionHints have no gemma4/gemma-4; diff applies cleanly; pick(['gemma4:12b','bge-m3']) returns fake:demo locally"
+   }
+  ]
+ },
+ {
+  "cid": "C15-063",
+  "title": "mac-a11y: VoiceOver shortcut labels read punctuation/arrow keys as symbols ('Option and .'), which VoiceOver may skip.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2015",
+    "category": "bug",
+    "finding": "VoiceOver shortcut labels read punctuation/arrow keys as symbols ('Option and .'), which VoiceOver may skip.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Shortcuts.swift:93 `parts = mods + [Self.keyName(keyCode)]`, no spoken-name mapping"
+   }
+  ]
+ },
+ {
+  "cid": "C16-048",
+  "title": "app: find the TestingMacros plugin under the Command Line Tools",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-903",
+    "category": "build-ci",
+    "finding": "app/scripts/test.sh on the macOS 27 Command Line Tools fails with 'plugin for module TestingMacros not found' because the plugin lives in usr/lib/swift/host/plugins/testing; adds -plugin-path.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "fork test.sh lacks -plugin-path; but on this CLT-only machine (Swift 6.3.3, macOS 26 target, plugins/testing/libTestingMacros.dylib present) the worktree already built app/.build/debug/FreefallPackageTests.xctest with the unchanged script, so not reproducible here; needs macOS 27 CLT."
+   }
+  ]
+ },
+ {
+  "cid": "C16-088",
+  "title": "macOS: sort compact keys when numbering accessibility elements",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2032",
+    "category": "perf",
+    "finding": "ElementOrdering.numbered sorts full ElementEntry values (recomputing tuple keys per comparison) before truncating, costing ~1 ms per call at 450 candidates.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/ElementTable.swift:73-88 unchanged (enumerated().sorted on full entries); optimization only, no behaviour bug"
+   }
+  ]
+ }
+]

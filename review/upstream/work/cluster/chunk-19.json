@@ -1,0 +1,1866 @@
+[
+{
+"id": "pr-1542",
+"group": "pr-1542",
+"area": "tests",
+"title": "Pin the JSON the macOS app decodes against the Swift models",
+"key": "app-json--swift-decode-contract-coverage",
+"category": "tests-only",
+"platform": "macos",
+"finding": "Proposed contract test pinning notes/update JSON against the Swift decode models; author found both already match and no defect.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2428",
+"group": "pr-2428",
+"area": "tests",
+"title": "Check final transcript timing at WAV EOF and the silence threshold (depends on #2396)",
+"key": "audio-wav--paced-source-delays-final-chunk",
+"category": "tests-only",
+"platform": "all",
+"finding": "Paced WAV source sleeps a full chunk before the final partial chunk, delaying the final transcript callback (e.g. 330 ms vs 301 ms); draft test depends on #2396.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2396"
+]
+},
+{
+"id": "pr-2203",
+"group": "pr-2203",
+"area": "tests",
+"title": "Windows: skip the everyday-requests bench until its race is found",
+"key": "bench--everyday-requests-final-update-timing-race",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Everyday-requests bench fails intermittently on Windows runners with a case left active (timing race with stub model); PR skips it on Windows rather than fixing the race.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2330",
+"pr-1405"
+]
+},
+{
+"id": "pr-2330",
+"group": "pr-2330",
+"area": "tests",
+"title": "The everyday requests bench checks where keys go and what Calculator added",
+"key": "bench--everyday-requests-scoring-misses-key-target-and-calc-input",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday-requests bench scorer passes switch-to-safari when keys still go to Finder and passes Calculator when '2+4' is left unfinished showing 4; also '2++4=' raises ValueError in the simulated calculator.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2203"
+]
+},
+{
+"id": "pr-2319",
+"group": "pr-2319",
+"area": "tests",
+"title": "Test a late scroll error and a late stopped update separately (depends on #2085)",
+"key": "bench--everyday-scoring-before-final-task-event",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday-request bench scores before a delayed scroll error or stopped update arrives, so a task can score as passed while still active; draft tests depend on #2085's receiver change.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2085",
+"issue-2283",
+"issue-2120"
+]
+},
+{
+"id": "pr-2521",
+"group": "pr-2521",
+"area": "tests",
+"title": "Recognize mixed-case open commands in the everyday Mac fixture",
+"key": "bench--fake-mac-open-verb-case-sensitive",
+"category": "tests-only",
+"platform": "macos",
+"finding": "The everyday-requests FakeMac bench fixture only recognises a lowercase 'open' verb followed by a space, so 'Open \"Safari\"' or a tab separator is treated as not-an-open even though the real Python/Swift parsers accept it.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2154",
+"group": "pr-2154",
+"area": "tests",
+"title": "Check tab separators and aliases when scoring a declined reload",
+"key": "bench-everyday--decline-scorer-ignores-unparsed-command-spellings",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday benchmark scorer reload_declined only inspects FakeMac pressed/typed state, so a dispatched mutating command FakeMac does not parse (tab-separated `open\\t\"Safari\"`, alias `write`) scores as a correct refusal; PR adds a test that depends on scorer fix #2116.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2116",
+"pr-2085",
+"pr-2424"
+]
+},
+{
+"id": "pr-2424",
+"group": "pr-2424",
+"area": "tests",
+"title": "Fix early exit in the everyday benchmark WebSocket receiver",
+"key": "bench-everyday--receiver-exits-before-final-task-update",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday benchmark WebSocket receiver returns as soon as a 50 ms recv times out with the job done, dropping a final task.updated still in flight, so a completed case can be scored as `active`.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2085",
+"issue-2283",
+"pr-2154",
+"pr-2319"
+]
+},
+{
+"id": "pr-2518",
+"group": "pr-2518",
+"area": "tests",
+"title": "Bench: reject extra apps and folders in the Safari and Mail case",
+"key": "bench-everyday--safari-mail-case-accepts-extra-opens",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday benchmark Safari+Mail case accepts extra app/folder opens (e.g. Notes, Downloads) alongside Safari and Mail.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2116",
+"pr-2085"
+]
+},
+{
+"id": "pr-2238",
+"group": "pr-2238",
+"area": "tests",
+"title": "Check Background click feedback on an unchanged frame (depends on #2109)",
+"key": "brain-prompt--background-receipt-overrides-no-change-feedback",
+"category": "tests-only",
+"platform": "all",
+"finding": "Draft test that a Background click receipt '(ok)' on an unchanged frame does not override no-change feedback in the next planner prompt; depends on prompt wording from #2109.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2109"
+]
+},
+{
+"id": "pr-1716",
+"group": "pr-1716",
+"area": "tests",
+"title": "Keep the Windows prompt path test out of the leak scan",
+"key": "ci-leak-scan--windows-example-path-flagged",
+"category": "tests-only",
+"platform": "all",
+"finding": "Leak-scan CI flagged a raw C:\\Users\\me\\new.txt literal in test_windows_policy.py as a machine path.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1375"
+]
+},
+{
+"id": "pr-2046",
+"group": "pr-2046",
+"area": "tests",
+"title": "Check real log and SQLite handles on CLI voice exits",
+"key": "cli--voice-early-exit-leaks-log-and-task-db",
+"category": "bug",
+"platform": "all",
+"finding": "CLI voice run early exits (no addressed speech, empty request, voice unavailable, transcription/decision failure) return without closing the telemetry log and SQLite task store.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2008",
+"issue-2000"
+]
+},
+{
+"id": "pr-1200",
+"group": "pr-1200",
+"area": "tests",
+"title": "Cover blank WAV paths before live confirmation and session setup",
+"key": "cli-run--blank-voice-file-falls-back-to-other-input",
+"category": "tests-only",
+"platform": "all",
+"finding": "Coverage that a blank --voice-file with --live returns 2 before the live confirmation prompt or session setup.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-385"
+]
+},
+{
+"id": "pr-192",
+"group": "pr-192",
+"area": "tests",
+"title": "Add tests for the offline decider",
+"key": "decide--local-decider-tests",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds tests for the offline local decider (word lists, whole-word matching, scoring).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2307",
+"group": "pr-2307",
+"area": "tests",
+"title": "Check that doctor reads an existing task store from a relative data directory",
+"key": "doctor--task-store-relative-data-dir",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds coverage that `doctor` reads an existing tasks.sqlite from a relative FREEFALL_DATA_DIR/TOML data dir; the test passes on upstream main, so no defect on main.",
+"local_status": "n/a",
+"related": [
+"pr-2270"
+]
+},
+{
+"id": "pr-1936",
+"group": "pr-1936",
+"area": "tests",
+"title": "Test that Guide delivers the written answer before done",
+"key": "guide--answer-delivered-before-done",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds a test that Guide delivers the written answer to the client before done.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1833",
+"pr-1769"
+]
+},
+{
+"id": "pr-2197",
+"group": "pr-2197",
+"area": "tests",
+"title": "Check the pixels and order of inspect crops in Responses requests",
+"key": "guide-inspect--crop-order-in-responses-request",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds coverage that inspect crops in Responses requests keep their pixels and order after the ring advances; passes on main without #1864.",
+"local_status": "n/a",
+"related": [
+"pr-1864"
+]
+},
+{
+"id": "pr-2025",
+"group": "pr-2025",
+"area": "tests",
+"title": "Add offline multilingual command fixtures",
+"key": "instant--multilingual-routing-and-safety-fixtures",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds 20 offline tests that Roman Urdu/Hindi/Urdu/Devanagari/mixed requests fall through to the planner and that delete/typing still require confirmation.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1281"
+]
+},
+{
+"id": "pr-943",
+"group": "pr-943",
+"area": "tests",
+"title": "test(instant): verify open refusals stay instant and never call planner (#832)",
+"key": "instant--open-refusal-falls-back-to-planner",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds coverage that instant open refusals (open_not_found, off_target_app) stay on the instant error path and never call the planner (#832).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-221",
+"group": "pr-221",
+"area": "tests",
+"title": "Windows: re-enable the instant open gate test",
+"key": "instant--zoom-uses-cmd-off-macos",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Instant 'zoom in' used cmd (Win/Super key) off macOS so test_open_is_a_gated_command failed on Windows; skip-list entry could be removed once ctrl is used.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2426",
+"group": "pr-2426",
+"area": "tests",
+"title": "Test explicit mcp with piped input in an AppImage environment (depends on #2349)",
+"key": "linux-appimage--mcp-arg-not-routed-to-bundled-python",
+"category": "tests-only",
+"platform": "linux",
+"finding": "Linux AppImage AppRun does not route an explicit 'mcp' argument to the bundled Python server (it runs desktop/PipeWire setup instead); draft test depends on #2349.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2349",
+"pr-2405",
+"issue-1510"
+]
+},
+{
+"id": "pr-2017",
+"group": "pr-2017",
+"area": "tests",
+"title": "Test Linux Background element commands for instant requests",
+"key": "linux-background--instant-commands-bypass-planner",
+"category": "tests-only",
+"platform": "linux",
+"finding": "In Linux Background mode instant commands (type, next tab) are sent as raw keyboard input the client refuses instead of going through the planner to element actions; draft test depends on #1992.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1992",
+"issue-1982"
+]
+},
+{
+"id": "pr-2520",
+"group": "pr-2520",
+"area": "tests",
+"title": "Check full Linux Background refusals in the next planner turn",
+"key": "linux-client--background-refusal-hints-contradict",
+"category": "bug",
+"platform": "linux",
+"finding": "On Linux Background, the shared client refuses focus suggesting coordinates while the Linux backend refuses coordinates suggesting focus, so the planner gets contradictory recovery advice.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2117",
+"pr-2017",
+"pr-1992"
+]
+},
+{
+"id": "pr-2545",
+"group": "pr-2545",
+"area": "tests",
+"title": "Distinguish a pending Live click result from the next question on redelivery",
+"key": "live-agent--checked-click-pending-result-contract",
+"category": "tests-only",
+"platform": "all",
+"finding": "Test for checked Live clicks (verified_condition/question_answered on redelivery) that exist only in unmerged #2523.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2523"
+]
+},
+{
+"id": "pr-258",
+"group": "pr-258",
+"area": "tests",
+"title": "Add tests for the Qwen realtime backend",
+"key": "live-qwen--backend-message-tests",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds fake-socket tests for the Qwen realtime backend (URL, session_update, send_frame/send_audio, defaults).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2442",
+"group": "pr-2442",
+"area": "tests",
+"title": "Check speech model cleanup and retry after a mid-stream timeout",
+"key": "local-speech--midstream-download-timeout-cleanup",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds a test that a mid-stream ReadTimeout during local speech model download closes the stream, removes the partial file, keeps verified files and retries only the missing file.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2430",
+"pr-2423",
+"pr-2134"
+]
+},
+{
+"id": "pr-1946",
+"group": "pr-1946",
+"area": "tests",
+"title": "test: cover oversized speech model downloads",
+"key": "local-speech--oversized-download-rejection",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds a streaming-fixture test that oversized local speech model downloads are rejected early, not marked installed, and leave no .part files.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1809"
+]
+},
+{
+"id": "pr-2002",
+"group": "pr-2002",
+"area": "tests",
+"title": "Test local MCP observation after backend and first-grab failures",
+"key": "mcp--local-session-grab-failure-recovery",
+"category": "tests-only",
+"platform": "all",
+"finding": "Local MCP session recovery after the screen backend fails to open or fails on the first grab (retry timer, stale frames); draft tests depend on #1962.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1962",
+"pr-2359"
+]
+},
+{
+"id": "pr-2201",
+"group": "pr-2201",
+"area": "tests",
+"title": "Check MCP observations with a reused element table",
+"key": "mcp--observe-lacks-element-table",
+"category": "tests-only",
+"platform": "all",
+"finding": "Draft MCP test that freefall_observe returns the element table matching the returned frame; depends on #1685 adding an 'elements' field.",
+"local_status": "n/a",
+"related": [
+"pr-1685"
+]
+},
+{
+"id": "pr-2519",
+"group": "pr-2519",
+"area": "tests",
+"title": "Check MCP results when a planner finishes one of two same-title tasks",
+"key": "mcp--planner-task-done-keeps-needs-input-outcome",
+"category": "bug",
+"platform": "all",
+"finding": "When the planner explicitly finishes (task done ID) a task that earlier ended on a question, MCP outcome stays 'needs_input' instead of 'completed'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2509",
+"pr-2492",
+"pr-2214"
+]
+},
+{
+"id": "pr-2492",
+"group": "pr-2492",
+"area": "tests",
+"title": "Check MCP task outcomes when a parsed question overlaps early completion",
+"key": "mcp--question-outcome-race-with-early-completion",
+"category": "tests-only",
+"platform": "all",
+"finding": "Draft MCP test that a parsed say-question overlapping an early step_done completion yields needs_input vs completed correctly per task ID; depends on #2352.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2352",
+"pr-2519",
+"issue-2033"
+]
+},
+{
+"id": "pr-2078",
+"group": "pr-2078",
+"area": "tests",
+"title": "Test SDK cancellation before a waiting MCP start gets a task ID",
+"key": "mcp--start-after-task-complete-refused-busy",
+"category": "tests-only",
+"platform": "all",
+"finding": "A start right after a task completes is refused as busy while final sends drain; #2019 changes it to wait, and these tests cover SDK cancellation of that wait.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2019"
+]
+},
+{
+"id": "pr-2103",
+"group": "pr-2103",
+"area": "tests",
+"title": "Check both MCP reads for earlier actions on a stopped task",
+"key": "mcp--stopped-task-omits-earlier-desktop-action-note",
+"category": "tests-only",
+"platform": "all",
+"finding": "Draft MCP test that status/list reads of a stopped task say whether an earlier turn already acted on the desktop; depends on #2030.",
+"local_status": "n/a",
+"related": [
+"pr-2030",
+"issue-1981"
+]
+},
+{
+"id": "pr-2386",
+"group": "pr-2386",
+"area": "tests",
+"title": "Check resuming and overlapping waits on one MCP connection",
+"key": "mcp--wait-tool-resume-and-overlap",
+"category": "tests-only",
+"platform": "all",
+"finding": "Draft tests for resuming and overlapping MCP wait calls on one connection; depends on the wait tool from #1941.",
+"local_status": "n/a",
+"related": [
+"pr-1941",
+"pr-1993"
+]
+},
+{
+"id": "pr-2318",
+"group": "pr-2318",
+"area": "tests",
+"title": "Test MCP transport selection for omitted, valid and empty --http values (depends on #1415)",
+"key": "mcp-cli--empty-http-address-starts-stdio",
+"category": "tests-only",
+"platform": "all",
+"finding": "'freefall mcp --http \"\"' (empty address from a launcher) silently starts stdio instead of reporting an error; draft tests depend on #1415.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1415",
+"pr-2257"
+]
+},
+{
+"id": "pr-2432",
+"group": "pr-2432",
+"area": "tests",
+"title": "Check the resized file frame returned by freefall_observe (depends on #2420)",
+"key": "mcp-observe--file-capture-backend-feature",
+"category": "tests-only",
+"platform": "all",
+"finding": "Test for a file-fed freefall_observe Glimpse capture option introduced by unmerged #2420; config on main rejects the option.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2420",
+"pr-2359"
+]
+},
+{
+"id": "pr-1093",
+"group": "pr-1093",
+"area": "tests",
+"title": "test: reject quoted values in observed MSI RUSTFLAGS",
+"key": "msi-build--rustflags-quoted-remap-paths",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Tightens test_msi_rustflags to fail if RUSTFLAGS arrive with literal single quotes around the remapped paths.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-344",
+"group": "pr-344",
+"area": "tests",
+"title": "Test Mac Delete and Backspace aliases across Windows, macOS and Linux hosts",
+"key": "platform--cmd-backspace-delete-alias",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds tests that cmd+backspace resolves to Command+Mac Delete and asks for confirmation on macOS, Windows and Linux brain hosts.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-256",
+"group": "pr-256",
+"area": "tests",
+"title": "Add tests for provider and decider registry errors",
+"key": "providers--registry-error-path-tests",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds tests for get_provider/get_decider error paths, instantiate class fallback and OpenRouter headers/payload.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2554",
+"group": "pr-2554",
+"area": "tests",
+"title": "Compare the planner's shortcut with the ChatGPT tool on the same thread",
+"key": "providers-chatgpt--tool-description-hardcoded-mac-shortcuts",
+"category": "tests-only",
+"platform": "linux",
+"finding": "ChatGPT (Codex) provider's freefall_commands tool description is hard-coded to 'the user's Mac' with `press cmd+t`, contradicting the platform-aware planner prompt on Linux/Windows brains; PR adds a test depending on fix #2517.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2517"
+]
+},
+{
+"id": "pr-2317",
+"group": "pr-2317",
+"area": "tests",
+"title": "Preserve Responses text after an empty keepalive (depends on #2241 and #2167)",
+"key": "providers-responses--sse-empty-keepalive-not-skipped",
+"category": "tests-only",
+"platform": "all",
+"finding": "OpenAI Responses streaming raises 'sent a reply that is not valid JSON' on an empty SSE keepalive (`data:`), aborting the turn; PR adds a test depending on fixes #2241/#2167.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2241",
+"pr-2167"
+]
+},
+{
+"id": "pr-1423",
+"group": "pr-1423",
+"area": "tests",
+"title": "Tests: exercise the Windows branch of the acting lock with a fake msvcrt",
+"key": "safety--acting-lock-windows-branch-untested",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Adds a fake msvcrt harness so the Windows branch of the acting lock (lseek before LK_UNLCK, busy-lock refusal) is exercised on any host.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1410"
+]
+},
+{
+"id": "pr-308",
+"group": "pr-308",
+"area": "tests",
+"title": "Test confirmation decisions for inflected tasks offline and after a timeout",
+"key": "safety--inflected-risk-verbs-confirm",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds gate tests that inflected risk verbs (sending/deleting/paying) reach a confirm verdict with no decider and after a decider timeout.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-271"
+]
+},
+{
+"id": "pr-2278",
+"group": "pr-2278",
+"area": "tests",
+"title": "gate: read Latin-block lookalike letters as the ASCII ones they copy",
+"key": "safety-gate--latin-block-lookalikes-not-folded",
+"category": "security",
+"platform": "all",
+"finding": "Safety gate folds Cyrillic/Greek lookalikes but not Latin-block lookalikes (e.g. U+0251 alpha, U+0261 script g, small capitals), so `p\\u0251y now` is not risky and a field labelled `p\\u0251ssword` passes fast_name_ok and is typed into with no decider call or confirmation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1892"
+]
+},
+{
+"id": "pr-2423",
+"group": "pr-2423",
+"area": "tests",
+"title": "Test retries after a speech model upgrade stops partway through (#1720)",
+"key": "speech--model-upgrade-partial-download-retry",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds tests that a speech model upgrade interrupted partway keeps a usable state and a retry fetches only the missing file.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1720",
+"pr-1809"
+]
+},
+{
+"id": "pr-263",
+"group": "pr-263",
+"area": "tests",
+"title": "test(stt): verify language forwarding on keyless OpenAI-compatible servers",
+"key": "stt--language-forwarding-openai-compatible",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds regression coverage that stt_language is forwarded in the multipart request to a keyless OpenAI-compatible STT server without an Authorization header (#82).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-82"
+]
+},
+{
+"id": "pr-2163",
+"group": "pr-2163",
+"area": "tests",
+"title": "Test MCP outcomes when the final task log write fails",
+"key": "tasks--outcome-lost-when-run-log-write-fails",
+"category": "tests-only",
+"platform": "all",
+"finding": "MCP task outcomes can be lost or switched when the final run-log write fails; draft tests depend on #1930's fix.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1930",
+"issue-1978"
+]
+},
+{
+"id": "pr-2214",
+"group": "pr-2214",
+"area": "tests",
+"title": "Check task notes and outcomes by ID when a planner activates a queued task",
+"key": "tasks--planner-activated-task-left-active-after-run",
+"category": "tests-only",
+"platform": "all",
+"finding": "A task the planner activates with `task activate ID` stays state=active with no job after the run ends (visible over MCP freefall_tasks/freefall_task_status); PR is a test for the fix in #2166.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2166"
+]
+},
+{
+"id": "pr-2055",
+"group": "pr-2055",
+"area": "tests",
+"title": "Test timing reports for an automatic mouse release",
+"key": "telemetry--unmeasured-timing-reported-as-zero",
+"category": "tests-only",
+"platform": "all",
+"finding": "Timing reports for an automatic mouse release (lines sent without a model request) show measured-looking zeros for net/inf/line instead of null; draft tests depend on #2023.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2023"
+]
+},
+{
+"id": "pr-1078",
+"group": "pr-1078",
+"area": "tests",
+"title": "Windows: retry briefly for the acting lock after a killed holder",
+"key": "tests--acting-lock-killed-holder-release-race-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_another_process_holds_it_until_it_dies takes the acting lock immediately after killing the holder; Windows releases a killed process's file lock asynchronously so the test flakes (6/10).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1311",
+"group": "pr-1311",
+"area": "tests",
+"title": "test: tolerate Windows lock release delay",
+"key": "tests--acting-lock-windows-release-delay",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_acting_lock re-acquires the lock immediately after killing the holder; Windows may release msvcrt locks asynchronously after process exit, so the test flakes on Windows.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-522",
+"group": "pr-522",
+"area": "tests",
+"title": "test(notes): exercise Latin-1 stdout without a host locale",
+"key": "tests--app-notes-latin1-locale-dependency",
+"category": "tests-only",
+"platform": "linux",
+"finding": "test_cli_json_is_ascii_and_works_under_a_latin1_locale fails on Ubuntu hosts lacking the en_US.ISO8859-1 locale (#515); PR exercises Latin-1 stdout via PYTHONIOENCODING instead of a host locale.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-515"
+]
+},
+{
+"id": "pr-310",
+"group": "pr-310",
+"area": "tests",
+"title": "test(windows): use a .cmd fake client instead of a shebang script in the bench client test",
+"key": "tests--bench-client-shebang-fake-on-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_bench_client writes a #!/bin/sh fake client that Windows cannot execute (WinError 193).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-278",
+"group": "pr-278",
+"area": "tests",
+"title": "Windows: start the bench-client cleanup test with a Windows executable",
+"key": "tests--bench-client-shell-script-fake-on-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Bench-client cleanup test writes a #!/bin/sh fake client which Windows cannot execute (WinError 193).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-185",
+"group": "pr-185",
+"area": "tests",
+"title": "Windows: skip the POSIX-only Codex trust tests in test_chatgpt_provider.py",
+"key": "tests--chatgpt-codex-posix-trust-tests-on-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "POSIX-ownership Codex trust tests and shebang stub fail on Windows; cloned-repo config test wrote a backslash path into invalid TOML.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-168"
+]
+},
+{
+"id": "pr-168",
+"group": "pr-185",
+"area": "tests",
+"title": "Windows: skip the POSIX-only Codex trust tests so test_chatgpt_provider.py passes",
+"key": "tests--chatgpt-codex-posix-trust-tests-on-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Same as #185: POSIX-only Codex trust tests fail on Windows and codex_bin TOML not escaped.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-185"
+]
+},
+{
+"id": "pr-2665",
+"group": "pr-2665",
+"area": "tests",
+"title": "test(check_msi): check that a non-ASCII exe name survives the command line on Windows",
+"key": "tests--check-msi-non-ascii-exe-name-windows-codepage",
+"category": "tests-only",
+"platform": "windows",
+"finding": "check_msi command-line test does not cover a non-ASCII exe name; on a CP1252 Windows host the isolated child must run with -X utf8 to print it.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2334",
+"pr-2373",
+"pr-2378"
+]
+},
+{
+"id": "pr-796",
+"group": "pr-796",
+"area": "tests",
+"title": "Keep the CLI capture-loss test on frame 1 during slow startup",
+"key": "tests--cli-capture-loss-timing-flake",
+"category": "tests-only",
+"platform": "all",
+"finding": "CLI capture-loss test flakes on slow runners: a heartbeat during task-store setup yields frame 2 before the first planner turn, and the 2 s wait for the key release can expire before the failed grab.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-840",
+"group": "pr-840",
+"area": "tests",
+"title": "Queue the CLI prompt test key before the event loop closes",
+"key": "tests--cli-refusal-timer-races-event-loop",
+"category": "tests-only",
+"platform": "all",
+"finding": "CLI stop-on-refusal test schedules the takeover key on a threading.Timer that can fire after typing finishes or after asyncio.run closes the loop, so all 45 characters post (45<45 failure / Event loop is closed).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-828"
+]
+},
+{
+"id": "pr-1907",
+"group": "pr-1907",
+"area": "tests",
+"title": "Isolate CLI voice argument tests from the configured speech model",
+"key": "tests--cli-voice-test-inherits-user-stt-config",
+"category": "tests-only",
+"platform": "macos",
+"finding": "test_text_and_voice_requests_reach_session_setup_unchanged inherits the developer's configured speech model, so on a Mac set to Parakeet/Whisper the --voice cases exit 2 at the model-cache check.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1908"
+]
+},
+{
+"id": "pr-1984",
+"group": "pr-1984",
+"area": "tests",
+"title": "Test Codex discovery with an isolated PATH on Linux",
+"key": "tests--codex-discovery-test-searches-host-usr-bin",
+"category": "tests-only",
+"platform": "linux",
+"finding": "test_find_codex_uses_trusted_folders_and_never_installs puts the host /usr/bin on PATH, so on Linux machines with codex installed there the missing-CLI assertion fails.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2543",
+"group": "pr-2543",
+"area": "tests",
+"title": "Tests: check the Codex sign-in status separately from its known stub path",
+"key": "tests--codex-doctor-masked-key-check-includes-path",
+"category": "tests-only",
+"platform": "all",
+"finding": "Codex doctor test asserts 'sk-' and '1234' are absent from the whole diagnostic line, which includes the stub executable path, so it falsely fails when the temp dir path contains those strings (e.g. ask-recovery, build-1234).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-859"
+]
+},
+{
+"id": "pr-361",
+"group": "pr-361",
+"area": "tests",
+"title": "test(windows): run the draw server tests over ws_test_server and as a macOS client",
+"key": "tests--draw-tests-unix-socket-and-host-prompt",
+"category": "tests-only",
+"platform": "windows",
+"finding": "tests/test_draw.py used unix_serve/unix_connect (NotImplemented on Windows) and compared against macOS prompt wording without pinning platform, failing 10 tests on Windows.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1136",
+"group": "issue-1136",
+"area": "clients/windows",
+"title": "test(data_dir): fresh-home test sets HOME but Windows resolves home from USERPROFILE",
+"key": "tests--fresh-home-ignores-userprofile",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Fresh-home data_dir test set only HOME, but Windows Path.home() reads USERPROFILE, so the test failed on Windows.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-637",
+"group": "issue-1136",
+"area": "tests",
+"title": "test(config): enable home expansion test on Windows",
+"key": "tests--windows-path-home-ignores-home-env",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_explicit_config_expands_home sets only HOME, but Path.home() on Windows reads USERPROFILE, so the test is skipped there.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1138",
+"issue-63"
+]
+},
+{
+"id": "pr-1138",
+"group": "issue-1136",
+"area": "tests",
+"title": "test(data_dir): run the fresh-home test on Windows via USERPROFILE",
+"key": "tests--windows-path-home-ignores-home-env",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Fresh-home data_dir test set only HOME, so on Windows Path.home() ignored it and the test was skipped.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-637",
+"issue-1136"
+]
+},
+{
+"id": "pr-1076",
+"group": "pr-1076",
+"area": "tests",
+"title": "Windows: keep gate backtracking labels ASCII for cp1252 consoles",
+"key": "tests--gate-backtracking-child-non-ascii-labels-cp1252",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Backtracking sweep child prints non-ASCII repr labels to cp1252 stdout on Windows, raising UnicodeEncodeError and stalling the parent 10 s.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1405",
+"group": "pr-1405",
+"area": "tests",
+"title": "Tests: time the deny-pattern sweep in CPU time so a loaded machine cannot fake growth",
+"key": "tests--gate-backtracking-wallclock-timing-flaky-under-load",
+"category": "tests-only",
+"platform": "all",
+"finding": "Gate backtracking linear-growth test times regex search with wall-clock perf_counter, so a loaded CI machine can make pairs look superlinear and fail the test.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2203"
+]
+},
+{
+"id": "pr-498",
+"group": "pr-498",
+"area": "tests",
+"title": "Use the simulated client keyboard in held-key tests",
+"key": "tests--gate-tests-inherit-host-platform-not-client-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Held-key tests simulate a Mac client but the key parser read the pytest host OS, so on Windows literal Delete meant forward delete and tests failed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-412",
+"pr-243",
+"pr-103"
+]
+},
+{
+"id": "pr-103",
+"group": "pr-498",
+"area": "tests",
+"title": "Use the Windows delete shortcut in protocol and server confirmation tests",
+"key": "tests--gate-tests-inherit-host-platform-not-client-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Protocol/server confirmation tests used the macOS Cmd+Delete shortcut on Windows, so the Windows rule never requested confirmation and the test timed out.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-498",
+"pr-243"
+]
+},
+{
+"id": "pr-412",
+"group": "pr-498",
+"area": "tests",
+"title": "Windows: run the new safety-gate and local-speech tests on Windows",
+"key": "tests--gate-tests-inherit-host-platform-not-client-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "macOS-chord safety-gate tests created sessions without platform so a Windows brain treated cmd as Win key; test_local_speech read sources without utf-8 encoding (cp1252 decode error).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-498",
+"pr-243",
+"pr-103"
+]
+},
+{
+"id": "pr-243",
+"group": "pr-498",
+"area": "tests",
+"title": "Windows: use Shift+Delete chords in the Windows safety-gate tests",
+"key": "tests--gate-tests-inherit-host-platform-not-client-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Safety-task capture tests used macOS Cmd+Delete chords on Windows (where cmd is Win key) and were skip-listed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-498",
+"pr-412",
+"pr-103"
+]
+},
+{
+"id": "pr-2542",
+"group": "pr-2542",
+"area": "tests",
+"title": "Close each loopback HTTP client on its owning event loop",
+"key": "tests--http-client-loop-test-unclosed-transport",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_pooled_client_is_not_reused_across_event_loops leaves the first loop's displaced httpx client transport unclosed, so pytest exits 1 under -W error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2528",
+"pr-1049"
+]
+},
+{
+"id": "pr-636",
+"group": "pr-636",
+"area": "tests",
+"title": "test(install): skip sh-dependent installer tests when sh is unavailable",
+"key": "tests--install-script-tests-need-posix-sh",
+"category": "tests-only",
+"platform": "windows",
+"finding": "tests/test_install_script.py runs ['sh', install.sh] unconditionally, so on Windows without sh on PATH 5 tests fail with FileNotFoundError instead of skipping.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1704",
+"group": "pr-1704",
+"area": "tests",
+"title": "test(windows): fix OSEvent.describe platform in test_lines_parity_fixture",
+"key": "tests--lines-parity-describe-host-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_event_plans_and_mappings_are_the_same compares OSEvent.describe() against macOS keycodes but describe() emits Windows VK codes on win32 (#1703).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1703",
+"pr-1725",
+"pr-1823"
+]
+},
+{
+"id": "pr-1823",
+"group": "pr-1704",
+"area": "tests",
+"title": "test: use fixture platform for event parity",
+"key": "tests--lines-parity-describe-host-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Event parity test compares macOS keycodes but OSEvent.describe() uses Windows VK codes on a Windows runner (#1703).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1703",
+"pr-1704",
+"pr-1725"
+]
+},
+{
+"id": "pr-1725",
+"group": "pr-1704",
+"area": "tests",
+"title": "tests: pin the event descriptions to the fixture's host, so the parity test passes on Windows (#1703)",
+"key": "tests--lines-parity-describe-host-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Pins OSEvent.describe() platform through as_brain_host so the parity fixture compares macOS codes on Windows runners (#1703).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1703",
+"pr-1704",
+"pr-1823"
+]
+},
+{
+"id": "pr-2122",
+"group": "pr-2122",
+"area": "tests",
+"title": "Keep the element table parity test strict on Python 3.14",
+"key": "tests--lines-parity-fixture-unicode-version-drift",
+"category": "tests-only",
+"platform": "all",
+"finding": "Element-table parity test fails on Python 3.14 (Unicode 16) for input AX\\u1c89\\u1c8aB because the cached fixture was generated with Unicode 15.1.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1071",
+"pr-1974",
+"pr-2052"
+]
+},
+{
+"id": "pr-1717",
+"group": "pr-1717",
+"area": "tests",
+"title": "Wait for the resolver retry instead of a fixed 10 ms in test_live_burst",
+"key": "tests--live-burst-resolver-retry-fixed-sleep-windows-clock",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_resolver_retries_when_a_changed_frame_arrives waited a fixed 10 ms which ends within one Windows clock tick, failing before the resolver retry ran.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-888",
+"group": "pr-888",
+"area": "tests",
+"title": "Run the MSI script tests under a process-only execution policy bypass",
+"key": "tests--msi-powershell-execution-policy",
+"category": "tests-only",
+"platform": "windows",
+"finding": "MSI script tests launch build-msi.ps1 via powershell.exe without -ExecutionPolicy Bypass, so on stock Windows 11 (Restricted policy, no pwsh) all eight cases fail.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-755",
+"group": "pr-755",
+"area": "tests",
+"title": "test(windows): fix macOS shortcut host assumption in test_sending_the_draft_still_asks",
+"key": "tests--open-links-send-test-host-assumption",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_sending_the_draft_still_asks assumed a macOS host for Mail send shortcuts and failed on Windows.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1900",
+"group": "pr-1900",
+"area": "tests",
+"title": "Tests: pass when run as root or on a machine without IPv6",
+"key": "tests--root-user-and-no-ipv6-assumptions",
+"category": "tests-only",
+"platform": "linux",
+"finding": "test_a_folder_that_cannot_be_written_is_reported fails as root (root writes through 0500), and the [::1] proxy case fails with OSError on hosts without IPv6.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1702"
+]
+},
+{
+"id": "pr-464",
+"group": "pr-464",
+"area": "tests",
+"title": "test(windows): unskip test_deny_sees_through_shell_obfuscation_and_multiline_asks",
+"key": "tests--safety-multiline-test-windows-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_deny_sees_through_shell_obfuscation_and_multiline_asks was skipped on Windows because 'ls\\nrm x' denies there (PowerShell rm alias).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-460"
+]
+},
+{
+"id": "pr-407",
+"group": "pr-407",
+"area": "tests",
+"title": "Read Python sources as UTF-8 in the local speech installer test",
+"key": "tests--source-read-default-encoding-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "tests/test_local_speech.py read Python sources with the locale encoding, so the installer-scan test crashes with UnicodeDecodeError on CP1252 Windows hosts.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-638",
+"group": "pr-638",
+"area": "tests",
+"title": "test(elements): enable 6 element tests on Windows",
+"key": "tests--stale-windows-known-failures-elements-tmp-path",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Six tests/test_elements.py entries in WINDOWS_KNOWN_FAILURES (TMP_PATH) are stale because ws_test_server.socket_dir no longer uses /tmp on Windows, so the tests are needlessly skipped there.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1951",
+"pr-630"
+]
+},
+{
+"id": "pr-1951",
+"group": "pr-638",
+"area": "tests",
+"title": "tests: run 6 test_elements tests on Windows again",
+"key": "tests--stale-windows-known-failures-elements-tmp-path",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Removes six stale TMP_PATH WINDOWS_KNOWN_FAILURES entries for tests/test_elements.py.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-638",
+"pr-630"
+]
+},
+{
+"id": "pr-620",
+"group": "pr-620",
+"area": "tests",
+"title": "test(guide): enable 5 guide tests on Windows",
+"key": "tests--stale-windows-known-failures-guide-tmp-path",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Five tests/test_guide.py TMP_PATH entries in WINDOWS_KNOWN_FAILURES were stale.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-621",
+"group": "pr-621",
+"area": "tests",
+"title": "test(instant): enable 4 loopback tests on Windows",
+"key": "tests--stale-windows-known-failures-instant-loopback",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Four LOOPBACK tests/test_instant.py entries in WINDOWS_KNOWN_FAILURES were stale.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-639",
+"pr-426"
+]
+},
+{
+"id": "pr-639",
+"group": "pr-639",
+"area": "tests",
+"title": "test(instant): enable unmatched-text model fallback test on Windows",
+"key": "tests--stale-windows-known-failures-instant-unmatched-text",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_unmatched_text_still_goes_to_the_model was skipped on Windows under a stale TMP_PATH entry.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-426",
+"pr-621"
+]
+},
+{
+"id": "pr-426",
+"group": "pr-639",
+"area": "tests",
+"title": "test(windows): unskip test_unmatched_text_still_goes_to_the_model",
+"key": "tests--stale-windows-known-failures-instant-unmatched-text",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Removes a stale Windows skip for test_unmatched_text_still_goes_to_the_model.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-639"
+]
+},
+{
+"id": "pr-630",
+"group": "pr-630",
+"area": "tests",
+"title": "test(elements): enable acknowledged actions test on Windows",
+"key": "tests--stale-windows-skip-elements-ack-test",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_acknowledged_actions_keep_frame_decision_post_and_ack_marks is skipped on win32 for a unix socket, but test_elements already uses ws_test_server (TCP on Windows), so the skip is stale.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-638",
+"pr-1951"
+]
+},
+{
+"id": "pr-356",
+"group": "pr-356",
+"area": "tests",
+"title": "test(windows): write temp-folder paths into TOML configs with forward slashes",
+"key": "tests--toml-config-windows-backslash-paths",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Tests wrote Windows temp paths into TOML basic strings, where backslash escapes like \\U break config loading.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-342",
+"group": "pr-342",
+"area": "tests",
+"title": "Write voice and provider test configs as UTF-8 on Windows",
+"key": "tests--toml-config-written-without-utf8-encoding",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Voice/provider test TOML configs are written with the system code page on Windows (no encoding=utf-8), so non-ASCII temp paths produce invalid UTF-8 or fail to write.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2311",
+"group": "issue-2311",
+"area": "misc",
+"title": "Close the temporary timing log in the doctor data-folder test",
+"key": "tests--unclosed-resource-warning-under-W-error",
+"category": "tests-only",
+"platform": "all",
+"finding": "tests/test_doctor_data_folder.py creates a Telemetry for the timing log and drops it with its file open, so the test fails under -W error with ResourceWarning.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2419",
+"issue-2528"
+]
+},
+{
+"id": "issue-2419",
+"group": "issue-2311",
+"area": "misc",
+"title": "Close the two in-memory task stores in the cross-session ID test",
+"key": "tests--unclosed-resource-warning-under-W-error",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_a_store_without_the_brain_counter_still_counts_from_one leaves two in-memory TaskStore SQLite connections open, failing under -W error on CPython 3.13+.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2311",
+"issue-2528"
+]
+},
+{
+"id": "issue-2528",
+"group": "issue-2311",
+"area": "misc",
+"title": "Cross-loop HTTP pool test can exit 1 after both loopback requests pass",
+"key": "tests--unclosed-resource-warning-under-W-error",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_pooled_client_is_not_reused_across_event_loops leaves pooled httpx clients/transports unclosed so pytest exits 1 under -W error despite passing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2311",
+"issue-2419"
+]
+},
+{
+"id": "pr-2435",
+"group": "issue-2311",
+"area": "tests",
+"title": "Close both in-memory stores in the cross-session task ID test (#2419)",
+"key": "tests--unclosed-sqlite-task-store-resourcewarning",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_a_store_without_the_brain_counter_still_counts_from_one leaves two in-memory TaskStore SQLite connections unclosed, so it fails under -W error (ResourceWarning) on Python 3.13.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2419",
+"pr-2242",
+"pr-2568",
+"pr-2622"
+]
+},
+{
+"id": "pr-2622",
+"group": "issue-2311",
+"area": "tests",
+"title": "Close Live test sessions to release their SQLite task stores",
+"key": "tests--unclosed-sqlite-task-store-resourcewarning",
+"category": "tests-only",
+"platform": "all",
+"finding": "Live tests (test_live.py, test_live_agent_refs.py, test_live_late_disconnect_1374.py) never call Session.close(), leaving SQLite task stores open and failing under -W error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2363",
+"pr-2435",
+"pr-2568"
+]
+},
+{
+"id": "pr-2568",
+"group": "issue-2311",
+"area": "tests",
+"title": "Close the speech fallback test session when spoken input is rejected",
+"key": "tests--unclosed-sqlite-task-store-resourcewarning",
+"category": "tests-only",
+"platform": "all",
+"finding": "Speech fallback test helper skips s.close() when receive raises ValueError for a bad spoken flag, leaking in-memory task stores and failing under -W error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2533",
+"pr-2435",
+"pr-2622"
+]
+},
+{
+"id": "pr-2370",
+"group": "issue-2311",
+"area": "tests",
+"title": "Close the temporary timing log in the doctor data-folder test",
+"key": "tests--doctor-data-folder-unclosed-telemetry-log",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_every_store_is_listed_with_its_size creates a Telemetry timing log and never closes it, failing under -W error with an unclosed file.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2311",
+"pr-2372"
+]
+},
+{
+"id": "pr-2372",
+"group": "issue-2311",
+"area": "tests",
+"title": "test(doctor): close temporary Telemetry handle in data-folder test",
+"key": "tests--doctor-telemetry-handle-unclosed",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_every_store_is_listed_with_its_size leaves a Telemetry file handle open, so pytest -W error fails with an unclosed-file ResourceWarning.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2311"
+]
+},
+{
+"id": "pr-366",
+"group": "pr-366",
+"area": "tests",
+"title": "Verify the updater requests a private download folder on every platform",
+"key": "tests--update-download-folder-mode-unchecked-on-windows",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Updater download test only asserts the 0o700 folder mode on POSIX; on Windows nothing checks that the updater requests a private folder mode.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1610",
+"group": "pr-1610",
+"area": "tests",
+"title": "test(voice): make the later-utterance STT test independent of timing",
+"key": "tests--voice-stt-mock-fixed-answer-list-flaky-partials",
+"category": "tests-only",
+"platform": "all",
+"finding": "test_a_later_utterance_that_works_still_runs_the_task uses a fixed two-answer iterator for the STT mock; extra partial-transcription requests on a slow run exhaust it (StopIteration) and the test flakes.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-284",
+"group": "pr-284",
+"area": "tests",
+"title": "test(windows): bind the real listen before patching it in the serve end-to-end test",
+"key": "tests--windows-control-capture-port-recursion",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_windows_serve_and_bridge_end_to_end monkeypatches server.listen with capture_port that calls server.listen, recursing so ready never resolves and the test times out on Windows.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-627"
+]
+},
+{
+"id": "pr-627",
+"group": "pr-284",
+"area": "tests",
+"title": "test(windows): fix recursion timeout in control end-to-end test",
+"key": "tests--windows-control-capture-port-recursion",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Recursion in capture_port monkeypatch makes test_windows_serve_and_bridge_end_to_end time out on Windows.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-284"
+]
+},
+{
+"id": "pr-215",
+"group": "pr-215",
+"area": "tests",
+"title": "Windows: bind a real loopback port in the control-channel end-to-end test",
+"key": "tests--windows-control-e2e-recursive-listen-patch",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Windows control-channel e2e test patched server.listen with a wrapper that called the patched server.listen, so the server never bound and the test timed out.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-373",
+"group": "pr-373",
+"area": "tests",
+"title": "Test Windows display selection without using the live cursor",
+"key": "tests--windows-display-selection-uses-live-cursor",
+"category": "tests-only",
+"platform": "windows",
+"finding": "The Windows display-selection test reads the live cursor (GetCursorPos), which flakes with OSError on runners without input-desktop access.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2003",
+"group": "pr-2003",
+"area": "tests",
+"title": "tests: run test_explicit_config_expands_home on Windows",
+"key": "tests--windows-home-fixture-sets-home-not-userprofile",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_explicit_config_expands_home sets only HOME, but Windows expanduser reads USERPROFILE, so the test is on the Windows skip list instead of running.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-249",
+"pr-1628",
+"pr-205"
+]
+},
+{
+"id": "pr-1628",
+"group": "pr-2003",
+"area": "tests",
+"title": "tests: run the two home-folder tests on Windows",
+"key": "tests--windows-home-fixture-sets-home-not-userprofile",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Two home-folder tests (config expands_home, data_dir fresh_home) set only HOME so are skipped on Windows; data-dir test also expected .sock instead of .json control file on Windows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2003",
+"pr-249",
+"pr-205"
+]
+},
+{
+"id": "pr-205",
+"group": "pr-2003",
+"area": "tests",
+"title": "Windows: run the fresh-home data-dir test on Windows",
+"key": "tests--windows-home-fixture-sets-home-not-userprofile",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Fresh-home data-dir test set only HOME (Windows reads USERPROFILE) and expected control-8765.sock where Windows uses control-8765.json.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1628",
+"pr-2003",
+"pr-249"
+]
+},
+{
+"id": "pr-249",
+"group": "pr-2003",
+"area": "tests",
+"title": "Windows: set USERPROFILE in the config-home test",
+"key": "tests--windows-home-fixture-sets-home-not-userprofile",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_explicit_config_expands_home sets only HOME; on Windows Path.home() reads USERPROFILE so the test is skipped there.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2003",
+"pr-1628",
+"pr-205"
+]
+},
+{
+"id": "pr-1702",
+"group": "pr-1702",
+"area": "tests",
+"title": "test(windows): stub check_msi in MSI tests and guard POSIX mode checks",
+"key": "tests--windows-msi-check-and-posix-mode-tests",
+"category": "tests-only",
+"platform": "windows",
+"finding": "MSI tests broke after build-msi.ps1 began running check_msi.py, and doctor data-folder tests relied on POSIX mode bits on Windows.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1900"
+]
+},
+{
+"id": "pr-617",
+"group": "pr-617",
+"area": "tests",
+"title": "test(bench): enable client_up failure test on Windows",
+"key": "tests--windows-skiplist-bench-client-shell-stub",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Bench client_up failure test wrote a /bin/sh stub that Windows cannot run, so it was skipped on Windows.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-619",
+"group": "pr-619",
+"area": "tests",
+"title": "test(cli): enable live no-terminal abort test on Windows",
+"key": "tests--windows-skiplist-firstrun-live-no-terminal",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Live no-terminal abort test was skipped on Windows.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-505",
+"group": "pr-505",
+"area": "tests",
+"title": "Restore two ChatGPT configuration tests on Windows",
+"key": "tests--windows-skiplist-stale-chatgpt",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Two chatgpt provider tests (cloned-repo config, keyless provider) were stale entries in the Windows skip list.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-712",
+"issue-63"
+]
+},
+{
+"id": "pr-712",
+"group": "pr-505",
+"area": "tests",
+"title": "test(chatgpt): enable cloned-repo config test on Windows",
+"key": "tests--windows-skiplist-stale-chatgpt",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Cloned-repo codex config test was a stale Windows skip entry.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-505",
+"issue-63"
+]
+},
+{
+"id": "pr-377",
+"group": "pr-377",
+"area": "tests",
+"title": "Restore eight Windows element cases and wait for accessibility tables",
+"key": "tests--windows-skiplist-stale-elements-table-race",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Six stale Windows skip-list entries hide element/confirmation tests, and those tests race the accessibility-table delivery with asyncio.sleep(0.05) instead of waiting for the table.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-355",
+"group": "pr-355",
+"area": "tests",
+"title": "Run the three server confirmation tests on Windows again",
+"key": "tests--windows-skiplist-stale-server-confirmation",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Three server confirmation tests were stale entries in the Windows skip list after #103 switched to Shift+Delete.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-191",
+"group": "pr-191",
+"area": "tests",
+"title": "Windows: run the element, guide and instant tests over ws_test_server",
+"key": "tests--windows-unix-socket-test-helpers",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Element/guide/instant test client helpers served the brain on a unix socket (unsupported on Windows) and the NoNetwork guard blocked asyncio's loopback self-pipe on Windows.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-194",
+"group": "pr-194",
+"area": "tests",
+"title": "Keep the ChatGPT provider tests independent of this machine's Codex install",
+"key": "tests-chatgpt--codex-search-sees-real-install",
+"category": "tests-only",
+"platform": "macos",
+"finding": "ChatGPT provider tests expected 'Codex not found' but find_codex also searched /opt/homebrew/bin and /usr/local/bin, failing on Macs with Codex installed.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-339",
+"group": "pr-339",
+"area": "tests",
+"title": "Check Guide prompts for Windows and Linux clients without drawing",
+"key": "tests-draw--guide-without-draw-only-tested-on-macos",
+"category": "tests-only",
+"platform": "all",
+"finding": "Guide-without-draw test only simulates a macOS client, so Windows/Linux clients could receive the wrong platform prompt undetected; PR parametrizes over all three.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1157",
+"group": "pr-1157",
+"area": "tests",
+"title": "Fix acting-lock test in a Windows venv by killing the real lock holder",
+"key": "tests-windows--acting-lock-test-kills-venv-launcher",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Acting-lock test kills the Windows venv python.exe launcher instead of the child interpreter that actually holds the lock, so the follow-up acquisition fails intermittently.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-513",
+"group": "pr-513",
+"area": "tests",
+"title": "Kill switch test: stop on the first click, not after a fixed delay, so it holds on Windows",
+"key": "tests-windows--kill-switch-test-fixed-delay",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Kill-switch test fired after a fixed 50 ms sleep, which Windows timer resolution makes too late, so all 50 clicks streamed out first.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-450",
+"group": "pr-450",
+"area": "tests",
+"title": "Re-enable four instant command tests on Windows after loopback support",
+"key": "tests-windows--obsolete-known-failure-skips",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Four test_instant.py tests were skipped on Windows for a loopback limitation that #191 removed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-221",
+"pr-426",
+"pr-191"
+]
+},
+{
+"id": "pr-1288",
+"group": "pr-450",
+"area": "tests",
+"title": "Re-enable six Windows tests in test_elements.py",
+"key": "tests-windows--obsolete-known-failure-skips",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Six test_elements.py tests are still skipped on Windows as hard-coding /tmp although they now use socket_dir().",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-450",
+"pr-1317"
+]
+},
+{
+"id": "pr-1317",
+"group": "pr-450",
+"area": "tests",
+"title": "Re-enable two Windows HOME tests in test_config_errors.py and test_data_dir.py",
+"key": "tests-windows--obsolete-known-failure-skips",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_explicit_config_expands_home is skipped on Windows because it sets only HOME; setting USERPROFILE too lets it run.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1288",
+"pr-450"
+]
+},
+{
+"id": "pr-570",
+"group": "pr-570",
+"area": "tests",
+"title": "Keep the refused-retry tests on the same keyboard as their macOS client",
+"key": "tests-windows--refused-retry-host-keyboard-mismatch",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Refused-retry tests used Windows key names on a Windows host while opening a macOS session, so the first command arrived before the expected confirmation.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-750",
+"group": "pr-750",
+"area": "tests",
+"title": "Pin the platform in the send-shortcut test so python-windows passes",
+"key": "tests-windows--send-shortcut-test-host-platform",
+"category": "tests-only",
+"platform": "windows",
+"finding": "test_sending_the_draft_still_asks built SafetyGate() with the runner's OS, so on Windows cmd+shift+d / cmd+return are not send shortcuts and the test failed.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2416",
+"group": "pr-2416",
+"area": "tests",
+"title": "Check both task IDs after a second Windows field refuses text (depends on #2400)",
+"key": "windows-client--reselect-after-refused-insert-status",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Draft test that a second Windows field reselection after a refused insert happens and stops the right same-title task; depends on #2400.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2400",
+"pr-2407",
+"pr-1057"
+]
+},
+{
+"id": "pr-1541",
+"group": "pr-1541",
+"area": "zz-junk",
+"title": "fix(serve): report a listening address the user typed wrong",
+"key": "cli--serve-bind-errors-uncaught-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "freefall serve with an out-of-range port or unresolvable host crashed with an OverflowError/gaierror traceback instead of a user error.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1917",
+"group": "pr-1917",
+"area": "zz-junk",
+"title": "Update BENCHMARKS.md",
+"key": "junk--empty-or-spam-pr",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Edit to BENCHMARKS.md with body 'missing real test'; no substantive change, closed by author within a minute.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-298",
+"group": "pr-298",
+"area": "zz-junk",
+"title": "point: accumulate sub-threshold moves instead of losing them",
+"key": "point--gesture-subthreshold-moves-not-accumulated",
+"category": "bug",
+"platform": "all",
+"finding": "Pointer gesture lane advanced its reference point on dropped sub-threshold moves, so slow pointer motion never accumulated and the cursor was lost.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-55",
+"group": "pr-55",
+"area": "zz-junk",
+"title": "providers/http: do not reuse a pooled client across event loops",
+"key": "providers--http-client-pool-reused-across-event-loops",
+"category": "bug",
+"platform": "all",
+"finding": "Process-global httpx client pool keyed only by base URL reused a client bound to a closed event loop on a second asyncio.run (bench --provider-n, doctor --ping), raising 'Event loop is closed'.",
+"local_status": "present-in-local-main",
+"related": []
+}
+]

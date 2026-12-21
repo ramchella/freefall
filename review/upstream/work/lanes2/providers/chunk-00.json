@@ -1,0 +1,92 @@
+[
+ {
+  "cid": "C07-065",
+  "title": "brain/providers: OpenAI-compatible stream raises 'error: None' on chunks carrying \"error\": null, overwrites usage with None on partial usage chunks, and openrouter.list_models does not strip trailing slash.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-253",
+    "category": "bug",
+    "finding": "OpenAI-compatible stream raises 'error: None' on chunks carrying \"error\": null, overwrites usage with None on partial usage chunks, and openrouter.list_models does not strip trailing slash.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_compatible.py:105 `if \"error\" in ev` raises for null; :116-119 overwrites both token counts; base_url already rstrip('/') in config.py:335 so slash part only affects direct construction / unused list_models"
+   }
+  ]
+ },
+ {
+  "cid": "C07-066",
+  "title": "brain/providers: OpenAI Responses treats response.incomplete with reason max_output_tokens as a hard error, failing the task instead of running finished lines like other providers' cut-reply path.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1921",
+    "category": "bug",
+    "finding": "OpenAI Responses treats response.incomplete with reason max_output_tokens as a hard error, failing the task instead of running finished lines like other providers' cut-reply path.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer agreed on direction",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/openai_responses.py:95-101 raises ProviderError for every 'response.incomplete'; no timing.truncated handling there (loop.py cut-reply path keys on timing.truncated)."
+   }
+  ]
+ },
+ {
+  "cid": "C07-072",
+  "title": "brain/providers: A raw ssl.SSLError (bad record MAC) on a model call is not treated as a network blip by blip_delay, so the turn is not retried and the task ends.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2049",
+    "category": "bug",
+    "finding": "A raw ssl.SSLError (bad record MAC) on a model call is not treated as a network blip by blip_delay, so the turn is not retried and the task ends.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; fixes proposed in #2051/#2068 (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/base.py:111-119 _network only matches httpx Timeout/Connect/Read/RemoteProtocolError; ssl.SSLError not in chain check"
+   }
+  ]
+ },
+ {
+  "cid": "C07-078",
+  "title": "brain/providers: In-stream busy errors (Anthropic overloaded_error, Gemini/Chat-Completions error code 503) carry no status so the single blip retry never runs; HTTP 529 missing from BLIP_STATUS.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2623",
+    "category": "bug",
+    "finding": "In-stream busy errors (Anthropic overloaded_error, Gemini/Chat-Completions error code 503) carry no status so the single blip retry never runs; HTTP 529 missing from BLIP_STATUS.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "base.py:80 BLIP_STATUS lacks 529; gemini.py:133 and openai_compatible.py:108 raise ProviderError without status/code"
+   }
+  ]
+ },
+ {
+  "cid": "C07-084",
+  "title": "brain/providers: On Linux with umask 0002 and user-private groups, a home-installed Codex CLI is group-writable and _safe_owner refuses it, so chatgpt: never finds Codex.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-963",
+    "category": "bug",
+    "finding": "On Linux with umask 0002 and user-private groups, a home-installed Codex CLI is group-writable and _safe_owner refuses it, so chatgpt: never finds Codex.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; approach agreed in #63 comment",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:197-207 accepts group write only when st_gid in _TRUSTED_GIDS; no private-group check. Linux runtime verification pending."
+   }
+  ]
+ }
+]

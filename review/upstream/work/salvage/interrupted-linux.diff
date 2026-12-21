@@ -1,0 +1,125 @@
+diff --git a/clients/linux/src/x11.rs b/clients/linux/src/x11.rs
+index f62a057f..76677870 100644
+--- a/clients/linux/src/x11.rs
++++ b/clients/linux/src/x11.rs
+@@ -610,6 +610,9 @@ impl Capture for X11Capture {
+ /// the focused window. Refuses while the user holds a modifier.
+ pub struct XTestInput {
+     x: X11,
++    /// Keycodes borrowed for keysyms that are not on the keyboard:
++    /// keysym -> (keycode, keysyms_per_keycode). Cleared on release.
++    spares: RefCell<HashMap<u32, (u8, u8)>>,
+ }
+ 
+ impl XTestInput {
+@@ -618,7 +621,10 @@ impl XTestInput {
+             .extension_information(x11rb::protocol::xtest::X11_EXTENSION_NAME)
+             .map_err(e)?
+             .ok_or("the X server lacks XTest")?;
+-        Ok(XTestInput { x })
++        Ok(XTestInput {
++            x,
++            spares: RefCell::new(HashMap::new()),
++        })
+     }
+ 
+     fn user_holds_modifier(&self) -> Result<bool, String> {
+@@ -641,12 +647,35 @@ impl XTestInput {
+         Ok(())
+     }
+ 
++    fn map_spare(&self, spare: u8, per: u8, sym: u32) -> Result<(), String> {
++        self.x
++            .conn
++            .change_keyboard_mapping(1, spare, per.max(1), &vec![sym; per.max(1) as usize])
++            .map_err(e)?
++            .check()
++            .map_err(e)
++    }
++
+     fn key(&self, keysym: u32, press: bool) -> Result<(), String> {
+         let kind = if press {
+             xproto::KEY_PRESS_EVENT
+         } else {
+             xproto::KEY_RELEASE_EVENT
+         };
++        // A borrowed keycode is now in the keyboard map, so lookup would find
++        // it as an ordinary key and never restore the free keycode. Release
++        // the exact spare and clear its mapping instead.
++        if !press
++            && let Some((spare, per)) = self.spares.borrow_mut().remove(&keysym)
++        {
++            let release = self.fake(kind, spare, 0, 0);
++            let sync = self.x.conn.sync().map_err(e);
++            let restore = self.map_spare(spare, per, 0);
++            release?;
++            sync?;
++            restore?;
++            return Ok(());
++        }
+         if let Some((code, shift)) = self.x.keycodes_for(keysym)?.into_iter().min_by_key(|(_, s)| *s) {
+             let shift_code = if shift {
+                 self.x.keycodes_for(0xffe1)?.first().map(|(c, _)| *c)
+@@ -662,6 +691,9 @@ impl XTestInput {
+             }
+             return Ok(());
+         }
++        if !press {
++            return Ok(());
++        }
+         // Not on the keyboard: borrow an unused keycode for this keysym, as
+         // xdotool does, and give it back after the release.
+         let (min, per, syms) = self.x.keyboard_map()?;
+@@ -673,23 +705,16 @@ impl XTestInput {
+             .find(|(_, c)| c.iter().all(|s| *s == 0))
+             .map(|(i, _)| min + i as u8)
+             .ok_or("bad_command: no free keycode for this character")?;
+-        let set = |sym: u32| -> Result<(), String> {
+-            self.x
+-                .conn
+-                .change_keyboard_mapping(1, spare, per, &vec![sym; per_n])
+-                .map_err(e)?
+-                .check()
+-                .map_err(e)
+-        };
+-        if press {
+-            set(keysym)?;
+-            self.x.conn.sync().map_err(e)?;
+-            self.fake(kind, spare, 0, 0)?;
+-        } else {
+-            self.fake(kind, spare, 0, 0)?;
+-            self.x.conn.sync().map_err(e)?;
+-            set(0)?;
++        self.map_spare(spare, per, keysym)?;
++        if let Err(err) = self.x.conn.sync().map_err(e) {
++            let _ = self.map_spare(spare, per, 0);
++            return Err(err);
++        }
++        if let Err(err) = self.fake(kind, spare, 0, 0) {
++            let _ = self.map_spare(spare, per, 0);
++            return Err(err);
+         }
++        self.spares.borrow_mut().insert(keysym, (spare, per));
+         Ok(())
+     }
+ }
+diff --git a/clients/linux/tests/xvfb_e2e.rs b/clients/linux/tests/xvfb_e2e.rs
+index 63ec25a0..ec87d731 100644
+--- a/clients/linux/tests/xvfb_e2e.rs
++++ b/clients/linux/tests/xvfb_e2e.rs
+@@ -191,6 +191,15 @@ fn xvfb_end_to_end() {
+         "XTest input is tagged as the agent's: {seen:?}"
+     );
+ 
++    // Borrowed keycodes for characters not on the keyboard are cleared on
++    // release; 40 distinct characters exceed the free keycodes in the map.
++    let emoji: String = (0..40u32).map(|i| char::from_u32(0x1F600 + i).unwrap()).collect();
++    for round in 0..2 {
++        xtest
++            .post(&[PlannedEvent::Unicode { text: emoji.clone() }], Mode::Drive, None)
++            .unwrap_or_else(|err| panic!("temporary keycodes, round {round}: {err}"));
++    }
++
+     // 7. The whole client against the real brain (fake model), Private mode.
+     if let Ok(python) = std::env::var("FREEFALL_PYTHON") {
+         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");

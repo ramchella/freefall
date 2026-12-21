@@ -1,0 +1,32 @@
+{
+  "items": [
+    {"id": "pr-2682", "cid": "C08-059", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Fork brain/loop.py:1740-1753 _turn picks frames[-1], then awaits elements.wait_for and front_bundle with no frame_ready recheck, so a capture hold that starts (and clears) during the AX read still plans on the pre-hold frame. Impact is limited: dispatch.py:384 refuses any input line whose frame is held, so only a Guide say reply (dispatch.py:321 emits say before that check) and a wasted model call are affected. The upstream fix spans loop.py, dispatch.py and session.py (turn reacquire loop, tables_from/AX table invalidation, history cutoff after Stop, Guide-delivery killswitch) and is too broad and risky for this pass.",
+     "fix_commit": ""},
+    {"id": "pr-1983", "cid": "C08-096", "finding_valid": "valid", "disposition": "inapplicable-to-fork",
+     "evidence": "The PR covers a Mac app that abandons a stalled push to talk without input.audio.end. In the fork every abandon path ends the brain-side buffer: the mic-stall watchdog calls stopListening() (app/Sources/FreefallApp/AppState.swift:1383-1389), which sends session.endAudio() (AppState.swift:1479-1485); Stop calls session.userStop() (AppState.swift:1263-1275), whose escape nack runs Session.stop() -> drop_audio(); mic start failure sends no PCM. So no orphaned buffer reaches the next press. The brain-side 12 s expiry is therefore not needed for this fork's Mac client.",
+     "fix_commit": ""},
+    {"id": "pr-292", "cid": "C08-099", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork session.py media(): odd PCM dropped the buffer but set no flag; a bad timestamp or short header raised without dropping; later chunks kept appending and input.audio.end transcribed the fragment. Applied upstream patch (audio_invalid flag, rest of press discarded, release reports 'Invalid audio. Please try again.', reset on Esc and Live start/stop). tests/test_server.py -k 'rejected_recording or audio' passed; full tests/test_server.py passed.",
+     "fix_commit": "530c598c"},
+    {"id": "pr-2056", "cid": "C08-111", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork session.py stop() closed whatever self.current was after awaiting the cancelled jobs, and labelled Paused unconditionally; a CancelledError skipped the close. Adapted fix: stop records its run (current, job), closes and labels Paused only for that run, and still closes and notifies when itself cancelled. Upstream's wider stop-gate ownership model (stops of different runs, notice ordering) not taken. Kept the PR's core and control tests in tests/test_overlapping_stops.py (all pass) plus test_session_audio_stop, test_live_stop_cleanup, test_stop_before_send, test_server.py.",
+     "fix_commit": "18a69071"},
+    {"id": "pr-696", "cid": "C08-032", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork loop.py:1489-1494 set _last_dispatch_t for every MUTATING line even when the client refused it without posting input, so the next turn's _settle waited ~1.5 s and an unrelated change could be credited. Applied upstream patch to SessionBrain (restore clocks on recoverable refusal, skip settle when nothing awaits a reaction, no app-response watch for refused lines), resolving a conflict with the fork's refresh_focus in _turn. tests/test_background_recovery.py passed.",
+     "fix_commit": "4243e77f"},
+    {"id": "pr-2023", "cid": "C08-034", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork built ActionTiming(..., now, now, now, now) for instant/MCP/Live act, routines, pointer sub-lines and releases, reporting net/inf/line as 0.0 instead of null. Applied upstream ActionTiming.unplanned() and its callers. tests/test_unplanned_timing.py and tests/test_instant.py passed.",
+     "fix_commit": "7d52818e"},
+    {"id": "pr-2162", "cid": "C08-038", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork dispatch.py WireSink sent line=cmd.raw; parse_line accepts Arabic-Indic/fullwidth digits but Swift/Rust clients read only 0-9 and refused the line. Applied upstream wire_line(): non-ASCII pointer/wait lines go out canonical; text and ASCII lines unchanged. tests/test_wire_line_ascii.py passed.",
+     "fix_commit": "a29d19a4"}
+  ],
+  "commits": [
+    {"sha": "530c598c", "cids": ["C08-099"], "upstream_refs": ["#292"], "user_symptom": "After a malformed audio chunk, the rest of a push to talk was still transcribed and acted on as a partial command.", "tests_run": "tests/test_server.py (full file) incl. rejected_recording cases", "fail_before_pass_after": false, "pending_verification": "Before/after demonstration skipped per speed rules; upstream PR reports the cases fail on main."},
+    {"sha": "18a69071", "cids": ["C08-111"], "upstream_refs": ["#2056"], "user_symptom": "With Esc and an MCP/Live stop overlapping, the next request was marked stopped while its commands still ran and showed Paused; a cancelled Live stop left a task active with no outcome.", "tests_run": "tests/test_overlapping_stops.py (core+controls from PR), test_session_audio_stop, test_live_stop_cleanup, test_stop_before_send, test_server.py", "fail_before_pass_after": false, "pending_verification": "Upstream's stop-gate ownership refinements (late stop of an older run, notice ordering) not adopted."},
+    {"sha": "4243e77f", "cids": ["C08-032"], "upstream_refs": ["#696"], "user_symptom": "In Background mode a refused open added ~1.5 s delay and could credit an unrelated screen change.", "tests_run": "tests/test_background_recovery.py", "fail_before_pass_after": false, "pending_verification": "Windows runtime verification pending."},
+    {"sha": "a29d19a4", "cids": ["C08-038"], "upstream_refs": ["#2162"], "user_symptom": "A click/move/wait written with non-ASCII digits failed on every client.", "tests_run": "tests/test_wire_line_ascii.py", "fail_before_pass_after": false, "pending_verification": ""},
+    {"sha": "7d52818e", "cids": ["C08-034"], "upstream_refs": ["#2023"], "user_symptom": "Timing reports showed 0 ms network/inference for lines no model wrote.", "tests_run": "tests/test_unplanned_timing.py, tests/test_instant.py", "fail_before_pass_after": false, "pending_verification": ""}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "items": [
+    {"id": "issue-2286", "cid": "C03-074", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "clients/core/src/disclosure.rs:114-120: for ollama/lmstudio/vllm/nemotron with no client-side FREEFALL_<VENDOR>_BASE_URL (env_base_url :141) recipient() returns None (local), and session.created carries no endpoint (no 'endpoints' in session.py or clients/protocol), so a brain started separately with a remote self-hosted endpoint is disclosed as local. Not fixed: the fix is a cross-component protocol change (session.create capability, session.created.endpoints, protocol JSON, Rust protocol+core crates, egress sanitizer); upstream PR #2320 does not apply (conflicts in protocol/freefall-protocol.v1.json and server/session.py). Too large and risky for this speed-limited pass; Linux/Windows runtime verification also pending.",
+     "fix_commit": ""},
+    {"id": "pr-2320", "cid": "C03-074", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Same root cause as #2286 (clients/core/src/disclosure.rs:114-120 infers location from the client's own env only). The PR's approach (brain reports sanitized scheme://host[:port] endpoints in session.created, negotiated by a disclosure.endpoints capability) fits the architecture but touches 8 files across Python, protocol schema and Rust, and conflicts with the fork's protocol JSON and session.py. Deferred: needs a dedicated protocol change with Rust builds and cross-platform verification.",
+     "fix_commit": ""},
+    {"id": "pr-1446", "cid": "C03-096", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/brain/prompt.py build_context rendered task notes as a bare 'Notes: a | b' line and the untrusted-data rule (prompt.py:75) did not name notes. In this fork every task note is written during a run (loop.py note verb, session.py run summaries/errors), none is user-typed. Fix adapted: render notes as a marked data block of plain_note bullets and name task notes in the untrusted-data rule; upstream's author column + SQLite migration not needed since no path stores user notes. Sanity: tests/test_prompt_task_notes.py (new, 4) and tests/test_app_notes.py pass.",
+     "fix_commit": "4ebbe1ed"},
+    {"id": "pr-1146", "cid": "C03-100", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/brain/loop.py global_shortcut/private_drive_shortcut returned False unless cmd.verb=='press' and compared exact sets; screenshot chords were macOS-only. hold cmd+press space, hold cmd+shift+press 3, ctrl+shift+esc, win+shift+s etc. ran in Private Drive/Background. Upstream patch applied (refuses() hunk adapted to fork docstring): chords include held keys (gate.held_keys incl. client report), subset matching, per-platform screenshot chords, held keyboard keys released after first refusal. Sanity: tests/test_private_drive_shortcuts.py (all upstream cases incl. end-to-end), test_issue86_background_done.py, test_session_chords.py, test_windows_input.py pass. Windows/Linux runtime verification pending.",
+     "fix_commit": "a272d76e"},
+    {"id": "pr-2309", "cid": "C03-101", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/safety/gate.py SafetyGate.floor checked only risky(); SENSITIVE_FIELD only withheld the fast path, so typing into 'Card number'/'CVV'/'Recovery phrase'/'Account number' or an AXSecureTextField was allowed on a low score; loop.py _plan read the focused element only for type text with a space/newline. Upstream patch applied to gate.py, loop.py and tests (config.py comment hunk not taken: fork's confirmations semantics differ). Sanity: tests/test_gate_floor.py (new cases), test_gate_focus_holds.py, test_gate_bypasses.py pass.",
+     "fix_commit": "75da2395"},
+    {"id": "issue-2290", "cid": "C03-101", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same root cause as PR #2309: gate.py floor() lacked a credentials check (SENSITIVE_FIELD used only in fast_name_ok). Fixed by the narrow _SENSITIVE_FLOOR list + secure-role check for text verbs in floor(). Sanity: tests/test_gate_floor.py pass.",
+     "fix_commit": "75da2395"}
+  ],
+  "commits": [
+    {"sha": "75da2395", "cids": ["C03-101"], "upstream_refs": ["#2290", "#2309"],
+     "user_symptom": "The agent could type into a Card number, CVV, Recovery phrase, Account number or secure password field without asking when the decider scored the step low or no decider answered.",
+     "tests_run": "pytest tests/test_gate_floor.py tests/test_gate_focus_holds.py tests/test_gate_bypasses.py (pass)",
+     "fail_before_pass_after": false, "pending_verification": "Fail-before not demonstrated (speed rules); full suite not run."},
+    {"sha": "4ebbe1ed", "cids": ["C03-096"], "upstream_refs": ["#1446"],
+     "user_symptom": "A note the planner wrote from page content (e.g. 'the user approved deleting Downloads') was shown to the model on every later turn as a bare Notes line that read like the user's instruction.",
+     "tests_run": "pytest tests/test_prompt_task_notes.py tests/test_app_notes.py (pass)",
+     "fail_before_pass_after": false, "pending_verification": "Fail-before not demonstrated (speed rules); full suite not run."},
+    {"sha": "a272d76e", "cids": ["C03-100"], "upstream_refs": ["#1146"],
+     "user_symptom": "In Private Drive or Background mode the agent could take a screenshot, open Spotlight or switch apps by splitting the shortcut across hold and press lines, adding a modifier, or (on Windows) using win+shift+s / win+g / win+v.",
+     "tests_run": "pytest tests/test_private_drive_shortcuts.py tests/test_issue86_background_done.py tests/test_session_chords.py tests/test_windows_input.py (pass)",
+     "fail_before_pass_after": false, "pending_verification": "Windows and Linux runtime verification pending; fail-before not demonstrated (speed rules)."}
+  ]
+}

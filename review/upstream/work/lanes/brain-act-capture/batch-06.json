@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C00-021",
+  "title": "Keep a mouse button releasable when another gesture conflicts -- After 'hold mouse right', a click/drag with another button overwrites held.button, so the right button is never released by 'release mouse' or end-of-run cleanu",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-313",
+    "category": "bug",
+    "finding": "After 'hold mouse right', a click/drag with another button overwrites held.button, so the right button is never released by 'release mouse' or end-of-run cleanup.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "events.py:96-104 click emits mouse_down/up for its own button without checking held.button; executor.py:134-139 sets held.button=ev.button on mouse_down and None on mouse_up, dropping the original held right button so release_all (events.py:188-192) never releases it"
+   }
+  ]
+ },
+ {
+  "cid": "C00-022",
+  "title": "Keep Shift and other held modifiers down through shortcuts -- With 'hold shift' active, 'press shift+right' posts a second Shift down and then Shift up, releasing the held Shift so the next arrow loses the selection.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-311",
+    "category": "bug",
+    "finding": "With 'hold shift' active, 'press shift+right' posts a second Shift down and then Shift up, releasing the held Shift so the next arrow loses the selection.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "events.py:136-151 press path emits key_down/key_up for every modifier without consulting held.keys; executor.py:130-133 removes shift from held.keys on that key_up"
+   }
+  ]
+ },
+ {
+  "cid": "C00-023",
+  "title": "fix(act): preserve held state and report errors on release_all failure (#1796) -- Executor.release_all clears held state before posting, swallows every post exception and returns all events as released, so a failed key-up leaves a key/button ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1850",
+    "category": "bug",
+    "finding": "Executor.release_all clears held state before posting, swallows every post exception and returns all events as released, so a failed key-up leaves a key/button stuck while the run reports it released and never retries.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; contributor discussion (#1796) on retry semantics, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/executor.py:155-169 pressed_at=None and release_all(self.held) before posts; `except Exception: pass`; returns evs"
+   }
+  ]
+ },
+ {
+  "cid": "C00-030",
+  "title": "Don't count Finder as the app Drive just opened -- Drive verifies `open \"Safari\"` as done when Finder is frontmost because same_app() always accepts Finder, even when the client reported it opened an app.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-490",
+    "category": "bug",
+    "finding": "Drive verifies `open \"Safari\"` as done when Finder is frontmost because same_app() always accepts Finder, even when the client reported it opened an app.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked to reuse current open kind and keep older-client behaviour",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:317-322 same_app returns True for b == \"finder\"; loop.py:2277 ignores res.opened_kind which dispatch.py:365 already records"
+   }
+  ]
+ },
+ {
+  "cid": "C00-035",
+  "title": "Windows: the Python backend scrolls 40 wheel units a line, like the Windows client -- Windows Python backend scrolls 120 wheel units per 40px line, three times farther than intended and than the Rust Windows client (40 units/line).",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1728",
+    "category": "bug",
+    "finding": "Windows Python backend scrolls 120 wheel units per 40px line, three times farther than intended and than the Rust Windows client (40 units/line).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; author posted live Win11 before/after measurement; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/windows.py:35 WHEEL_DELTA=120 used at :254/:256 per CGEvent line (events.py:78 SCROLL_PX_PER_LINE=40)"
+   }
+  ]
+ },
+ {
+  "cid": "C00-040",
+  "title": "Let go of held keys and buttons when a Windows console closes or Ctrl+Break ends a run -- On Windows, closing the console or Ctrl+Break during 'freefall run' kills the process without its finally, leaving held keys/mouse buttons down.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1641",
+    "category": "bug",
+    "finding": "On Windows, closing the console or Ctrl+Break during 'freefall run' kills the process without its finally, leaving held keys/mouse buttons down.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No console_exit.py in src/freefall/act; no SetConsoleCtrlHandler anywhere in src/freefall"
+   }
+  ]
+ }
+]

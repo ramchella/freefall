@@ -1,0 +1,32 @@
+{
+ "items": [
+  {"id": "pr-1081", "cid": "C12-078", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+   "evidence": "The gap is real: clients/windows/src/win/monitor.rs drain() only reports hook events and hook loss, with no integrity or foreground check. lib.rs disclosure() only warns that Esc twice may not reach Freefall while an administrator window has focus. The upstream patch no longer applies (hooks.rs and monitor.rs have diverged after #803 and #1333). It was not adapted because it changes product behaviour. It sends a synthetic takeover on every drain while any elevated window, or no window, is in front. In Background mode, the only Windows mode, that pauses the agent whenever an admin window is in front, even when the target is another app. A brief moment with no foreground window during a focus change would also interrupt the agent. The trade-off needs a product decision and testing on Windows.",
+   "fix_commit": ""},
+  {"id": "pr-1782", "cid": "C12-080", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+   "evidence": "Confirmed: clients/core/src/session.rs:355, 444 and 662 call self.b.ax.tree(...) synchronously on the session thread. There is no offthread module, no recv_timeout and no UIA connection or transaction timeout. A hung target app therefore blocks Esc-twice handling and takeover. The upstream fix is about 1000 lines and adds a new clients/core offthread module that changes the core session loop. That is too large and risky for this pass, and it cannot be runtime-verified here.",
+   "fix_commit": ""},
+  {"id": "pr-1279", "cid": "C12-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "clients/windows/src/win/mod.rs init() only called CoInitializeEx per thread. The upstream patch (a process-wide CoIncrementMTAUsage held once) and its e2e restart test were applied as-is. make check-windows passes. Windows runtime verification pending.",
+   "fix_commit": "849b0d67"},
+  {"id": "pr-1512", "cid": "C12-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Crash 1 (cached WinRT factory used on a second thread) has the same root cause as #1279: the MTA was torn down. It is fixed by the held MTA in 849b0d67. The acting-lock retry from src/freefall/safety/acting.py (200 ms, msvcrt only) was taken, with a new test in tests/test_acting_lock.py that passes. Not taken: per-call factory activation and pinning GraphicsCapture.dll. The client opens one capture backend per process (lib.rs real()), and the DLL-unload crash needs a second backend after the first closed. Windows runtime verification pending.",
+   "fix_commit": "849b0d67"},
+  {"id": "pr-381", "cid": "C12-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "The threading cause (a per-thread MTA, then an access violation in WinRT factories on a later thread) is fixed by the held MTA in 849b0d67. The stale-frame claim is already handled: clients/windows/src/win/capture.rs Stream::latest (around line 155) drains to the newest frame and calls Recreate when the content size changes. The frame read just as a window grows can still be clipped to the old buffer, and the next frame is whole. Windows runtime verification pending.",
+   "fix_commit": "849b0d67"},
+  {"id": "pr-1559", "cid": "C12-075", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "clients/windows/src/brain.rs stop() waited on child.wait() and joined the reader threads with no time limit. The brain's own subprocesses (for example providers/chatgpt.py create_subprocess_exec, or accounts.py Popen) can inherit its pipes. The upstream patch, a 5 s bounded stop_within, was applied as-is. cargo test -p freefall-windows --lib brain:: gives 14 passed, including dropping_the_brain_does_not_wait_for_a_process_it_left_behind. make check-windows is clean. Windows runtime verification pending.",
+   "fix_commit": "7e75066e"}
+ ],
+ "commits": [
+  {"sha": "7e75066e", "cids": ["C12-075"], "upstream_refs": ["#1559"],
+   "user_symptom": "Quitting the Windows client could hang silently when a process the bundled brain started kept its output pipes open.",
+   "tests_run": "cargo test --locked -p freefall-windows --lib brain:: (14 passed); make check-windows (clean)",
+   "fail_before_pass_after": false, "pending_verification": "Windows runtime verification pending"},
+  {"sha": "849b0d67", "cids": ["C12-007"], "upstream_refs": ["#1279", "#1512", "#381"],
+   "user_symptom": "The Windows capture backend crashed (c0000005) when built on a thread after the first COM thread exited. A run started right after a crash or Stop could be wrongly refused with 'Another Freefall agent is acting'.",
+   "tests_run": "pytest tests/test_acting_lock.py (all passed, including the new msvcrt retry test); make check-windows (clean)",
+   "fail_before_pass_after": false, "pending_verification": "Windows runtime verification pending (e2e the_backends_start_again_after_their_first_thread_exits, real msvcrt lock release timing)"}
+ ]
+}

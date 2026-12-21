@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C10-078",
+  "title": "clients/core: Rust client ax.result omits per-window rectangles in Private mode, so the brain's frame guard (session.ax_query -> frame_guard.learn) cannot check con",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-395",
+    "category": "bug",
+    "finding": "Rust client ax.result omits per-window rectangles in Private mode, so the brain's frame guard (session.ax_query -> frame_guard.learn) cannot check content between/around the target windows.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by a community reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:322 AxResult has no windows field; src/freefall/server/session.py:1612 reads reply.get('windows') for the frame guard"
+   }
+  ]
+ },
+ {
+  "cid": "C10-085",
+  "title": "clients/core: On a multi-user Windows MSI install, an owner-only brain on port 8765 closes the probe with 'expected /v1/session', which the client classifies as a u",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1739",
+    "category": "bug",
+    "finding": "On a multi-user Windows MSI install, an owner-only brain on port 8765 closes the probe with 'expected /v1/session', which the client classifies as a usable Freefall listener, so a second user's client fails instead of falling back to 8766+.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/__init__.py:131 always closes probe with 'expected /v1/session'; clients/core/src/owner.rs has no OwnerOnly listener variant (test at :371 maps that close to Listener::Freefall)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-088",
+  "title": "clients/core: Rust client does not read the WebSocket while waiting on the terminal consent prompt, so the brain's keepalive ping times out and the first run discon",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2649",
+    "category": "bug",
+    "finding": "Rust client does not read the WebSocket while waiting on the terminal consent prompt, so the brain's keepalive ping times out and the first run disconnects (#2555 item 2).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "runner.rs:256-261 gate.check() blocks after c.start() with no pump; consent.rs check() reads stdin; server listen() uses websockets default ping_interval/timeout (server/__init__.py:291)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-098",
+  "title": "clients/core: WsTransport::connect only tries the first resolved address, so ws://localhost fails when localhost resolves ::1 first and the brain listens on 127.0.0",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-804",
+    "category": "bug",
+    "finding": "WsTransport::connect only tries the first resolved address, so ws://localhost fails when localhost resolves ::1 first and the brain listens on 127.0.0.1.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:53 addrs.first(); connect() at :226-227 uses single addr; brain default 127.0.0.1:8765"
+   }
+  ]
+ },
+ {
+  "cid": "C10-106",
+  "title": "clients/core: On Windows, a Notepad Save As task can be reported done although the file was never written (missing dir, or Save As keeps the old suggested name).",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2425",
+    "category": "bug",
+    "finding": "On Windows, a Notepad Save As task can be reported done although the file was never written (missing dir, or Save As keeps the old suggested name).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no ax.replace capability nor src/freefall/brain/file_save.py locally; diff does not apply cleanly; Windows-only, cannot reproduce here"
+   }
+  ]
+ },
+ {
+  "cid": "C10-074",
+  "title": "clients/core: When Windows/Linux input hooks are lost the client stops by posting synthetic Esc presses, so the CLI reports 'stopped: Esc pressed twice' for a stop ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1357",
+    "category": "bug",
+    "finding": "When Windows/Linux input hooks are lost the client stops by posting synthetic Esc presses, so the CLI reports 'stopped: Esc pressed twice' for a stop the user never made.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no stop_reason / monitor-loss tag in clients/core/src (grep empty); diff applies cleanly"
+   }
+  ]
+ }
+]

@@ -1,0 +1,140 @@
+[
+ {
+  "cid": "C03-060",
+  "title": "brain/brain: When a `point` line fails (no pointer, error, timeout, impossible), the rest of the turn (type, press return, done) still runs, typing into the previous field and possibly claiming success.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-485",
+    "category": "bug",
+    "finding": "When a `point` line fails (no pointer, error, timeout, impossible), the rest of the turn (type, press return, done) still runs, typing into the previous field and possibly claiming success.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1360-1361 returns after _point without setting _refused_turn; loop.py:1585-1588 only sets timing error; stops_on_refused_line path covers lines the pointer submitted, not a point with no command"
+   }
+  ]
+ },
+ {
+  "cid": "C03-062",
+  "title": "brain/brain: If a provider restarts a stream (new attempt) with a shorter reply, the parser flushes the previous attempt's unfinished buffered line at EOF (e.g. 'click 300 4'), executing a click the model...",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2496",
+    "category": "bug",
+    "finding": "If a provider restarts a stream (new attempt) with a shorter reply, the parser flushes the previous attempt's unfinished buffered line at EOF (e.g. 'click 300 4'), executing a click the model never wrote.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stream_guard.py has no replay_incomplete; loop.py end-of-stream handle(parser.flush()) at ~1951 not gated on guard; PR notes no shipped adapter is known to emit this trace (latent)"
+   }
+  ]
+ },
+ {
+  "cid": "C03-093",
+  "title": "brain/brain: platforms.local_platform() returns 'macos' on Linux, so a Linux brain with no client platform uses the macOS prompt and gate rules and labels display coords as pt.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1689",
+    "category": "bug",
+    "finding": "platforms.local_platform() returns 'macos' on Linux, so a Linux brain with no client platform uses the macOS prompt and gate rules and labels display coords as pt.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:17-19 returns 'windows' if win32 else 'macos'"
+   },
+   {
+    "id": "pr-1599",
+    "category": "bug",
+    "finding": "local_platform() returns macos on Linux, so a Linux-hosted brain plans with macOS shortcuts and confirm rules.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:17-19 `return \"windows\" if sys.platform == \"win32\" else \"macos\"`; Linux runtime verification pending"
+   },
+   {
+    "id": "pr-2300",
+    "category": "bug",
+    "finding": "On Linux, local freefall run resolves its session platform to macOS, so the gate allows ctrl+w/ctrl+q without confirmation and the planner uses Mac shortcuts.",
+    "severity": "wrong-target-action",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer requested extra tests (fixes issue #2269)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "platforms.py:17-19 local_platform returns macos off win32; cmd_run passes no platform to SafetyGate/BrainConfig. Linux only, not reachable on the macOS fork host."
+   },
+   {
+    "id": "pr-1596",
+    "category": "bug",
+    "finding": "local_platform() returns 'macos' on a Linux brain, so a client naming no platform gets macOS cmd shortcuts and macOS safety key rules.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:17-19 returns 'windows' if win32 else 'macos'"
+   },
+   {
+    "id": "pr-842",
+    "category": "bug",
+    "finding": "Same as #1596: a brain running on Linux names macOS as its own OS for clients that omit platform.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:17-19 has no linux branch"
+   },
+   {
+    "id": "issue-2269",
+    "category": "bug",
+    "finding": "`freefall run` on a Linux host builds SafetyGate and BrainConfig without platform, so local_platform() makes it macOS: ctrl+w / ctrl+q are allowed without confirmation and the planner writes Mac shortcuts.",
+    "severity": "wrong-target-action",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:17-19 returns 'macos' for non-win32; src/freefall/cli.py:976 SafetyGate(...) and :1006 BrainConfig(...) pass no platform"
+   },
+   {
+    "id": "issue-1594",
+    "category": "bug",
+    "finding": "local_platform() returns macos on Linux, so `freefall run` plans/gates as macOS and build_context labels display units from the brain OS instead of the session platform (Linux shown as pt).",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1596/#1689 pending",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:19; src/freefall/brain/prompt.py:345 unit uses local_platform() not session platform"
+   }
+  ]
+ },
+ {
+  "cid": "C03-041",
+  "title": "brain/brain: On a stop, _turn still awaits the dispatcher, which is blocked on an in-flight gate assessment (risk call or confirmation up to 60 s), so the run stays 'working' and the model call outlives the stop.",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1367",
+    "category": "bug",
+    "finding": "On a stop, _turn still awaits the dispatcher, which is blocked on an in-flight gate assessment (risk call or confirmation up to 60 s), so the run stays 'working' and the model call outlives the stop.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1952-1954 normal path does queue.put(None); await disp_task with no stop-cancel; assessments only cancelled in the exception branch (1964-1967); _dispatch:1401 awaits assessment unconditionally"
+   }
+  ]
+ }
+]

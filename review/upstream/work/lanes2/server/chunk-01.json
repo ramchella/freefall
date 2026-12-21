@@ -1,0 +1,236 @@
+[
+ {
+  "cid": "C08-101",
+  "title": "brain/server: On Stop/cancel the Hub sends the idle label before publishing the stopped task, so a client waiting for its run can finish as success instead of 'task stopped'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1346",
+    "category": "bug",
+    "finding": "On Stop/cancel the Hub sends the idle label before publishing the stopped task, so a client waiting for its run can finish as success instead of 'task stopped'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1759-1760 stop(): label('Paused') then publish_tasks(); 1242-1243 _cancelled_job: label('Listening') then publish_tasks()"
+   }
+  ]
+ },
+ {
+  "cid": "C08-102",
+  "title": "brain/server: An MCP decide that started at Listening restores Listening when it ends even though a planner task (or a second overlapping decide) is still Thinking, so the menu bar/observe read idle.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1291",
+    "category": "bug",
+    "finding": "An MCP decide that started at Listening restores Listening when it ends even though a planner task (or a second overlapping decide) is still Thinking, so the menu bar/observe read idle.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1861-1877: thinking=before=='Listening'; finally restores label(before) if status=='Thinking' with no owner/overlap count"
+   }
+  ]
+ },
+ {
+  "cid": "C08-105",
+  "title": "brain/server: Windows control endpoint file is written/removed with blocking I/O on the event loop, with weak cleanup on cancel.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2382",
+    "category": "bug",
+    "finding": "Windows control endpoint file is written/removed with blocking I/O on the event loop, with weak cleanup on cancel.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer asked to split",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/__init__.py:238-241 __aexit__ unlinks before closing server, sync; :245-262 sync mkstemp/write/replace on loop (tiny file; impact negligible). Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C08-107",
+  "title": "brain/server: On app disconnect during planner warm-up, Session.close awaits warm-up teardown before stop() cancels queued/in-flight speech, and a cancelled close can skip cleanup.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-737",
+    "category": "bug",
+    "finding": "On app disconnect during planner warm-up, Session.close awaits warm-up teardown before stop() cancels queued/in-flight speech, and a cancelled close can skip cleanup.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1762-1773 close(): warming.cancel(); await warming; then await self.stop(False) which cancels transcription"
+   }
+  ]
+ },
+ {
+  "cid": "C08-109",
+  "title": "brain/server: After Stop, the first new frame is ignored when it has the same timestamp as the stop cutoff (fresh requires f.t > after), so a retry waits for another frame.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-496",
+    "category": "bug",
+    "finding": "After Stop, the first new frame is ignored when it has the same timestamp as the stop cutoff (fresh requires f.t > after), so a retry waits for another frame.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer satisfied, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1030 and :1218 use `f.t > after` with no sequence tie-break; mostly visible with coarse/fixed clocks"
+   }
+  ]
+ },
+ {
+  "cid": "C08-110",
+  "title": "brain/server: With Memory on, switching mode away and back without a planner run restores the earlier mode's task history into the next prompt.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-819",
+    "category": "bug",
+    "finding": "With Memory on, switching mode away and back without a planner run restores the earlier mode's task history into the next prompt.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; contributor review, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1084-1087 history filters by current mode only when read; no clear on mode change, so entries survive a switch with no read"
+   }
+  ]
+ },
+ {
+  "cid": "C08-112",
+  "title": "brain/server: MCP observe/decide control reads are not cancelled when the app WebSocket disconnects; they can block on first frame or emit labels on a closed socket after close.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-775",
+    "category": "bug",
+    "finding": "MCP observe/decide control reads are not cancelled when the app WebSocket disconnects; they can block on first frame or emit labels on a closed socket after close.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer found further ordering edge, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "server/session.py close() has no tracking/cancel of remote observe/decide reads; impact depends on ring wait timeouts"
+   }
+  ]
+ },
+ {
+  "cid": "C08-113",
+  "title": "brain/server: Right after a task completes, the job still sends the final task list/Listening label; while drain() waits on a slow app socket a new MCP run_task or app request is refused 'busy' although status already...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2019",
+    "category": "bug",
+    "finding": "Right after a task completes, the job still sends the final task list/Listening label; while drain() waits on a slow app socket a new MCP run_task or app request is refused 'busy' although status already says completed.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; under review (cancellation edge discussed), no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1097-1103 turn_busy/idle refuse while job not done; no finishing_job/wait_finishing_job in src"
+   }
+  ]
+ },
+ {
+  "cid": "C08-115",
+  "title": "brain/server: task.finish/task.dismiss on the running task writes two task_done history rows because stop() already finishes it and the handler calls tasks.done again.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-690",
+    "category": "bug",
+    "finding": "task.finish/task.dismiss on the running task writes two task_done history rows because stop() already finishes it and the handler calls tasks.done again.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:901-907 calls await self.stop() then self.tasks.done(key) unconditionally; stop() at session.py:1752 already calls tasks.done(self.current); TaskStore.done logs task_done each time"
+   }
+  ]
+ },
+ {
+  "cid": "C08-116",
+  "title": "brain/server: A task the planner activates via 'task activate ID' stays 'active' with no job after the run ends, showing a stale Stop button and active state over MCP.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2166",
+    "category": "bug",
+    "finding": "A task the planner activates via 'task activate ID' stays 'active' with no job after the run ends, showing a stale Stop button and active state over MCP.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; verified by two contributors on 67d3757, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tasks/__init__.py:91 activate() only; no requeue_active in src; brain/loop.py:1626 activate op changes store only"
+   }
+  ]
+ },
+ {
+  "cid": "C08-118",
+  "title": "brain/server: An invalid/unwritable runs_dir makes Telemetry() raise an uncaught OSError during CLI run setup or server Session init, giving a traceback (and for server, before the handler's cleanup).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-473",
+    "category": "bug",
+    "finding": "An invalid/unwritable runs_dir makes Telemetry() raise an uncaught OSError during CLI run setup or server Session init, giving a traceback (and for server, before the handler's cleanup).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "telemetry.py:27-33 mkdir/os.open unguarded; cli.py:917 Telemetry(cfg.runs_dir, clock) not wrapped; session.py:391-394 constructs it in __init__ when log_sessions (default False, config.py:289)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-119",
+  "title": "brain/server: If writing task_start to an open run log fails, the task is already active without a job, so a typed request gets a generic error and the task stays active even after Stop.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-610",
+    "category": "bug",
+    "finding": "If writing task_start to an open run log fails, the task is already active without a job, so a typed request gets a generic error and the task stays active even after Stop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed without comment (bulk-closed with #574)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1154-1156 tasks.add(activate) then telemetry.event('task_start') before job creation; only when log_sessions is on (default False)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-121",
+  "title": "brain/server: On Windows, a locked control endpoint file makes unlink raise before the loopback control listener is closed (shutdown) and tmp.unlink can raise before server.close (startup), leaving the listener serving.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1253",
+    "category": "bug",
+    "finding": "On Windows, a locked control endpoint file makes unlink raise before the loopback control listener is closed (shutdown) and tmp.unlink can raise before server.close (startup), leaving the listener serving.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; tested by contributor on Win11, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/__init__.py:238-241 __aexit__ unlinks before server.close(); :256-260 tmp.unlink before server.close() in except"
+   }
+  ]
+ }
+]

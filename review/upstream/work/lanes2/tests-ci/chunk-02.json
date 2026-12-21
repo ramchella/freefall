@@ -1,0 +1,290 @@
+[
+ {
+  "cid": "C19-073",
+  "title": "Keep the element table parity test strict on Python 3.14",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2122",
+    "category": "tests-only",
+    "finding": "Element-table parity test fails on Python 3.14 (Unicode 16) for input AX\\u1c89\\u1c8aB because the cached fixture was generated with Unicode 15.1.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reproduced on macOS by a reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_lines_parity_fixture.py has no unidata-version handling (grep 1c89/unidata: none); only affects Python 3.14 (fork venv is 3.13, requires-python >=3.11)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-075",
+  "title": "Run the MSI script tests under a process-only execution policy bypass",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-888",
+    "category": "tests-only",
+    "finding": "MSI script tests launch build-msi.ps1 via powershell.exe without -ExecutionPolicy Bypass, so on stock Windows 11 (Restricted policy, no pwsh) all eight cases fail.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_msi_paths.py:55 and tests/test_msi_rustflags.py:62 lack -ExecutionPolicy; Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-082",
+  "title": "Write voice and provider test configs as UTF-8 on Windows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-342",
+    "category": "tests-only",
+    "finding": "Voice/provider test TOML configs are written with the system code page on Windows (no encoding=utf-8), so non-ASCII temp paths produce invalid UTF-8 or fail to write.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_providers_plus.py:230,375, tests/test_voice_file_stt_errors.py:48, tests/test_voice_local.py:248,532 write_text without encoding; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C19-084",
+  "title": "test(voice): make the later-utterance STT test independent of timing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1610",
+    "category": "tests-only",
+    "finding": "test_a_later_utterance_that_works_still_runs_the_task uses a fixed two-answer iterator for the STT mock; extra partial-transcription requests on a slow run exhaust it (StopIteration) and the test flakes.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_voice_file_stt_errors.py:185-186 still iter([503, 200]) with next(answers)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-085",
+  "title": "Test Windows display selection without using the live cursor",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-373",
+    "category": "tests-only",
+    "finding": "The Windows display-selection test reads the live cursor (GetCursorPos), which flakes with OSError on runners without input-desktop access.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "diff applies cleanly, not present; Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-088",
+  "title": "Restore eight Windows element cases and wait for accessibility tables",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-377",
+    "category": "tests-only",
+    "finding": "Six stale Windows skip-list entries hide element/confirmation tests, and those tests race the accessibility-table delivery with asyncio.sleep(0.05) instead of waiting for the table.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:49-54 test_elements entries still TMP_PATH-skipped; tests/test_elements.py has 11 asyncio.sleep(0.05); Windows run pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-092",
+  "title": "Check Guide prompts for Windows and Linux clients without drawing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-339",
+    "category": "tests-only",
+    "finding": "Guide-without-draw test only simulates a macOS client, so Windows/Linux clients could receive the wrong platform prompt undetected; PR parametrizes over all three.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; Windows tester confirmed pass, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_draw.py client() hardcodes platform='macos'; only as_brain_host(monkeypatch,'macos') used; diff applies cleanly (test coverage gap, not product bug)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-093",
+  "title": "Fix acting-lock test in a Windows venv by killing the real lock holder",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1157",
+    "category": "tests-only",
+    "finding": "Acting-lock test kills the Windows venv python.exe launcher instead of the child interpreter that actually holds the lock, so the follow-up acquisition fails intermittently.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, independently reproduced by a reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_acting_lock.py:42-55 still kills Popen handle (holder.kill()); holder does not report its PID. Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-096",
+  "title": "Check both task IDs after a second Windows field refuses text (depends on #2400)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2416",
+    "category": "tests-only",
+    "finding": "Draft test that a second Windows field reselection after a refused insert happens and stops the right same-title task; depends on #2400.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open draft, depends on #2400 (open)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Test fails on upstream main per author (client only received first insert); parent fix #2400 not in fork; Windows runtime unverifiable here"
+   }
+  ]
+ },
+ {
+  "cid": "C09-058",
+  "title": "mypy: a ratchet at today's 134 errors, not a report",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2204",
+    "category": "build-ci",
+    "finding": "make ci-types only reports the mypy error count (134) and never gates; the PR turns it into a ratchet with a baseline file.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:225-227 ci-types still echoes 'mypy (report only, not a gate yet)'; no scripts/ci/mypy-baseline.txt"
+   }
+  ]
+ },
+ {
+  "cid": "C19-049",
+  "title": "test: reject quoted values in observed MSI RUSTFLAGS",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1093",
+    "category": "tests-only",
+    "finding": "Tightens test_msi_rustflags to fail if RUSTFLAGS arrive with literal single quotes around the remapped paths.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_msi_rustflags.py:53 checks only the -notlike pattern, no quote guard; build-msi.ps1:61 itself is correct (no quotes)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-054",
+  "title": "Tests: exercise the Windows branch of the acting lock with a fake msvcrt",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1423",
+    "category": "tests-only",
+    "finding": "Adds a fake msvcrt harness so the Windows branch of the acting lock (lseek before LK_UNLCK, busy-lock refusal) is exercised on any host.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "closed by author: folded into open #1410",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no msvcrt/FakeMsvcrt in tests/test_acting_lock.py; coverage gap only, no behavioural bug shown"
+   }
+  ]
+ },
+ {
+  "cid": "C19-072",
+  "title": "test(install): skip sh-dependent installer tests when sh is unavailable",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-636",
+    "category": "tests-only",
+    "finding": "tests/test_install_script.py runs ['sh', install.sh] unconditionally, so on Windows without sh on PATH 5 tests fail with FileNotFoundError instead of skipping.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer asked to try Git-for-Windows sh first (#352) rather than skip",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_install_script.py:49 and :238 subprocess.run(['sh', ...]) with no shutil.which('sh') guard"
+   }
+  ]
+ },
+ {
+  "cid": "C19-076",
+  "title": "Tests: pass when run as root or on a machine without IPv6",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1900",
+    "category": "tests-only",
+    "finding": "test_a_folder_that_cannot_be_written_is_reported fails as root (root writes through 0500), and the [::1] proxy case fails with OSError on hosts without IPv6.",
+    "severity": "none",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_doctor_data_folder.py:79-83 no geteuid()==0 skip; tests/test_pointer.py:636 only [::1] case with no IPv6 guard"
+   }
+  ]
+ },
+ {
+  "cid": "C19-080",
+  "title": "test(elements): enable acknowledged actions test on Windows",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-630",
+    "category": "tests-only",
+    "finding": "test_acknowledged_actions_keep_frame_decision_post_and_ack_marks is skipped on win32 for a unix socket, but test_elements already uses ws_test_server (TCP on Windows), so the skip is stale.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community confirmed on Windows)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_elements.py:518 still has skipif(sys.platform == 'win32'); import sys at :9"
+   }
+  ]
+ },
+ {
+  "cid": "C19-083",
+  "title": "Verify the updater requests a private download folder on every platform",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-366",
+    "category": "tests-only",
+    "finding": "Updater download test only asserts the 0o700 folder mode on POSIX; on Windows nothing checks that the updater requests a private folder mode.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_update.py:224 'if sys.platform != \"win32\"' skips mode check; production src/freefall/update.py:484 already mkdir(mode=0o700) so coverage gap only"
+   }
+  ]
+ }
+]

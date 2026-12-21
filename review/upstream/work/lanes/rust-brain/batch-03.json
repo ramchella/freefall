@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C10-036",
+  "title": "clients/brain: SafetyGate.needs_risk_check (and Rust mirror) ignores held keys for press/hold, so a risky shortcut split as `hold cmd` + `press left/tab/escape` skip",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1912",
+    "category": "security",
+    "finding": "SafetyGate.needs_risk_check (and Rust mirror) ignores held keys for press/hold, so a risky shortcut split as `hold cmd` + `press left/tab/escape` skips the risk decider.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/gate.py:2021-2039 needs_risk_check takes `held` but the press branch uses only set(cmd.args['keys']) vs SAFE_KEYS/safe_combos; hold branch returns False for modifiers regardless of held"
+   }
+  ]
+ },
+ {
+  "cid": "C10-037",
+  "title": "clients/brain: PowerShell assignment `$x = Remove-Item C:\\tmp\\proof` is not treated as a command start, so it bypasses deny.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1514",
+    "category": "security",
+    "finding": "PowerShell assignment `$x = Remove-Item C:\\tmp\\proof` is not treated as a command start, so it bypasses deny.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (reviewer: overlaps #1514-#1518,#1523,#1524 on same gate.py lines)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('$x = Remove-Item C:\\\\tmp\\\\proof') -> None. _START_AFTER has '=\\s*+' but local result still None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-038",
+  "title": "clients/brain: Clear-Content/clc, Clear-Item/cli and Set-Content are not in the Windows deny list.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1524",
+    "category": "security",
+    "finding": "Clear-Content/clc, Clear-Item/cli and Set-Content are not in the Windows deny list.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('Clear-Content C:\\\\tmp\\\\proof') -> None. Caution: hard-denying every Set-Content is broad (common file write); product decision, consider ask."
+   }
+  ]
+ },
+ {
+  "cid": "C10-039",
+  "title": "clients/brain: PowerShell .NET delete APIs [System.IO.File]::Delete / [System.IO.Directory]::Delete are not denied.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1353",
+    "category": "security",
+    "finding": "PowerShell .NET delete APIs [System.IO.File]::Delete / [System.IO.Directory]::Delete are not denied.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules(\"[System.IO.File]::Delete('C:\\\\x\\\\a.txt')\") -> None."
+   }
+  ]
+ }
+]

@@ -1,0 +1,25 @@
+{
+  "items": [
+    {"id": "pr-1428", "cid": "C11-071", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/linux/src/x11.rs XTestInput::key: on release keycodes_for(keysym) found the just-mapped spare and returned before set(0), leaking one free keycode per distinct off-keyboard character until 'no free keycode'. Upstream patch applied (spares map keyed by keysym, exact release + unmap, restore on failed press) plus its Xvfb e2e (40 emoji x2). Linux x86_64 type-check --tests passes; Xvfb runtime verification pending.",
+     "fix_commit": "4ab9052e"},
+    {"id": "pr-1676", "cid": "C11-062", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/linux/src/pw.rs: latest() cloned the cached frame, state_changed only reported Error and never cleared it, so a closed source/server kept serving the last frame; PortalCapture read latest() separately for bounds, windows and grab (resize could mix frames, 3 full copies). Adapted fix: Arc frames pinned in Capture::refresh (called at start of each capture_once), cache cleared on Paused/Unconnected/Error, layout cleared on removed format; unit test resize_does_not_mix_two_frames_in_one_capture. PR's chunk-flag/offset hardening and e2e script not taken. Non-feature Linux type-check passes; pipewire-feature build/test pending on Linux (needs libpipewire).",
+     "fix_commit": "c9105ffe"},
+    {"id": "pr-400", "cid": "C11-060", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "No SPA VideoCrop meta is requested or applied anywhere in clients/linux/src (pw.rs offers formats only; PortalCapture::grab uses the full buffer), so GNOME window streams embedded in a monitor-sized buffer are sent whole with wrong bounds. Not fixed: the upstream patch adds buffer-meta negotiation plus a HiDPI pixels-per-point heuristic that changes input/AT-SPI coordinate mapping (reviewer flagged wrong-target clicks); it cannot be built or verified here (pipewire feature, GNOME runtime) and needs rebasing on the #1676 frame pinning. Needs GNOME Wayland runtime verification before accepting.",
+     "fix_commit": ""}
+  ],
+  "commits": [
+    {"sha": "4ab9052e", "cids": ["C11-071"], "upstream_refs": ["#1428"],
+     "user_symptom": "On X11, after typing about 19 distinct emoji/symbols in drive mode, all further off-keyboard typing failed with 'no free keycode for this character' for the rest of the X session.",
+     "tests_run": "cargo check --locked -p freefall-linux -p freefall-client-core --target x86_64-unknown-linux-gnu --tests (pass); rustfmt --check",
+     "fail_before_pass_after": false,
+     "pending_verification": "Linux Xvfb e2e (clients/linux/tests/xvfb_e2e.rs) runtime run"},
+    {"sha": "c9105ffe", "cids": ["C11-062"], "upstream_refs": ["#1676"],
+     "user_symptom": "On Wayland, after the shared window/screen source closed or PipeWire exited, the agent kept seeing and acting on the last stale screenshot; a resize mid-capture could pair bounds and pixels from different frames and misplace clicks.",
+     "tests_run": "cargo check --locked -p freefall-linux --target x86_64-unknown-linux-gnu --tests (pass, pipewire feature not compiled); rustfmt --check",
+     "fail_before_pass_after": false,
+     "pending_verification": "Build and unit-test with --features pipewire on Linux (pw.rs incl. resize_does_not_mix_two_frames_in_one_capture); live portal stream close/disconnect check"}
+  ]
+}

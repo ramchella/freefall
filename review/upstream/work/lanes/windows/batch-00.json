@@ -1,0 +1,129 @@
+[
+ {
+  "cid": "C12-019",
+  "title": "Windows Start menu launcher reads tasks via set /p and cmd quoting (1023-char split, trailing backslash, blank input)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1083",
+    "category": "bug",
+    "finding": "MSI Start-menu launcher freefall.cmd: a task ending in a backslash escapes the closing quote of --text and quote-only/blank input runs the client with an empty task.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community-tested; competing #1066 for #1061",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:104-109 'if not defined TASK goto ask' before stripping quotes, then \"!CLIENT!\" --text \"!TASK!\" with no backslash doubling"
+   },
+   {
+    "id": "issue-1292",
+    "category": "bug",
+    "finding": "Windows launcher reads tasks with `set /p`, which splits console lines over 1023 chars into two separate tasks.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1326/#2126 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:103 `set /p \"TASK=...\"`"
+   },
+   {
+    "id": "issue-1061",
+    "category": "bug",
+    "finding": "Windows launcher passes `--text \"!TASK!\"` so a trailing backslash escapes the closing quote (open C:\\ -> open C:\"), and quote-only/space-only input calls the client with an empty --text and fails.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1066/#1083/#1326/#2126 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:104-109 `if not defined TASK` before quote strip, then \"!CLIENT!\" --text \"!TASK!\" with no backslash doubling"
+   },
+   {
+    "id": "pr-1066",
+    "category": "bug",
+    "finding": "Fixes launcher trailing-backslash corruption of --text and re-prompts on blank/quote-only tasks.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer found tab-only input still passes; not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:101-109 unchanged :ask loop"
+   },
+   {
+    "id": "pr-1326",
+    "category": "bug",
+    "finding": "Replaces launcher `set /p` loop with a bundled-Python prompt that reads full lines and passes argv exactly (fixes 1023-char split, trailing backslashes, blank tasks).",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (maintainer referenced it on #1292)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no src/freefall/windows_launcher.py; freefall.cmd:103 still uses set /p"
+   },
+   {
+    "id": "pr-2126",
+    "category": "bug",
+    "finding": "MSI Start-menu launcher reads tasks with `set /p` and passes them through cmd quoting, so long lines (>1023 chars) and quotes/backslashes/metacharacters are truncated or mangled (#1061, #1292); PR moves the prompt into the Rust client.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community verified on Windows 11, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:103 still `set /p \"TASK=What should Freefall do? \"`; no --start-menu in clients/windows/src/lib.rs"
+   }
+  ]
+ },
+ {
+  "cid": "C12-045",
+  "title": "Stop Windows Drive typing when another window comes forward after the first character",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1268",
+    "category": "bug",
+    "finding": "Windows Drive typing records the foreground window only after the first character, so a different window coming forward right after it receives the rest of the line.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (diff stats inflated by merge of main)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/keys.rs:258-275 TypingWatch takes window at first check 'after the line's first character'"
+   }
+  ]
+ },
+ {
+  "cid": "C12-067",
+  "title": "Keep Windows Private capture on its original monitor after display changes",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1289",
+    "category": "bug",
+    "finding": "Windows Private display IDs are enumeration indexes, so hot-plugging a monitor renumbers displays and the next Private frame can capture the wrong monitor.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/capture.rs:309 monitors.get(display-1) and :376 display_bounds by index; streams keyed -(display); no handle binding"
+   }
+  ]
+ },
+ {
+  "cid": "C12-097",
+  "title": "fix(windows): let a held drag go where it began when a typed line is stopped",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1655",
+    "category": "bug",
+    "finding": "keys::drive stop paths (typing watch stop, batch cut short) use release_records, releasing a held drag button at the current pointer instead of moving back to where it went down (let_go_records), dropping a drag on whatever is under the pointer.",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/keys.rs:396 and :429 still call release_records(held,...) in the stop paths; let_go_records exists at :473"
+   }
+  ]
+ }
+]

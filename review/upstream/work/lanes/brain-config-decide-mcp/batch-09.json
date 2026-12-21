@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C09-024",
+  "title": "update: refuse a malformed feed URL as UpdateError",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-472",
+    "category": "bug",
+    "finding": "Feed.check_url/loopback let urlsplit/.port raise ValueError on malformed URLs (bad port, unclosed IPv6), including a redirect Location, surfacing a traceback instead of UpdateError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py:107-109 and 118-126: parts.port unguarded; _open calls check_url on urljoin(url, Location)"
+   }
+  ]
+ },
+ {
+  "cid": "C09-025",
+  "title": "fix(update): refuse non-string update keys without crashing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2666",
+    "category": "bug",
+    "finding": "A non-string ed25519 value in the update key file makes base64.b64decode raise an uncaught TypeError instead of the JSON UpdateError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py load_keys ~268-272: b64decode(raw or '') catches only binascii.Error/ValueError; int/list -> TypeError. Key file ships in the build, so low exposure"
+   }
+  ]
+ }
+]

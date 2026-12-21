@@ -1,0 +1,245 @@
+[
+ {
+  "cid": "C19-059",
+  "title": "Test MCP outcomes when the final task log write fails",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2163",
+    "category": "tests-only",
+    "finding": "MCP task outcomes can be lost or switched when the final run-log write fails; draft tests depend on #1930's fix.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #1930",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "#1930 applies cleanly, not reverse-applied to local main"
+   }
+  ]
+ },
+ {
+  "cid": "C19-060",
+  "title": "Check task notes and outcomes by ID when a planner activates a queued task",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2214",
+    "category": "tests-only",
+    "finding": "A task the planner activates with `task activate ID` stays state=active with no job after the run ends (visible over MCP freefall_tasks/freefall_task_status); PR is a test for the fix in #2166.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2166, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep requeue_active in src/freefall: no match (the #2166 fix is absent); PR states main still leaves the task active"
+   }
+  ]
+ },
+ {
+  "cid": "C09-003",
+  "title": "bench_report rerun command drops non-default timing flags",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-856",
+    "category": "bug",
+    "finding": "scripts/bench_report.py command() drops non-default timing flags in the rerun command it prints.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer says partly fixed in 0.3.0 (stt/ttft/decide/jitter), rest in open #866/#911",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:197-204 covers only stt/ttft/decide/jitter; local run with exec_ms=50 omits --exec-ms; --render-ms/--ax-ms/--timeout also dropped, codex_start_ms/busy_ms rounded with :.0f"
+   },
+   {
+    "id": "pr-911",
+    "category": "bug",
+    "finding": "bench_report's printed rerun command drops non-default --exec-ms, --render-ms, --ax-ms and --timeout, so rerunning silently changes the benchmark.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, contributor review notes test does not distinguish and :g rounding; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:197-204 emits only stt/ttft/decide/jitter; bench_speed.py:754-757 defines exec/render/ax/timeout"
+   },
+   {
+    "id": "pr-975",
+    "category": "bug",
+    "finding": "bench_report.command() dropped non-default timing flags so rerun commands did not reproduce a run's simulated latency.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author: fix landed on main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "scripts/bench_report.py:198-201 command() emits --stt-ms/--ttft-ms/--jitter etc. when different from defaults"
+   },
+   {
+    "id": "pr-866",
+    "category": "bug",
+    "finding": "scripts/bench_report.py rerun command omits non-default --exec-ms/--render-ms/--ax-ms/--timeout and rounds fractional timings with :g / :.0f, so the printed rerun does not reproduce the run.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:187 codex_start_ms :.0f, :190 busy_ms :.0f, :204 f'{...:g}'; no exec_ms/render_ms/ax_ms/timeout in rerun builder"
+   }
+  ]
+ },
+ {
+  "cid": "C09-004",
+  "title": "bench_speed timing uses time.monotonic (15.6 ms on Windows) and scores premature endpoints",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-743",
+    "category": "bug",
+    "finding": "bench_speed.py paces speech packets by time.monotonic (15.6 ms ticks on Windows <3.13) and with release:0 lets feedback/actions precede speech end, scoring false successes on premature/missed endpoints.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:408,417,479-487 use time.monotonic for marks and pacing; no cut_off/no_end handling for premature endpoint; benchmark-only"
+   },
+   {
+    "id": "pr-1463",
+    "category": "bug",
+    "finding": "bench_speed.py marks use time.monotonic, which rounds to 15.6 ms on Windows Python 3.12, skewing reported latencies.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed by author in favour of #743 (superset)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:408,417 time.monotonic() for marks; no perf_counter"
+   }
+  ]
+ },
+ {
+  "cid": "C09-005",
+  "title": "CI leak scan EMAIL regex backtracks quadratically on long fixture lines",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1100",
+    "category": "perf",
+    "finding": "CI leak scan EMAIL.finditer backtracks quadratically on multi-MB parity fixture lines, making make ci-leaks run for minutes.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:60 EMAIL = [\\w.+-]+@... unanchored and :88 EMAIL.finditer(line) unchanged"
+   },
+   {
+    "id": "pr-2142",
+    "category": "perf",
+    "finding": "Same as #1100: @-anchored linear scanner to replace quadratic EMAIL.finditer in the CI leak scan.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (duplicate of #1100 approach)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:88 still EMAIL.finditer(line); no _iter_emails helper"
+   },
+   {
+    "id": "issue-1090",
+    "category": "perf",
+    "finding": "CI leak scan's unanchored EMAIL regex finditer is quadratic on long word runs, so make ci-leaks takes minutes on multi-MB parity fixtures.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer confirmed (82 s scan) and is taking PR #1100",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:60,88 unchanged EMAIL.finditer per line; SKIP_DIRS only docs/; local timing: 2048 chars 0.0096 s, 8192 chars 0.18 s (quadratic); gate_cases.json 11 MB and lines_cases.json 6.4 MB are tracked"
+   }
+  ]
+ },
+ {
+  "cid": "C09-006",
+  "title": "CI leak scan flags runner home dirs and git@github.com as leaks (MACHINE_PATH/EMAIL_OK regex wrong)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1375",
+    "category": "build-ci",
+    "finding": "Leak scan MACHINE_PATH flags CI runner homes and URL paths, misses lowercase Windows drive letters; EMAIL_OK flags git@github.com.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; reviewer comments addressed, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:57-61 MACHINE_PATH uses [A-Z]: (no lowercase), no runner/URL exemption; EMAIL_OK allows only example.* and users.noreply.github.com."
+   },
+   {
+    "id": "pr-1380",
+    "category": "build-ci",
+    "finding": "CI leak scan flags GitHub runner homes (/home/runner, C:/Users/runneradmin) and git@github.com SSH URLs as private leaks.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #1375",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:57-61 MACHINE_PATH has no runner exclusion for /home/ or forward-slash C:/Users; EMAIL_OK does not allow git@github.com"
+   }
+  ]
+ },
+ {
+  "cid": "C09-007",
+  "title": "MSI table checker PATH row validation too loose (substring match on [INSTALLFOLDER]bin)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2484",
+    "category": "build-ci",
+    "finding": "MSI table checker accepts any PATH row containing [INSTALLFOLDER]bin, so a row that replaces the machine PATH (=-*PATH) or a removal action still passes.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/check_msi.py:216 uses re.fullmatch('[=+!*-]*PATH') and substring '[INSTALLFOLDER]bin' in Value; action/preservation ([~]) not checked. Checker-only; installer itself unaffected. Windows verification pending."
+   },
+   {
+    "id": "pr-2469",
+    "category": "build-ci",
+    "finding": "MSI table checker treats [INSTALLFOLDER]bin-old or bin\\tools as the bin PATH entry (substring match) and rejects BIN case variant.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/check_msi.py:216 substring check '\"[INSTALLFOLDER]bin\" in e.get(\"Value\")' unchanged in fork. Applies cleanly; combine with #2484 (move multi-entry fixture to rejected)."
+   }
+  ]
+ },
+ {
+  "cid": "C09-011",
+  "title": "Release workflow builds/publishes without green CI on the tagged commit",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1787",
+    "category": "build-ci",
+    "finding": "The release workflow builds and drafts packages without requiring green CI on the tagged commit (v0.3.0 draft finished before CI failed).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/release_ci.py absent; release.yml version job has no CI-status check"
+   },
+   {
+    "id": "issue-1775",
+    "category": "build-ci",
+    "finding": "Release workflow can produce/publish a tag release while CI on the tagged commit is red; nothing gates draft-release on CI success.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PR #1787 open, #1702 closed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": ".github/workflows/release.yml:248-254 draft-release needs [version,dmg,appimage,msi] only, no CI-run check; publishing is manual by maintainer"
+   }
+  ]
+ }
+]

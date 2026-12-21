@@ -1,0 +1,1927 @@
+[
+{
+"id": "pr-1622",
+"group": "pr-1622",
+"area": "clients/brain",
+"title": "fix(act): keep type chunks within 20 UTF-16 units and leave held modifiers down",
+"key": "act--type-chunk-utf16-and-held-modifier-release",
+"category": "bug",
+"platform": "all",
+"finding": "Python plan_events chunks type text by code points (emoji pushes chunk past 20 UTF-16 units so macOS drops tail) and press under a held modifier emits that modifier's key_up, unholding it.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1262",
+"group": "pr-1262",
+"area": "clients/brain",
+"title": "Prevent an extra Return when a Windows line break crosses typing chunks",
+"key": "act-events--type-chunk-splits-crlf-and-ignores-utf16-width",
+"category": "bug",
+"platform": "windows",
+"finding": "Typing chunker splits text every 20 characters, so a CRLF cut across chunks types two Returns on Windows, and supplementary chars are counted as 1 instead of 2 UTF-16 units (chunk can exceed 20 units).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2397",
+"group": "pr-2397",
+"area": "clients/brain",
+"title": "Accept click options copied with the prompt's brackets: click X Y [left]",
+"key": "commands--bracketed-click-options-rejected",
+"category": "bug",
+"platform": "all",
+"finding": "Parser rejects click/hold/release options copied with the prompt's brackets (`click 960 10 [left]` -> unknown click option), wasting planner turns with small models.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-740",
+"group": "pr-740",
+"area": "clients/brain",
+"title": "Keep planner grid hints on the intended control and reach the last pixel",
+"key": "commands--norm1000-grid-to-pixel-rounding",
+"category": "bug",
+"platform": "all",
+"finding": "Planner 0-1000 grid round-trip is lossy: element hints map back one pixel off (@820 on 128px -> 104 not 105) and grid 1000 never reaches the last pixel (3840 -> 3836).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2454",
+"group": "pr-2454",
+"area": "clients/brain",
+"title": "Reject split function keys before press turns Ctrl+F 4 into Ctrl+F4",
+"key": "commands--press-chord-space-joins-function-key-digit",
+"category": "bug",
+"platform": "all",
+"finding": "Line parser joins spaces inside a chord, so `press ctrl+f 4` becomes Ctrl+F4 (close tab) instead of being rejected.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1763",
+"pr-1764"
+]
+},
+{
+"id": "pr-1769",
+"group": "pr-1769",
+"area": "clients/brain",
+"title": "fix(commands): keep curly quotes in typed text",
+"key": "commands--smart-quotes-flattened-in-typed-text",
+"category": "bug",
+"platform": "all",
+"finding": "Command cleaning maps every smart quote on a line to ASCII, so typed text like `type He said \u201chi\u201d` or `it\u2019s` is altered.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1768"
+]
+},
+{
+"id": "pr-2444",
+"group": "pr-1769",
+"area": "clients/brain",
+"title": "fix(parser): keep curly quotes inside typed text",
+"key": "commands-parser--curly-quotes-folded-inside-typed-text",
+"category": "bug",
+"platform": "all",
+"finding": "commands._clean folds every curly quote to straight before parsing, so typed text like type \"It\u2019s \u201egut\u201c\" is typed as It's \"gut\".",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1768",
+"pr-1833"
+]
+},
+{
+"id": "issue-1768",
+"group": "pr-1769",
+"area": "misc",
+"title": "Curly quotes in typed text are turned into straight quotes",
+"key": "commands--smart-quote-normalisation-alters-typed-text",
+"category": "bug",
+"platform": "all",
+"finding": "Command parser maps every curly quote on a line to straight quotes before parsing, so `type` text loses apostrophes and typographic quotes (Python, Swift and Rust brain parsers).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1833",
+"group": "pr-1833",
+"area": "clients/brain",
+"title": "fix(draw): accept apostrophes in unquoted answer text",
+"key": "draw--answer-prose-apostrophe-rejected-by-tokenizer",
+"category": "bug",
+"platform": "all",
+"finding": "draw.parse rejects lowercase `answer` prose containing an apostrophe (answer It's here) as 'unterminated quoted string', so the answer card never appears.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2444",
+"issue-1768"
+]
+},
+{
+"id": "pr-1577",
+"group": "pr-1577",
+"area": "clients/brain",
+"title": "elements: reject a duplicate element number even when the first is offscreen",
+"key": "elements--duplicate-number-offscreen-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "parse_table accepted a duplicate element number when the first copy was offscreen, letting #N map to a different element by order.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1863",
+"group": "pr-1863",
+"area": "clients/brain",
+"title": "Deny a fetch by wget2, curlie or xh, and one run by oksh, osh, ysh, xonsh, elvish or nu",
+"key": "gate--download-exec-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "Downloaded-script deny rule misses fetchers wget2/curlie/xh and shells oksh/osh/ysh/xonsh/elvish/nu (e.g. `curl x | nu`).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1140",
+"pr-1854",
+"pr-1859",
+"pr-665"
+]
+},
+{
+"id": "pr-1140",
+"group": "pr-1863",
+"area": "clients/brain",
+"title": "Deny a fetch fed to an interpreter's stdin with <<< or < <(...)",
+"key": "gate--download-exec-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "Fetch fed to an interpreter's stdin via <<< or < <(...) (python3/node/perl) was not denied.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1863",
+"pr-1854",
+"pr-1859",
+"pr-665"
+]
+},
+{
+"id": "pr-1854",
+"group": "pr-1863",
+"area": "clients/brain",
+"title": "Deny a fetch piped into an interpreter after a --long=value option",
+"key": "gate--download-exec-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "Interpreter-stdin deny pattern stops at `=` in long options, so `curl x | node --input-type=module` is allowed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1863",
+"pr-1140",
+"pr-1859",
+"pr-665"
+]
+},
+{
+"id": "pr-1859",
+"group": "pr-1863",
+"area": "clients/brain",
+"title": "Deny a fetch piped into Python, Perl, PHP or osascript after their own options",
+"key": "gate--download-exec-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "Shared interpreter option list lets `curl x | python3 -E`, `| perl -Mstrict`, `| php -d k=v`, `| osascript -l JavaScript` through the downloaded-script deny.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1863",
+"pr-1140",
+"pr-1854",
+"pr-665"
+]
+},
+{
+"id": "pr-665",
+"group": "pr-1863",
+"area": "clients/brain",
+"title": "Deny downloaded scripts run by Python, Perl, Ruby, Node, PHP or osascript",
+"key": "gate--download-exec-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "curl/wget piped into python/perl/ruby/node/php/osascript (or via <(...)/-e \"$(curl)\") was only risk-checked, not denied.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1863",
+"pr-1140",
+"pr-1854",
+"pr-1859"
+]
+},
+{
+"id": "pr-402",
+"group": "pr-402",
+"area": "clients/brain",
+"title": "brain(gate): Linux deny list and confirm combos",
+"key": "gate--linux-deny-list-missing",
+"category": "security",
+"platform": "linux",
+"finding": "Safety gate has no Linux deny rules: pkexec, su, reboot/shutdown/systemctl poweroff, kill -9 -1, chmod -R /, disk tools and Linux confirm combos (ctrl+alt+del) pass for platform=linux.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-997",
+"group": "pr-997",
+"area": "clients/brain",
+"title": "Deny the Windows side of curl | sh and turning protection off",
+"key": "gate--windows-remote-exec-deny-gaps",
+"category": "security",
+"platform": "windows",
+"finding": "Windows deny list lacks remote-exec/LOLBin and protection-off commands (mshta URL, certutil -urlcache, regsvr32 /i:URL, netsh firewall off, wevtutil cl).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2289",
+"group": "pr-2289",
+"area": "clients/brain",
+"title": "Confirm Windows permanent delete across brain hosts",
+"key": "gate--windows-shift-delete-cross-host-key-name",
+"category": "security",
+"platform": "windows",
+"finding": "A Windows client on a non-Windows brain host gets `shift+delete` normalized to macOS Delete, so the Windows permanent-delete confirmation does not fire.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2468",
+"group": "pr-2468",
+"area": "clients/brain",
+"title": "Test all nine element-anchored drawings in the Python and Rust line parsers",
+"key": "lines-parity--element-anchored-drawing-coverage",
+"category": "tests-only",
+"platform": "all",
+"finding": "Adds shared parity fixtures for element-anchored highlight/circle/ellipse/arrow/label/card drawings in Python and Rust line parsers; no behaviour change.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2408",
+"group": "pr-2408",
+"area": "clients/brain",
+"title": "Linux: show the planner which fields cannot accept text insertion",
+"key": "linux-atspi--element-table-missing-editable-text-flag",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI element table drops the EditableText distinction, so the planner tries `type #N` on Chromium search boxes that only expose Text and the task fails on unsupported InsertText.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2112"
+]
+},
+{
+"id": "pr-1229",
+"group": "pr-1229",
+"area": "clients/brain",
+"title": "Reject malformed hostnames in open links",
+"key": "open-links--hostname-label-validation",
+"category": "bug",
+"platform": "all",
+"finding": "open_links.link_error accepts unresolvable hosts (example..org, -example.org, 999.1.1.1, exa_mple.org, mailto:a..b@...) instead of returning open_invalid_url.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1028",
+"group": "issue-1028",
+"area": "brain/safety",
+"title": "Port #298 and #322 rules to Rust safety gate (freefall-gate)",
+"key": "rust-gate--python-rule-parity-port",
+"category": "feature",
+"platform": "all",
+"finding": "Port Python gate rules #322 (join_continuations) and #298 (starts_freefall_agent) to the Rust freefall-gate crate.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1033",
+"pr-1027"
+]
+},
+{
+"id": "pr-1033",
+"group": "issue-1028",
+"area": "clients/brain",
+"title": "Port #298 and #322 rules to the Rust safety gate",
+"key": "rust-gate--port-continuation-and-self-launch-rules",
+"category": "security",
+"platform": "all",
+"finding": "Rust freefall-gate lacked the Python join_continuations (#322) and starts_freefall_agent (#298) rules, leaving pending_rust.json parity gaps.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1027",
+"issue-1028"
+]
+},
+{
+"id": "pr-1027",
+"group": "issue-1028",
+"area": "clients/brain",
+"title": "Rust gate: port continuation joining and self-launch rules",
+"key": "rust-gate--port-continuation-and-self-launch-rules",
+"category": "security",
+"platform": "all",
+"finding": "Port of continuation joining and self-launch (starts_freefall_agent) rules to the Rust gate so nothing is left in pending_rust.json.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1033",
+"issue-1028"
+]
+},
+{
+"id": "pr-1348",
+"group": "pr-1348",
+"area": "clients/brain",
+"title": "fix(gate): decode unicode escapes in ANSI-C shell strings",
+"key": "safety-gate--ansi-c-unicode-escape-bypass",
+"category": "security",
+"platform": "all",
+"finding": "Unix deny normalizer did not decode ANSI-C \\uXXXX/\\UXXXXXXXX escapes, so r$'\\u006d' -rf bypassed hard deny.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1349",
+"group": "pr-1349",
+"area": "clients/brain",
+"title": "fix(gate): expand simple brace groups before deny check",
+"key": "safety-gate--bash-brace-expansion-bypass",
+"category": "security",
+"platform": "all",
+"finding": "Bash brace expansion `{rm,-rf} /tmp/proof` hides the command from the Unix hard deny.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1798",
+"group": "pr-1798",
+"area": "clients/brain",
+"title": "fix(safety): catch quoted and display-name Defender service commands",
+"key": "safety-gate--defender-service-ask-quoted-displayname-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "Defender-service ask rule misses quoted WinDefend, quoted/full-path sc.exe, \\\\server targets, display names, spsv and net1/net stop /y forms.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1797",
+"pr-1517"
+]
+},
+{
+"id": "pr-2139",
+"group": "pr-1798",
+"area": "clients/brain",
+"title": "fix(safety): match quoted Defender service names, sc server targets, and display names (#1797)",
+"key": "safety-gate--windows-defender-service-ask-pattern-gaps",
+"category": "security",
+"platform": "windows",
+"finding": "Windows safety gate WINDOWS_ASK_TEXT misses Defender-service stops written with quoted service names, quoted sc.exe/net.exe paths, sc \\\\server targets, the 'Windows Defender Antivirus Service' display name, net1 and PowerShell spsv, so they run without confirmation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1797"
+]
+},
+{
+"id": "issue-1797",
+"group": "pr-1798",
+"area": "clients/windows",
+"title": "Windows Defender safety gate misses quoted service names, sc server targets, and service display names",
+"key": "safety-gate--windows-defender-pattern-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "Windows Defender ask-gate regex misses quoted service names (sc stop \"WinDefend\"), quoted exe paths, sc \\\\server targets and Defender display names, so those commands skip confirmation.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2249",
+"group": "pr-2249",
+"area": "clients/brain",
+"title": "Gate: deny rm with recursive and force in separate flags, and dd with of= first",
+"key": "safety-gate--deny-text-rm-split-flags-and-dd-operand-order",
+"category": "security",
+"platform": "all",
+"finding": "DENY_TEXT only matches rm -rf/-fr in one dash cluster and dd with if= first, so `rm -r -f /`, `rm --recursive --force /` and `dd of=/dev/disk0 if=/dev/zero` are not denied.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1350",
+"group": "pr-1350",
+"area": "clients/brain",
+"title": "fix(gate): drop empty $@ and $* from deny text",
+"key": "safety-gate--empty-positional-params-bypass",
+"category": "security",
+"platform": "all",
+"finding": "Unquoted empty $@/$* inside command words (rm$@ -rf, s$@udo) bypass the Unix hard deny.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1354",
+"group": "pr-1354",
+"area": "clients/brain",
+"title": "fix(gate): deny eval of base64-decoded command substitution",
+"key": "safety-gate--eval-base64-decode-bypass",
+"category": "security",
+"platform": "all",
+"finding": "`eval \"$(echo ... | base64 -d)\"` hides the command from the Unix hard deny.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1355",
+"group": "pr-1355",
+"area": "clients/brain",
+"title": "fix(gate): deny find -delete in hard-deny rules",
+"key": "safety-gate--find-delete-not-denied",
+"category": "security",
+"platform": "all",
+"finding": "`find ... -delete` is not in the Unix hard-deny list.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1912",
+"group": "pr-1912",
+"area": "clients/brain",
+"title": "Safety: include held keys when checking whether a key action needs risk review",
+"key": "safety-gate--needs-risk-check-ignores-held-keys",
+"category": "security",
+"platform": "all",
+"finding": "SafetyGate.needs_risk_check (and Rust mirror) ignores held keys for press/hold, so a risky shortcut split as `hold cmd` + `press left/tab/escape` skips the risk decider.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1352",
+"group": "pr-1352",
+"area": "clients/brain",
+"title": "fix(gate): deny piped interpreters with stdin redirection",
+"key": "safety-gate--piped-interpreter-stdin-redirect-bypass",
+"category": "security",
+"platform": "all",
+"finding": "Piped-interpreter rule misses stdin redirections: `curl x | python3 < /dev/stdin`, `0<&0`, `<(cat)`.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1514",
+"group": "pr-1514",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell assignment before destructive commands",
+"key": "safety-gate--powershell-assignment-command-start-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "PowerShell assignment `$x = Remove-Item C:\\tmp\\proof` is not treated as a command start, so it bypasses deny.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1518",
+"pr-1524",
+"pr-1516",
+"pr-1517",
+"pr-1515",
+"pr-1523"
+]
+},
+{
+"id": "pr-1694",
+"group": "pr-1694",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell command names joined from quoted pieces behind the call operator",
+"key": "safety-gate--powershell-call-operator-string-concat-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "`& ('Remove'+'-Item')` string-concatenated command names behind the call operator bypass the Windows deny.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1303"
+]
+},
+{
+"id": "pr-1524",
+"group": "pr-1524",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell content wipe and overwrite cmdlets",
+"key": "safety-gate--powershell-content-wipe-cmdlets-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "Clear-Content/clc, Clear-Item/cli and Set-Content are not in the Windows deny list.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1514"
+]
+},
+{
+"id": "pr-1353",
+"group": "pr-1353",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell .NET file and directory delete APIs",
+"key": "safety-gate--powershell-dotnet-delete-api-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "PowerShell .NET delete APIs [System.IO.File]::Delete / [System.IO.Directory]::Delete are not denied.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1304",
+"group": "pr-1304",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell commands after double-dash switches",
+"key": "safety-gate--powershell-double-dash-switch-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "PowerShell 7 double-dash switches (--enc, --encodedcommand, --Command) bypass the encoded-command/command deny.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1303",
+"group": "pr-1303",
+"area": "clients/brain",
+"title": "fix(gate): deny dynamic PowerShell invocation of dangerous commands",
+"key": "safety-gate--powershell-dynamic-invocation-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "PowerShell dynamic invocation `& (Get-Command Remove-Item)` / `& (gcm Remove-Item)` bypasses the Windows deny list.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1694"
+]
+},
+{
+"id": "pr-1516",
+"group": "pr-1516",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell Remove-ItemProperty registry deletes",
+"key": "safety-gate--powershell-remove-itemproperty-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "Remove-ItemProperty and alias rp (registry value delete) are not denied.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1514"
+]
+},
+{
+"id": "pr-1302",
+"group": "pr-1302",
+"area": "clients/brain",
+"title": "fix(gate): deny PowerShell Stop-Process aliases spps and kill",
+"key": "safety-gate--powershell-stop-process-aliases-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "Stop-Process aliases spps and (Windows) kill are not denied though Stop-Process is.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1041",
+"group": "pr-1041",
+"area": "clients/brain",
+"title": "fix(gate): deny backslash-newline continuations like Python",
+"key": "safety-gate--rust-backslash-newline-continuation-parity",
+"category": "bug",
+"platform": "all",
+"finding": "Rust gate rule_check lacked the second deny pass on backslash-newline joined text (r\\<nl>m -rf), a parity gap with Python.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1300",
+"group": "pr-1300",
+"area": "clients/brain",
+"title": "fix(gate): deny dd when if= or of= comes after other flags",
+"key": "safety-gate--unix-dd-flag-order-bypass",
+"category": "security",
+"platform": "all",
+"finding": "Unix hard deny only matches `dd if=` directly; `dd of=... if=...` or `dd bs=... if=` are allowed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1301",
+"group": "pr-1301",
+"area": "clients/brain",
+"title": "fix(gate): deny disk formatting and wipe commands missed by hard deny",
+"key": "safety-gate--unix-disk-wipe-commands-not-denied",
+"category": "security",
+"platform": "all",
+"finding": "mke2fs/mkdosfs/mkntfs/mkswap/wipefs/blkdiscard and diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk are not hard-denied.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1518",
+"group": "pr-1518",
+"area": "clients/brain",
+"title": "fix(gate): deny cmd call wrapper before destructive commands",
+"key": "safety-gate--windows-cmd-call-prefix-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "cmd.exe `call del /s /q ...` was not denied because `call` was not accepted as a command prefix.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1514",
+"pr-1523"
+]
+},
+{
+"id": "pr-1356",
+"group": "pr-1356",
+"area": "clients/brain",
+"title": "fix(gate): match cmd commands after for and if",
+"key": "safety-gate--windows-cmd-for-if-control-flow-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "Commands after cmd `for ... do` and `if ...` (with or without cmd /c) bypass the Windows deny pattern.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1515",
+"group": "pr-1515",
+"area": "clients/brain",
+"title": "fix(gate): expand cmd set variables and delayed expansion before deny",
+"key": "safety-gate--windows-cmd-variable-expansion-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "cmd set variables / delayed expansion (set x=del&!x! ...) hid del from the Windows deny check.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1514"
+]
+},
+{
+"id": "pr-1603",
+"group": "pr-1603",
+"area": "clients/brain",
+"title": "Keep Windows launcher checks consistent with the existing command rules",
+"key": "safety-gate--windows-console-launcher-prefix-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "Windows deny rules miss destructive programs launched through conhost, wt (new-tab) or pcalua -a (e.g. `conhost.exe vssadmin delete shadows /all /quiet`).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1521",
+"group": "pr-1521",
+"area": "clients/brain",
+"title": "fix(gate): deny icacls permission changes",
+"key": "safety-gate--windows-icacls-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "icacls with modifying switches (/deny, /reset, /grant, /setowner ...) is not denied on Windows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1522"
+]
+},
+{
+"id": "pr-1108",
+"group": "pr-1108",
+"area": "clients/brain",
+"title": "Gate: deny an encoded PowerShell command after a switch with a value",
+"key": "safety-gate--windows-powershell-encoded-command-after-valued-switch",
+"category": "security",
+"platform": "windows",
+"finding": "Windows gate did not deny `powershell -ExecutionPolicy Bypass -enc ...` (encoded command after a switch that takes a value).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1351",
+"group": "pr-1351",
+"area": "clients/brain",
+"title": "fix(gate): match quoted Windows executable paths with spaces",
+"key": "safety-gate--windows-quoted-exe-path-with-spaces-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "Quoted executable paths with spaces (cmd /c \"C:\\Program Files\\...\\rm.exe\" -rf) bypass the Windows deny pattern.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1519",
+"group": "pr-1519",
+"area": "clients/brain",
+"title": "fix(gate): deny robocopy mirror and purge",
+"key": "safety-gate--windows-robocopy-mirror-purge-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "robocopy /mir and /purge (delete destination extras) are not denied.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2355",
+"group": "pr-2355",
+"area": "clients/brain",
+"title": "Safety gate: catch Windows MSI launchers, bundled Python paths, and py -X.Y-64 in self-launch checks",
+"key": "safety-gate--windows-self-launch-agent-detection-gaps",
+"category": "security",
+"platform": "windows",
+"finding": "starts_freefall_agent downgrades Windows self-launch forms to confirm or misses them: quoted bundled MSI python.exe path, `py -3.12-64`, freefall.cmd/.bat, freefall-brain wrappers; with confirmations off they run.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1517",
+"group": "pr-1517",
+"area": "clients/brain",
+"title": "fix(gate): deny Windows service stop commands",
+"key": "safety-gate--windows-service-stop-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "Windows service stop commands (Stop-Service, spsv, Restart-Service, sc stop, net/net1 stop) are not denied.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1798",
+"issue-1797",
+"pr-1514"
+]
+},
+{
+"id": "pr-1523",
+"group": "pr-1523",
+"area": "clients/brain",
+"title": "fix(gate): deny cmd start switches before destructive commands",
+"key": "safety-gate--windows-start-switches-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "`start \"\" /b format c: /q` style start switches bypassed the Windows deny pattern.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1518"
+]
+},
+{
+"id": "pr-1522",
+"group": "pr-1522",
+"area": "clients/brain",
+"title": "fix(gate): deny takeown ownership changes",
+"key": "safety-gate--windows-takeown-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "takeown (ownership change) is not in the Windows deny list.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1521"
+]
+},
+{
+"id": "pr-1520",
+"group": "pr-1520",
+"area": "clients/brain",
+"title": "fix(gate): deny destructive wmic call verbs",
+"key": "safety-gate--windows-wmic-call-verbs-not-denied",
+"category": "security",
+"platform": "windows",
+"finding": "wmic `call stopservice|terminate|uninstall` not in the Windows deny pattern.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1699",
+"group": "pr-1699",
+"area": "clients/core",
+"title": "A --frame-width flag for the clients, and a read_timeout_s a local model can use (#1225)",
+"key": "clients--frame-width-and-local-model-timeout",
+"category": "feature",
+"platform": "all",
+"finding": "Clients sent fixed 1920px frames and a 60s read timeout, so local vision models timed out (#1225); proposed --frame-width and read_timeout_s.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1225"
+]
+},
+{
+"id": "issue-1225",
+"group": "pr-1699",
+"area": "clients/linux",
+"title": "Linux: 1920 px screenshots time out with local Ollama models",
+"key": "linux-client--oversize-frames-and-local-read-timeout",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux client sends 1920 px frames and provider read timeout was 60 s, so local Ollama vision models time out.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-2353",
+"issue-1729"
+]
+},
+{
+"id": "pr-280",
+"group": "pr-280",
+"area": "clients/core",
+"title": "Preserve Backspace and punctuation in instant key commands",
+"key": "instant-keys--backspace-becomes-forward-delete-on-windows",
+"category": "bug",
+"platform": "windows",
+"finding": "Instant 'press backspace' is normalized to internal 'delete', which a Windows brain/client reinterprets as forward Delete; punctuation chords like Ctrl++ / Ctrl+. are mangled.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1923",
+"group": "pr-1923",
+"area": "clients/core",
+"title": "Linux: read AT-SPI text on dialog text nodes and ignore blank titles in dialog text",
+"key": "linux-atspi--dialog-text-dropped",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI walk never reads Text interface for static text nodes and dialog_text() lets a blank title shadow the value, so destructive dialog warning text is dropped before the safety floor.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-559",
+"group": "pr-559",
+"area": "clients/core",
+"title": "Record --voice requests on Linux with pw-record or parecord",
+"key": "linux-client--voice-capture",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds --voice recording on Linux via pw-record/parecord.",
+"local_status": "n/a",
+"related": [
+"pr-1255"
+]
+},
+{
+"id": "pr-1404",
+"group": "pr-1404",
+"area": "clients/core",
+"title": "Linux client: a Private session starts on the display the app is on",
+"key": "linux-client-runner--private-display-hardcoded-1",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Private mode always binds display 1, so a target app on a second X11 monitor yields NoTargetWindow and no frames for the whole session.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1417"
+]
+},
+{
+"id": "pr-1417",
+"group": "pr-1404",
+"area": "clients/core",
+"title": "linux: pick the Private-mode display that shows the target window",
+"key": "linux-client-runner--private-display-hardcoded-1",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux --private always uses display 1, so a target window on a secondary X11 monitor captures nothing (NoTargetWindow).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1404"
+]
+},
+{
+"id": "pr-1255",
+"group": "pr-1255",
+"area": "clients/core",
+"title": "Linux: first-frame wait, push-to-talk mic, agent-voice playback",
+"key": "linux-portal--first-frame-not-awaited",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Wayland capture failed the run when the first PipeWire buffer arrived after the first grab; also adds Linux push-to-talk mic and voice playback features.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-559"
+]
+},
+{
+"id": "pr-651",
+"group": "pr-651",
+"area": "clients/core",
+"title": "Accept multi-display frames and dN command prefixes in the brain",
+"key": "protocol--multi-display-frames",
+"category": "feature",
+"platform": "all",
+"finding": "Multi-display frames (display_index/count/pointer) and dN command prefixes in the brain/protocol.",
+"local_status": "n/a",
+"related": [
+"issue-126"
+]
+},
+{
+"id": "pr-1309",
+"group": "pr-1309",
+"area": "clients/core",
+"title": "fix: provider read timeout, --approve, and Windows input delivery",
+"key": "providers-http--hosted-read-timeout-60s",
+"category": "bug",
+"platform": "windows",
+"finding": "Bundle: hosted-provider HTTP read timeout hard-coded 60s kills frame-carrying planner requests on slow links, plus a new --approve CLI flag, Windows SendInput when target is foreground, and element-table ranking past the cap.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2436"
+]
+},
+{
+"id": "pr-1667",
+"group": "pr-1667",
+"area": "clients/core",
+"title": "Background mode on Linux and Windows: tell the planner what reaches the app, feed refusals back, replace a field's text ",
+"key": "rust-client--background-mode-refusals-not-fed-back",
+"category": "bug",
+"platform": "linux",
+"finding": "In Background mode on Linux/Windows the planner is not told actions are AT-SPI-only / no modifiers, and client refusals (elements_only, element_no_action, background_modifiers) end the task instead of being fed back for recovery.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1295",
+"group": "pr-1295",
+"area": "clients/core",
+"title": "Rust clients: send client.state, with the target's keyboard focus on Windows",
+"key": "rust-client--client-state-never-sent",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust clients never send client.state (send_state has no caller), so the safety gate never learns ax_focus and asks for confirmation on every Space/Return.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2123",
+"group": "pr-2123",
+"area": "clients/core",
+"title": "Windows and Linux clients name a self-hosted server set in the brain's config file",
+"key": "rust-client--disclosure-ignores-config-base-urls",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows/Linux Rust clients decide whether a self-hosted planner is local only from FREEFALL_<VENDOR>_BASE_URL env, ignoring [base_urls] in ~/.config/freefall/config.toml, so the hosted-services disclosure says 'none' while frames go to a remote Ollama gateway.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2192",
+"group": "pr-2192",
+"area": "clients/core",
+"title": "Rust clients: explain what interrupted a dry-run preview",
+"key": "rust-client--dry-run-interrupt-reason-unexplained",
+"category": "feature",
+"platform": "windows",
+"finding": "When user input interrupts queued dry-run commands the Rust client returns only 'interrupted by the user'; PR adds a log line naming the input category.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2178",
+"pr-2188"
+]
+},
+{
+"id": "pr-2188",
+"group": "pr-2188",
+"area": "clients/core",
+"title": "Windows preview: keep queued typing when the pointer moves",
+"key": "rust-client--dry-run-pointer-motion-triggers-takeover",
+"category": "bug",
+"platform": "windows",
+"finding": "In Windows dry-run, three mouse moves within 250 ms trigger user takeover and NACK the queued commands (e.g. a planned type) before they are previewed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1381",
+"group": "pr-1381",
+"area": "clients/core",
+"title": "Rust clients: run each command id once per session",
+"key": "rust-client--duplicate-command-batch-runs-twice",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust Client::handle queues every computer.commands delivery with no seen-id guard, so a batch delivered twice (replay/retry) posts input twice; macOS has SeenCommands.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1893",
+"group": "pr-1893",
+"area": "clients/core",
+"title": "clients/core: back client command line parser with freefall-lines",
+"key": "rust-client--duplicate-command-line-parser",
+"category": "refactor",
+"platform": "all",
+"finding": "Replace the duplicate command-line parser in clients/core/src/lines.rs with freefall_lines::parse_line_syntax so client and brain grammars stay in sync.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2095",
+"group": "pr-2095",
+"area": "clients/core",
+"title": "Rust clients: limit accessibility sorting and dialog copies to 150 rows",
+"key": "rust-client--element-table-full-sort-before-cap",
+"category": "perf",
+"platform": "windows",
+"finding": "Rust element_table fully sorts up to 3000 eligible nodes and clones dialog text per candidate before truncating to 150; PR partitions at the cap.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-684"
+]
+},
+{
+"id": "pr-684",
+"group": "pr-684",
+"area": "clients/core",
+"title": "Rust client: skip empty bounds before capping the accessibility table",
+"key": "rust-client--empty-bounds-count-toward-element-cap",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust element_table counts zero/negative-size controls toward the 150-element cap (Python drops them on receipt), so empty UIA rects at (0,0) can crowd out visible controls like Save.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2095",
+"pr-395"
+]
+},
+{
+"id": "pr-731",
+"group": "pr-731",
+"area": "clients/core",
+"title": "Serialize Rust client events without an intermediate JSON tree",
+"key": "rust-client--event-serialize-intermediate-value",
+"category": "perf",
+"platform": "windows",
+"finding": "Rust protocol envelope serializes every payload through serde_json::to_value before writing, an extra tree walk per message.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-410"
+]
+},
+{
+"id": "pr-1443",
+"group": "pr-1443",
+"area": "clients/core",
+"title": "Rust clients: every frame a session sent stays resolvable",
+"key": "rust-client--frame-mapping-window-too-short",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust client keeps only 16 frame mappings at ~1 frame/s, so any planner turn longer than ~16 s returns no_frame_mapping and the brain stops the task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-935"
+]
+},
+{
+"id": "pr-935",
+"group": "pr-1443",
+"area": "clients/core",
+"title": "Rust clients: keep a minute of frames, as on macOS, so slow model turns still map",
+"key": "rust-client--frame-mapping-window-too-short",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust client keeps only 16 frame mappings so slow model turns fail with no_frame_mapping; PR raised KEEP_FRAMES to 64.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1443"
+]
+},
+{
+"id": "pr-744",
+"group": "pr-744",
+"area": "clients/core",
+"title": "Reuse the Windows JPEG buffer for the screen packet",
+"key": "rust-client--frame-packet-extra-jpeg-copy",
+"category": "perf",
+"platform": "windows",
+"finding": "Rust client copies each JPEG into a second buffer to prepend the 13-byte media header; PR reserves header space in the Windows encoder to avoid the copy.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-410",
+"group": "pr-410",
+"area": "clients/core",
+"title": "Skip unused window scans and reuse Private mode element tables",
+"key": "rust-client--full-screen-window-scan-and-table-clones",
+"category": "perf",
+"platform": "windows",
+"finding": "Rust capture enumerates OS windows every frame even in full-screen mode where only Private mode uses them, and rebuilds/clones element tables.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-731",
+"pr-395"
+]
+},
+{
+"id": "pr-879",
+"group": "pr-879",
+"area": "clients/core",
+"title": "Show v1 Guide drawing commands as text on Windows and Linux",
+"key": "rust-client--guide-v1-ink-lines-unknown-verb",
+"category": "bug",
+"platform": "windows",
+"finding": "In Guide mode the Windows/Linux clients reject the brain's v1 ink lines (circle, arrow, highlight, clear) with 'unknown verb', failing the Guide task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-863"
+]
+},
+{
+"id": "pr-2471",
+"group": "pr-2471",
+"area": "clients/core",
+"title": "Return a stopped drag to the oldest mouse button still held",
+"key": "rust-client--held-drag-stop-returns-to-wrong-button-origin",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust client Held tracks only the first button's press point, so after left-down, move, right-down, left-up, a stop moves back to the left button's origin before releasing the right button.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1575",
+"group": "pr-1575",
+"area": "clients/core",
+"title": "Rust clients: read every key name the brain accepts",
+"key": "rust-client--key-aliases-not-accepted",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust clients accept only a few key aliases, so brain-accepted names like pgdn, del, command, arrowdown fail ('unsupported Linux key') or are typed as characters (\u2318), stopping the task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-178"
+]
+},
+{
+"id": "pr-178",
+"group": "pr-178",
+"area": "clients/core",
+"title": "Rust clients: read command lines the way the brain sends them, and plan `open` in dry-run",
+"key": "rust-client--line-parser-rejects-brain-forms",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust line parser refused many brain-accepted forms (open, hotkey, right_click, commas, decimals, unquoted text), ending tasks.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1575",
+"pr-1455"
+]
+},
+{
+"id": "pr-1357",
+"group": "pr-1357",
+"area": "clients/core",
+"title": "Say the input monitor stopped, not Esc pressed twice, when Windows or Linux loses its input hooks",
+"key": "rust-client--monitor-loss-reported-as-esc-twice",
+"category": "bug",
+"platform": "windows",
+"finding": "When Windows/Linux input hooks are lost the client stops by posting synthetic Esc presses, so the CLI reports 'stopped: Esc pressed twice' for a stop the user never made.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2621",
+"group": "pr-2621",
+"area": "clients/core",
+"title": "Rust clients: reject numbered inserts when the field text has changed",
+"key": "rust-client--numbered-insert-on-changed-field-value",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust element re-validation ignores the field value, so a numbered `type #N` insert into a field whose text changed since capture (1 -> 10) can produce the wrong value (100).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1455",
+"group": "pr-1455",
+"area": "clients/core",
+"title": "Rust clients: open apps and folders, so `open` works end to end",
+"key": "rust-client--open-app-not-implemented",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows/Linux clients refuse `open \"App\"` with 'cannot open apps or folders yet'; PR adds a Launcher seam (ShellExecuteW / xdg-open).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-178"
+]
+},
+{
+"id": "pr-427",
+"group": "pr-427",
+"area": "clients/core",
+"title": "Start Windows Private mode on the bound app\u2019s monitor",
+"key": "rust-client--private-mode-wrong-display",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Private mode always captured display 1, so an app on another monitor got no frame.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-395",
+"group": "pr-395",
+"area": "clients/core",
+"title": "Rust client: report Private mode window bounds in ax.result",
+"key": "rust-client--private-window-rects-missing-from-ax-result",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust client ax.result omits per-window rectangles in Private mode, so the brain's frame guard (session.ax_query -> frame_guard.learn) cannot check content between/around the target windows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-684",
+"pr-410"
+]
+},
+{
+"id": "pr-1770",
+"group": "pr-1770",
+"area": "clients/core",
+"title": "feat(clients): speak say replies in the Windows and Linux clients",
+"key": "rust-client--speak-say-replies-tts",
+"category": "feature",
+"platform": "all",
+"finding": "Speak `say` replies in the Windows and Linux clients via an opt-in --tts system speech seam (spd-say/espeak, SAPI5).",
+"local_status": "n/a",
+"related": [
+"issue-161",
+"pr-1174"
+]
+},
+{
+"id": "pr-1174",
+"group": "pr-1770",
+"area": "clients/core",
+"title": "feat(clients): speak say replies on Windows and Linux (#161)",
+"key": "rust-client--speak-say-replies-tts",
+"category": "feature",
+"platform": "all",
+"finding": "Speak `say` replies on Windows and Linux with a shared speech seam, off by default.",
+"local_status": "n/a",
+"related": [
+"issue-161",
+"pr-1770"
+]
+},
+{
+"id": "pr-501",
+"group": "pr-1770",
+"area": "clients/core",
+"title": "Speak `say` replies in the Linux client (`--tts system|off`), core speech seam for Windows",
+"key": "rust-client--say-replies-not-spoken",
+"category": "feature",
+"platform": "linux",
+"finding": "Linux client prints but does not speak `say` replies; PR adds a Speech seam and spd-say/espeak backend behind --tts system.",
+"local_status": "n/a",
+"related": [
+"pr-944",
+"pr-242",
+"issue-161"
+]
+},
+{
+"id": "pr-944",
+"group": "pr-1770",
+"area": "clients/core",
+"title": "Speak say replies in the Windows and Linux clients (#161)",
+"key": "rust-client--say-replies-not-spoken",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows/Linux clients do not speak `say` replies; PR adds a ProcSpeech backend (PowerShell System.Speech / spd-say) defaulting to on.",
+"local_status": "n/a",
+"related": [
+"pr-501",
+"pr-242",
+"issue-161"
+]
+},
+{
+"id": "pr-242",
+"group": "pr-1770",
+"area": "clients/core",
+"title": "Speak Windows client replies with local SAPI voices",
+"key": "rust-client--say-replies-not-spoken",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows client does not speak replies; PR adds a SAPI speech worker and shared Speech trait behind --tts system.",
+"local_status": "n/a",
+"related": [
+"pr-501",
+"pr-944",
+"issue-161"
+]
+},
+{
+"id": "issue-161",
+"group": "pr-1770",
+"area": "clients/windows",
+"title": "Speak `say` replies in the Windows and Linux clients",
+"key": "rust-clients--no-tts-for-say",
+"category": "feature",
+"platform": "all",
+"finding": "Windows and Linux Rust clients print `say` replies but do not speak them as the Mac app does.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1198",
+"group": "pr-1198",
+"area": "clients/core",
+"title": "Rust client: `Client::resume_input`, so a session stopped with Esc twice can run the next task",
+"key": "rust-client--stopped-latch-never-cleared",
+"category": "bug",
+"platform": "windows",
+"finding": "After Esc twice the Rust Client keeps its stopped latch for the session's life and has no resume_input, so an embedding host must reconnect before running another task (macOS ClientSession.resumeInput clears it).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2354",
+"group": "pr-2354",
+"area": "clients/core",
+"title": "Windows and Linux: show the client time limit and --seconds when a task times out",
+"key": "rust-client--timeout-message-lacks-seconds-hint",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust client task timeout error ('timed out before the task ended') does not name the client limit or the --seconds flag, and --seconds 0 with --text silently submits nothing.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1394",
+"group": "pr-1394",
+"area": "clients/core",
+"title": "Rust clients: a display that goes away refuses the frame, not the run",
+"key": "rust-client--transient-capture-or-ax-failure-ends-run",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust capture_once turns a missing display (monitor unplugged, lid closed, resolution change) into Err('unknown display'), ending the whole run instead of skipping the frame.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1399",
+"pr-1450"
+]
+},
+{
+"id": "pr-1399",
+"group": "pr-1394",
+"area": "clients/core",
+"title": "Rust clients: a failed accessibility read keeps the frame and the run",
+"key": "rust-client--transient-capture-or-ax-failure-ends-run",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust send_table propagates an accessibility tree read failure with ?, so a busy/hung target app ends capture_once and the run after the frame was sent.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1394",
+"pr-1450"
+]
+},
+{
+"id": "pr-1450",
+"group": "pr-1394",
+"area": "clients/core",
+"title": "Rust clients: one OS or wire hiccup ends a task, not the session",
+"key": "rust-client--transient-capture-or-ax-failure-ends-run",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust session turns transient failures (failed capture grab, unparseable brain event, failed ax.query read) into the end of the run via ? propagation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1394",
+"pr-1399"
+]
+},
+{
+"id": "pr-1547",
+"group": "pr-1547",
+"area": "clients/core",
+"title": "Rust clients: a brain that stops reading no longer hangs the client",
+"key": "rust-client--transport-write-blocks-forever",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust WsTransport has no write timeout, so a frame write to a brain that stopped reading blocks forever and the client hangs.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-558",
+"group": "pr-558",
+"area": "clients/core",
+"title": "Add an audio input seam and --voice to the shared Rust client core",
+"key": "rust-client--voice-input-audio-seam",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds a Mic/audio seam (PCM conversion, chunking) and --voice to the shared Rust client core for Linux/Windows voice input.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-612",
+"group": "pr-612",
+"area": "clients/core",
+"title": "Rust clients: make `wait` wait, without blocking Stop",
+"key": "rust-client--wait-not-honored",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust clients acknowledged `wait N` immediately so the brain looked before the app caught up; PR queues commands behind a non-blocking wait and releases holds when the task ends.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1754",
+"group": "pr-1754",
+"area": "clients/core",
+"title": "Carry buffered frame capture time through FrameMeta",
+"key": "rust-client-capture--buffered-frame-captured-timestamp",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust client stamps FrameMeta.captured at grab() time, so a buffered pre-click frame from Windows Graphics Capture or Wayland PipeWire is counted as post-click evidence.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1733",
+"pr-1777"
+]
+},
+{
+"id": "pr-1777",
+"group": "pr-1754",
+"area": "clients/core",
+"title": "core: report when a queued frame was captured, not when it was grabbed",
+"key": "rust-client-capture--buffered-frame-captured-timestamp",
+"category": "bug",
+"platform": "windows",
+"finding": "Client::capture_once reports grab time as FrameMeta.captured, so a queued pre-click frame is treated as post-click.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1754",
+"issue-1733"
+]
+},
+{
+"id": "issue-1733",
+"group": "pr-1754",
+"area": "clients/windows",
+"title": "Windows and Wayland: a frame queued before a click can count as a change after it",
+"key": "client-capture--queued-frame-timestamp-before-action",
+"category": "bug",
+"platform": "all",
+"finding": "The Rust client sets FrameMeta.captured before grab(). A frame already queued by WGC or PipeWire before a click can then count as a screen change after the click, so the brain accepts 'done' early.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-401",
+"group": "pr-401",
+"area": "clients/core",
+"title": "core: skip a failed grab, stop after 20 in a row",
+"key": "rust-client-capture--single-grab-failure-ends-run",
+"category": "bug",
+"platform": "all",
+"finding": "A single failed screen grab (window moved/closed) ends the whole Linux/Windows client run because capture_once propagates grab errors with `?`.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1450"
+]
+},
+{
+"id": "pr-1123",
+"group": "pr-1123",
+"area": "clients/core",
+"title": "clients: --help prints the usage to stdout and exits 0, with the program name",
+"key": "rust-client-cli--help-exits-nonzero",
+"category": "bug",
+"platform": "all",
+"finding": "freefall-windows/freefall-linux --help prints usage to stderr and exits 2, and USAGE lacks the program name.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2483",
+"group": "pr-2483",
+"area": "clients/core",
+"title": "Reject incomplete PCM16 samples in the Rust media decoder",
+"key": "rust-client-media--odd-pcm16-length-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "Rust media decoder accepts PCM16 audio payloads with an odd byte count.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1739",
+"group": "pr-1739",
+"area": "clients/core",
+"title": "clients/core: fall back to next port when port is held by owner-only brain",
+"key": "rust-client-owner--owner-only-port-misclassified",
+"category": "bug",
+"platform": "windows",
+"finding": "On a multi-user Windows MSI install, an owner-only brain on port 8765 closes the probe with 'expected /v1/session', which the client classifies as a usable Freefall listener, so a second user's client fails instead of falling back to 8766+.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-561",
+"group": "pr-561",
+"area": "clients/core",
+"title": "Honor shared screenshot references in Rust command batches",
+"key": "rust-client-protocol--batch-frame-seq-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "Rust client ignored batch-level frame_seq on computer.commands and returned no_frame_mapping for valid payloads.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1932",
+"group": "pr-1932",
+"area": "clients/core",
+"title": "clients/core: report preceding brain error message when a task stops",
+"key": "rust-client-runner--brain-error-reason-dropped-on-stop",
+"category": "bug",
+"platform": "all",
+"finding": "Rust client wait_for_task drops brain error events other than missing_key/dry_run_only, so a failed task exits with a bare 'task stopped' instead of the brain's reason.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1654"
+]
+},
+{
+"id": "pr-2649",
+"group": "pr-2649",
+"area": "clients/core",
+"title": "Keep the Windows and Linux clients connected while waiting for screen-sharing consent",
+"key": "rust-client-runner--consent-wait-no-ws-keepalive",
+"category": "bug",
+"platform": "all",
+"finding": "Rust client does not read the WebSocket while waiting on the terminal consent prompt, so the brain's keepalive ping times out and the first run disconnects (#2555 item 2).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2555"
+]
+},
+{
+"id": "pr-294",
+"group": "pr-294",
+"area": "clients/core",
+"title": "Handle startup stops, missing Windows Private frames and unrelated task updates",
+"key": "rust-client-runner--finishes-on-unrelated-task-update",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust CLI runner: no double-Esc check before first capture, Windows Private run with no first frame still submits text, and any task's done/stopped update (not just this request's) ends the wait.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1305",
+"pr-806"
+]
+},
+{
+"id": "pr-1305",
+"group": "pr-294",
+"area": "clients/core",
+"title": "Keep the Windows and Linux CLI waiting for its own run to finish",
+"key": "rust-client-runner--finishes-on-unrelated-task-update",
+"category": "bug",
+"platform": "all",
+"finding": "Rust CLI runner returns on the first done/stopped TaskUpdated of any task, losing the planner's answer or reporting success when its own request later fails.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-294"
+]
+},
+{
+"id": "pr-1590",
+"group": "pr-1590",
+"area": "clients/core",
+"title": "Linux/core: interactive TTY session and terminal confirmations",
+"key": "rust-client-runner--interactive-tty-confirm",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds --interactive TTY session and terminal confirmation prompts to the Rust CLI.",
+"local_status": "n/a",
+"related": [
+"pr-1309"
+]
+},
+{
+"id": "pr-709",
+"group": "pr-709",
+"area": "clients/core",
+"title": "Print Windows and Linux CLI replies while the task is running",
+"key": "rust-client-runner--replies-printed-at-exit",
+"category": "feature",
+"platform": "all",
+"finding": "Rust CLI prints say replies only at exit instead of while the task runs.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-907",
+"group": "pr-907",
+"area": "clients/core",
+"title": "client: say what a bare run and a refused first capture did",
+"key": "rust-client-runner--silent-first-capture-failure",
+"category": "bug",
+"platform": "all",
+"finding": "A client run whose first capture sent no frame exited 0 silently; a bare run gave no output.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-793"
+]
+},
+{
+"id": "pr-806",
+"group": "pr-907",
+"area": "clients/core",
+"title": "fix(clients): say what the first capture did, print the session log at exit (#793)",
+"key": "rust-client-runner--silent-refused-first-capture",
+"category": "bug",
+"platform": "all",
+"finding": "Rust CLI runner discarded capture_once() result so a refused first Private-mode frame exited 0 silently (#793).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-793"
+]
+},
+{
+"id": "issue-793",
+"group": "pr-907",
+"area": "clients/linux",
+"title": "linux: a run whose first capture sent no frame exits 0 and says nothing",
+"key": "linux-runner--silent-exit-without-frame",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux run whose first capture sent no frame, or a bare run without --text, exits 0 silently.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-549",
+"group": "pr-549",
+"area": "clients/core",
+"title": "Refresh Background frames after successful Windows and Linux actions",
+"key": "rust-client-runner--slow-frame-refresh-after-action",
+"category": "perf",
+"platform": "all",
+"finding": "Rust Background clients refresh frames only once per second, delaying the next planning turn after a successful action.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1290",
+"group": "pr-1290",
+"area": "clients/core",
+"title": "Refuse a Windows element action when two controls cannot be told apart",
+"key": "rust-client-session--ambiguous-element-match",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows element commands act on the first of two indistinguishable controls (same role/name/bounds) instead of refusing as ambiguous.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2609",
+"pr-2635"
+]
+},
+{
+"id": "pr-2635",
+"group": "pr-2635",
+"area": "clients/core",
+"title": "Reject numbered actions when the enclosing row changes",
+"key": "rust-client-session--element-revalidation-ignores-context",
+"category": "bug",
+"platform": "all",
+"finding": "Numbered element press/type/focus still fires when a different list item now occupies the same row slot, since the enclosing row ID is not part of the revalidation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2609",
+"pr-1290"
+]
+},
+{
+"id": "pr-2609",
+"group": "pr-2635",
+"area": "clients/core",
+"title": "Reject stale element commands when the dialog changes",
+"key": "rust-client-session--element-revalidation-ignores-context",
+"category": "bug",
+"platform": "all",
+"finding": "Element revalidation ignores the enclosing dialog text, so an OK button is pressed after 'Open document?' changes to 'Discard changes?'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2635",
+"pr-1290"
+]
+},
+{
+"id": "pr-900",
+"group": "pr-900",
+"area": "clients/core",
+"title": "Identify Windows Background pointer and keyboard refusals in the CLI",
+"key": "rust-client-session--off-target-refusal-hint",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background off_target_window refusals gave no hint whether pointer or keyboard input was refused.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-785",
+"group": "pr-785",
+"area": "clients/core",
+"title": "Keep buffered stops ahead of Rust commands after a wait",
+"key": "rust-client-session--queue-runs-before-buffered-stop",
+"category": "bug",
+"platform": "all",
+"finding": "When a new command batch arrives after a pending wait expired, the Rust client runs the remaining queued commands before reading an already-buffered Paused/Listening stop label, so it can type/click after the task ended.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1263",
+"group": "pr-1263",
+"area": "clients/core",
+"title": "Refuse a pointer line when the display moved since its frame",
+"key": "rust-client-session--stale-frame-after-display-move",
+"category": "bug",
+"platform": "all",
+"finding": "A pointer line referencing a frame captured before the display moved is mapped through the stale region and posted at the wrong screen position.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-468"
+]
+},
+{
+"id": "pr-468",
+"group": "pr-468",
+"area": "clients/core",
+"title": "Reject delayed Private input after the app leaves the display",
+"key": "rust-client-session--stale-frames-after-private-window-loss",
+"category": "bug",
+"platform": "all",
+"finding": "After a Private target window disappears, capture_once returns Ok(false) but old frame mappings and element tables stay valid, so delayed clicks/typing are still accepted.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1263"
+]
+},
+{
+"id": "pr-2431",
+"group": "pr-2431",
+"area": "clients/core",
+"title": "Test a refused brain connection without racing a released port",
+"key": "rust-client-tests--owner-probe-empty-port-race",
+"category": "tests-only",
+"platform": "all",
+"finding": "owner.rs probe test releases a loopback port then probes it expecting Nothing, racing any process that grabs the freed port (flaky Other vs Nothing).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-804",
+"group": "pr-804",
+"area": "clients/core",
+"title": "fix(core): try all resolved loopback addresses when connecting to localhost",
+"key": "rust-client-transport--localhost-only-first-resolved-addr",
+"category": "bug",
+"platform": "all",
+"finding": "WsTransport::connect only tries the first resolved address, so ws://localhost fails when localhost resolves ::1 first and the brain listens on 127.0.0.1.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2592",
+"group": "pr-2592",
+"area": "clients/core",
+"title": "Acknowledge a WebSocket close before the Rust client drops the connection",
+"key": "rust-client-transport--peer-close-ack-not-flushed",
+"category": "bug",
+"platform": "all",
+"finding": "Rust client drops the transport on receiving a WebSocket Close before flushing tungstenite's queued close reply, so the brain never gets the close acknowledgment.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1042",
+"group": "pr-1042",
+"area": "clients/core",
+"title": "fix(client): cap inbound brain WebSocket messages at 8 MiB",
+"key": "rust-client-transport--ws-message-size-uncapped",
+"category": "security",
+"platform": "all",
+"finding": "Rust client WebSocket uses tungstenite defaults (64 MiB max message) instead of matching the brain's 8 MiB cap, so a loopback peer can force a large allocation.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2436",
+"group": "pr-2436",
+"area": "clients/core",
+"title": "feat(pc): add Windows and Linux client parity",
+"key": "rust-clients--windows-linux-feature-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds Windows drive-mode input/app launch and Linux input/portal/X11 parity to the Rust PC clients; reviewers found it does not compile (RunHooks has no field confirm) and the new Windows confirmation dialog has no caller.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1194",
+"group": "pr-1194",
+"area": "clients/core",
+"title": "Windows: read the brain socket on a thread of its own, so a timed-out recv never ends the session",
+"key": "rust-transport--recv-timeout-wsa-io-pending",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows client's WsTransport::recv used SO_RCVTIMEO; a timed-out blocking recv leaves the socket indeterminate and later reads fail with os error 997, ending the session.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1947",
+"group": "pr-1947",
+"area": "clients/core",
+"title": "Report the installed brain version in the session greeting",
+"key": "server-session--hardcoded-brain-version",
+"category": "bug",
+"platform": "all",
+"finding": "Brain's session.created greeting hard-codes brain='freefall/0.2' while the package is 0.3.0, misleading diagnostics.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2014",
+"group": "pr-2014",
+"area": "clients/core",
+"title": "Windows drive mode: acting consent for the headless client",
+"key": "windows-client--drive-mode-refused-no-consent-flow",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a terminal acting-consent flow so the headless Windows client can run --mode drive (currently refused outright).",
+"local_status": "n/a",
+"related": [
+"pr-2001"
+]
+},
+{
+"id": "pr-2001",
+"group": "pr-2014",
+"area": "clients/core",
+"title": "Windows: allow drive mode with a terminal consent step",
+"key": "windows-client--drive-mode-refused-no-consent-flow",
+"category": "feature",
+"platform": "windows",
+"finding": "Allows Windows drive mode with a terminal consent step in the headless client.",
+"local_status": "n/a",
+"related": [
+"pr-2014"
+]
+},
+{
+"id": "pr-2668",
+"group": "pr-2668",
+"area": "clients/core",
+"title": "windows: add capture-excluded target cue overlay and core safety-event seam",
+"key": "windows-client--no-target-cue-overlay",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a capture-excluded on-screen target cue overlay for the Windows client driven by computer.safety.started/finished events.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2588",
+"group": "pr-2588",
+"area": "clients/core",
+"title": "Windows MSI: report a missing planner key before screen sharing",
+"key": "windows-msi--missing-planner-key-checked-after-screen-share",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows MSI client with no planner key shows the screen-sharing consent prompt and starts capture before the brain refuses the request for a missing key.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2425",
+"group": "pr-2425",
+"area": "clients/core",
+"title": "Windows: verify Notepad saves in Private Background mode",
+"key": "windows-notepad--save-reported-done-without-file",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, a Notepad Save As task can be reported done although the file was never written (missing dir, or Save As keeps the old suggested name).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-753",
+"group": "pr-753",
+"area": "clients/core",
+"title": "fix(windows): refuse focus-stealing UIA actions in Background mode (#747)",
+"key": "windows-uia--background-focus-stealing",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background mode UIA Focus/Press on text fields steals the foreground; should be refused (#747).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-747"
+]
+}
+]

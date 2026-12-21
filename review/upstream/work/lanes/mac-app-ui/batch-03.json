@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C16-029",
+  "title": "macOS: check microphone permission before showing a listening state",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-451",
+    "category": "bug",
+    "finding": "Live mode opens the microphone without checking microphone authorization, showing a listening state with no usable input when permission is missing.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:1406-1432 setLive -> mic.start() with no AVCaptureDevice.authorizationStatus check (PTT checks readiness at :1460); fork's 12 s stall watchdog only ends Live later"
+   }
+  ]
+ },
+ {
+  "cid": "C16-045",
+  "title": "macOS: allow an optional Ollama gateway key for the app-managed brain",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2084",
+    "category": "bug",
+    "finding": "An app-launched brain using the Local (Ollama) provider cannot get OLLAMA_API_KEY, so an authenticated Ollama gateway returns 401 even though the terminal-launched brain works.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/BrainLaunch.swift:54 Local provider keyAccount: nil (brain config.py:38 does read OLLAMA_API_KEY); fix needs a Keychain/Settings UI decision"
+   }
+  ]
+ },
+ {
+  "cid": "C16-117",
+  "title": "macOS: allow first-look demo to run before disclosure and clear demo decider",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1909",
+    "category": "bug",
+    "finding": "'See it work first' onboarding demo never runs on a fresh install because the connected handler closes any session unless disclosure was accepted, and endFirstLook leaves the demo brain's reported decider/specs/voice_local behind for the disclosure screen.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:1014 unconditional `guard self.disclosureAccepted`; Disclosure.swift:298 covers() requires accepted != nil; endFirstLook (:1229-1239) does not clear brainReports*"
+   }
+  ]
+ },
+ {
+  "cid": "C16-121",
+  "title": "Let users retry an interrupted onboarding dry run on macOS",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1614",
+    "category": "bug",
+    "finding": "Stopping the onboarding dry run while the brain is starting drops the queued request but leaves demo == .running, so the practice button stays disabled with no way to retry.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; follow-up review addressed by author",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1263-1265 stop() does pendingText.removeAll() without resetting demo; demo only leaves .running in the task-update handler at :1252-1258"
+   }
+  ]
+ },
+ {
+  "cid": "C17-067",
+  "title": "macOS: disable Download and Remove while checking speech models",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2024",
+    "category": "bug",
+    "finding": "Speech model Download/Remove are enabled while the 'status' helper still runs; Remove clears the selected model to Cloud even though the busy helper rejects the removal.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:31-37 refresh() has no in-progress flag (end: { _ in }); :163-167 Remove sets state.speechModel=\"\" before models.remove(), which returns early on process != nil (:52)."
+   }
+  ]
+ },
+ {
+  "cid": "C17-089",
+  "title": "Private mode: 20 PRs in one batch, tested together",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2195",
+    "category": "bug",
+    "finding": "Batch of 20 Private-mode PRs (macOS, Windows, Linux) merged together: element-table reuse, privacy rect validation, Windows/Linux binding, window picker, Private Drive fixes.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, ready for review, no maintainer decision",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "46 files across Swift/Rust/Python; each constituent PR (#410,#1583,#1232,#1866,#1530,#891,#1289,#1929,...) must be triaged individually; e.g. #1583 still broken locally, #1232 feature absent."
+   }
+  ]
+ }
+]

@@ -1,0 +1,118 @@
+[
+ {
+  "cid": "C16-010",
+  "title": "Mac client: acting on Freefall's own process (AX perform/set/reads, Background input) off main thread crashes/deadlocks",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "issue-2488",
+    "category": "bug",
+    "finding": "Acting on Freefall's own UI (open settings / Cmd+, / AX press or set on its own window) crashes the app with a dispatch-queue assertion because AX perform/set on its own process runs on the freefall.exec queue.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PR #2491 open",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "AX.swift:99-107 perform/set call through on caller queue; Executor.swift:999 executeElement and :663 replaceSelection have no own-pid main hop or refusal. Crash not reproduced locally; fix must avoid deadlock with Stop waiting on executor."
+   },
+   {
+    "id": "pr-1945",
+    "category": "bug",
+    "finding": "Remaining own-process AX reads (checkRememberedPage, scanSecure/SecureFields.rects for own pid, enableManualAccessibility) run off the main thread and can race AppKit/SwiftUI layout.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SecureFieldMask.swift only routes verdict own-pid scan to main (:143-144); checkRememberedPage (:674) and DrawOverlay.swift:486 SecureFields.rects have no own-pid main hop; enableManualAccessibility caller-guarded at :757 only. No crash reproduced."
+   },
+   {
+    "id": "pr-2491",
+    "category": "bug",
+    "finding": "A Background open of Freefall itself leaves lastPID = own process, so later keys/AX writes target Freefall's own controls on freefall.exec and can deadlock with Stop.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:230-246 targetPID returns launched pid / lastPID without ownPID check; no refuseOwnInput"
+   }
+  ]
+ },
+ {
+  "cid": "C16-031",
+  "title": "fix(mac): stop AVAudioEngine before removing tap in MicStreamer (#2285)",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-2522",
+    "category": "bug",
+    "finding": "MicStreamer.stop() removes the input tap before stopping AVAudioEngine and shares running/converter/chunker unsynchronized with the tap thread, claimed to cause a Core Audio SIGSEGV (#2285).",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer lucascent showed stop-before-removeTap order loses queued audio (4800/7200 samples) and asked to separate order change from synchronization",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Audio.swift:214-215 removeTap then engine.stop() unchanged; hardware crash not reproduced by author; proposed reorder has a demonstrated audio-loss regression"
+   }
+  ]
+ },
+ {
+  "cid": "C16-005",
+  "title": "Mac capture: SCStream stopped by system (lock/sleep/unplug) is only logged and never restarted, frame freezes",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1847",
+    "category": "bug",
+    "finding": "When ScreenCaptureKit stops a stream (display sleep/unplug/lid stand-in display), ScreenCapturer only reports onError and ClientSession just logs it, so capture never restarts and the brain keeps acting on a stale frame.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:516-518 didStopWithError -> onError only; ClientSession.swift:426-435 onError logs, no restart or screensDidWake observer"
+   },
+   {
+    "id": "pr-2385",
+    "category": "bug",
+    "finding": "When ScreenCaptureKit stops the stream itself (screen lock), stream(_:didStopWithError:) only logs it, so the lock-screen frame stays newest and actions wait for a fresh frame forever.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "closed by author as duplicate of #1847 (preferred ClientSession-level restart)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Capture.swift:516-518 didStopWithError only calls onError; no restart/screenIsUnlocked handling; ClientSession.swift:426 onError just logs. quietTick snapshot watchdog (Capture.swift:556) may partially mask it - unverified"
+   },
+   {
+    "id": "issue-2351",
+    "category": "bug",
+    "finding": "After lock/unlock or display sleep/wake the macOS capture stays frozen on the old picture (same seq) because didStopWithError only logs and nothing restarts the SCStream.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; related PRs #1847 open, #2385 closed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Capture.swift:516-518 didStopWithError only calls onError('capture stopped'); no restart or screenIsUnlocked observer; quietTick cannot recreate a stopped stream. Whether reporter's case is a reported or silent stop is unconfirmed"
+   }
+  ]
+ },
+ {
+  "cid": "C16-079",
+  "title": "Release held input from a queue, not from a signal handler",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1338",
+    "category": "bug",
+    "finding": "Mac client SIGINT/SIGTERM/SIGHUP handler calls Swift executor.releaseAll() (posts CGEvents) directly inside a C signal handler, which is not async-signal-safe and can deadlock/crash on quit with held keys.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, reviewer asked for serialization with in-flight command; no maintainer action",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/ClientSession.swift:1445-1448 signal(sig){ ClientSession.current?.executor.releaseAll(); raise } unchanged"
+   }
+  ]
+ }
+]

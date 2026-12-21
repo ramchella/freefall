@@ -1,0 +1,796 @@
+{
+ "clusters": [
+  {
+   "title": "Brain typing chunker (plan_events) counts code points not UTF-16 units: chunks exceed 20 units and split CRLF",
+   "members": [
+    "pr-1622",
+    "pr-1262"
+   ],
+   "note": "Both PRs fix the same 20-unit type chunker; competing fixes for UTF-16 width (1262 also CRLF, 1622 also held modifiers)."
+  },
+  {
+   "title": "Brain command cleaning folds curly quotes to ASCII across the whole line, altering typed text",
+   "members": [
+    "pr-1769",
+    "pr-2444",
+    "issue-1768"
+   ],
+   "note": "Issue plus two competing fix PRs for the same _clean normalisation."
+  },
+  {
+   "title": "Safety gate downloaded-script/piped-interpreter deny rule has pattern gaps (fetchers, shells, interpreter options, stdin redirects)",
+   "members": [
+    "pr-1863",
+    "pr-1140",
+    "pr-1854",
+    "pr-1859",
+    "pr-665",
+    "pr-1352"
+   ],
+   "note": "All are gaps in the same fetch-into-interpreter deny regex; pr-1352 covers stdin-redirect forms of the same rule as pr-1140."
+  },
+  {
+   "title": "Rust freefall-gate missing Python join_continuations and starts_freefall_agent rules (parity gap)",
+   "members": [
+    "issue-1028",
+    "pr-1033",
+    "pr-1027",
+    "pr-1041"
+   ],
+   "note": "Issue plus competing port PRs; pr-1041 ports the same join_continuations second deny pass."
+  },
+  {
+   "title": "Windows gate Defender-service ask rule misses quoted names, exe paths, \\\\server, display names, spsv/net1",
+   "members": [
+    "pr-1798",
+    "pr-2139",
+    "issue-1797"
+   ],
+   "note": "Issue plus competing fix PRs for the same ask regex."
+  },
+  {
+   "title": "Unix hard deny requires dd if= first (and rm -rf in one cluster), so reordered operands bypass",
+   "members": [
+    "pr-2249",
+    "pr-1300"
+   ],
+   "note": "Both fix the dd operand-order gap in DENY_TEXT; competing fixes."
+  },
+  {
+   "title": "PowerShell call operator with computed command name (& (gcm X), & ('a'+'b')) bypasses Windows deny",
+   "members": [
+    "pr-1303",
+    "pr-1694"
+   ],
+   "note": "Same call-operator dynamic-invocation bypass; PRs cross-reference each other."
+  },
+  {
+   "title": "Clients send fixed 1920px frames and 60s read timeout so local vision models time out",
+   "members": [
+    "pr-1699",
+    "issue-1225"
+   ],
+   "note": "Issue plus its fix PR."
+  },
+  {
+   "title": "Linux Private mode runner hardcodes display 1, target on second X11 monitor gets NoTargetWindow",
+   "members": [
+    "pr-1404",
+    "pr-1417"
+   ],
+   "note": "Competing fixes for the same runner display selection on Linux."
+  },
+  {
+   "title": "Rust client core lacks audio input seam / --voice for Linux voice requests",
+   "members": [
+    "pr-558",
+    "pr-559"
+   ],
+   "note": "pr-559 is stacked on pr-558; together one feature (Linux voice input)."
+  },
+  {
+   "title": "Windows/Linux Rust clients do not speak say replies (no TTS seam)",
+   "members": [
+    "pr-1770",
+    "pr-1174",
+    "pr-501",
+    "pr-944",
+    "pr-242",
+    "issue-161"
+   ],
+   "note": "Issue plus many competing TTS speech-seam PRs."
+  },
+  {
+   "title": "Rust client keeps only 16 frame mappings, slow planner turns fail with no_frame_mapping",
+   "members": [
+    "pr-1443",
+    "pr-935"
+   ],
+   "note": "Competing fixes for KEEP_FRAMES window."
+  },
+  {
+   "title": "Rust client propagates transient capture/AX failures with ?, ending the whole run",
+   "members": [
+    "pr-1394",
+    "pr-1399",
+    "pr-1450",
+    "pr-401"
+   ],
+   "note": "Same ? propagation in capture_once/session; pr-401 is the single-grab-failure instance."
+  },
+  {
+   "title": "Rust client stamps FrameMeta.captured at grab time so buffered pre-click frames count as post-click",
+   "members": [
+    "pr-1754",
+    "pr-1777",
+    "issue-1733"
+   ],
+   "note": "Issue plus competing fix PRs."
+  },
+  {
+   "title": "Rust CLI runner ends wait on any task's done/stopped update, not its own request",
+   "members": [
+    "pr-294",
+    "pr-1305"
+   ],
+   "note": "Competing fixes for the same runner wait logic (pr-294 also bundles related runner checks)."
+  },
+  {
+   "title": "Rust CLI runner exits 0 silently when first capture sends no frame",
+   "members": [
+    "pr-907",
+    "pr-806",
+    "issue-793"
+   ],
+   "note": "Issue plus competing fix PRs."
+  },
+  {
+   "title": "Rust client element revalidation ignores context (row ID, dialog text), acting on a changed element",
+   "members": [
+    "pr-2635",
+    "pr-2609"
+   ],
+   "note": "Pre-grouped; both extend the revalidation signature in the same check."
+  },
+  {
+   "title": "Headless Windows client refuses drive mode; needs terminal acting-consent flow",
+   "members": [
+    "pr-2014",
+    "pr-2001"
+   ],
+   "note": "Competing PRs for the same requested change."
+  },
+  {
+   "title": "Windows dry-run preview interrupted by input monitor (pointer motion takeover) NACKs queued commands (#2178)",
+   "members": [
+    "pr-2188",
+    "pr-2192"
+   ],
+   "note": "Both address issue #2178 in the same session input-monitor path: one fixes the motion trigger, one explains the interrupt."
+  },
+  {
+   "title": "Rust client duplicate command-line parser diverges from brain grammar, refusing brain-accepted lines",
+   "members": [
+    "pr-178",
+    "pr-1893"
+   ],
+   "note": "pr-178 patches the duplicate lines.rs parser to match the brain; pr-1893 replaces it with freefall-lines; same root cause."
+  },
+  {
+   "title": "clients/brain: Parser rejects click/hold/release options copied with the prompt's brackets (`click 960 10 [left]` -> unknown click option), wasting planner turns wit",
+   "members": [
+    "pr-2397"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Planner 0-1000 grid round-trip is lossy: element hints map back one pixel off (@820 on 128px -> 104 not 105) and grid 1000 never reaches the last pixe",
+   "members": [
+    "pr-740"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Line parser joins spaces inside a chord, so `press ctrl+f 4` becomes Ctrl+F4 (close tab) instead of being rejected.",
+   "members": [
+    "pr-2454"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: draw.parse rejects lowercase `answer` prose containing an apostrophe (answer It's here) as 'unterminated quoted string', so the answer card never appe",
+   "members": [
+    "pr-1833"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: parse_table accepted a duplicate element number when the first copy was offscreen, letting #N map to a different element by order.",
+   "members": [
+    "pr-1577"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Safety gate has no Linux deny rules: pkexec, su, reboot/shutdown/systemctl poweroff, kill -9 -1, chmod -R /, disk tools and Linux confirm combos (ctrl",
+   "members": [
+    "pr-402"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Windows deny list lacks remote-exec/LOLBin and protection-off commands (mshta URL, certutil -urlcache, regsvr32 /i:URL, netsh firewall off, wevtutil c",
+   "members": [
+    "pr-997"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: A Windows client on a non-Windows brain host gets `shift+delete` normalized to macOS Delete, so the Windows permanent-delete confirmation does not fir",
+   "members": [
+    "pr-2289"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Adds shared parity fixtures for element-anchored highlight/circle/ellipse/arrow/label/card drawings in Python and Rust line parsers; no behaviour chan",
+   "members": [
+    "pr-2468"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Linux AT-SPI element table drops the EditableText distinction, so the planner tries `type #N` on Chromium search boxes that only expose Text and the t",
+   "members": [
+    "pr-2408"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: open_links.link_error accepts unresolvable hosts (example..org, -example.org, 999.1.1.1, exa_mple.org, mailto:a..b@...) instead of returning open_inva",
+   "members": [
+    "pr-1229"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Unix deny normalizer did not decode ANSI-C \\uXXXX/\\UXXXXXXXX escapes, so r$'\\u006d' -rf bypassed hard deny.",
+   "members": [
+    "pr-1348"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Bash brace expansion `{rm,-rf} /tmp/proof` hides the command from the Unix hard deny.",
+   "members": [
+    "pr-1349"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Unquoted empty $@/$* inside command words (rm$@ -rf, s$@udo) bypass the Unix hard deny.",
+   "members": [
+    "pr-1350"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: `eval \"$(echo ... | base64 -d)\"` hides the command from the Unix hard deny.",
+   "members": [
+    "pr-1354"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: `find ... -delete` is not in the Unix hard-deny list.",
+   "members": [
+    "pr-1355"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: SafetyGate.needs_risk_check (and Rust mirror) ignores held keys for press/hold, so a risky shortcut split as `hold cmd` + `press left/tab/escape` skip",
+   "members": [
+    "pr-1912"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: PowerShell assignment `$x = Remove-Item C:\\tmp\\proof` is not treated as a command start, so it bypasses deny.",
+   "members": [
+    "pr-1514"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Clear-Content/clc, Clear-Item/cli and Set-Content are not in the Windows deny list.",
+   "members": [
+    "pr-1524"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: PowerShell .NET delete APIs [System.IO.File]::Delete / [System.IO.Directory]::Delete are not denied.",
+   "members": [
+    "pr-1353"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: PowerShell 7 double-dash switches (--enc, --encodedcommand, --Command) bypass the encoded-command/command deny.",
+   "members": [
+    "pr-1304"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Remove-ItemProperty and alias rp (registry value delete) are not denied.",
+   "members": [
+    "pr-1516"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Stop-Process aliases spps and (Windows) kill are not denied though Stop-Process is.",
+   "members": [
+    "pr-1302"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: mke2fs/mkdosfs/mkntfs/mkswap/wipefs/blkdiscard and diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk are not hard-denied.",
+   "members": [
+    "pr-1301"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: cmd.exe `call del /s /q ...` was not denied because `call` was not accepted as a command prefix.",
+   "members": [
+    "pr-1518"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Commands after cmd `for ... do` and `if ...` (with or without cmd /c) bypass the Windows deny pattern.",
+   "members": [
+    "pr-1356"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: cmd set variables / delayed expansion (set x=del&!x! ...) hid del from the Windows deny check.",
+   "members": [
+    "pr-1515"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Windows deny rules miss destructive programs launched through conhost, wt (new-tab) or pcalua -a (e.g. `conhost.exe vssadmin delete shadows /all /quie",
+   "members": [
+    "pr-1603"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: icacls with modifying switches (/deny, /reset, /grant, /setowner ...) is not denied on Windows.",
+   "members": [
+    "pr-1521"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Windows gate did not deny `powershell -ExecutionPolicy Bypass -enc ...` (encoded command after a switch that takes a value).",
+   "members": [
+    "pr-1108"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Quoted executable paths with spaces (cmd /c \"C:\\Program Files\\...\\rm.exe\" -rf) bypass the Windows deny pattern.",
+   "members": [
+    "pr-1351"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: robocopy /mir and /purge (delete destination extras) are not denied.",
+   "members": [
+    "pr-1519"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: starts_freefall_agent downgrades Windows self-launch forms to confirm or misses them: quoted bundled MSI python.exe path, `py -3.12-64`, freefall.cmd/",
+   "members": [
+    "pr-2355"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: Windows service stop commands (Stop-Service, spsv, Restart-Service, sc stop, net/net1 stop) are not denied.",
+   "members": [
+    "pr-1517"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: `start \"\" /b format c: /q` style start switches bypassed the Windows deny pattern.",
+   "members": [
+    "pr-1523"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: takeown (ownership change) is not in the Windows deny list.",
+   "members": [
+    "pr-1522"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/brain: wmic `call stopservice|terminate|uninstall` not in the Windows deny pattern.",
+   "members": [
+    "pr-1520"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Instant 'press backspace' is normalized to internal 'delete', which a Windows brain/client reinterprets as forward Delete; punctuation chords like Ctr",
+   "members": [
+    "pr-280"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Linux AT-SPI walk never reads Text interface for static text nodes and dialog_text() lets a blank title shadow the value, so destructive dialog warnin",
+   "members": [
+    "pr-1923"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Linux Wayland capture failed the run when the first PipeWire buffer arrived after the first grab; also adds Linux push-to-talk mic and voice playback ",
+   "members": [
+    "pr-1255"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Multi-display frames (display_index/count/pointer) and dN command prefixes in the brain/protocol.",
+   "members": [
+    "pr-651"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Bundle: hosted-provider HTTP read timeout hard-coded 60s kills frame-carrying planner requests on slow links, plus a new --approve CLI flag, Windows S",
+   "members": [
+    "pr-1309"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: In Background mode on Linux/Windows the planner is not told actions are AT-SPI-only / no modifiers, and client refusals (elements_only, element_no_act",
+   "members": [
+    "pr-1667"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust clients never send client.state (send_state has no caller), so the safety gate never learns ax_focus and asks for confirmation on every Space/Ret",
+   "members": [
+    "pr-1295"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows/Linux Rust clients decide whether a self-hosted planner is local only from FREEFALL_<VENDOR>_BASE_URL env, ignoring [base_urls] in ~/.config/f",
+   "members": [
+    "pr-2123"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust Client::handle queues every computer.commands delivery with no seen-id guard, so a batch delivered twice (replay/retry) posts input twice; macOS ",
+   "members": [
+    "pr-1381"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust element_table fully sorts up to 3000 eligible nodes and clones dialog text per candidate before truncating to 150; PR partitions at the cap.",
+   "members": [
+    "pr-2095"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust element_table counts zero/negative-size controls toward the 150-element cap (Python drops them on receipt), so empty UIA rects at (0,0) can crowd",
+   "members": [
+    "pr-684"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust protocol envelope serializes every payload through serde_json::to_value before writing, an extra tree walk per message.",
+   "members": [
+    "pr-731"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client copies each JPEG into a second buffer to prepend the 13-byte media header; PR reserves header space in the Windows encoder to avoid the co",
+   "members": [
+    "pr-744"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust capture enumerates OS windows every frame even in full-screen mode where only Private mode uses them, and rebuilds/clones element tables.",
+   "members": [
+    "pr-410"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: In Guide mode the Windows/Linux clients reject the brain's v1 ink lines (circle, arrow, highlight, clear) with 'unknown verb', failing the Guide task.",
+   "members": [
+    "pr-879"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client Held tracks only the first button's press point, so after left-down, move, right-down, left-up, a stop moves back to the left button's ori",
+   "members": [
+    "pr-2471"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust clients accept only a few key aliases, so brain-accepted names like pgdn, del, command, arrowdown fail ('unsupported Linux key') or are typed as ",
+   "members": [
+    "pr-1575"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: When Windows/Linux input hooks are lost the client stops by posting synthetic Esc presses, so the CLI reports 'stopped: Esc pressed twice' for a stop ",
+   "members": [
+    "pr-1357"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust element re-validation ignores the field value, so a numbered `type #N` insert into a field whose text changed since capture (1 -> 10) can produce",
+   "members": [
+    "pr-2621"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows/Linux clients refuse `open \"App\"` with 'cannot open apps or folders yet'; PR adds a Launcher seam (ShellExecuteW / xdg-open).",
+   "members": [
+    "pr-1455"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows Private mode always captured display 1, so an app on another monitor got no frame.",
+   "members": [
+    "pr-427"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client ax.result omits per-window rectangles in Private mode, so the brain's frame guard (session.ax_query -> frame_guard.learn) cannot check con",
+   "members": [
+    "pr-395"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: After Esc twice the Rust Client keeps its stopped latch for the session's life and has no resume_input, so an embedding host must reconnect before run",
+   "members": [
+    "pr-1198"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client task timeout error ('timed out before the task ended') does not name the client limit or the --seconds flag, and --seconds 0 with --text s",
+   "members": [
+    "pr-2354"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust WsTransport has no write timeout, so a frame write to a brain that stopped reading blocks forever and the client hangs.",
+   "members": [
+    "pr-1547"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust clients acknowledged `wait N` immediately so the brain looked before the app caught up; PR queues commands behind a non-blocking wait and release",
+   "members": [
+    "pr-612"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: freefall-windows/freefall-linux --help prints usage to stderr and exits 2, and USAGE lacks the program name.",
+   "members": [
+    "pr-1123"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust media decoder accepts PCM16 audio payloads with an odd byte count.",
+   "members": [
+    "pr-2483"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: On a multi-user Windows MSI install, an owner-only brain on port 8765 closes the probe with 'expected /v1/session', which the client classifies as a u",
+   "members": [
+    "pr-1739"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client ignored batch-level frame_seq on computer.commands and returned no_frame_mapping for valid payloads.",
+   "members": [
+    "pr-561"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client wait_for_task drops brain error events other than missing_key/dry_run_only, so a failed task exits with a bare 'task stopped' instead of t",
+   "members": [
+    "pr-1932"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client does not read the WebSocket while waiting on the terminal consent prompt, so the brain's keepalive ping times out and the first run discon",
+   "members": [
+    "pr-2649"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Adds --interactive TTY session and terminal confirmation prompts to the Rust CLI.",
+   "members": [
+    "pr-1590"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust CLI prints say replies only at exit instead of while the task runs.",
+   "members": [
+    "pr-709"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust Background clients refresh frames only once per second, delaying the next planning turn after a successful action.",
+   "members": [
+    "pr-549"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows element commands act on the first of two indistinguishable controls (same role/name/bounds) instead of refusing as ambiguous.",
+   "members": [
+    "pr-1290"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows Background off_target_window refusals gave no hint whether pointer or keyboard input was refused.",
+   "members": [
+    "pr-900"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: When a new command batch arrives after a pending wait expired, the Rust client runs the remaining queued commands before reading an already-buffered P",
+   "members": [
+    "pr-785"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: A pointer line referencing a frame captured before the display moved is mapped through the stale region and posted at the wrong screen position.",
+   "members": [
+    "pr-1263"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: After a Private target window disappears, capture_once returns Ok(false) but old frame mappings and element tables stay valid, so delayed clicks/typin",
+   "members": [
+    "pr-468"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: owner.rs probe test releases a loopback port then probes it expecting Nothing, racing any process that grabs the freed port (flaky Other vs Nothing).",
+   "members": [
+    "pr-2431"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: WsTransport::connect only tries the first resolved address, so ws://localhost fails when localhost resolves ::1 first and the brain listens on 127.0.0",
+   "members": [
+    "pr-804"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client drops the transport on receiving a WebSocket Close before flushing tungstenite's queued close reply, so the brain never gets the close ack",
+   "members": [
+    "pr-2592"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Rust client WebSocket uses tungstenite defaults (64 MiB max message) instead of matching the brain's 8 MiB cap, so a loopback peer can force a large a",
+   "members": [
+    "pr-1042"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Adds Windows drive-mode input/app launch and Linux input/portal/X11 parity to the Rust PC clients; reviewers found it does not compile (RunHooks has n",
+   "members": [
+    "pr-2436"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows client's WsTransport::recv used SO_RCVTIMEO; a timed-out blocking recv leaves the socket indeterminate and later reads fail with os error 997,",
+   "members": [
+    "pr-1194"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Brain's session.created greeting hard-codes brain='freefall/0.2' while the package is 0.3.0, misleading diagnostics.",
+   "members": [
+    "pr-1947"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Adds a capture-excluded on-screen target cue overlay for the Windows client driven by computer.safety.started/finished events.",
+   "members": [
+    "pr-2668"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows MSI client with no planner key shows the screen-sharing consent prompt and starts capture before the brain refuses the request for a missing k",
+   "members": [
+    "pr-2588"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: On Windows, a Notepad Save As task can be reported done although the file was never written (missing dir, or Save As keeps the old suggested name).",
+   "members": [
+    "pr-2425"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "clients/core: Windows Background mode UIA Focus/Press on text fields steals the foreground; should be refused (#747).",
+   "members": [
+    "pr-753"
+   ],
+   "note": "single"
+  }
+ ]
+}

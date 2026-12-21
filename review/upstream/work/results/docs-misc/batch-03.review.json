@@ -1,0 +1,14 @@
+{
+  "verdicts": [
+    {"original_sha": "ca7d30e33bc857d7c878bd8c54382c0a8e07b63f", "decision": "accept", "final_sha": "ca7d30e33bc857d7c878bd8c54382c0a8e07b63f",
+     "reason": "Real gap: install.sh trusted a same-release SHA256SUMS, then stripped quarantine. The check runs at the right stage, in download_checked before any install. release.yml publishes attest-build-provenance, and the live v0.3.0 DMG and AppImage digests each have 1 attestation via the GitHub API, so authenticated gh users will not be blocked. No dependency added, and gh stays optional (warn by default, strict/off env). tests/test_install_script.py passes. Minor: a very old gh without `attestation` would fail closed and print gh's error; FREEFALL_ATTESTATION=off is the escape."},
+    {"original_sha": "aebb067d061ada5ef592410fa8a4044526a47007", "decision": "accept", "final_sha": "aebb067d061ada5ef592410fa8a4044526a47007",
+     "reason": "Real defect: parse_args took any next argv, so `--text --fake` dropped the fakes and drove the real desktop. The fix is in the shared parser, which is the right stage. Request text containing flags stays literal. Linux take_max_width can no longer join an option to a later value. Minimal, no dependency. Runner tests: 13 passed. Windows runtime pending."},
+    {"original_sha": "5b5d7c4c0b73f95fe14348c0d37e99e79c4a8a1f", "decision": "accept", "final_sha": "5b5d7c4c0b73f95fe14348c0d37e99e79c4a8a1f",
+     "reason": "Real defect: AppRun ignored an explicit --brain and trusted any TCP listener on 8765. The probe relies on the fork server's 1008 close for non-/v1/session paths (server/__init__.py websocket()). Its sync client args (proxy=None, recv(timeout)) exist in the pinned websockets 15.0.1. serve --port exists. The owner token and FREEFALL_OWNER_BRAIN follow the fallback port. Pins unchanged. Author ran 36 AppRun fixture tests in a bookworm container. Real AppImage run pending."},
+    {"original_sha": "087a7ca4896b522c75c7c44c7b16f138b9546745", "decision": "accept", "final_sha": "087a7ca4896b522c75c7c44c7b16f138b9546745",
+     "reason": "Real defect: a second SelectSources on the same portal session is invalid, so it hid a cancel and failed on hidden-cursor-only portals. Reading AvailableCursorModes via Properties.Get then OwnedValue->u32 matches the existing atspi_dbus property pattern. SelectSources now runs once. Small and self-contained. Linux runtime and unit-test run pending (cfg linux)."}
+  ],
+  "item_updates": [],
+  "lane_head": "087a7ca4896b522c75c7c44c7b16f138b9546745"
+}

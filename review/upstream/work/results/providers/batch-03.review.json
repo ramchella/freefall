@@ -1,0 +1,16 @@
+{
+  "verdicts": [
+    {"original_sha": "80748736", "decision": "accept", "final_sha": "80748736",
+     "reason": "Real: reasoning_required lived on the instance and server/session.py:1017 builds a provider per task, so each task repeated the refused reasoning-off request. Process-wide (base_url, model) set is minimal, scoped per endpoint+model, no new deps; test covers other model/endpoint. Sanity tests pass."},
+    {"original_sha": "cd4a172f", "decision": "accept", "final_sha": "cd4a172f",
+     "reason": "Real: httpx aiter_lines uses splitlines semantics and cuts SSE events at U+2028/U+2029/NEL. sse_lines() splits only at CRLF/CR/LF per the SSE spec, handles CRLF across chunks, flushes the trailing line like aiter_lines; fixed at the line-splitting stage for both readers. No deps. Sanity tests pass."},
+    {"original_sha": "47653c48", "decision": "accept", "final_sha": "47653c48",
+     "reason": "Real: httpx resolves proxies (urllib getproxies, incl. macOS system proxies) at client construction; pool cached per base URL+loop forever. Adding a getproxies() fingerprint to the key is a small, targeted fix; loopback unaffected; old client kept for in-flight streams and closed in aclose_all (retired list only grows on proxy changes, acceptable). No deps, no replay. Sanity tests pass; live macOS proxy toggle not exercised."}
+  ],
+  "item_updates": [
+    {"id": "pr-433", "disposition": "confirmed-fixed",
+     "evidence": "Fix is lane commit 9a35bf41 (openai_responses.py trust_env=trusts_env(base_url)), which is NOT in local main (git merge-base --is-ancestor 9a35bf41 main fails), so the item was still broken on main and is fixed on this lane, not already-fixed-locally.",
+     "fix_commit": "9a35bf41"}
+  ],
+  "lane_head": "47653c4830c33396aa8915d9a379640407337185"
+}

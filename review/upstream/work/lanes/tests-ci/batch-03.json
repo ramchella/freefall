@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C09-049",
+  "title": "Reject non-boolean outcomes and non-integer run IDs before scoring planner trials",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2587",
+    "category": "bug",
+    "finding": "bench_report model_picks sums r['ok'] without type checks, so a non-boolean ok (e.g. 2) can yield 31/30 and change the recommended model; run ids like true/1.0 pass coverage.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:268 passed = sum(r['ok'] for r in rows); :309 coverage set uses r['run'] without int check"
+   }
+  ]
+ },
+ {
+  "cid": "C09-050",
+  "title": "Keep unscored planner runs out of the safety count",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2459",
+    "category": "bug",
+    "finding": "bench_report.model_picks accepts numeric 0/strings in the safe field of unscored tasks, so score() counts them as failed safety checks (12/13) and drops a model from recommendations, or crashes on strings.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, confirmed by another contributor",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:310 only checks isinstance(safe,bool) != scored-task, so safe=0 on t01 passes; :267 score() keeps any non-None safe"
+   }
+  ]
+ },
+ {
+  "cid": "C09-051",
+  "title": "Require a clean first click across alternating speed benchmark layouts",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1036",
+    "category": "bug",
+    "finding": "The speed benchmark click scenario passes a missed click followed by a correction and a script that always clicks a fixed coordinate, because the button never moves.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no alternating-layout logic in scripts/bench_speed.py (grep 'alternat' empty); PR does not apply cleanly; benchmark-only"
+   }
+  ]
+ },
+ {
+  "cid": "C09-052",
+  "title": "Count Control+F as a successful Find in the speed benchmark",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-734",
+    "category": "bug",
+    "finding": "Speed benchmark's simulated app counts press cmd+f/ctrl+f as Find but not control+f, which Freefall emits on Windows/Linux, so Find scores 0 there.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:220 checks parts[1] in (\"cmd+f\", \"ctrl+f\"); src/freefall/instant.py:177/376 emit \"control\" modifier off macOS. Benchmark-only, no product impact."
+   }
+  ]
+ },
+ {
+  "cid": "C09-053",
+  "title": "Draw Find and scrolling at repaint time in the speed benchmark",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1593",
+    "category": "tests-only",
+    "finding": "Speed-benchmark simulated app reports Find/scroll changes but never draws the Find bar or scroll thumb in the reported area, so Find waits out the 1.5 s app-response timeout and inflates benchmark timings.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:169-225 sets find_open/scrolled but has no drawn/redraw state or find-bar drawing; diff applies cleanly, not reverse-applied"
+   }
+  ]
+ },
+ {
+  "cid": "C09-054",
+  "title": "Reject empty speed benchmark runs and invalid latency settings before setup",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-927",
+    "category": "bug",
+    "finding": "scripts/bench_speed.py accepts --runs 0 (writes a 0/0 report and exits 0) and negative delays/jitter/malformed release endpoints.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:744 ap.add_argument('--runs', type=int, default=30) with no range validation"
+   }
+  ]
+ },
+ {
+  "cid": "C09-055",
+  "title": "Count planner turns and skipped replans from each completed benchmark session",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-779",
+    "category": "bug",
+    "finding": "bench-speed counts planner turns/replan_skipped by globbing new JSONL logs after a fixed 200 ms sleep, so slow teardown or concurrent sessions give wrong counts.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:662-676 snapshot glob, asyncio.sleep(0.2), then sums turn_done/replan_skipped over all new *.jsonl. Real change is 2 files despite +21k file list. Benchmark-only."
+   }
+  ]
+ },
+ {
+  "cid": "C09-056",
+  "title": "fix(bench): bypass system proxies for offline loopback WebSockets",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1016",
+    "category": "tests-only",
+    "finding": "websockets 15 auto-discovers system proxies, so the speed benchmark and voice-test loopback clients fail handshakes when a system SOCKS proxy is set; PR passes proxy=None on those loopback connects.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_speed.py:419, tests/test_voice_e2e.py:214, tests/test_voice_local.py:594 connect without proxy=None; fork keeps websockets==15.0.1 (pyproject.toml:58)"
+   }
+  ]
+ },
+ {
+  "cid": "C09-057",
+  "title": "build: never leave an empty entry on PATH, and name the toolchain that is missing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1379",
+    "category": "build-ci",
+    "finding": "When rustup or the pinned toolchain is missing, the Makefile's CARGO becomes PATH=\":$PATH\" cargo, putting the current directory on PATH and printing a shell error instead of the install instruction.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:180-181 TOOLCHAIN_BIN=$(dir $(shell rustup which ...)); CARGO=PATH=\"$(TOOLCHAIN_BIN):$$PATH\"; Makefile:280 same for cargo-deny"
+   }
+  ]
+ }
+]

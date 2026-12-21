@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C07-030",
+  "title": "brain/privacy: Privacy guard compares/unpacks client-supplied rects and boxes before type-checking, so malformed AX rects raise TypeError/ValueError instead of failing closed; bools accepted as sizes.",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1530",
+    "category": "bug",
+    "finding": "Privacy guard compares/unpacks client-supplied rects and boxes before type-checking, so malformed AX rects raise TypeError/ValueError instead of failing closed; bools accepted as sizes.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for coordinate docs",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/privacy.py:65-66 _rects evaluates r[2] > 0 before checking numeric types; box_around([]) uses min() on empty; lit_outside has no box order check"
+   }
+  ]
+ },
+ {
+  "cid": "C08-027",
+  "title": "brain/safety: terminal_confirm runs input() in a worker thread and only cancels the wait at 60s, so the abandoned read eats the next answer and asyncio.run cannot exit after a refused/expired confirmation.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1382",
+    "category": "bug",
+    "finding": "terminal_confirm runs input() in a worker thread and only cancels the wait at 60s, so the abandoned read eats the next answer and asyncio.run cannot exit after a refused/expired confirmation.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gate.py:2351-2354 asyncio.timeout(60) around asyncio.to_thread(ask_line, prompt); terminal.py ask_line is plain input() with no deadline. Large patch (+548) does not apply cleanly; needs PTY test to confirm hang."
+   }
+  ]
+ },
+ {
+  "cid": "C00-011",
+  "title": "Windows: private data (~/.freefall, run logs, app-notes.json) gets no owner-only ACL because POSIX chmod is a no-op",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-575",
+    "category": "security",
+    "finding": "On Windows ~/.freefall (holding control-<port>.json token) is created with no ACL and never checked, so it is only as private as its parent.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open; author rebased after maintainer review, not merged",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/__init__.py:31-33 win32 branch just mkdir; datadir.py _privacy returns 'private' on win32 unconditionally; default user-profile ACLs usually already private, so impact depends on profile ACL"
+   },
+   {
+    "id": "pr-632",
+    "category": "security",
+    "finding": "On Windows, ~/.freefall, runs/ and run logs are not given owner-only NTFS ACLs (POSIX chmod is a no-op), so other local users may read/write private data; PR adds private_fs.py with Win32 DACLs.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (tested by a third party on Win11)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/private_fs.py absent; server/__init__.py:32 special-cases win32 with no ACL; tests/conftest.py:18,45-46 still lists POSIX_MODES Windows known failures"
+   },
+   {
+    "id": "pr-634",
+    "category": "security",
+    "finding": "On Windows app-notes.json and its folder inherit default ACLs rather than owner-only, unlike POSIX 0700/0600.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app_notes.py:187 mkdir(mode=0o700) and mkstemp 0600 are no-ops for ACLs on Windows; no DACL code. Default %USERPROFILE% inheritance already limits access, so impact is low"
+   }
+  ]
+ },
+ {
+  "cid": "C07-028",
+  "title": "brain/privacy: FrameGuard.learn() ignores an empty AX window list, so a frame size keeps stale window rects and can pass frames after the target app's windows are gone (privacy guard fails open).",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-667",
+    "category": "security",
+    "finding": "FrameGuard.learn() ignores an empty AX window list, so a frame size keeps stale window rects and can pass frames after the target app's windows are gone (privacy guard fails open).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/privacy.py:105-110 learn() stores only 'if r and ...'; empty list leaves by_size[size] stale"
+   }
+  ]
+ }
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C08-039",
+  "title": "brain/server: A click planned on a frame is not rejected as stale when the captured window moved/resized (same JPEG, region/scale change) or within 1.5 s, so it can land at the old location.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-324",
+    "category": "bug",
+    "finding": "A click planned on a frame is not rejected as stale when the captured window moved/resized (same JPEG, region/scale change) or within 1.5 s, so it can land at the old location.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; approved by community reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:86-110 stale(): returns False when now-frame.t<=1.5 or jpeg identical; compares only width/height/display, not capture region/scale"
+   }
+  ]
+ },
+ {
+  "cid": "C08-040",
+  "title": "brain/server: The server ignores the field identity in a native AX type acknowledgement, so a type #N that the client reports writing into a different field is recorded as success and the task can continue/finish.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1057",
+    "category": "bug",
+    "finding": "The server ignores the field identity in a native AX type acknowledgement, so a type #N that the client reports writing into a different field is recorded as success and the task can continue/finish.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "dispatch.py:364-368 reads observed only for open; no type_target_mismatch; mac Executor.swift:732-746 returns observed field.summary() with via ax-insert/ax-value; whether a client mismatch can actually occur is unproven"
+   }
+  ]
+ },
+ {
+  "cid": "C08-044",
+  "title": "brain/server: 'again'/'keep going' replays the last scroll into whatever app is now in front, since last_scroll records no target app.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1378",
+    "category": "bug",
+    "finding": "'again'/'keep going' replays the last scroll into whatever app is now in front, since last_scroll records no target app.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community reviewed)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:296,358 last_scroll=(t,dx,dy); instant.py:361-362,400-401 unpack 3-tuple, no app comparison; 15 s window"
+   }
+  ]
+ },
+ {
+  "cid": "C08-103",
+  "title": "brain/server: Instant clicks/scrolls read the shared Session.request_pointer, so a later typed request (or one refused as busy) can overwrite the pointer of a pending spoken command during transcription.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-283",
+    "category": "bug",
+    "finding": "Instant clicks/scrolls read the shared Session.request_pointer, so a later typed request (or one refused as busy) can overwrite the pointer of a pending spoken command during transcription.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; approved by a community reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:389 self.request_pointer shared; set at 807 (audio end) and 829 (typed text) before start(); pointer_px at 1397 reads it when instant runs"
+   }
+  ]
+ }
+]

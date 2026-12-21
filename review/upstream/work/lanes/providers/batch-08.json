@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C07-080",
+  "title": "brain/providers: Batch of 7 provider/STT error-handling PRs: malformed STT JSON, leading SSE BOM, non-JSON post_json/list_models replies raising raw JSONDecodeError, doctor STT URL traceback, Responses retry hint, ...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2362",
+    "category": "bug",
+    "finding": "Batch of 7 provider/STT error-handling PRs: malformed STT JSON, leading SSE BOM, non-JSON post_json/list_models replies raising raw JSONDecodeError, doctor STT URL traceback, Responses retry hint, malformed Responses events, unbounded unterminated SSE event.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Several sub-fixes absent: _http.py:188 post_json returns resp.json() unguarded; audio/stt.py:160 resp.json().get without type check; no BOM handling in _sse_data; pending list in sse_json unbounded. Each of 7 sub-PRs needs individual check."
+   }
+  ]
+ },
+ {
+  "cid": "C07-081",
+  "title": "brain/providers: Malformed server frames (Anthropic message_start/message_delta/error with non-object fields, Responses delta missing/non-string, Gemini Live send before connect) raise raw AttributeError/KeyError i...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1430",
+    "category": "bug",
+    "finding": "Malformed server frames (Anthropic message_start/message_delta/error with non-object fields, Responses delta missing/non-string, Gemini Live send before connect) raise raw AttributeError/KeyError instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/anthropic.py:80 ev.get('message', {}).get('usage') and :87 ev.get('error', {}).get('type') unguarded; live/gemini.py:109-123 call self.session.* with no None check"
+   }
+  ]
+ },
+ {
+  "cid": "C07-082",
+  "title": "brain/providers: Retry-After in HTTP-date form is ignored, so provider retries fall back to the default delay.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2336",
+    "category": "bug",
+    "finding": "Retry-After in HTTP-date form is ignored, so provider retries fall back to the default delay.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/base.py:86-92 parse_retry_after only float(); docstring says 'an HTTP date is ignored'. Delay is capped at 5s anyway, so impact small."
+   }
+  ]
+ },
+ {
+  "cid": "C07-085",
+  "title": "brain/providers: The pooled httpx client registry is keyed only by base URL, so a second live event loop replaces the first loop's client, leaking it from aclose_all and forcing recreation.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-273",
+    "category": "bug",
+    "finding": "The pooled httpx client registry is keyed only by base URL, so a second live event loop replaces the first loop's client, leaking it from aclose_all and forcing recreation.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed by contributor, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/_http.py:39-62 _clients: dict[base_url -> (loop, client)] overwrites on loop mismatch. Production runs mostly one loop at a time (cli asyncio.run blocks sequential), so impact is low."
+   }
+  ]
+ },
+ {
+  "cid": "C07-088",
+  "title": "brain/providers: Model requests send User-Agent freefall/0.1 regardless of package version.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1967",
+    "category": "bug",
+    "finding": "Model requests send User-Agent freefall/0.1 regardless of package version.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/_http.py:33 USER_AGENT = \"freefall/0.1\"."
+   }
+  ]
+ },
+ {
+  "cid": "C07-089",
+  "title": "brain/providers: OpenAI Responses top-level 'error' SSE event (message/code at top level) is reported as bare 'OpenAI Responses: error', losing the rate-limit retry hint.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-871",
+    "category": "bug",
+    "finding": "OpenAI Responses top-level 'error' SSE event (message/code at top level) is reported as bare 'OpenAI Responses: error', losing the rate-limit retry hint.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_responses.py:108-117 _event_reason reads only event['error'] or event['response'][...]; top-level message/code ignored, returns ''."
+   }
+  ]
+ },
+ {
+  "cid": "C07-090",
+  "title": "brain/providers: Two overlapping OpenRouter streams that both sent reasoning disabled and both got 'reasoning is mandatory': the second loses its retry because the shared reasoning_required flag was already set by ...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2473",
+    "category": "bug",
+    "finding": "Two overlapping OpenRouter streams that both sent reasoning disabled and both got 'reasoning is mandatory': the second loses its retry because the shared reasoning_required flag was already set by the first.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openrouter.py:70 'if self.reasoning_required or not reasoning_mandatory(exc): raise' checks the shared flag, not what this request sent. Only matters with concurrent streams on one provider instance."
+   }
+  ]
+ },
+ {
+  "cid": "C07-091",
+  "title": "brain/providers: sse_json buffers an SSE event that never terminates without limit, so a broken or hostile endpoint can grow brain memory indefinitely.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1365",
+    "category": "bug",
+    "finding": "sse_json buffers an SSE event that never terminates without limit, so a broken or hostile endpoint can grow brain memory indefinitely.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; included in batch #2362",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/_http.py:153-171 pending list appended per data line with no size cap."
+   }
+  ]
+ },
+ {
+  "cid": "C07-092",
+  "title": "brain/providers: Vercel adapter: a streamed tool call with index null or non-numeric raises TypeError/ValueError in int(), discarding every tool call accumulated that turn.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2244",
+    "category": "bug",
+    "finding": "Vercel adapter: a streamed tool call with index null or non-numeric raises TypeError/ValueError in int(), discarding every tool call accumulated that turn.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/vercel.py:120 calls.setdefault(int(tc.get('index', len(calls))), ...) - present null goes to int(None)."
+   }
+  ]
+ }
+]

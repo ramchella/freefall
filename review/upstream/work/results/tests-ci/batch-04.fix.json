@@ -1,0 +1,141 @@
+{
+  "items": [
+    {
+      "id": "pr-1442",
+      "cid": "C09-062",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "Makefile ci-deps audited only scripts/brain-lock.txt behind `if [ -f ]`; scripts/brain-lock-windows.txt (MSI lock, tracked, hashed, no markers) was never audited. Fixed with BRAIN_LOCKS listing both and a loop that fails on a missing lock. Upstream's extra `gate.py locks` cross-check left out (new policy machinery). Sanity: `make -n ci-deps` audits both; loop exits 0 with both present, 1 with a missing lock. Real pip-audit run needs .tools + network: pending in CI.",
+      "fix_commit": "c0848240"
+    },
+    {
+      "id": "pr-1389",
+      "cid": "C09-063",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "scripts/ci/gate.py workflow_problems validated only top-level permissions; a job-level `permissions: write-all` passed. Upstream patch applied cleanly (JOB_WRITE_ALL check, run-block scalars skipped) with its tests. tests/test_ci_gate.py passes; repo workflows (codeql/release/scorecard job-level scopes) still pass `gate.py workflows`.",
+      "fix_commit": "c3cbc099"
+    },
+    {
+      "id": "pr-1360",
+      "cid": "C09-064",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "Makefile ci-security includes ci-conflicts but no job in .github/workflows/ci.yml ran it. Adapted: leak-scan job now also runs `make ci-conflicts`; CONTRIBUTING.md security row updated. Upstream's 'every make ci part has a job' gate not taken (new policy feature). `gate.py workflows` and the repo-workflow test pass.",
+      "fix_commit": "9082e08c"
+    },
+    {
+      "id": "pr-1441",
+      "cid": "C09-065",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "gate.py SKIP_DIRS=(\"docs/\",) excluded the website from the leak scan and both scans `continue  # binary` on any UnicodeDecodeError. Adapted upstream patch: docs/ scanned, NUL-byte files skipped as binary, other non-UTF-8 text reported. Fork tree (docs/ included) is clean under `gate.py leaks` and `gate.py conflicts`; no non-UTF-8 text files tracked. tests/test_ci_gate.py (with upstream's tree-scan tests) passes.",
+      "fix_commit": "3109284c"
+    },
+    {
+      "id": "pr-1362",
+      "cid": "C09-071",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "Makefile ci-types: `mypy ... | grep -c ': error:' || true` reported a count and exit 0 even when mypy exited 2 or was killed. Adapted as a shell recipe (no new helper script): keep mypy's exit status, fail when >1. Stub-mypy sanity via `make ci-types`: exit 0/1 pass with counts 0/2; exit 2 and SIGTERM (143) now fail.",
+      "fix_commit": "c3bee164"
+    },
+    {
+      "id": "pr-2247",
+      "cid": "C09-072",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "pytest 9.2.0 requires `colorama>=0.4; sys_platform == \"win32\"` but the dev extra (pyproject.toml) pinned pytest's other deps and not colorama, so Windows dev installs got an unpinned/unaudited colorama. Pinned colorama==0.4.6 with the win32 marker; upstream's marker-parsing test (under reviewer change request) not taken. `gate.py pins` passes and emits colorama==0.4.6 for the audit. Windows install verification pending.",
+      "fix_commit": "317a143e"
+    },
+    {
+      "id": "pr-602",
+      "cid": "C09-076",
+      "finding_valid": "invalid",
+      "disposition": "invalid-finding",
+      "evidence": "scripts/dmg_brain.py fetch() does rename the .part into the cache before hashing, but the SHA-256 is always checked before the file is returned and a mismatch deletes it and stops the build, so no unverified runtime can be used. A stale .part from an interrupted run is overwritten by the next `curl -o`. Concurrent builds sharing one cache is not a supported flow. No user-visible defect; the PR is hardening only.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-680",
+      "cid": "C09-077",
+      "finding_valid": "n/a-feature",
+      "disposition": "feature-or-intentional",
+      "evidence": "scripts/dmg_brain.py own_files() walks all of Contents (incl. the bundled Python runtime) then filters, and the leak check walks it again. True, but packaging-time performance only, no wrong result. Taking it is an optimisation decision (adds an os.walk with pruning and error propagation), not a bug fix.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-239",
+      "cid": "C09-083",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "Makefile test-all depended on test-macos and test-protocol ran app/scripts/test.sh unconditionally (only ci-swift was guarded), so both failed on Linux/Windows hosts. Upstream patch applied cleanly (HOST_OS guard + clients/MONOREPO.md). `make -n`: macOS unchanged; HOST_OS=Linux skips the Swift runner. Linux/Windows host runs pending.",
+      "fix_commit": "743bb138"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "c3cbc099",
+      "cids": ["C09-063"],
+      "upstream_refs": ["#1389"],
+      "user_symptom": "A workflow job could take a write-all token and still pass the CI workflow policy.",
+      "tests_run": "pytest tests/test_ci_gate.py (pass); python3 scripts/ci/gate.py workflows (ok)",
+      "fail_before_pass_after": false,
+      "pending_verification": "none"
+    },
+    {
+      "sha": "3109284c",
+      "cids": ["C09-065"],
+      "upstream_refs": ["#1441"],
+      "user_symptom": "Machine paths or personal emails on the docs/ website, or in non-UTF-8 text files, were never reported by the leak scan.",
+      "tests_run": "pytest tests/test_ci_gate.py (pass); gate.py leaks and gate.py conflicts on the fork tree (ok)",
+      "fail_before_pass_after": false,
+      "pending_verification": "none"
+    },
+    {
+      "sha": "9082e08c",
+      "cids": ["C09-064"],
+      "upstream_refs": ["#1360"],
+      "user_symptom": "A committed merge-conflict marker passed CI on a pull request because no job ran the conflict scan.",
+      "tests_run": "gate.py workflows (ok); pytest tests/test_ci_gate.py -k repo_workflows (pass); make -n ci-conflicts",
+      "fail_before_pass_after": false,
+      "pending_verification": "actionlint/zizmor not installed locally; runs in CI workflows job"
+    },
+    {
+      "sha": "c0848240",
+      "cids": ["C09-062"],
+      "upstream_refs": ["#1442"],
+      "user_symptom": "The Windows MSI's brain lock was never vulnerability-audited, and a missing lock was skipped silently.",
+      "tests_run": "make -n ci-deps (both locks audited); shell loop check: exit 0 with both locks, exit 1 with a missing lock",
+      "fail_before_pass_after": false,
+      "pending_verification": "actual pip-audit of scripts/brain-lock-windows.txt needs .tools and network (CI audit job)"
+    },
+    {
+      "sha": "c3bee164",
+      "cids": ["C09-071"],
+      "upstream_refs": ["#1362"],
+      "user_symptom": "make ci-types reported '0 error(s)' and passed when mypy could not run at all.",
+      "tests_run": "make ci-types with stub mypy: exit 0/1 pass with counts; exit 2 and SIGTERM fail",
+      "fail_before_pass_after": false,
+      "pending_verification": "none"
+    },
+    {
+      "sha": "317a143e",
+      "cids": ["C09-072"],
+      "upstream_refs": ["#2247"],
+      "user_symptom": "Windows dev installs pulled an unpinned, unaudited colorama via pytest.",
+      "tests_run": "gate.py pins (ok, colorama==0.4.6 listed); pytest tests/test_ci_gate.py -k pinned (pass)",
+      "fail_before_pass_after": false,
+      "pending_verification": "Windows dev-extra install verification pending"
+    },
+    {
+      "sha": "743bb138",
+      "cids": ["C09-083"],
+      "upstream_refs": ["#239"],
+      "user_symptom": "make test-all and make test-protocol failed on Linux/Windows hosts by running the macOS-only Swift test runner.",
+      "tests_run": "make -n test-all / test-protocol on macOS (Swift runner present) and with HOST_OS=Linux (skipped)",
+      "fail_before_pass_after": false,
+      "pending_verification": "Linux and Windows host runs pending"
+    }
+  ]
+}

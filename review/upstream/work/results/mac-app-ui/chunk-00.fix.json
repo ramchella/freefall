@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "pr-2314",
+      "cid": "C17-102",
+      "finding_valid": "n/a-feature",
+      "disposition": "feature-or-intentional",
+      "evidence": "Two parts, neither a defect in the fork. (1) Swift: app/Package.swift:1 requires swift-tools-version 6.0 with .swiftLanguageMode(.v5); PopoverView.swift:52 uses onGeometryChange and ApplicationNames.swift:24 uses the macOS 15.4 localizedString(localizations:) API, all identical to upstream. The PR lowers the toolchain to Swift 5.10 and adds #if compiler(>=6.1) / GeometryReader fallbacks; that is support for an older Xcode/CLT toolchain (not Intel specifically: Swift 6 toolchains run on Intel macOS 14), which is a product decision on the minimum build toolchain. (2) Python: providers/openai_responses.py:85-95 yields only response.output_text.delta and returns on response.completed without reading response.output. OpenAI's own endpoint always streams deltas, so this only fails on a non-conforming third-party gateway (rdcore). The fork's LM Studio provider routes through openai_compatible (providers/__init__.py:31), not Responses, so no fork-specific path is affected. The patch hard-codes base_url https://api.rdcore.asia/v1 and model gpt-6-luna inside the provider, adds stderr prints, and a reviewer on the PR showed it doubles image-bearing requests on the default OpenAI endpoint (EmptyResponsesText is treated as a blip and retried). Does not fit the architecture; supporting gateways that put text only in response.completed would need a decision on generic non-conforming-gateway support. No change made.",
+      "fix_commit": ""
+    }
+  ],
+  "commits": []
+}

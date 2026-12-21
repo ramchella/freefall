@@ -1,0 +1,136 @@
+[
+ {
+  "cid": "C02-008",
+  "title": "bench live --live-provider flag never copied into cfg.live_provider, so egress check rejects the run",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1067",
+    "category": "bug",
+    "finding": "bench live --live-provider X fails every live run unless X equals the configured live_provider, because the bench never puts the flag into cfg and egress.check rejects it.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py sets cfg.provider=planner (:355) but never cfg.live_provider; session.py:1518 egress.check('live provider') against cfg.live_provider"
+   },
+   {
+    "id": "pr-1488",
+    "category": "bug",
+    "finding": "bench live sets cfg.provider from --planner but not cfg.live_provider from --live-provider (#1067).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:355 sets only cfg.provider; but :369 passes live_provider to s.live_start and session.py live_start uses `provider or cfg.live_provider`, and nothing in src/freefall/live reads cfg.live_provider, so the stale config has no observed effect locally"
+   }
+  ]
+ },
+ {
+  "cid": "C08-011",
+  "title": "Windows acting lock: msvcrt lock released late after a killed holder exits, so the next run is refused as AgentActing",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2374",
+    "category": "bug",
+    "finding": "On Windows a killed venv launcher exits before its child releases msvcrt.locking, so acquiring the acting lock right after stopping a run raises a spurious AgentActing (and test_another_process_holds_it_until_it_dies flakes) (#2280).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; author offers to trim to whichever of #1078/#1157 maintainer prefers",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/acting.py acting() has no retry on msvcrt path; tests/test_acting_lock.py:41-58 kills holder (launcher) not child pid. Windows runtime verification pending; cannot reproduce on macOS."
+   },
+   {
+    "id": "pr-2312",
+    "category": "bug",
+    "finding": "On Windows, acting() may refuse with 'Another Freefall agent is acting' right after the previous holder is killed because msvcrt lock release lags; PR adds a blocking 250ms retry.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed by author: synchronous sleep blocks same-loop holder (measured 246ms); defer to #1157 (test fix) / #1078",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/safety/acting.py:71-77 msvcrt path refuses immediately, no retry; Windows-only, cannot run here; reviewer saw holder still alive in 25 repros"
+   },
+   {
+    "id": "pr-1014",
+    "category": "bug",
+    "finding": "On Windows, the acting lock of a killed holder is released a few ms after kill/wait, so an immediate next run (and test_another_process_holds_it_until_it_dies) is refused; PR adds 250ms Windows retry.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (tested by a contributor on Win11)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "acting.py:71-77 no retry; blocking sleep approach was flagged in #2312 as stalling same-loop holder; Windows-only verification pending"
+   },
+   {
+    "id": "issue-2280",
+    "category": "bug",
+    "finding": "On Windows, the msvcrt lock in safety/acting.py is released a little after a killed holder exits. An immediate new run gets AgentActing, and tests/test_acting_lock.py::test_another_process_holds_it_until_it_dies fails.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/acting.py:82-93 makes one _try_lock attempt and the docstring still says 'at once'. The test is not in WINDOWS_KNOWN_FAILURES in tests/conftest.py. Windows runtime check pending."
+   }
+  ]
+ },
+ {
+  "cid": "C08-028",
+  "title": "brain/safety: ask_line draws the confirmation prompt via input(prompt) to stdout, so with stdout redirected (freefall run --live | tee log) the user never sees the [y/N] or 'Type live' prompt.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1435",
+    "category": "bug",
+    "finding": "ask_line draws the confirmation prompt via input(prompt) to stdout, so with stdout redirected (freefall run --live | tee log) the user never sees the [y/N] or 'Type live' prompt.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/terminal.py ask_line: discard_typeahead(); return input(prompt) - unchanged from PR base. Applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C09-021",
+  "title": "Keep a task's outcome when the run log cannot be written",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1930",
+    "category": "bug",
+    "finding": "An OSError writing/flushing/closing the run log (disk full, folder removed) escapes Telemetry.event/close and replaces a planner task's real outcome with 'Task failed: OSError' and blocks later tasks in the session.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, contributor follow-ups, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/telemetry.py event(): unguarded _fh.write/_fh.flush; close() unguarded"
+   }
+  ]
+ },
+ {
+  "cid": "C09-022",
+  "title": "Telemetry: an unwritable runs dir turns the session log off instead of failing the session",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1956",
+    "category": "bug",
+    "finding": "With log_sessions on and relative runs_dir 'runs', Telemetry mkdir under the app's cwd '/' raises OSError inside Session(), so every app connection fails and reconnects in a loop.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, contributor comment (asks for fixed warning text without path for Mac report filter), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/telemetry.py:33-36 unguarded mkdir/os.open; config.py:288 runs_dir='runs' relative; server/session.py:394 constructs Telemetry in Session"
+   }
+  ]
+ }
+]

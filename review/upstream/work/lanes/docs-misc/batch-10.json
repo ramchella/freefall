@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C14-105",
+  "title": "replay: freefall replay shows a dispatch time for a repeat-guard-skipped command, implying an extra action was sent (#2404).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2414",
+    "category": "bug",
+    "finding": "freefall replay shows a dispatch time for a repeat-guard-skipped command, implying an extra action was sent (#2404).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:1344-1346 sets dispatched_t and extra.repeat_skipped; timing_table (loop.py:2605) ignores repeat_skipped"
+   }
+  ]
+ },
+ {
+  "cid": "C14-110",
+  "title": "site: Linux website page claims niri works and omits glibc 2.39 and system PipeWire requirements for v0.3.0.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2223",
+    "category": "docs",
+    "finding": "Linux website page claims niri works and omits glibc 2.39 and system PipeWire requirements for v0.3.0.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/openai-skydive-alternative-linux/index.html:43,104,116 still say 'including niri'; no glibc note."
+   }
+  ]
+ },
+ {
+  "cid": "C14-111",
+  "title": "site: GitHub Pages /release-notes/ directory returns 404 because there is no index page.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1141",
+    "category": "docs",
+    "finding": "GitHub Pages /release-notes/ directory returns 404 because there is no index page.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/release-notes/ holds only v0.2.0.md, v0.3.0.md; no index.html; docs/index.html has no release-notes link."
+   }
+  ]
+ },
+ {
+  "cid": "C14-112",
+  "title": "speech: On Windows, on-device Canary defaults to English instead of the user's Windows UI language when no override/LANG is set.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-500",
+    "category": "bug",
+    "finding": "On Windows, on-device Canary defaults to English instead of the user's Windows UI language when no override/LANG is set.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "audio/local_speech.py:324-332 only consults FREEFALL_SPEECH_LANGUAGE and LANG; no GetUserPreferredUILanguages in _win32.py."
+   }
+  ]
+ },
+ {
+  "cid": "C14-115",
+  "title": "speech: On Windows, on-device speech setup errors tell the user to run `make app` / use the Mac DMG / Mac Settings, which do not exist there.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-487",
+    "category": "bug",
+    "finding": "On Windows, on-device speech setup errors tell the user to run `make app` / use the Mac DMG / Mac Settings, which do not exist there.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "audio/local_speech.py:39,44-45 always say 'delete the .venv ... make app' / 'Freefall.dmg includes it'; :213 'Settings > Voice'; no win32 branch."
+   }
+  ]
+ },
+ {
+  "cid": "C14-116",
+  "title": "speech-model: Reinstalling a speech model re-copies already valid files onto themselves via temp files, failing on Windows when the encoder is open and needing double disk space.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-421",
+    "category": "bug",
+    "finding": "Reinstalling a speech model re-copies already valid files onto themselves via temp files, failing on Windows when the encoder is open and needing double disk space.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:288-289 sources include target and save(read(target)) rewrites it through mkstemp + replace"
+   }
+  ]
+ },
+ {
+  "cid": "C14-120",
+  "title": "tests: Installer tests fail with WinError 2 on Windows when only git.exe (not sh.exe) is on PATH; tests should locate Git for Windows' bundled sh.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-352",
+    "category": "tests-only",
+    "finding": "Installer tests fail with WinError 2 on Windows when only git.exe (not sh.exe) is on PATH; tests should locate Git for Windows' bundled sh.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_install_script.py:49 and :238 still invoke ['sh', SCRIPT] with no Windows fallback. Windows-only, test harness only; verification pending on Windows."
+   }
+  ]
+ },
+ {
+  "cid": "C14-123",
+  "title": "voice-file: --voice-file with a WAV header declaring sample rate 0 crashes with a range() step-zero ValueError instead of a clear malformed-file error.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-904",
+    "category": "bug",
+    "finding": "--voice-file with a WAV header declaring sample rate 0 crashes with a range() step-zero ValueError instead of a clear malformed-file error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "read_wav on a synthetic rate-0 WAV returns rate 0 (verified in venv); src/freefall/audio/sources.py:91-92 step = rate*chunk_ms//1000*2 -> range(...,0)"
+   }
+  ]
+ },
+ {
+  "cid": "C14-127",
+  "title": "windows-msi: Windows MSI freefall.cmd silently discards CLI arguments (e.g. `run --provider fake:demo --text hi`) and starts the interactive launcher instead.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2559",
+    "category": "bug",
+    "finding": "Windows MSI freefall.cmd silently discards CLI arguments (e.g. `run --provider fake:demo --text hi`) and starts the interactive launcher instead.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd has no %1/%* handling (grep empty); proceeds to client check/brain start. Windows runtime verification pending."
+   }
+  ]
+ }
+]

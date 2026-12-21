@@ -1,0 +1,378 @@
+[
+ {
+  "cid": "C11-001",
+  "title": "Linux AppImage AppRun starts the bundled brain before handling bare launch or --help, so no usage is shown",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-833",
+    "category": "question-support",
+    "finding": "Bare AppImage launch starts the brain, runs a connection check and exits 0 with no GUI, which users read as broken; the Linux client is terminal-only.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #887 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppRun:55-70 no-arg path starts brain and execs client; clients/linux/src/lib.rs:194-198 no --text => connection check only"
+   },
+   {
+    "id": "pr-887",
+    "category": "bug",
+    "finding": "Linux AppImage launched with no arguments starts the brain, captures once and exits 0, looking like a crash; PR prints usage instead.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (reviewer asks to keep no-arg connection check)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun: case only handles brain/client; no $# == 0 usage branch; no tests/test_appimage_apprun.py"
+   },
+   {
+    "id": "pr-530",
+    "category": "bug",
+    "finding": "`Freefall.AppImage --help` starts the bundled brain before forwarding to the client instead of printing usage offline.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun:55-58 case handles only brain|client; --help falls through to brain startup (patch no longer applies cleanly due to need_pipewire)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-002",
+  "title": "Linux build-appimage.sh path-leak check matches HOME=/root against AT-SPI root object path",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2114",
+    "category": "bug",
+    "finding": "build-appimage.sh path-leak check greps for $HOME as a substring, so building as root (HOME=/root) matches the AT-SPI object path /org/a11y/atspi/accessible/root and fails the build.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, fixes proposed in #2118 and #1122",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:93 grep -rlF -e \"$HOME\"; clients/linux/src/atspi_dbus.rs:18 ROOT=\"/org/a11y/atspi/accessible/root\""
+   },
+   {
+    "id": "pr-2118",
+    "category": "bug",
+    "finding": "Fixes the AppImage path-leak check by matching ${HOME%/}/ with a trailing slash so HOME=/root no longer matches the AT-SPI root object path.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer noted it lets a bare non-root home path through; #1122 is a narrower alternative",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:93 still greps bare \"$HOME\"; diff applies cleanly"
+   },
+   {
+    "id": "pr-1122",
+    "category": "bug",
+    "finding": "Fixes the root AppImage build false positive by matching /root/ and bare /root only at a path boundary, keeping literal matching for non-root homes, with offline packaging tests.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:93 unchanged; no tests/test_linux_appimage_build_paths.py locally; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C11-007",
+  "title": "Linux fit_width floor division yields zero-height canvas for shallow frames",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1525",
+    "category": "bug",
+    "finding": "Linux fit_width uses floor division for output size, dropping partial right/bottom blocks and turning very shallow frames (e.g. 3840x1) into zero-height images that fail JPEG encoding.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, approved by a non-maintainer reviewer",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:141 (w,h) = (width / k, height / k) floor division"
+   },
+   {
+    "id": "pr-990",
+    "category": "bug",
+    "finding": "Canvas::fit_width yields a 0-height canvas for shallow ultra-wide frames (e.g. 3840x1), producing an empty/unencodable frame.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:141 h = self.height / k with no .max(1); no panic in current code (loop skipped) but 0-height output"
+   }
+  ]
+ },
+ {
+  "cid": "C11-016",
+  "title": "Linux ScreenCast portal grants not persisted (no persist_mode/restore_token), dialog every run",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-432",
+    "category": "feature",
+    "finding": "Persist ScreenCast/RemoteDesktop grants with portal restore tokens so the share dialog does not appear every Wayland run.",
+    "severity": "none",
+    "platform": "linux",
+    "upstream_outcome": "open; review raised symlink/permission concerns on token storage",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "No persist_mode/restore_token in clients/linux/src; UX feature with security trade-off."
+   },
+   {
+    "id": "issue-2608",
+    "category": "bug",
+    "finding": "KDE Wayland ScreenCast consent dialog reappears every run because the client never sends persist_mode nor reuses restore_token.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep persist_mode|restore_token in clients/linux/src: no matches; portal_dbus.rs:150-164 SelectSources options lack persist_mode (persisting consent is also a privacy product decision)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-018",
+  "title": "Linux portal SelectSources retries on any error including user cancel, masking real error",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1486",
+    "category": "bug",
+    "finding": "Wayland portal SelectSources retries without cursor_mode on any error, including user cancel, losing the cancellation reason (retry on invalidated session).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; tester confirmed on Hyprland that main loses the cancel reason (no second dialog); #2062 overlaps",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/portal_dbus.rs:156 `if self.request(SC,\"SelectSources\",..).is_err()` retries unconditionally"
+   },
+   {
+    "id": "pr-2381",
+    "category": "bug",
+    "finding": "Linux: SelectSources failure (incl. user cancel) retried on a closed session masking the real error; GlobalShortcuts monitor started in dry-run/guide and after the ScreenCast picker; freefall doctor imports Quartz/prints macOS advice on Linux; Xvfb e2e inherits Wayland env.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "portal_dbus.rs:156-164 retries SelectSources on any error; lib.rs:306-318 start_shortcut_monitor called after Portal::start regardless of mode; cli.py:271-274 _perm_checks has no Linux branch; e2e.sh does not unset WAYLAND_DISPLAY"
+   }
+  ]
+ },
+ {
+  "cid": "C11-019",
+  "title": "Linux Xvfb e2e leaks WAYLAND_DISPLAY from host desktop into the test session",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-542",
+    "category": "tests-only",
+    "finding": "make e2e-linux run from a Wayland desktop leaks WAYLAND_DISPLAY/XDG_SESSION_TYPE so fixtures open on the real desktop and the client picks the Wayland portal (hang).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep WAYLAND_DISPLAY/GDK_BACKEND/XDG_SESSION_TYPE in clients/linux/scripts/e2e.sh and tests/xvfb_e2e.rs: no matches"
+   },
+   {
+    "id": "pr-2226",
+    "category": "build-ci",
+    "finding": "Linux Xvfb e2e script builds without --features pipewire and lets WAYLAND_DISPLAY leak so fixtures open on the host desktop.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer suggested splitting X11 env fix (#542) from PipeWire build",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/scripts/e2e.sh:95 cargo test without --features pipewire; no WAYLAND_DISPLAY/GDK_BACKEND handling in script"
+   }
+  ]
+ },
+ {
+  "cid": "C11-029",
+  "title": "Linux: held-input safety, Wayland Private fail-closed, shallow frame fix, AppImage Exec",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-916",
+    "category": "bug",
+    "finding": "Bundle of four Linux fixes (held-input safety, Wayland Private fail-closed, shallow-frame fit_width, AppImage Exec) later split into #989-#992.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "closed by author after maintainer asked to split into #989/#990/#991/#992",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Split parts: pixels.rs:136-160 shallow-frame issue still present (#990); packaging/freefall.desktop Exec=freefall unchanged (#989); held-input (#992) not checked"
+   }
+  ]
+ },
+ {
+  "cid": "C11-031",
+  "title": "fix(appimage): reject unknown and extra build arguments",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-587",
+    "category": "build-ci",
+    "finding": "build-appimage.sh ignores unknown/extra arguments (a typo starts a full build) and has no --help.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "build-appimage.sh:20 only `[ \"${1:-}\" = \"--no-pipewire\" ] && FEATURES=\"\"`; no arg validation"
+   }
+  ]
+ },
+ {
+  "cid": "C11-032",
+  "title": "Keep the AppImage launcher working with closed stdin",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1494",
+    "category": "bug",
+    "finding": "AppImage AppRun aborts with 'Bad file descriptor' when launched with stdin (fd 0) closed because of the `3<&0` stdin-save redirection.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun:113-117 `{ \"$CLIENT\" \"$@\" <&3 3<&- & ... } 3<&0` with no closed-stdin guard; patch applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C11-033",
+  "title": "fix(appimage): preserve spaces in Cargo path remaps",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-525",
+    "category": "build-ci",
+    "finding": "build-appimage.sh exports RUSTFLAGS as one space-joined string, so --remap-path-prefix args split when the checkout/HOME/CARGO_HOME path contains spaces.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/build-appimage.sh:53 still `export RUSTFLAGS=\"--remap-path-prefix=$HOME=... \"`; patch applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C11-039",
+  "title": "Linux: list AT-SPI switches and document roles",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2597",
+    "category": "bug",
+    "finding": "Linux AT-SPI role map drops GTK4 'switch' and document roles to 'group', so they never reach the element table.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:20-40 role(): no 'switch' or 'document *' arm, falls to ('group', false)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-050",
+  "title": "Keep Linux drive input on the bound window and let go of held keys",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1347",
+    "category": "bug",
+    "finding": "Linux drive input (XTest/portal) ignores the bound private target (clicks/typing can land on other windows) and does not release held keys/buttons on Esc or partial failure.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/x11.rs:680-720 XTestInput::post ignores `target`, no held tracking; latent because clients/core/src/runner.rs:63-73 refuses --mode drive in the headless client"
+   }
+  ]
+ },
+ {
+  "cid": "C11-051",
+  "title": "test(linux): start private AT-SPI registry in Xvfb E2E",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1169",
+    "category": "build-ci",
+    "finding": "Linux Xvfb e2e script relies on D-Bus activation of the AT-SPI registry, which fails with NameHasNoOwner inside dbus-run-session without systemd (Fedora).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer requested || true on poll; no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/scripts/e2e.sh:60-72 starts only at-spi-bus-launcher, comment 'registry daemon starts on demand'; test infra only"
+   }
+  ]
+ },
+ {
+  "cid": "C11-054",
+  "title": "linux: type CRLF and lone CR as Return",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1466",
+    "category": "bug",
+    "finding": "Linux Unicode input mapper rejects CR ('control character in text'), so CRLF or lone CR text fails instead of typing Return.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewers confirmed behaviour, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/keysyms.rs:58-63 char_keysym maps only \\n and \\t; input.rs:70 errors on \\r; latent (Unicode ops only posted in drive mode, which runner.rs:71 refuses)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-056",
+  "title": "Report a stop followed by monitor disconnect once",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2452",
+    "category": "bug",
+    "finding": "Linux ChannelMonitor::drain reports a Stop followed by sender disconnect in the same drain as two Esc-twice stops (4 Escape events).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; non-maintainer reviewer confirmed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/monitor.rs:159-175 Signal::Stop extends stop_events and Disconnected extends again with no per-drain guard"
+   }
+  ]
+ },
+ {
+  "cid": "C11-057",
+  "title": "Linux: honor PipeWire DMA-BUF mapping offsets",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2277",
+    "category": "bug",
+    "finding": "PipeWire DMA-BUF reader maps from offset 0 and ignores spa_data.mapoffset, copying wrong bytes or rejecting frames when mapoffset is nonzero.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, reviewer lean-approve; NVIDIA exporter caveat raised",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:78 read_dmabuf(fd,offset,len,max) mmaps at file offset 0 (:112); no mapoffset parameter"
+   }
+  ]
+ }
+]

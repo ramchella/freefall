@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C06-030",
+  "title": "Live: wait for cancelled tool tasks during close before returning",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1924",
+    "category": "bug",
+    "finding": "LiveAgent.close() cancels tool tasks without awaiting them, so live_stop returns while a cancelled act still holds Session.acting and the cancelled tool replies to the closed backend.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:383-391 close() calls self.cancel_tools() unawaited, gathers only loops; _tool CancelledError path (agent.py:717-729) and _reply (780) do not check self.closed"
+   }
+  ]
+ },
+ {
+  "cid": "C06-032",
+  "title": "Live: 5 PRs on fresh frames and closing, tested together",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2363",
+    "category": "bug",
+    "finding": "Batch of 5 Live PRs (#329 fresh frame before check, #496 frame after Stop on same clock tick, #947 cancel delegate on Live close, #1346 publish stopped task before idle label, #204 dead pump ends Live).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, batch PR by contributor; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "#204 equivalent present (agent.py _run_stream); #329 absent (agent.py:1062 waits f.t>last_act_t, ignores act_lock); #496 absent (session.py:1030 f.t > fresh_after strict, no seq); #1346 absent (session.py:1242 label before publish_tasks); #947 differs (watcher gather)"
+   }
+  ]
+ },
+ {
+  "cid": "C06-033",
+  "title": "Reply to queued Live tool calls cancelled by Stop",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-945",
+    "category": "bug",
+    "finding": "When Live receives task(stop) and task(status) together, Stop cancels the queued status task before it starts, so _tool's cancellation reply never runs and the call is left unanswered.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed by contributor, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:393-402 cancel_tools cancels unstarted tasks; _done callback (546-554) records 'cancelled' in _answered but sends no reply; no _queued handling"
+   }
+  ]
+ },
+ {
+  "cid": "C06-035",
+  "title": "Live: a stop no longer cuts off a tool answer or a delegated task's end note",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2235",
+    "category": "bug",
+    "finding": "A stop/barge-in cancelling a Live tool task during backend.send_tool_result drops the answer although the action ran; and Session.stop's cancel_tools kills the delegate watcher so the 'delegated task ended' note is never sent.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1109-1111 delegate watcher added to self.tasks (cancelled by cancel_tools :393-403); _reply :780 not shielded"
+   }
+  ]
+ },
+ {
+  "cid": "C06-041",
+  "title": "Live: require a fresh screen before verifying an action",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-329",
+    "category": "bug",
+    "finding": "Live check can verify an action against a stale screen when act and check are sent together (does not wait for the running action) and uses no 150 ms post-action margin.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; included in batch #2363; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1060-1065 tool_check ignores act_lock, waits f.t > last_act_t (no +0.15); timeout->error part already present"
+   }
+  ]
+ },
+ {
+  "cid": "C06-045",
+  "title": "Live: send status changes that disappear in grayscale",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1722",
+    "category": "bug",
+    "finding": "Live frame change detection compares grayscale thumbs, so a status colour change with equal luminance (red->green) is skipped and the model keeps the old status.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:185-186 diff_box uses convert('L') on both frames"
+   }
+  ]
+ }
+]

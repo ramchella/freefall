@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "da430ecf", "decision": "accept", "final_sha": "da430ecf",
+   "reason": "Real leak: decision_error printed/logged str(exc). Routed through the existing redact.error_text/redact (no new dependency); configured_secrets also scrubs the stripped form of a padded key. Minimal, no pin changes, telemetry-wide redaction correctly not taken. Sanity: test_decision_error_redacts.py and test_redact.py pass."},
+  {"original_sha": "5702358c", "decision": "accept", "final_sha": "5702358c",
+   "reason": "Real defects: dispatch.py 'command rejected' and needs_replan were recovered as a user takeover (unbounded idle wait, false 'The user interrupted' feedback); a last-turn takeover ended max_turns; _wait_frames ignored interrupts. Fix is at the right stage (interrupt reason recorded in Brain.interrupt, recovery in _run), idle wait bounded by max_seconds, _wait_frames uses existing _stopping(); fork's done-check handling preserved. Sanity: test_takeover_recovery.py and test_held_frames_stop.py pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "5702358ca61c31f0d425f76109bcf0eef82b8c73"
+}

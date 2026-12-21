@@ -1,0 +1,389 @@
+[
+ {
+  "cid": "C00-014",
+  "title": "Keep the CLI exit status without classifying unfinished output -- A status CLI that exits while a helper keeps the stdout pipe open is reported as timed out even though its exit code answers the question.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2479",
+    "category": "bug",
+    "finding": "A status CLI that exits while a helper keeps the stdout pipe open is reported as timed out even though its exit code answers the question.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py run_status waits on communicate() for pipe EOF; TimeoutExpired -> None -> TIMED_OUT regardless of p.returncode"
+   }
+  ]
+ },
+ {
+  "cid": "C00-015",
+  "title": "Doctor: a CLI this system will not run is not a CLI that timed out -- accounts.run_status returns None for both a launch OSError and a timeout, so doctor reports an unrunnable CLI (broken shebang/ENOEXEC) as 'no answer within 5 s'",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1477",
+    "category": "bug",
+    "finding": "accounts.run_status returns None for both a launch OSError and a timeout, so doctor reports an unrunnable CLI (broken shebang/ENOEXEC) as 'no answer within 5 s'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py run_status: `except OSError: return None`; check(): `if r is None: return TIMED_OUT`"
+   }
+  ]
+ },
+ {
+  "cid": "C00-016",
+  "title": "Report a probe that cannot run as unknown, not as a timeout -- accounts.detect() runs check() in threads without catching exceptions, so a probe that raises (e.g. Path.home RuntimeError) prints a thread traceback and is rep",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1370",
+    "category": "bug",
+    "finding": "accounts.detect() runs check() in threads without catching exceptions, so a probe that raises (e.g. Path.home RuntimeError) prints a thread traceback and is reported as timed-out.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer (Theskr142) requested changes (record result before writing diagnostic, Windows-run test)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py detect(): lambda out.__setitem__(c.id, check(...)) with no try; returns out.get(c.id, TIMED_OUT)"
+   }
+  ]
+ },
+ {
+  "cid": "C00-017",
+  "title": "fix(accounts): keep at most LIMIT bytes of status output in memory -- accounts.run_status uses communicate() which buffers the full status output before truncating to LIMIT, so a chatty CLI can grow memory unbounded within the 5 s",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1841",
+    "category": "bug",
+    "finding": "accounts.run_status uses communicate() which buffers the full status output before truncating to LIMIT, so a chatty CLI can grow memory unbounded within the 5 s deadline.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py: `out, _ = p.communicate(timeout=timeout)` then `out[:LIMIT]`"
+   }
+  ]
+ },
+ {
+  "cid": "C04-031",
+  "title": "fix(catalog): only lists of names can turn a model capability on",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1895",
+    "category": "bug",
+    "finding": "Catalog capability checks use 'in' on fields that may be dicts/strings, so {'image': false} or 'no-tools' marks a model as vision/tools capable and it is cached.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:_openrouter/_vercel 'image' in inputs; venv parse with input_modalities={'image':False}, supported_parameters='no-tools' -> vision=True tools=True"
+   }
+  ]
+ },
+ {
+  "cid": "C04-033",
+  "title": "catalog: refuse a model list past the cap while it arrives",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1376",
+    "category": "bug",
+    "finding": "catalog.fetch reads the whole HTTP body (c.get + len(resp.content)) before applying the 16 MB MAX_BYTES cap, so an oversized model list is fully buffered in memory.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author in favour of #1387",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 still resp = c.get(url); if len(resp.content) > MAX_BYTES"
+   },
+   {
+    "id": "pr-2302",
+    "category": "bug",
+    "finding": "catalog.fetch buffers the entire body (also for >=400 statuses) before the MAX_BYTES check; fix streams and stops at the cap.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 uses c.get, not c.stream"
+   },
+   {
+    "id": "pr-2185",
+    "category": "bug",
+    "finding": "Enforce catalog 16 MB limit while streaming (Content-Length precheck + per-chunk count) instead of after full download.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 unchanged"
+   },
+   {
+    "id": "pr-524",
+    "category": "bug",
+    "finding": "Stop reading the model catalog once the body exceeds MAX_BYTES instead of after buffering it.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked to combine with #2138",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:154-158 unchanged"
+   },
+   {
+    "id": "pr-2138",
+    "category": "bug",
+    "finding": "Stream catalog responses, reject >=400 and oversized Content-Length before reading body, abort on first chunk over 16 MB.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:154-158 unchanged"
+   }
+  ]
+ },
+ {
+  "cid": "C04-035",
+  "title": "fix(catalog): drop blank model ids where the cache reader does",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1152",
+    "category": "bug",
+    "finding": "catalog.parse keeps whitespace-only model ids (truthiness check) that _valid_cached_model rejects with strip(), so the written cache is rejected on every read and never used.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:114 'not entry.get(\"id\")' vs :174 strip(); parse('openrouter',{'data':[{'id':'  '}]}) returns Model(id='  ') in venv"
+   }
+  ]
+ },
+ {
+  "cid": "C04-038",
+  "title": "state files: flush the bytes, then the name, wherever a file is replaced",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1433",
+    "category": "bug",
+    "finding": "Catalog cache and Windows control-endpoint files are replaced via temp+rename with no fsync of file or directory, so a crash can leave an empty state file.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep fsync in catalog.py and server/__init__.py: none; no statefile.py"
+   }
+  ]
+ },
+ {
+  "cid": "C05-010",
+  "title": "config check_base_url: secrets in query string accepted",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1342",
+    "category": "security",
+    "finding": "check_base_url refuses user:password@ credentials but accepts a provider base URL carrying a secret in the query string (?api_key=...).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:155-177 check_base_url inspects only netloc userinfo/scheme/host, never parts.query; base_urls is excluded from cli.py:936 log so exposure is limited"
+   }
+  ]
+ },
+ {
+  "cid": "C05-015",
+  "title": "config env loop: empty FREEFALL_* env string wipes config-file value",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-257",
+    "category": "bug",
+    "finding": "An empty FREEFALL_POINTER/DEXTER_URL/POINTER_GUARD_BOX/DEXTER_ALLOW_CLEARTEXT wipes the config-file value because the generic FREEFALL_<FIELD> loop applies empty strings, making the FREEFALL_ENVS 'only when set' loop dead code (PR also adds env-override tests).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers asked for changes, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:572-579 generic loop applies raw=='' for pointer etc. (not in INTERNAL_FIELDS); :580-583 FREEFALL_ENVS loop is redundant"
+   },
+   {
+    "id": "pr-441",
+    "category": "bug",
+    "finding": "An empty FREEFALL_POINTER (and the other three FREEFALL_ENVS names) wipes the config-file value because the generic env loop applies empty strings.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author in favour of #257 (not merged)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:572-579 generic loop sets cfg.pointer='' when FREEFALL_POINTER is empty; no skip for FREEFALL_ENVS names"
+   }
+  ]
+ },
+ {
+  "cid": "C05-017",
+  "title": "config (Windows): --config .\\~\\x.toml dot lost then expanduser reads home",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1322",
+    "category": "bug",
+    "finding": "On Windows, --config .\\~\\x.toml loses its leading dot in Path() and expanduser() then reads a file from the home directory instead of the literal relative path.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:548 paths=[Path(path).expanduser()] unchanged; Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C05-021",
+  "title": "config _is_loopback: 'localhost' assumed loopback without resolving",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1343",
+    "category": "security",
+    "finding": "_is_loopback treats the name 'localhost' as loopback without resolving it, so a hosts file pointing localhost elsewhere bypasses proxy/cleartext rules.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:136-137 returns True for name=='localhost' without DNS; threat requires a tampered hosts file (local admin), low value"
+   }
+  ]
+ },
+ {
+  "cid": "C05-023",
+  "title": "config: numeric settings (max_edge, fps, jpeg_quality, ...) lack range checks; max_edge<=0 gives 1x1 frames",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1408",
+    "category": "bug",
+    "finding": "max_edge <= 0 from config or FREEFALL_MAX_EDGE is accepted and fit_size clamps every frame to 1x1, so the planner silently sees single-pixel screenshots.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:600-610 range checks only ring_size, max_turns, frames_per_turn; capture/gate.py:12-18 fit_size yields (1,1) for max_edge 0"
+   },
+   {
+    "id": "pr-1544",
+    "category": "bug",
+    "finding": "fps, jpeg_quality, max_edge, display, change_threshold, heartbeat_s, max_seconds, app_response_timeout_s and risk_timeout_s load without range checks (and TOML fps=inf is accepted), silently degrading capture, stale frames, or sending every risk check down the timeout path.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:600-610 checks only ring_size, max_turns, frames_per_turn; diff applies cleanly"
+   },
+   {
+    "id": "pr-569",
+    "category": "bug",
+    "finding": "max_edge<=0 silently shrinks captured frames to 1x1 and runs/benchmarks still report success.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep max_edge in config.py shows only default at :194; no validation in load_config final checks"
+   }
+  ]
+ },
+ {
+  "cid": "C05-025",
+  "title": "config [keys]/[key_envs]/[base_urls] tables: inner value types unchecked",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1755",
+    "category": "bug",
+    "finding": "[key_envs] inner values are not type-checked: `openai = \"XYZ\"` loads and api-key lookup iterates characters (reading env var X), and non-string lists raise TypeError at first lookup.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:425-433 validates inner types only for keys/base_urls; key_envs goes through _checked dict branch (:392-393) which checks only the outer table; :311 iterates key_envs.get(vendor)"
+   },
+   {
+    "id": "pr-591",
+    "category": "bug",
+    "finding": "[keys] and [base_urls] config tables were not validated as string tables, failing later with confusing errors.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; incorporated into main via 736c837 per reviewer",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/config.py:425-427 raises 'config {key!r} must be a table of strings' for keys/base_urls"
+   }
+  ]
+ },
+ {
+  "cid": "C05-027",
+  "title": "config load_config (Windows): PowerShell-written BOM files (UTF-8 BOM, UTF-16) rejected",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-299",
+    "category": "bug",
+    "finding": "A config written with PowerShell Set-Content -Encoding UTF8 has a UTF-8 BOM and failed to parse as TOML.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed: taken into main via d6441f0e (co-author credit)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "config.py:564-565 tomllib.loads(p.read_bytes().decode('utf-8-sig')) with PowerShell comment"
+   },
+   {
+    "id": "pr-1160",
+    "category": "bug",
+    "finding": "A config file written by Windows PowerShell 5.1 '>'/Out-File is UTF-16 with BOM and load_config refuses it with a utf-8 decode error.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, one approving community review",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:565 decodes only utf-8-sig; no UTF-16 BOM handling"
+   }
+  ]
+ },
+ {
+  "cid": "C05-031",
+  "title": "doctor: LOG_NAME regex ignores app session log names",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2271",
+    "category": "bug",
+    "finding": "doctor's LOG_NAME regex only matches CLI timestamp log names, so app session logs named s_<32hex>.jsonl are never counted ('0 timing logs').",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:29 LOG_NAME only \\d{8}-\\d{6}-[0-9a-f]{6}; server/session.py:265,394 session_id='s_'+uuid hex used by telemetry.py:25,34"
+   }
+  ]
+ }
+]

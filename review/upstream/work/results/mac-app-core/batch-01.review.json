@@ -1,0 +1,9 @@
+{
+  "verdicts": [
+    {"original_sha": "04ced4d3b3489491644c405431d4b73f27b06bd4", "decision": "accept", "final_sha": "04ced4d3b3489491644c405431d4b73f27b06bd4", "reason": "Real defect: fresh install set talkMovedOffControlSpace without saving the moved shortcut, so relaunch reverted to Ctrl+Space. Fix is in CompanionSettings.load (the right stage), saves the move when nothing is stored, repairs a leftover flag, keeps a deliberately saved Ctrl+Space. Minimal, no deps. Sanity: SystemShortcuts tests pass."},
+    {"original_sha": "31b33222c7469c20bd5577505cd12d92e95e7621", "decision": "accept", "final_sha": "31b33222c7469c20bd5577505cd12d92e95e7621", "reason": "Real defect: Swift treats \\r\\n as one Character so split(\"\\n\") never split CRLF text; remote Ollama hidden from disclosure and CRLF brain log lines leaked past the report filter. Two-line fix at the parsing sites, preserves empty-subsequence semantics of each caller. Sanity: DiagnosticReportTests and DisclosureTests pass."},
+    {"original_sha": "8ef141ee084ad8f6acfffee131584313eac0ac61", "decision": "accept", "final_sha": "8ef141ee084ad8f6acfffee131584313eac0ac61", "reason": "Real defect: nan/inf risk_threshold from TOML silently disabled the risk-score confirmation. Gate now fails closed with ValueError (math already imported; only construction site cli.py passes a float). Declining the name-based Mac env filter half is a sound scoping call. Sanity: tests/test_gate_threshold_finite.py 8 passed."}
+  ],
+  "item_updates": [],
+  "lane_head": "8ef141ee084ad8f6acfffee131584313eac0ac61"
+}

@@ -1,0 +1,118 @@
+[
+ {
+  "cid": "C16-090",
+  "title": "macOS: preserve unreadable or newer memory files when recording tasks",
+  "severity": "data-loss",
+  "members": [
+   {
+    "id": "pr-2087",
+    "category": "bug",
+    "finding": "MemoryStore.load() returns empty Contents on any read/decode failure, so the next recorded task overwrites a corrupt or newer-version memory.json with a single entry.",
+    "severity": "data-loss",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Memory.swift:46-47 try? ... ?? Contents(); record() :51-61 then save()"
+   }
+  ]
+ },
+ {
+  "cid": "C15-021",
+  "title": "Drive mode: Freefall stays frontmost after submitting, so typed keys/shortcuts go to its own prompt",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1832",
+    "category": "bug",
+    "finding": "Submitting a Drive task from the command box leaves Freefall active/frontmost, so HID shortcuts may be swallowed by Freefall instead of the target app.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open, community review iterations, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "AppState.ask (AppState.swift:1119-1135) never calls NSApp.deactivate (only insertAnswer at :1564 does); fork verifies native focus (09b5b9d) which may fail instead of mis-targeting - needs trace through executor focus check"
+   },
+   {
+    "id": "issue-2328",
+    "category": "bug",
+    "finding": "Drive on macOS: clicks on TradingView failed and typed shortcut digits went into Freefall's own prompt instead of the target app.",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open; commenter asked for version/details, linked #1832",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "AppState.swift:1119-1135 ask() clears draft without yielding focus; fork 09b5b9d verifies native focus, unclear if it covers the popover prompt; no logs in report"
+   }
+  ]
+ },
+ {
+  "cid": "C15-025",
+  "title": "Mode change closes the session and nothing reconnects (Not connected until next request)",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-901",
+    "category": "bug",
+    "finding": "Changing mode without Live closes the session and leaves the app Not connected until the next request; a disabled CGEvent input tap (no Input Monitoring) is treated as active so Esc/takeover silently do nothing.",
+    "severity": "failed-stop",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:143-150 only reconnects 'if live'; InputTap.swift has no tapIsEnabled check after tapCreate"
+   },
+   {
+    "id": "issue-1359",
+    "category": "bug",
+    "finding": "macOS app: switching mode with Live off closes the session and leaves status 'Not connected' until a new request; Live voice also reported not acting (unconfirmed).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer: fix in review not merged (#901)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:143-150 closes session, status=.off, reconnects only 'if live { connect() }'; Live-never-acts part unconfirmed (no trace)"
+   },
+   {
+    "id": "pr-435",
+    "category": "bug",
+    "finding": "Changing input mode while connected closes the session; Live keeps the mic on with no session because nothing reconnects.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, but taken into upstream main in a6bd2ef7 (0.2.0 release)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "AppState.swift:140-151 mode didSet: `if live { connect() }` with the PR's comment; upstream commit a6bd2ef7 cites #435."
+   },
+   {
+    "id": "pr-1837",
+    "category": "bug",
+    "finding": "A mode change with an open non-Live session leaves status 'Not connected' until the next request; Live state and tool results never reach brain.log.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; author addressed pending-request review (12d9756), no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:143-150 reconnects only `if live`; status set .off otherwise (next PTT/typed request reconnects, so mainly cosmetic). live/agent.py has no log lines for live.state/tool results (only emits). Fork's own tracing (6cb00aa) is opt-in voice tracing."
+   }
+  ]
+ },
+ {
+  "cid": "C15-077",
+  "title": "mac-app: Insert answer's 350 ms delayed callback still sends answer.insert (and resumes input) after the user pressed Stop / Esc twice in the meantime.",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-868",
+    "category": "bug",
+    "finding": "Insert answer's 350 ms delayed callback still sends answer.insert (and resumes input) after the user pressed Stop / Esc twice in the meantime.",
+    "severity": "failed-stop",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1558-1569 asyncAfter only checks self.session === session; ClientSession.swift:618-623 insertAnswer calls resumeInput() and sends answer.insert with no stop-generation check"
+   }
+  ]
+ }
+]

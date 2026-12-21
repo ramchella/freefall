@@ -1,0 +1,36 @@
+{
+  "items": [
+    {"id": "pr-2683", "cid": "N-pr-2683", "finding_valid": "valid", "disposition": "feature-or-intentional",
+     "evidence": "Fork has the same behaviour: AgentAccounts.detect publishes all three CLI statuses together and OnboardingAgentStep.swift:123-145 hides ready rows and the ChatGPT sign-in while any check is running. The wait is bounded by AgentAccounts.timeout = 5 s (AgentAccounts.swift:231) during one-time onboarding, so this is a latency/UX improvement, not a defect. The patch adds a per-check UUID and stale-result state machine to AppState. Product decision needed: should onboarding show partial account results (and the Codex sign-in) while other CLI checks are still pending? Not applied.",
+     "fix_commit": ""},
+    {"id": "issue-2684", "cid": "N-issue-2684+pr-2686", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork gate.py:1453-1479 matched the Chromium omnibox only by English names, so Return in a French/German/Spanish Chromium address bar asked for confirmation. Fixed by adding the localised names and curly-apostrophe normalisation. tests/test_planner_chat_return.py passed. The issue's second part (countdown frozen at 10 s) is a separate cause: hovering pauses the local timer (upstream #2508). It is not addressed here. Other locales still prompt.",
+     "fix_commit": "4055eab2"},
+    {"id": "pr-2686", "cid": "N-issue-2684+pr-2686", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Upstream patch applied unchanged. The names match Chromium's IDS_ACCNAME_LOCATION translations (per PR review). tests/test_planner_chat_return.py passed with the 4 new cases.",
+     "fix_commit": "4055eab2"},
+    {"id": "pr-2685", "cid": "N-pr-2685", "finding_valid": "valid", "disposition": "already-fixed-locally",
+     "evidence": "Fork's LIVE_PROMPT already lists the open verb for a macOS client: src/freefall/live/agent.py:44 '{open_instruction}', filled at agent.py:354 with 'open \"App name\" (opens the named app directly)' when resolve_platform(session.platform) == 'macos' (fork commit 09b5b9d). The fork keys this to the client platform, which the PR commenter shows is correct, rather than the host's sys.platform. The prompt also says 'Open the named app first' for delegated messaging. The upstream patch is host-based and conflicts with this design. Not applied.",
+     "fix_commit": ""},
+    {"id": "pr-2687", "cid": "N-pr-2687", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork chatgpt.py:259 built [*_candidate_dirs, *_path_dirs(env)] eagerly, so it ran realpath on every PATH entry before checking the first candidate. Upstream patch applied: lazy generator plus itertools.chain. The trust, owner and explicit-path checks are unchanged. accounts.py:118 still builds the list itself and is unaffected. tests/test_chatgpt_provider.py passed, including the new no-extra-resolution case.",
+     "fix_commit": "f9857802"},
+    {"id": "pr-2688", "cid": "N-pr-2688", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork ClientSession.swift draw path always called store.add, so a repeated identical answer stacked another card. The fork's done-verification retries make this more likely. Upstream patch applied cleanly: it dedupes only an identical, anonymous, unanchored answer within the active task while the card is visible, and resets on any other command, say, confirm, task update or halt. app scripts/test.sh --filter DrawClientTests: 16 passed, including the 2 new tests.",
+     "fix_commit": "ab677e28"}
+  ],
+  "commits": [
+    {"sha": "4055eab2", "cids": ["N-issue-2684+pr-2686"], "upstream_refs": ["#2684", "#2686"],
+     "user_symptom": "With a French/German/Spanish Chromium browser, every Return in the address bar asked for confirmation and an unanswered ask stopped the task as 'command failed or denied'.",
+     "tests_run": "pytest tests/test_planner_chat_return.py (all passed)", "fail_before_pass_after": false,
+     "pending_verification": "Live check in a real localised Chromium browser. Failure before the fix was shown upstream (4 new cases fail on 67d3757) but was not rerun here."},
+    {"sha": "f9857802", "cids": ["N-pr-2687"], "upstream_refs": ["#2687"],
+     "user_symptom": "A long or slow PATH delayed ChatGPT/Codex provider warm-up and task start, because every PATH entry was resolved even after Codex was found.",
+     "tests_run": "pytest tests/test_chatgpt_provider.py (all passed)", "fail_before_pass_after": false,
+     "pending_verification": "None beyond the full suite at merge time."},
+    {"sha": "ab677e28", "cids": ["N-pr-2688"], "upstream_refs": ["#2688"],
+     "user_symptom": "When a retry repeated the same answer, identical answer cards stacked up; closing one revealed copies underneath.",
+     "tests_run": "app scripts/test.sh --filter DrawClientTests (16 passed)", "fail_before_pass_after": false,
+     "pending_verification": "Manual check on a physical display. Full Swift suite at merge time."}
+  ]
+}

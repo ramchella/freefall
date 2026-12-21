@@ -1,0 +1,10 @@
+{
+  "verdicts": [
+    {"original_sha": "dad2fb941b44280bdf4268500835c40f7efe28c2", "decision": "accept", "final_sha": "dad2fb941b44280bdf4268500835c40f7efe28c2",
+     "reason": "Real gate bypass (Latin-block alpha/small-capital lookalikes not folded, so 'p\u0251ssword' passed fast_name_ok). Fix is data-only in _LOOKALIKES, which feeds only the extra folded reading, so it can only widen risky()/SENSITIVE_FIELD matches (fail-safe direction; worst case is an extra confirmation for e.g. Turkish dotless-i text). No deps, no pin changes, preserves fork behaviour. tests/test_latin_lookalikes.py passes."},
+    {"original_sha": "f7e68839d279f078e059363bacf2a0bb50ddad0c", "decision": "accept", "final_sha": "f7e68839d279f078e059363bacf2a0bb50ddad0c",
+     "reason": "Test-only one-line fix: read the UTF-8 Swift file with encoding='utf-8' instead of the locale codec; fixes the concrete cp936 failure in #2334 without the speculative 40-file churn of #2378. tests/test_ptt_overlay_fits.py passes. Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "f7e68839d279f078e059363bacf2a0bb50ddad0c"
+}

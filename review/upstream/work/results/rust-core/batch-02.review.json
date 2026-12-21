@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "6ca87aab", "decision": "accept", "final_sha": "6ca87aab", "reason": "Real defect: capture_once/pump/AxQuery propagated display_bounds, grab, ax.tree and BrainEvent::parse errors with ? and ended the run on one transient failure. Fix is at the right stage (session.rs), bounded (30 consecutive capture failures still end the run with the reason), failed table read sends an empty table (never stale controls), bad events are dropped (macOS parity). No deps, minimal. freefall-client-core tests incl. transient::* pass."},
+  {"original_sha": "8d314532", "decision": "accept", "final_sha": "8d314532", "reason": "Real defect: blocking writes with no timeout let a brain that stops reading hang the client loop (Esc twice included). SO_SNDTIMEO 30s leaves the fork's reader-thread read design untouched; WouldBlock is remapped to TimedOut so recv never mistakes it for 'nothing arrived'. Minimal, no deps. Transport tests pass. Windows runtime verification pending."},
+  {"original_sha": "8b595655", "decision": "accept", "final_sha": "8b595655", "reason": "Real defect: Linux AT-SPI walk read Text only for fields/terminals and dialog_text took a blank title over value, so unnamed dialog warning text never reached the destructive-action safety floor. Upstream patch, narrow (unnamed text-role nodes only, password text still never read). privacy and atspi tests pass on host fake bus. Linux runtime verification pending."},
+  {"original_sha": "6647ec39", "decision": "accept", "final_sha": "6647ec39", "reason": "Real defect: Rust disclosure/consent read only FREEFALL_<VENDOR>_BASE_URL while the brain (config.py:335, user config ~/.config/freefall/config.toml via Path.home, utf-8-sig, CWD base_urls untrusted) also reads [base_urls], so a remote gateway was disclosed as 'none'. Fix mirrors the brain's lookup and the macOS Disclosure.baseURL; read-only, bounded to 1 MiB, no deps. Disclosure tests pass. Windows/Linux runtime verification pending."}
+ ],
+ "item_updates": [],
+ "lane_head": "6647ec39691d6d89d3fb85bec82316b5b0b28387"
+}

@@ -1,0 +1,132 @@
+[
+ {
+  "cid": "C03-044",
+  "title": "brain/brain: max_seconds is only checked between turns, so a slow first token, a long stream, settle or final verify can run and act past the planner time limit.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-304",
+    "category": "bug",
+    "finding": "max_seconds is only checked between turns, so a slow first token, a long stream, settle or final verify can run and act past the planner time limit.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; large (+555) change, gitguardian flagged test fixtures",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2389 is the only max_seconds check in _run; no deadline inside _turn/_dispatch"
+   }
+  ]
+ },
+ {
+  "cid": "C03-045",
+  "title": "brain/brain: A planner whose replies contain no parseable/runnable line (prose only, all lines rejected) never trips the stuck stop and burns every turn to max_turns.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2030",
+    "category": "bug",
+    "finding": "A planner whose replies contain no parseable/runnable line (prose only, all lines rejected) never trips the stuck stop and burns every turn to max_turns.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:2031-2041 only _refused_turn increments _refused_streak; a turn with no actions and no refusal returns False"
+   }
+  ]
+ },
+ {
+  "cid": "C03-056",
+  "title": "brain/brain: The repeat guard exempts turns that changed the screen, so an identical `type` into an appending field changes the screen every time and is retyped until max_turns.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1313",
+    "category": "bug",
+    "finding": "The repeat guard exempts turns that changed the screen, so an identical `type` into an appending field changes the screen every time and is retyped until max_turns.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (contributor replay confirms)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2045-2047 `acts == prev and not moved` exempts any moved turn; no _types_text helper. Behaviour change trades off legitimate identical retype"
+   }
+  ]
+ },
+ {
+  "cid": "C03-063",
+  "title": "brain/brain: `task activate N`/`task done N` for a nonexistent task only adds 'not found' feedback; queued lines (note, type, return) still run and a note lands on the previously active task.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-547",
+    "category": "bug",
+    "finding": "`task activate N`/`task done N` for a nonexistent task only adds 'not found' feedback; queued lines (note, type, return) still run and a note lands on the previously active task.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1626-1633 _task_cmd appends 'not found' but does not refuse the turn or stop later lines; no existence check before dispatch"
+   }
+  ]
+ },
+ {
+  "cid": "C03-067",
+  "title": "brain/brain: An instant scroll can be reported done on a changed frame captured before the scroll was posted when frame metadata lags >50 ms, evicted frames count as moves, and grace is keyed by reusable...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2133",
+    "category": "bug",
+    "finding": "An instant scroll can be reported done on a changed frame captured before the scroll was posted when frame metadata lags >50 ms, evicted frames count as moves, and grace is keyed by reusable id(frame).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewers found Windows timer and post-eviction metadata follow-ups",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "capture/ring.py:13 META_GRACE_S=0.05, :143 seen.setdefault(id(f)...), :159-163 shows_after falls back to arrival f.t>t; no ts<at early-envelope or sends_meta"
+   },
+   {
+    "id": "pr-2135",
+    "category": "bug",
+    "finding": "wait_change_after can accept a changed frame captured before the input when its media.frame.meta arrives after the 50 ms grace, so an instant scroll reports done on a pre-input frame (#2082).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes issue #2082)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/ring.py:137-163 unchanged: after META_GRACE_S falls back to arrival time; shows_after (:159) ignores client_ts envelope. Fork's Live scroll verification (4ec19d8) may route differently; confirm with the #2082 repro"
+   },
+   {
+    "id": "issue-2082",
+    "category": "bug",
+    "finding": "Instant scroll verification can accept a changed frame captured before the scroll when its media.frame.meta (captured) arrives after the 50 ms META_GRACE_S, reporting done falsely; the brain fallback _moved_since_mutation has the same gap.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; linked PRs #2133, #2135, #2152 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/ring.py:13 META_GRACE_S=0.05; shows() at :136-148 returns True after grace without captured; shows_after falls back to arrival time f.t > t"
+   }
+  ]
+ },
+ {
+  "cid": "C03-076",
+  "title": "brain/brain: DrawBudget keeps kept-drawing slots after a pause wipes the board (client sends `paused`, not `cleared`) or after kept draw lines are skipped past the stroke limit, so later kept draws are refused...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2012",
+    "category": "bug",
+    "finding": "DrawBudget keeps kept-drawing slots after a pause wipes the board (client sends `paused`, not `cleared`) or after kept draw lines are skipped past the stroke limit, so later kept draws are refused on an empty board.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:841-846 draw_event frees only on cleared/dismissed; DrawOverlay.swift:82-86 setPaused clears with byUser:false (no cleared event) then emits paused; skips_past_stroke_limit (loop.py:776-808) never calls draw_budget.release"
+   }
+  ]
+ }
+]

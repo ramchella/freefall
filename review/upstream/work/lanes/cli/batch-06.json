@@ -1,0 +1,132 @@
+[
+ {
+  "cid": "C04-092",
+  "title": "fix(replay): skip malformed run-log records instead of crashing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1856",
+    "category": "bug",
+    "finding": "replay crashes with KeyError/TypeError on a valid-JSON record missing or mistyping fields (e.g. run_done without status).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, community approval, reviewer asked for stricter type checks; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1339,1348 index ev['t'], ev['turn'], ev['status'] directly; telemetry.iter_run only validates 'type' is str"
+   }
+  ]
+ },
+ {
+  "cid": "C04-094",
+  "title": "fix(replay): show run_done error when summary is empty",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1810",
+    "category": "bug",
+    "finding": "replay prints 'error:' with nothing after it for a failed run whose summary is empty, ignoring run_done.error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes issue #1808)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1347-1348 prints only ev['status'] and summary; brain/loop.py:2594-2601 logs error=result.error which replay ignores; patch applies cleanly"
+   },
+   {
+    "id": "issue-1808",
+    "category": "bug",
+    "finding": "`freefall replay` prints a blank 'error:' for a failed run because it only prints run_done.summary and ignores run_done.error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PR #1810 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1347-1348 `emit(f\"... {ev['status']}: {ev.get('summary', '')}\")` with no error fallback"
+   }
+  ]
+ },
+ {
+  "cid": "C04-096",
+  "title": "serve: report a busy port only for a busy port (Linux/macOS)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1751",
+    "category": "bug",
+    "finding": "On macOS/Linux serve reports 'port already in use' for any OSError without errno (e.g. PermissionError on ~/.freefall), because getattr(errno,'WSAEADDRINUSE',None) puts None in the match tuple.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1855 exc.errno in (errno.EADDRINUSE, getattr(errno, 'WSAEADDRINUSE', None)) unchanged."
+   }
+  ]
+ },
+ {
+  "cid": "C04-097",
+  "title": "serve: report empty or overlong host labels before starting the listener",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1890",
+    "category": "bug",
+    "finding": "serve --host with an empty/overlong DNS label (127..0.1) prints listening then tracebacks with UnicodeError, which is not caught as gaierror.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1851-1866 catches OSError/gaierror only; no host idna check before serve()."
+   }
+  ]
+ },
+ {
+  "cid": "C04-098",
+  "title": "Report Windows bind failures before announcing that the brain is listening",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-563",
+    "category": "bug",
+    "finding": "freefall serve prints 'brain listening' before bind succeeds; Windows WinError 10013/10049 then raise tracebacks after a success message.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1847-1852 prints listening line before asyncio.run(serve(...)); only EADDRINUSE and gaierror are handled."
+   }
+  ]
+ },
+ {
+  "cid": "C04-104",
+  "title": "fix(telemetry): name a run-log folder that cannot be used instead of a traceback",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1490",
+    "category": "bug",
+    "finding": "A runs dir that is a file, under a file, or not creatable makes freefall run end in a Python traceback from Telemetry.__init__ mkdir.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "telemetry.py:31-36 unguarded mkdir/os.open; cli.py:917 Telemetry(cfg.runs_dir, clock) not wrapped; main() catches only ConfigError (cli.py:1936)"
+   },
+   {
+    "id": "pr-1151",
+    "category": "bug",
+    "finding": "freefall run started in an unwritable folder (e.g. Program Files, /) dies with a PermissionError traceback creating runs/.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:917 Telemetry() unguarded; telemetry.py:34 mkdir raises PermissionError; patch applies cleanly"
+   }
+  ]
+ }
+]

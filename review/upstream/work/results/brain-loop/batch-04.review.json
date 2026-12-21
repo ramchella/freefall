@@ -1,0 +1,9 @@
+{
+  "verdicts": [
+    {"original_sha": "75da2395", "decision": "accept", "final_sha": "75da2395", "reason": "Real defect: SafetyGate.floor consulted only risky(), so typing into Card number/CVV/Recovery phrase/secure fields ran on a low score. Fix is at the gate floor (right stage), uses a deliberately narrow credentials list plus the app's secure role, limits the newly widened focused read of one-word `type` to the credentials check so ordinary fields keep following the score. No dependency or pin change; fork confirmation semantics untouched. tests/test_gate_floor.py passes."},
+    {"original_sha": "4ebbe1ed", "decision": "accept", "final_sha": "4ebbe1ed", "reason": "Real prompt-injection channel: task notes were rendered as a bare 'Notes:' line. Verified every tasks.note/note_for writer is run-generated (session.py run summaries/errors, loop.py planner `note`), so the minimal prompt-side fix (marked data block, plain_note sanitising, untrusted-data rule naming task notes) covers the hole without upstream's schema migration. tests/test_prompt_task_notes.py passes."},
+    {"original_sha": "a272d76e", "decision": "accept", "final_sha": "a272d76e", "reason": "Real bypass: Private Drive/Background refused only single-`press` exact chords, so hold+press splits, extra modifiers and Windows capture chords ran. Fix in Brain.refuses/global_shortcut (right stage), uses existing gate helpers (held_keys, _unside, typed_key), subset matching only for multi-key system chords with exact matching kept for cmd+space and bare win/super, and releases held keyboard keys after the first refusal (mouse left to the existing safe let-go). Matches upstream #1146. tests/test_private_drive_shortcuts.py passes; Windows/Linux runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "a272d76e8aa1d05a847c8765e3eef63d105b4a17"
+}

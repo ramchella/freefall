@@ -1,0 +1,132 @@
+[
+ {
+  "cid": "C08-030",
+  "title": "brain/server: A bare vendor provider spec (e.g. FREEFALL_PROVIDER=gemini, no model) passes the connection check but the first typed/spoken request fails with ConfigError before any task starts, so the Windows/Linux CL...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2489",
+    "category": "bug",
+    "finding": "A bare vendor provider spec (e.g. FREEFALL_PROVIDER=gemini, no model) passes the connection check but the first typed/spoken request fails with ConfigError before any task starts, so the Windows/Linux CLI waits until timeout instead of reporting missing_model.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (third-party Windows build took it)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep missing_model/MissingModel in src/ and clients/core/src: no hits; providers/__init__.py:64 raises ConfigError 'needs a model'; runner.rs:95 REFUSED_REQUEST only missing_key,dry_run_only; session.py:725 listen catches only MissingKey"
+   },
+   {
+    "id": "issue-2487",
+    "category": "bug",
+    "finding": "Windows v0.3.0 with Gemini: every task fails with 'bad_event: Invalid event or busy session' and the real exception is never logged.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; community member could not reproduce with fake provider, asked for more diagnostics",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/server/__init__.py:161-176 still catches ValueError/TypeError/KeyError/OSError etc. and emits generic bad_event without logging the exception; root Gemini/Windows cause unreproduced"
+   }
+  ]
+ },
+ {
+  "cid": "C08-031",
+  "title": "brain/server: Time spent waiting for the user's confirmation answer counts toward the task's max_seconds, so slow answers end tasks as 'exceeded its time limit' and blame the model.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2089",
+    "category": "bug",
+    "finding": "Time spent waiting for the user's confirmation answer counts toward the task's max_seconds, so slow answers end tasks as 'exceeded its time limit' and blame the model.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, discussion on scope; author flags it as a maintainer policy choice",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no UserWait/user_wait in src/; plan/run_instant wrap in asyncio.timeout(cfg.max_seconds) (session.py:1355 area) with confirm waits inside; policy decision needed"
+   }
+  ]
+ },
+ {
+  "cid": "C08-037",
+  "title": "brain/server: Stop pressed while a direct command (Live/MCP act) is in its move-back/release cleanup is swallowed, so Live reports the command succeeded.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2540",
+    "category": "bug",
+    "finding": "Stop pressed while a direct command (Live/MCP act) is in its move-back/release cleanup is swallowed, so Live reports the command succeeded.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:739-742 finally _let_go_bounded then return self.confirmed; loop.py:1002-1013 `except BaseException: pass` eats CancelledError"
+   }
+  ]
+ },
+ {
+  "cid": "C08-041",
+  "title": "brain/server: A command the app never acknowledges (30s timeout or disconnect) is reported as failed rather than 'sent, may have run', inviting the planner to repeat it, and waits the full timeout after disconnect.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1539",
+    "category": "bug",
+    "finding": "A command the app never acknowledges (30s timeout or disconnect) is reported as failed rather than 'sent, may have run', inviting the planner to repeat it, and waits the full timeout after disconnect.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; contributor-reviewed, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/dispatch.py:340 returns error 'no acknowledgement'; no NO_ACKNOWLEDGEMENT outcome in brain/loop.py"
+   }
+  ]
+ },
+ {
+  "cid": "C08-045",
+  "title": "brain/server: In Linux Background mode non-open instant commands become pointer/key lines the Linux client always refuses, so the task stops instead of reaching the planner (type #N / press #N).",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1992",
+    "category": "bug",
+    "finding": "In Linux Background mode non-open instant commands become pointer/key lines the Linux client always refuses, so the task stops instead of reaching the planner (type #N / press #N).",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (community verified)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1137-1141 instant.match -> start_instant with no Linux/background exception; diff applies cleanly to local main"
+   },
+   {
+    "id": "issue-1982",
+    "category": "bug",
+    "finding": "In Linux Background sessions the brain plans instant commands into pointer/key lines the Linux client always refuses, so 'type hello'/'scroll down' fail instead of reaching the element-based planner.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; several proposed PRs (#1992, #2017, #2117, #2661)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:1129-1141 instant.match runs for every platform/mode; instant.py only gates macOS background scroll (line 152); clients/linux/src/input.rs:81 BACKGROUND_REFUSAL"
+   }
+  ]
+ },
+ {
+  "cid": "C08-051",
+  "title": "brain/server: Local MCP session (no app) builds its Capturer without on_capture_lost, so after the screen grab starts failing observe/act/decide keep using the last good frame as current.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1962",
+    "category": "bug",
+    "finding": "Local MCP session (no app) builds its Capturer without on_capture_lost, so after the screen grab starts failing observe/act/decide keep using the last good frame as current.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community verified)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1785-1794 Capturer(...) with no on_capture_lost (cli.py:967 passes it for `run`); local act is dry-run only so impact is stale observe/decide"
+   }
+  ]
+ }
+]

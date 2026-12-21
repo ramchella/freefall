@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C08-054",
+  "title": "brain/server: When an MCP host cancels freefall_act (closes the control connection), Hub.control never notices and keeps sending the remaining lines to the app; next act is refused as busy.",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1110",
+    "category": "bug",
+    "finding": "When an MCP host cancels freefall_act (closes the control connection), Hub.control never notices and keeps sending the remaining lines to the app; next act is refused as busy.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/__init__.py:185-213 control awaits session.call(**req) without watching reader EOF; only cancel_control on shutdown"
+   }
+  ]
+ },
+ {
+  "cid": "C08-042",
+  "title": "Brain HeldState: client-reported held mouse button ('mouse_left') copied into held keys, release_all KeyErrors and kills the task",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-2600",
+    "category": "bug",
+    "finding": "Client held report includes 'mouse_left'; brain copies it raw into HeldState.keys and release/release_all does KEY_CODES['mouse_left'] -> KeyError, killing a hold-mouse stroke task with input left down.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/EventPlan.swift:74 names include mouse_<button>; ClientSession.swift:908 sends held: executor.held.names; session.py:1014 & dispatch.py:531 copy raw; act/events.py:195 KEY_CODES[k]"
+   },
+   {
+    "id": "issue-2582",
+    "category": "bug",
+    "finding": "Brain copies client-reported held names (incl. 'mouse_left') straight into HeldState.keys; release_all() then does KEY_CODES['mouse_left'] and the task crashes with KeyError during drag/draw.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open; fix PRs #1645 closed unmerged, #2600 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/dispatch.py:531 and server/session.py:1014 assign list(state['held']) to held.keys; act/events.py:195 KEY_CODES[k]; Swift EventPlan.swift:74 names = keys + mouse_<button>, sent via ClientState(held: executor.held.names) ClientSession.swift:908."
+   },
+   {
+    "id": "pr-1645",
+    "category": "bug",
+    "finding": "Client-reported held mouse button ('mouse_left') is copied into HeldState.keys, so release_all at run end raises KeyError 'mouse_left' and the task fails.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "closed without merge or maintainer comment; reviewer agreed fix is right",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:531 and session.py:1014 copy state['held'] into executor.held.keys; events.release_all uses KEY_CODES[k]; repro: release_all(HeldState(keys=['shift','mouse_left'])) -> KeyError('mouse_left'); Swift HeldState.names adds mouse_<button> (EventPlan.swift:74); loop.py:2353/2588 call executor.release_all()"
+   }
+  ]
+ },
+ {
+  "cid": "C08-070",
+  "title": "brain/server: When the client disconnects, pending Session.request waits (30 s ack, 2 s element query, 60 s confirm) are not resolved and sit out their timeouts.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1545",
+    "category": "bug",
+    "finding": "When the client disconnects, pending Session.request waits (30 s ack, 2 s element query, 60 s confirm) are not resolved and sit out their timeouts.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "closed by author; moved into #1539",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "session.py:1762-1774 close() does not resolve self.pending; stop() cancels self.job/transcription/Live tools (which ends their waits), but MCP/control-call paths and other waiters not verified"
+   }
+  ]
+ },
+ {
+  "cid": "C08-078",
+  "title": "brain/server: run_task(mode=...) (e.g. via MCP freefall_run_task) sets Session.mode for the task and never restores it, so one call permanently changes the app's mode for later user tasks.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2310",
+    "category": "bug",
+    "finding": "run_task(mode=...) (e.g. via MCP freefall_run_task) sets Session.mode for the task and never restores it, so one call permanently changes the app's mode for later user tasks.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer found a cancel-before-first-step window; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1147-1152 sets self.mode = mode or self.mode, only restored on brain() construction failure; session.py:1381 same for start_instant; no restore on task finish"
+   },
+   {
+    "id": "issue-2268",
+    "category": "bug",
+    "finding": "MCP run_task(mode=...) and start_instant permanently change the session mode with no restore after the task and no notice to the app, so later user requests run in the MCP client's mode (dry-run silently does nothing, or drive elevation if consent granted).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; fix proposed in #2310 (open), confirmed by commenter",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:1147-1152 restores previous only on brain() exception; :1381 start_instant sets self.mode = mode or self.mode with no restore"
+   }
+  ]
+ }
+]

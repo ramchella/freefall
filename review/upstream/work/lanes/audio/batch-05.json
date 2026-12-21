@@ -1,0 +1,197 @@
+[
+ {
+  "cid": "C01-012",
+  "title": "brain/audio: With short input blocks (e.g. 5 ms), the fixed 10-block pre-roll drops the start of the speech onset.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-226",
+    "category": "bug",
+    "finding": "With short input blocks (e.g. 5 ms), the fixed 10-block pre-roll drops the start of the speech onset.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers asked to coordinate with #2333/#2348",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/vad.py:80 self._pre = (self._pre + [pcm])[-10:] is block-count based; 18x5 ms blocks needed for 90 ms onset but only 10 kept. Production chunks are ~30 ms (sources.py CHUNK_MS) so impact depends on client packet size."
+   }
+  ]
+ },
+ {
+  "cid": "C01-018",
+  "title": "brain/audio: CLI imports freefall.audio (speech + HTTP stack) just to normalize the stt_language code, slowing every command such as notes --json.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-698",
+    "category": "perf",
+    "finding": "CLI imports freefall.audio (speech + HTTP stack) just to normalize the stt_language code, slowing every command such as notes --json.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:103 from .audio.stt import normalize_language (imports freefall/audio/__init__ voice/vad/stt)"
+   }
+  ]
+ },
+ {
+  "cid": "C01-019",
+  "title": "brain/audio: On Windows/Linux, `freefall doctor`, run/serve notes, --stt help and whisper-local errors say 'this Mac'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-898",
+    "category": "bug",
+    "finding": "On Windows/Linux, `freefall doctor`, run/serve notes, --stt help and whisper-local errors say 'this Mac'.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:698,703,708,712,847,1482,1757 and audio/stt.py:240 hard-code 'this Mac'; no platforms.THIS_COMPUTER"
+   },
+   {
+    "id": "pr-566",
+    "category": "bug",
+    "finding": "With --stt whisper-local, doctor/serve tell Windows users audio stays on a Mac; makes host wording and loopback error platform-neutral.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:703 'audio stays on this Mac', :712, :1482; audio/stt.py:240 '127.0.0.1 (this Mac only)'"
+   }
+  ]
+ },
+ {
+  "cid": "C01-020",
+  "title": "brain/audio: _run_async early returns on the voice path (no utterance, empty, TranscriptionFailed, VoiceDecisionFailed, input unavailable) skip tele.close() and ta",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2000",
+    "category": "bug",
+    "finding": "_run_async early returns on the voice path (no utterance, empty, TranscriptionFailed, VoiceDecisionFailed, input unavailable) skip tele.close() and tasks.close().",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; contributors coordinating, PRs #2008/#2046 linked",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1059-1075 return 3/3/2/1/2 inside try; finally :1089-1096 has no tele/tasks close; closes only at :1121-1122"
+   },
+   {
+    "id": "pr-2008",
+    "category": "bug",
+    "finding": "On voice-run early exits (STT/decision failure, no utterance, nothing to do) freefall run returns from inside try without closing the telemetry log and TaskStore.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer verified, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1059-1075 return 3/2/1 inside try; finally (1089-1095) has no tele.close()/tasks.close(); closes only at 1121-1122"
+   }
+  ]
+ },
+ {
+  "cid": "C01-023",
+  "title": "brain/audio: With the built-in local decider (intent_complete fixed at 0.5 < 0.7 threshold), the CLI voice pipeline transcribes partials that can never act early; ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-718",
+    "category": "perf",
+    "finding": "With the built-in local decider (intent_complete fixed at 0.5 < 0.7 threshold), the CLI voice pipeline transcribes partials that can never act early; skip them and warm the model on speech onset.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/decide/local.py:243 probability=0.5; voice.py:173 partials still run every partial_every_s; cli.py:1165 no skip"
+   }
+  ]
+ },
+ {
+  "cid": "C01-026",
+  "title": "brain/audio: EarlyTranscriber._start replaces a finished-but-failed early task without retrieving its exception, causing 'Task exception was never retrieved' noise",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-966",
+    "category": "bug",
+    "finding": "EarlyTranscriber._start replaces a finished-but-failed early task without retrieving its exception, causing 'Task exception was never retrieved' noise.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/early.py:146-154 _start overwrites self._task without calling cancel()/task.exception(); cancel() at :184 has the retrieval logic but is not used there."
+   }
+  ]
+ },
+ {
+  "cid": "C01-028",
+  "title": "brain/audio: If Stop/disconnect arrives right after talk-key release, the listen() task is cancelled before it takes the EarlyTranscriber, leaving the early (possi",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-998",
+    "category": "bug",
+    "finding": "If Stop/disconnect arrives right after talk-key release, the listen() task is cancelled before it takes the EarlyTranscriber, leaving the early (possibly cloud) transcription running.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer feedback addressed by author",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:808-809 early handed to listen task; stop() :1736-1739 cancels transcription task only; early.take/cancel never called if listen cancelled before :675"
+   }
+  ]
+ },
+ {
+  "cid": "C01-029",
+  "title": "brain/audio: stt_early=on starts a new early run after every pause, so a cloud STT gets N uploads of the growing recording per push-to-talk instead of at most two ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1963",
+    "category": "bug",
+    "finding": "stt_early=on starts a new early run after every pause, so a cloud STT gets N uploads of the growing recording per push-to-talk instead of at most two as documented.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; independently verified by a reviewer",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/early.py:139-145 restarts whenever previous task done and not _valid; no max_runs; session.py:624 no cloud cap"
+   }
+  ]
+ },
+ {
+  "cid": "C01-030",
+  "title": "brain/audio: `serve --only-named-hosted` (Windows client brain) sets stt=off when STT is unnamed even if a speech model is downloaded, so it is not preloaded, earl",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2321",
+    "category": "bug",
+    "finding": "`serve --only-named-hosted` (Windows client brain) sets stt=off when STT is unnamed even if a speech model is downloaded, so it is not preloaded, early transcription is off, and push to talk is 3+ s slower via fallback.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; linked PR #2329 open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/egress.py:113-119 sets cfg.stt='off' without checking local_speech.downloaded(); change interacts with Live guard (comment) so needs a product decision"
+   },
+   {
+    "id": "pr-2329",
+    "category": "feature",
+    "finding": "With --only-named-hosted / local planner and no stt named, keep_unnamed_local sets stt=off even when a local speech model is already downloaded; PR uses the downloaded model instead (which turns Live off).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "src/freefall/safety/egress.py:98-120 keep_unnamed_local sets cfg.stt='off'; PR trades Live availability for local STT (product decision, conflicts with fork's Live focus)"
+   }
+  ]
+ }
+]

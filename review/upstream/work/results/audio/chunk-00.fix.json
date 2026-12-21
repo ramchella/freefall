@@ -1,0 +1,267 @@
+{
+ "items": [
+  {
+   "id": "pr-226",
+   "cid": "C01-012",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "src/freefall/audio/vad.py:84 trimmed pre-roll to 10 blocks while an onset accumulated; 18x5 ms onset lost 8 blocks. Upstream patch applied; new test in tests/test_vad_empty_frame.py failed before, passes after.",
+   "fix_commit": "9b872690"
+  },
+  {
+   "id": "pr-698",
+   "cid": "C01-018",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf only; cli.py:103 imports .audio.stt which loads audio/__init__ (voice/vad/stt); fix needs moving normalize_language out of the audio package.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-898",
+   "cid": "C01-019",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, wording only; 17 'this Mac' strings across cli.py and audio/stt.py need a platform-neutral name, more than a small change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-566",
+   "cid": "C01-019",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, same root as pr-898 ('audio stays on this Mac' in cli.py and the audio/stt.py loopback error); wording change across many strings.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-2000",
+   "cid": "C01-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py voice early returns (return 3/3/2/1/2) left via finally without tele.close()/tasks.close(); closes moved into finally (cli.py:1098-1099). New test in tests/test_voice_file_stt_errors.py failed before, passes after.",
+   "fix_commit": "b8fe39b8"
+  },
+  {
+   "id": "pr-2008",
+   "cid": "C01-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as issue-2000; fixed by closing telemetry and TaskStore in the finally of _run_async.",
+   "fix_commit": "b8fe39b8"
+  },
+  {
+   "id": "pr-718",
+   "cid": "C01-023",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; decide/local.py intent_complete 0.5 < 0.7 so CLI partials never act early, but skipping partials/warming on onset changes pipeline behaviour beyond a small fix.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-966",
+   "cid": "C01-026",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "audio/early.py _start overwrote a done failed task without retrieving its exception. Now retrieved; new test in tests/test_early_stt.py failed before, passes after.",
+   "fix_commit": "ae2c253a"
+  },
+  {
+   "id": "pr-998",
+   "cid": "C01-028",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, session lifecycle race (server/session.py stop() cancels the transcription task; early transcriber is not cancelled if listen dies before take); needs a session-level test, not small.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1963",
+   "cid": "C01-029",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, audio/early.py feed() starts a new run after every pause once the previous is done and invalid, with no cap; per-provider run cap is a design choice beyond a small fix.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-2321",
+   "cid": "C01-030",
+   "finding_valid": "valid",
+   "disposition": "feature-or-intentional",
+   "evidence": "safety/egress.py keep_unnamed_local sets cfg.stt='off' when STT is unnamed; using a downloaded local model instead turns Live off, so it needs a product decision (Live vs local STT).",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2329",
+   "cid": "C01-030",
+   "finding_valid": "n/a-feature",
+   "disposition": "feature-or-intentional",
+   "evidence": "Proposes using a downloaded local speech model under --only-named-hosted, which disables Live; product decision, not applied.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1964",
+   "cid": "C01-033",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; audio/local_speech.py _run takes the model lock with no cancel flag so a cancelled to_thread job still infers; needs a cancellation token through the worker thread.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-580",
+   "cid": "C01-035",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "audio/local_speech.py installed() called is_file() then stat() unguarded; an OSError crashed status. Now one guarded stat; new test in tests/test_local_speech.py failed before, passes after.",
+   "fix_commit": "a4111511"
+  },
+  {
+   "id": "pr-601",
+   "cid": "C01-036",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "audio/local_speech.py language() read only LANG and split 'fr.UTF-8' into 'fr.utf'. Now LC_ALL > LC_MESSAGES > LANG and splits on -_.@; parametrized test failed (3 cases) before, passes after.",
+   "fix_commit": "43c1497b"
+  },
+  {
+   "id": "pr-1223",
+   "cid": "C01-045",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "audio/stt.py LocalWhisper read a 200 reply with missing/null text as silence and passed lone surrogates through. Upstream patch applied; extended test_unreadable_local_answer cases in tests/test_voice_local.py failed before, pass after.",
+   "fix_commit": "9edf5711"
+  },
+  {
+   "id": "pr-687",
+   "cid": "C01-046",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, perf; audio/stt.py _client() builds an httpx.AsyncClient per request with default verify (CA bundle load); reusing a client needs lifecycle handling.",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-1612",
+   "cid": "C01-048",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "app/Sources/FreefallClient/Speech.swift logged 'using the on-device voice' unconditionally. Now OpenAISpeech.failureMessage names the fallback only when used; Swift test CloudVoiceFailureMessageTests passes.",
+   "fix_commit": "c331c4f0"
+  },
+  {
+   "id": "pr-1710",
+   "cid": "C01-048",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Upstream patch applied (failureMessage by played/hasFallback) in Speech.swift; verified with scripts/test.sh --filter CloudVoiceFailureMessageTests.",
+   "fix_commit": "c331c4f0"
+  },
+  {
+   "id": "issue-1597",
+   "cid": "C01-055",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, compiler warnings only (Capture.swift plain import ScreenCaptureKit, SpeechModel.swift capture); no behaviour change.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1605",
+   "cid": "C01-055",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "deferred: minor, same Swift 6 warnings as issue-1597; no behaviour change.",
+   "fix_commit": ""
+  }
+ ],
+ "commits": [
+  {
+   "sha": "b8fe39b8",
+   "cids": [
+    "C01-020"
+   ],
+   "upstream_refs": [
+    "#2000",
+    "#2008"
+   ],
+   "user_symptom": "A voice run that ended early (no utterance, STT failure) left the run log and task database open.",
+   "tests_run": "pytest tests/test_voice_file_stt_errors.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "ae2c253a",
+   "cids": [
+    "C01-026"
+   ],
+   "upstream_refs": [
+    "#966"
+   ],
+   "user_symptom": "'Task exception was never retrieved' noise after a failed early transcription was replaced.",
+   "tests_run": "pytest tests/test_early_stt.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "a4111511",
+   "cids": [
+    "C01-035"
+   ],
+   "upstream_refs": [
+    "#580"
+   ],
+   "user_symptom": "Speech-model status could crash if a model file vanished or was locked mid-check.",
+   "tests_run": "pytest tests/test_local_speech.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "43c1497b",
+   "cids": [
+    "C01-036"
+   ],
+   "upstream_refs": [
+    "#601"
+   ],
+   "user_symptom": "On Linux, local speech ignored LC_ALL/LC_MESSAGES and mis-read 'fr.UTF-8', transcribing in the wrong language.",
+   "tests_run": "pytest tests/test_local_speech.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "Linux runtime verification pending"
+  },
+  {
+   "sha": "9edf5711",
+   "cids": [
+    "C01-045"
+   ],
+   "upstream_refs": [
+    "#1223"
+   ],
+   "user_symptom": "A broken local Whisper reply was taken as silence, or a lone surrogate crashed saving the task.",
+   "tests_run": "pytest tests/test_voice_local.py tests/test_voice_file_stt_errors.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "c331c4f0",
+   "cids": [
+    "C01-048"
+   ],
+   "upstream_refs": [
+    "#1612",
+    "#1710"
+   ],
+   "user_symptom": "Log claimed the on-device voice took over when a cloud reply failed mid-line, though nothing was spoken.",
+   "tests_run": "app scripts/test.sh --filter CloudVoiceFailureMessageTests",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "9b872690",
+   "cids": [
+    "C01-012"
+   ],
+   "upstream_refs": [
+    "#226"
+   ],
+   "user_symptom": "With short audio blocks the start of the spoken word was clipped from the recording.",
+   "tests_run": "pytest tests/test_vad_empty_frame.py tests/test_vad_flush_residue.py tests/test_vad_noise_escape.py tests/test_early_stt.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  }
+ ]
+}

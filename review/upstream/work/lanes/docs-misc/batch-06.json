@@ -1,0 +1,212 @@
+[
+ {
+  "cid": "C18-023",
+  "title": "linux-client--dmabuf-maxsize-rejects-frames: On niri (CachyOS) the Linux client times out waiting for the first PipeWire frame after the portal shares; likely the DMA-BUF read rejects frames because niri reports spa_data.maxsize=1.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2371",
+    "category": "bug",
+    "finding": "On niri (CachyOS) the Linux client times out waiting for the first PipeWire frame after the portal shares; likely the DMA-BUF read rejects frames because niri reports spa_data.maxsize=1.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; fix PRs #2005 and #1857 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:105 still `max > 0 && map_len > max` with max from maxsize at :321; reporter's own stage not confirmed, Linux runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C09-097",
+  "title": "Windows and Linux: reject overlong --private targets before connecting",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2534",
+    "category": "bug",
+    "finding": "Clients accept a --private target longer than session.create's 256-char target_app limit, so the brain closes the connection with an unhelpful 1008 error.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "protocol/freefall-protocol.v1.json:146 maxLength 256; runner.rs parse_args has no length check"
+   }
+  ]
+ },
+ {
+  "cid": "C09-099",
+  "title": "docs(linux): distinguish Wayland source builds from the preview AppImage",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1154",
+    "category": "docs",
+    "finding": "clients/README.md says the AppImage is 'never published' and does not explain that the default Linux build lacks PipeWire (Wayland capture).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/README.md:14 still '(never published)' though release.yml publishes the AppImage; no PipeWire build note"
+   }
+  ]
+ },
+ {
+  "cid": "C14-000",
+  "title": "Windows CLI printing Unicode to redirected legacy-codepage stdout raises UnicodeEncodeError (notes/serve/run)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-440",
+    "category": "bug",
+    "finding": "`freefall notes` add/remove can save the note then crash with UnicodeEncodeError printing confirmation to a redirected legacy-codepage Windows stream.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cmd_notes (src/freefall/cli.py:1614+) uses bare print(); only replay's local emit (cli.py:1293) escapes; no stdout reconfigure anywhere in src"
+   },
+   {
+    "id": "pr-375",
+    "category": "bug",
+    "finding": "`freefall serve` startup lines (interpreter path, notes) raise UnicodeEncodeError on redirected CP1252 Windows output before the server starts.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community-approved, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cmd_serve (cli.py:1806+) prints interpreter_line()/notes with plain print(flush=True); no encoding fallback"
+   },
+   {
+    "id": "pr-336",
+    "category": "bug",
+    "finding": "`freefall run` progress/report printing can raise UnicodeEncodeError on redirected Windows legacy-codepage output and be reported as a provider failure.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community-approved, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:340-351 Printer writes directly to sys.stdout with no errors handler"
+   }
+  ]
+ },
+ {
+  "cid": "C14-006",
+  "title": "Docs site: llms.txt Pages list missing release-notes and what-leaves-your-computer",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1102",
+    "category": "docs",
+    "finding": "docs/llms.txt Pages list is missing what-leaves-your-computer and release-notes.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; maintainer: what-leaves-your-computer already listed, release-notes covered by open #1104",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/llms.txt:55 lists what-leaves-your-computer; release-notes absent, and docs/release-notes/ has no index.html"
+   },
+   {
+    "id": "pr-1104",
+    "category": "docs",
+    "finding": "docs/llms.txt Pages list omits the release-notes page.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; maintainer confirmed only release notes is missing, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/llms.txt lists what-leaves-your-computer (line 55) but not release-notes; however docs/release-notes/ has no index.html so the PR's URL would 404 (issue-1132) - needs an index or a versioned-file link"
+   }
+  ]
+ },
+ {
+  "cid": "C14-009",
+  "title": "README Roadmap lists already-shipped benchmarks bullet",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2206",
+    "category": "docs",
+    "finding": "README Roadmap still lists 'Published latency benchmarks across models' though BENCHMARKS.md is published, and does not link the contributor roadmap #165.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; fixes proposed in #2207 (open) and #2219 (closed dup)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:567 '- Published latency benchmarks across models.' still present"
+   },
+   {
+    "id": "pr-2219",
+    "category": "docs",
+    "finding": "Drops the shipped benchmarks bullet from README Roadmap and links the contributor roadmap.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "closed by author in favour of #2207",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:567 still has the bullet; diff applies cleanly"
+   },
+   {
+    "id": "pr-2207",
+    "category": "docs",
+    "finding": "Refreshes README Roadmap: removes shipped benchmarks bullet and points to contributor roadmap #165.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:567 still lists the bullet; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C14-010",
+  "title": "README provider/decider/tool lists drift from code registries (missing vercel)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1420",
+    "category": "docs",
+    "finding": "README provider table has no vercel: row although the Vercel AI Gateway provider is wired; adds the row, documents `freefall models`, and a README/VENDORS consistency test.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep -n vercel README.md: no hits; src/freefall/providers/__init__.py:28 has \"vercel\""
+   },
+   {
+    "id": "pr-2263",
+    "category": "docs",
+    "finding": "README omits the vercel provider, gemini-decision decider, Live draw tool and copy/click #N grammar that the code registers; adds registry-driven README tests.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:243 Live tools list act/find/check/say/task (no draw); README.md:165 decision backends omit Gemini; no vercel in README; commands.py:67 has copy"
+   }
+  ]
+ },
+ {
+  "cid": "C14-014",
+  "title": "bench-capture: freefall bench capture crashes with an uncaught traceback if a screenshot grab or JPEG encode fails during sampling.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-350",
+    "category": "bug",
+    "finding": "freefall bench capture crashes with an uncaught traceback if a screenshot grab or JPEG encode fails during sampling.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py cmd_bench (~1379-1383): backend.grab / encode_jpeg in loop without try"
+   }
+  ]
+ }
+]

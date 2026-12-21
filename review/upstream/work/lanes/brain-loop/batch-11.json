@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C03-046",
+  "title": "brain/brain: `freefall run --live` has no overlay, but the planner is told it can draw and box/circle/point lines are reported as (ok).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-937",
+    "category": "bug",
+    "finding": "`freefall run --live` has no overlay, but the planner is told it can draw and box/circle/point lines are reported as (ok).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py passes no draw= to BrainConfig (default draw=True at loop.py:207); loop.py:758-761 refuses only via _draw_refusal"
+   }
+  ]
+ },
+ {
+  "cid": "C03-048",
+  "title": "brain/brain: When the dispatcher (input backend, e.g. Windows SendInput refused by UIPI) raises, the CLI prints 'provider error:' and logs provider_error although the model did not fail.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1471",
+    "category": "bug",
+    "finding": "When the dispatcher (input backend, e.g. Windows SendInput refused by UIPI) raises, the CLI prints 'provider error:' and logs provider_error although the model did not fail.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1959-1963 computes `failed` but always prints 'provider error' and logs provider_error; result fields already correct"
+   }
+  ]
+ },
+ {
+  "cid": "C03-052",
+  "title": "brain/brain: When no first frame arrives, the error always suggests the macOS Screen Recording permission, even for Windows/Linux clients.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-409",
+    "category": "bug",
+    "finding": "When no first frame arrives, the error always suggests the macOS Screen Recording permission, even for Windows/Linux clients.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2372-2377 fixed 'Screen Recording permission?' message regardless of cfg.platform"
+   }
+  ]
+ },
+ {
+  "cid": "C03-053",
+  "title": "brain/brain: With no recorder, the planner still builds a second log-only context and serializes timings each turn.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-685",
+    "category": "perf",
+    "finding": "With no recorder, the planner still builds a second log-only context and serializes timings each turn.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no log_turn gating in loop.py; loop.py:1781-1783 always builds log parts; perf-only, no user-visible bug"
+   }
+  ]
+ },
+ {
+  "cid": "C03-059",
+  "title": "brain/brain: The unreadable-reply retry in Brain.run does not restore feedback_before (unlike the blip retry), so the retried turn loses the previous turn's feedback.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2450",
+    "category": "bug",
+    "finding": "The unreadable-reply retry in Brain.run does not restore feedback_before (unlike the blip retry), so the retried turn loses the previous turn's feedback.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2455-2466 unreadable branch appends note without restoring feedback_before; blip branch at 2486 restores it; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C03-061",
+  "title": "brain/brain: When a session has no element store (Background mode, no target app), the planner context gives no signal that #N element commands cannot exist, so the model may reference elements that never arrive.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1858",
+    "category": "bug",
+    "finding": "When a session has no element store (Background mode, no target app), the planner context gives no signal that #N element commands cannot exist, so the model may reference elements that never arrive.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (contributor review only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no elements_source / 'Element references ... unavailable' in src/freefall/brain/prompt.py or loop.py; loop.py:1732 table=None silently when self.elements is None"
+   }
+  ]
+ },
+ {
+  "cid": "C03-065",
+  "title": "brain/brain: _watch_app_response calls ring.wait_change_after without the client's post time, so the app/fb timing columns and clock.report can attribute a pre-click frame as the response or miss the real one.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2168",
+    "category": "bug",
+    "finding": "_watch_app_response calls ring.wait_change_after without the client's post time, so the app/fb timing columns and clock.report can attribute a pre-click frame as the response or miss the real one.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1676 wait_change_after(timing.dispatched_t, timeout) without client_t, while _settle at 2163 passes client_t; affects telemetry only"
+   }
+  ]
+ },
+ {
+  "cid": "C03-066",
+  "title": "brain/brain: timing_table pads each clock to 7 columns with no separator, so values of >=1,000,000 ms run into the adjacent cell or command.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2159",
+    "category": "bug",
+    "finding": "timing_table pads each clock to 7 columns with no separator, so values of >=1,000,000 ms run into the adjacent cell or command.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2608-2612 pad(...,7,'>') joined with ''; only for >16 min clocks (cosmetic)"
+   }
+  ]
+ },
+ {
+  "cid": "C03-068",
+  "title": "brain/brain: Capture thread writes newest.meta['verified_t'] into a dict shared with the event loop (copied by Live/server), risking 'dictionary changed size during iteration'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1363",
+    "category": "bug",
+    "finding": "Capture thread writes newest.meta['verified_t'] into a dict shared with the event loop (copied by Live/server), risking 'dictionary changed size during iteration'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "capture/capturer.py:63 newest.meta['verified_t'] = t on capture thread; loop.py:1740 reads meta; live/agent.py:501 dict(f.meta, crop=...). Under CPython GIL dict(d) copy is atomic, so a real crash needs Python-level iteration; only adds key once per frame"
+   }
+  ]
+ }
+]

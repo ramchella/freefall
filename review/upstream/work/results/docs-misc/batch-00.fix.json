@@ -1,0 +1,65 @@
+{
+  "items": [
+    {
+      "id": "pr-383",
+      "cid": "C14-021",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "src/freefall/capture/displays.py pick_display returned `display_at(...) or displays[0]`, so on Windows a cursor on no listed display (layout changed after enumeration) captured the primary screen. Now raises RuntimeError on win32 (macOS fallback, explicit --display N and negative origins kept). tests/test_display_selection.py::test_windows_cursor_off_every_display_refuses_default_capture and ::test_windows_bench_capture_grabs_nothing_when_the_cursor_is_off_every_display fail on 64bbc258 (bench capture grabbed and exited 0) and pass at 913906e0. Platform simulated; Windows runtime verification pending.",
+      "fix_commit": "913906e0"
+    },
+    {
+      "id": "pr-275",
+      "cid": "C14-022",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "src/freefall/capture/displays.py pick_display clamped with displays[min(index, len) - 1] and sent index<0 to the cursor display. Now only 0..N accepted; ValueError otherwise, which run/bench capture/local MCP turn into 'capture unavailable' before any grab. tests/test_display_selection.py::test_unavailable_display_number_is_refused[3,99,-1] and ::test_bench_capture_grabs_nothing_for_an_unavailable_display[3,-1] fail on 1e7e209c and pass at 64bbc258. The PR's doctor display-number listing and README text were not taken (cosmetic; doctor already lists displays main first).",
+      "fix_commit": "64bbc258"
+    },
+    {
+      "id": "pr-364",
+      "cid": "C14-098",
+      "finding_valid": "valid",
+      "disposition": "unconfirmed",
+      "evidence": "The buffered tool-call path in src/freefall/providers/vercel.py:119-133 does behave as described (emits calls after length/content_filter, malformed JSON -> bare verb). But no caller in the fork passes tools to provider.stream: brain/loop.py:1843, decide/structured.py:129, live/resolve.py:255 and cli.py:298 all call stream() without tools, so VercelProvider.request never sends `tools` and a conforming gateway cannot return tool_calls deltas. The text path's finish_reason=length is already handled by brain/loop.py:1939 (cut last line not run). Missing evidence: a real entry point that sends tools to Vercel, or a gateway that returns tool_calls without declared tools. Fixing dead code would be speculative hardening; revisit if the planner starts passing tools.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-816",
+      "cid": "C14-099",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "src/freefall/providers/openai_compatible.py only handled finish_reason=='length'; 'insufficient_system_resource'/'aborted' followed by [DONE] let the planner flush the cut last line. Adapter now raises ProviderError for those reasons before yielding the event's text. tests/test_providers.py::test_an_interrupted_compatible_stream_does_not_run_its_last_line fails on 913906e0 (cut click ran -> status max_turns; cut done -> status done) and passes at bdecc596. Provider/OpenRouter/stream/brain tests pass.",
+      "fix_commit": "bdecc596"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "64bbc258",
+      "cids": ["C14-022"],
+      "upstream_refs": ["#275"],
+      "user_symptom": "After undocking, --display 3 (or a stale config value) silently captured and acted on the last remaining screen; a negative number followed the cursor.",
+      "tests_run": "tests/test_display_selection.py, test_cli_capture_loss.py, test_server.py, test_safety_tasks_capture.py, test_windows_display.py, test_doctor_ping.py: all pass (Windows-only tests skipped)",
+      "fail_before_pass_after": true,
+      "pending_verification": ""
+    },
+    {
+      "sha": "913906e0",
+      "cids": ["C14-021"],
+      "upstream_refs": ["#383"],
+      "user_symptom": "On Windows, if the monitor layout changed between enumeration and the cursor read, default capture silently grabbed the primary screen instead of the one under the cursor.",
+      "tests_run": "tests/test_display_selection.py (win32 simulated), test_cli_capture_loss.py, test_server.py, test_safety_tasks_capture.py, test_windows_display.py, test_doctor_ping.py, test_voice_local.py: all pass",
+      "fail_before_pass_after": true,
+      "pending_verification": "Windows runtime verification pending"
+    },
+    {
+      "sha": "bdecc596",
+      "cids": ["C14-099"],
+      "upstream_refs": ["#816"],
+      "user_symptom": "An interrupted DeepSeek reply ran its cut last line (wrong-place click) or reported success from a partial done.",
+      "tests_run": "tests/test_providers.py, test_providers_plus.py, test_brain.py, test_openrouter_reasoning.py, test_*provider*.py, test_stream*.py: all pass",
+      "fail_before_pass_after": true,
+      "pending_verification": ""
+    }
+  ]
+}

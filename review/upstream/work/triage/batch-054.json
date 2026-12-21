@@ -1,0 +1,415 @@
+{
+ "items": [
+  {
+   "id": "pr-2618",
+   "category": "tests-only",
+   "finding": "Adds an opt-in Windows test that captures the fixture window while it is in the foreground, to help diagnose #2538 (CreateForWindow E_INVALIDARG on Windows 10); it fixes nothing.",
+   "root_cause_key": "win-capture--createforwindow-einvalidarg-win10",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response (one review suggestion)",
+   "finding_valid": "unclear",
+   "local_status": "not-applicable-to-fork",
+   "evidence": "Diagnostic only; clients/windows/tests/e2e_windows.rs has no foreground capture test. Running it needs a Windows 10 desktop, so it cannot be checked here.",
+   "related": [
+    "issue-2538"
+   ]
+  },
+  {
+   "id": "issue-2280",
+   "category": "bug",
+   "finding": "On Windows, the msvcrt lock in safety/acting.py is released a little after a killed holder exits. An immediate new run gets AgentActing, and tests/test_acting_lock.py::test_another_process_holds_it_until_it_dies fails.",
+   "root_cause_key": "acting-lock--windows-release-lag-after-kill",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/safety/acting.py:82-93 makes one _try_lock attempt and the docstring still says 'at once'. The test is not in WINDOWS_KNOWN_FAILURES in tests/conftest.py. Windows runtime check pending.",
+   "related": []
+  },
+  {
+   "id": "issue-2334",
+   "category": "bug",
+   "finding": "Text I/O without encoding= fails under a non-UTF-8 Windows locale (cp936). Examples: test_ptt_overlay_fits opens a Swift file with the default codec, and chatgpt._run decodes Codex output with the code page.",
+   "root_cause_key": "python-io--missing-utf8-encoding-non-utf8-locale",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response (linked PRs #1373, #2378 open)",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "tests/test_ptt_overlay_fits.py:28 calls open(...).read() with no encoding. src/freefall/providers/chatgpt.py:318-325 runs subprocess with text=True and no encoding. catalog.py:185 calls read_text() with no encoding.",
+   "related": []
+  },
+  {
+   "id": "issue-2283",
+   "category": "tests-only",
+   "finding": "The tests/bench/everyday_requests budget of app_response_timeout_s=0.4 is too tight for slow machines. Cases end 'active' with model_turns=0 and are scored wrong, and test_first_try_score fails as well.",
+   "root_cause_key": "bench-everyday--tight-app-response-timeout-flaky",
+   "severity": "minor",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:75 still sets app_response_timeout_s=0.4, and :184 asserts the exact total. 4 bench cases also fail in the local macOS baseline; the cause there (timing or the declined_turn regression) is not verified.",
+   "related": []
+  },
+  {
+   "id": "issue-1440",
+   "category": "bug",
+   "finding": "The published v0.2.0 Windows MSI lacked freefall.cmd, bin\\freefall-brain.cmd and the Start menu shortcut, so a fresh install had no entry point.",
+   "root_cause_key": "win-msi--launchers-shortcut-missing-from-release",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open; maintainer team said the fix lands in the next release (0.3.0)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "clients/windows/packaging/Freefall.wxs:36-54 stages freefall.cmd and has Shortcut FreefallStart targeting [INSTALLFOLDER]freefall.cmd. scripts/ci/check_msi.py exists. No MSI was built here.",
+   "related": [
+    "issue-1462"
+   ]
+  },
+  {
+   "id": "issue-1462",
+   "category": "bug",
+   "finding": "The v0.2.0 Windows MSI had no installer pages, so the progress window closed with no message and looked like a crash. It also shipped without launchers or a Start menu entry (#1440).",
+   "root_cause_key": "win-msi--launchers-shortcut-missing-from-release",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open; maintainer team said it is fixed in the next release (license page, finish page, shortcut, built-MSI check)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "clients/windows/packaging/Freefall.wxs:68-70 has WixUI_Minimal with a license RTF and exit dialog text, plus the FreefallStart shortcut. scripts/ci/check_msi.py exists. No MSI was built here.",
+   "related": [
+    "issue-1440"
+   ]
+  },
+  {
+   "id": "pr-521",
+   "category": "bug",
+   "finding": "build-msi.ps1 treated brackets in the checkout path as PowerShell wildcards, so the build failed or did the wrong thing in a folder like build[2026].",
+   "root_cause_key": "win-msi--powershell-wildcard-brackets-in-paths",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "closed; maintainer team says it shipped in 3353e626",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "upstream commit 3353e626 cites #521. clients/windows/packaging/build-msi.ps1 has 31 -LiteralPath uses, and tests/test_msi_paths.py exists.",
+   "related": []
+  },
+  {
+   "id": "issue-1765",
+   "category": "bug",
+   "finding": "type \"C:\\Users\\me\\notes.txt\" turns \\n and \\t into Return and Tab because the command parser unescapes them, so a half path gets submitted. The planner prompt did not document the doubled backslash.",
+   "root_cause_key": "commands--backslash-escape-in-typed-paths",
+   "severity": "wrong-target-action",
+   "platform": "windows",
+   "upstream_outcome": "open (#1766 planner prompt, #1937 Live example still open)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "src/freefall/brain/prompt.py:38 says 'write each backslash of a path twice: type \"C:\\\\Temp\\\\new.txt\"'. The Live tool text (src/freefall/live) has no equivalent example, so the #1937 part may still be open for Live.",
+   "related": []
+  },
+  {
+   "id": "pr-835",
+   "category": "bug",
+   "finding": "windows 0.101.0 BSTR no longer implements Display/ToString, so the five or six .to_string() calls on BSTR in clients/windows/src/win/ax.rs fail to compile after the windows-crate bump.",
+   "root_cause_key": "win-client--bstr-display-removed-windows-0101",
+   "severity": "regression",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "The fork merged the dependabot bump 8d0a0dd5: clients/windows/Cargo.toml pins windows =0.101.0 and clients/Cargo.lock has windows-strings 0.101.0. ax.rs:117-123,140,254 still call .to_string() on BSTR. The Windows target is not installed here, so the compile failure is unverified.",
+   "related": []
+  },
+  {
+   "id": "pr-99",
+   "category": "tests-only",
+   "finding": "Tightens the Windows UIA password-field privacy tests. The fixture must expose exactly one secure field, with no value or children, and a new offline test gives a synthetic password field a value and a child.",
+   "root_cause_key": "win-uia--password-field-test-coverage",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "Production already drops value and children for password fields (clients/windows/src/uia.rs:169-178, 215, 277). Only the stricter tests are missing locally; this is a coverage gap, not a defect.",
+   "related": [
+    "issue-63"
+   ]
+  },
+  {
+   "id": "issue-1898",
+   "category": "feature",
+   "finding": "Request for a native Windows 11 desktop app comparable to the Mac app.",
+   "root_cause_key": "win-app--native-desktop-gui",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open; community points to MSI CLI and forks",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "The fork has no clients/windows/src/app or bin/app.rs, only the CLI client. Adding one is a product decision.",
+   "related": [
+    "pr-1658",
+    "pr-930"
+   ]
+  },
+  {
+   "id": "pr-1249",
+   "category": "feature",
+   "finding": "Adds --private pid:N to the Windows client to bind one exact process, matching the Linux client, for apps with several instances or unexpected exe names.",
+   "root_cause_key": "win-private--pid-binding",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "There is no pid: parsing in clients/windows/src/winlist.rs or lib.rs (grep).",
+   "related": []
+  },
+  {
+   "id": "pr-1502",
+   "category": "bug",
+   "finding": "With --private APP, freefall-windows starts the bundled brain before it looks for the app. A missing or refused app starts and then stops a brain for nothing.",
+   "root_cause_key": "win-private--target-resolved-after-brain-start",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "open, approved by one reviewer, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "clients/windows/src/lib.rs:85-87 run_real calls brain::ensure first. find_target is only called later, at lib.rs:136.",
+   "related": []
+  },
+  {
+   "id": "pr-1128",
+   "category": "feature",
+   "finding": "Windows --private no-match error should suggest the program file name (e.g. CalculatorApp) when the user gives a display name.",
+   "root_cause_key": "win-private--no-match-error-lacks-name-hint",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "closed by author: 0.3.0 lists the windows it considered, with their exe names",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "clients/windows/src/winlist.rs:274-294 puts 'Windows considered' in the no-match error, with each window's executable.",
+   "related": []
+  },
+  {
+   "id": "issue-2173",
+   "category": "bug",
+   "finding": "Windows 0.2.0 brain crashed with KeyError 'cmd_id' in background mode. The timing reporter looked up a cmd_id for a refused line that was never sent.",
+   "root_cause_key": "dispatch--clock-report-keyerror-cmd-id-refused-line",
+   "severity": "crash",
+   "platform": "all",
+   "upstream_outcome": "open; commenter says fixed in v0.3.0 via #1226",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "tests/test_clock_report_without_cmd_id_1226.py and tests/test_refused_turns_stop_1226.py exist in the fork. Upstream main is fully contained in it.",
+   "related": []
+  },
+  {
+   "id": "issue-2538",
+   "category": "bug",
+   "finding": "On Windows 10 22H2, background --private capture fails at CreateForWindow with E_INVALIDARG (0x80070057) before any command runs.",
+   "root_cause_key": "win-capture--createforwindow-einvalidarg-win10",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open; diagnostics PRs #2547/#2548/#2618 open",
+   "finding_valid": "unclear",
+   "local_status": "needs-deep-check",
+   "evidence": "clients/windows/src/win/capture.rs window_image still calls CreateForWindow with the error 'window item'. The cause is unknown and needs a Windows 10 machine.",
+   "related": [
+    "pr-2618"
+   ]
+  },
+  {
+   "id": "issue-1266",
+   "category": "bug",
+   "finding": "On a Windows 11 25H2 signed-in desktop, the client exits with 'Windows.Graphics.Capture is not supported here'. The real error is E_ACCESSDENIED from IsSupported, probably an AppPrivacy policy.",
+   "root_cause_key": "win-capture--wgc-unsupported-access-denied",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open; 0.3.0 splits the error (capture_unavailable) but has no fallback",
+   "finding_valid": "likely-valid",
+   "local_status": "needs-deep-check",
+   "evidence": "capture.rs:267 uses frame::capture_unavailable(session, supported), so the error is now surfaced. There is still no RoInitialize, AppPrivacy check or GDI fallback. Environment-specific and not reproducible here.",
+   "related": []
+  },
+  {
+   "id": "issue-863",
+   "category": "bug",
+   "finding": "On Windows 11, Background and Private mode return off_target_window for clicks. Comments trace this to coordinate clicks landing on a window that covers the target, after the planner fell back to points.",
+   "root_cause_key": "win-background--coordinate-click-off-target-window",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open; commenters attribute it to an occluded target and coordinate fallback (intended refusal)",
+   "finding_valid": "unclear",
+   "local_status": "needs-deep-check",
+   "evidence": "Measurements in the comments show the refusal is the off-target gate working as designed when the target is covered. Whether to change it is a product decision; it was not reproduced here.",
+   "related": []
+  },
+  {
+   "id": "issue-63",
+   "category": "feature",
+   "finding": "Maintainer's tracking issue asking for help with the Windows and Linux clients.",
+   "root_cause_key": "meta--windows-linux-help-wanted",
+   "severity": "none",
+   "platform": "n/a",
+   "upstream_outcome": "open tracking issue (help wanted)",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Umbrella issue with no single defect. The fork has clients/windows and clients/linux.",
+   "related": [
+    "pr-99"
+   ]
+  },
+  {
+   "id": "issue-1733",
+   "category": "bug",
+   "finding": "The Rust client sets FrameMeta.captured before grab(). A frame already queued by WGC or PipeWire before a click can then count as a screen change after the click, so the brain accepts 'done' early.",
+   "root_cause_key": "client-capture--queued-frame-timestamp-before-action",
+   "severity": "functional",
+   "platform": "all",
+   "upstream_outcome": "open; fix PR #1754 open",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "clients/core/src/session.rs:313 sets let captured = self.now() before the grab. The Windows Stream::latest (capture.rs:156-170) carries no frame acquisition time, and there is no FrameClock.",
+   "related": []
+  },
+  {
+   "id": "pr-1658",
+   "category": "feature",
+   "finding": "Large (+17k lines) Windows app freefall-app with always-on Live voice, Drive mode and spoken confirmations, plus brain changes.",
+   "root_cause_key": "win-app--native-desktop-gui",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Not in the fork; clients/windows/src has no app/ folder. It would conflict with the fork's Live confirmation and focus changes in src/freefall/live.",
+   "related": [
+    "issue-1898",
+    "pr-930"
+   ]
+  },
+  {
+   "id": "pr-930",
+   "category": "feature",
+   "finding": "Windows app: notification-area icon, ask window, confirmations, companion and push to talk.",
+   "root_cause_key": "win-app--native-desktop-gui",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Not in the fork; there is no clients/windows/src/app.rs. Adding it is a product decision.",
+   "related": [
+    "issue-1898",
+    "pr-1658"
+   ]
+  },
+  {
+   "id": "pr-1331",
+   "category": "feature",
+   "finding": "Windows arm64 build and packaging, plus unrelated updater and installer changes (+2.7k lines, empty description).",
+   "root_cause_key": "win-packaging--arm64-support",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "closed by author 2 minutes after opening, no discussion",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Empty description and closed at once; it bundles unrelated winupdate and claude_signin changes. Not in the fork.",
+   "related": []
+  },
+  {
+   "id": "pr-2400",
+   "category": "bug",
+   "finding": "In Windows Background mode, 'type #N' on an element that takes no text gives 'bad_command: element takes no text' and stops the task. It should give the planner another turn to find an editable field.",
+   "root_cause_key": "win-background--refused-insert-stops-task",
+   "severity": "functional",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "clients/windows/src/uia.rs:308 returns that error. src/freefall/server/dispatch.py has no replan path for it (grep finds no match).",
+   "related": []
+  },
+  {
+   "id": "pr-2409",
+   "category": "feature",
+   "finding": "In Windows Background mode, the planner prompt does not name the bound app when the foreground app is null, so sessions bound to different apps look identical to the planner.",
+   "root_cause_key": "win-background--planner-lacks-bound-app-name",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/server/session.py has no bound-app hint for Windows Background (grep for binding finds only line 893). The patch does not apply cleanly.",
+   "related": []
+  },
+  {
+   "id": "pr-1668",
+   "category": "feature",
+   "finding": "In Windows Background mode, 'type #N' uses ValuePattern.SetValue, which brings the target app to the foreground (#747). The PR sends WM_CHAR to classic Edit/RichEdit controls instead.",
+   "root_cause_key": "win-background--setvalue-steals-foreground",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "open draft, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "clients/windows/src/win/ax.rs:279-281 still uses SetValue, with no WM_CHAR or EM_SETSEL path. The change alters behaviour (appends via messages), so it needs a product decision and Windows verification.",
+   "related": []
+  },
+  {
+   "id": "pr-2189",
+   "category": "bug",
+   "finding": "Windows full-screen capture refreshes the monitor layout again during the grab and keeps stale bounds when enumeration fails or is partial. A frame can be sent with coordinates for a display that moved.",
+   "root_cause_key": "win-capture--display-layout-change-during-grab",
+   "severity": "minor",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "clients/windows/src/win/capture.rs:292-302 refresh_layout keeps the old layout when the result is empty. monitor_stream calls refresh_layout again, and there is no check_display after the grab. collect_monitor ignores GetMonitorInfoW failures.",
+   "related": []
+  },
+  {
+   "id": "pr-1568",
+   "category": "perf",
+   "finding": "Windows capture speedups: reuse an unchanged encoded frame and the staging textures, and share one window probe per capture cycle.",
+   "root_cause_key": "win-capture--frame-reuse-perf",
+   "severity": "none",
+   "platform": "windows",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Not in the fork; there is no clients/windows/src/reuse.rs, staging.rs or cycle.rs. Optimisation only, and it does not apply cleanly.",
+   "related": []
+  },
+  {
+   "id": "pr-381",
+   "category": "bug",
+   "finding": "win::init sets up COM MTA per thread, so a later thread crashes with an access violation in WinRT factories once the first thread exits. The PR also says the first capture after a burst returned a stale frame and a grown window was not captured whole.",
+   "root_cause_key": "win-capture--com-apartment-per-thread-and-frame-freshness",
+   "severity": "crash",
+   "platform": "windows",
+   "upstream_outcome": "open; verified by two community testers, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "needs-deep-check",
+   "evidence": "clients/windows/src/win/mod.rs:20-25 still calls only CoInitializeEx, with no CoIncrementMTAUsage, so the threading cause remains; CI avoids it with one process per test. Stream::latest now drains to the newest frame and rebuilds on resize (capture.rs:156-185), so the freshness parts may be fixed. Windows runtime check needed.",
+   "related": []
+  },
+  {
+   "id": "issue-1834",
+   "category": "bug",
+   "finding": "In the Windows CLI with --live, the user answers the terminal [y/N] confirmation by focusing the terminal. The confirmed type then goes to the terminal instead of the target app, and the run still reports done.",
+   "root_cause_key": "cli-confirm--terminal-prompt-steals-focus-from-target",
+   "severity": "wrong-target-action",
+   "platform": "windows",
+   "upstream_outcome": "open; related PRs #2145/#2152/#2394 open",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "src/freefall/safety/gate.py:2348-2357 terminal_confirm asks in the terminal and does not restore focus to the target. cli.py:981 wires it in. The fork's native focus verification is in the Live and app paths, not the Windows CLI act path. Windows runtime check pending.",
+   "related": []
+  }
+ ]
+}

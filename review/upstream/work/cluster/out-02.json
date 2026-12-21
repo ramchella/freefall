@@ -1,0 +1,18 @@
+{"clusters":[
+{"title":"Async code (bench_live client_up log I/O, fixture subprocess/pkill/make_wav, Windows control endpoint write) does blocking file I/O and subprocess calls on the event loop","members":["issue-1955","pr-1957","pr-1960","pr-2664"],"note":"issue-1955 is the tracking issue; pr-1957 and pr-1960 are competing fixes for it, and pr-2664 is the client-log part split out of the same effort (Ref #1955), conflicting with pr-1957"},
+{"title":"Mac app benchmark for screen-to-click latency and task completion (feature request)","members":["issue-72"],"note":"single"},
+{"title":"Everyday bench TextEdit decline case scores as correct even when the planner opens apps/folders, clicks or scrolls","members":["issue-2088","pr-2116"],"note":"Issue and its fix PR for the same decline-case scorer gap"},
+{"title":"bench live stream_audio paces packets per interval rather than by samples captured, sending early and padding the short final packet","members":["issue-1611","pr-1613"],"note":"Issue and its fix PR"},
+{"title":"bench live calibration mixes display-pixel and FixtureApp crop coordinates; default client binary should be app/build/freefall-client","members":["pr-46","pr-50"],"note":"pr-46 also fixes the wrong default client binary name that pr-50 fixes alone; overlapping fixes to the same bench live client setup"},
+{"title":"bench live Bench.client_up leaks the client process and log handle on failure paths (never connects, exception, cancellation)","members":["pr-56","pr-555"],"note":"Same function and resource-cleanup defect: pr-56 covered the timeout path, pr-555 extended cleanup to exception/cancel paths"},
+{"title":"bench live frame-guard trip during fixture label read leaves run marked ok/verified in results.json","members":["pr-2512"],"note":"single"},
+{"title":"bench live --json pointing at the out-dir results.json raises shutil.SameFileError","members":["pr-230","pr-2441"],"note":"Competing PRs for the identical same-file copy error"},
+{"title":"bench live --live-provider flag never copied into cfg.live_provider, so egress check rejects the run","members":["pr-1067","pr-1488"],"note":"Competing PRs for the same bug (pr-1488 cites #1067)"},
+{"title":"bench live lacks CLI argument validation (runs<=0, empty/unknown modes, bad timeout/pause), running no trials and exiting 0","members":["pr-237","pr-962"],"note":"Overlapping PRs for the same missing validation"},
+{"title":"Bench.run_one does not restore patched session factories and cfg.provider when fixture/client startup fails","members":["pr-492"],"note":"single; distinct from client process cleanup in pr-555"},
+{"title":"bench voiced-span measurement ignores the last samples and can use an empty stride for low-rate WAVs","members":["pr-598"],"note":"single"},
+{"title":"bench live --wav streams non-24 kHz WAVs at the wrong rate (no resampling)","members":["pr-428"],"note":"single"},
+{"title":"timing_table and bench live progress pad/truncate by characters instead of display width, misaligning CJK","members":["pr-1538"],"note":"single"},
+{"title":"Session.live keeps pointing at a disconnected Live agent, so live.start returns early and pumps keep running","members":["pr-87"],"note":"single"},
+{"title":"LiveAgent trace and refs grow without bound over a long Live session","members":["pr-1018"],"note":"single"}
+]}

@@ -1,0 +1,1983 @@
+[
+{
+"id": "pr-659",
+"group": "pr-659",
+"area": "brain/audio",
+"title": "Speed up PCM16 downsampling for local Whisper without changing samples",
+"key": "audio--pure-python-pcm16-resample-slow",
+"category": "perf",
+"platform": "all",
+"finding": "Speed up 24->16 kHz and integer-ratio PCM16 resampling for local Whisper without changing samples.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-699",
+"group": "pr-699",
+"area": "brain/audio",
+"title": "Speed up stereo WAV loading for --voice-file by reading samples in pairs",
+"key": "audio--stereo-wav-downmix-slow",
+"category": "perf",
+"platform": "all",
+"finding": "read_wav downmixes stereo PCM16 per frame with a slice+sum generator; PR reads L/R pairs from one view for ~2x faster --voice-file loading.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-705",
+"group": "pr-705",
+"area": "brain/audio",
+"title": "Speed up voice activity detection on spoken PCM16 frames",
+"key": "audio--vad-rms-python-loop-slow",
+"category": "perf",
+"platform": "all",
+"finding": "rms_dbfs in the VAD uses a per-sample Python generator; PR uses math.sumprod blocks for ~10-20% faster detection.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2460",
+"group": "pr-2460",
+"area": "brain/audio",
+"title": "Reject incomplete PCM16 samples when the audio rate already matches",
+"key": "audio-resample--odd-length-pcm-passthrough",
+"category": "bug",
+"platform": "all",
+"finding": "resample() returns an odd-length PCM16 buffer unchanged when src==dst, so a half-sample 16 kHz recording reaches LocalWhisper as an invalid WAV while other rates raise ValueError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1400"
+]
+},
+{
+"id": "pr-4",
+"group": "pr-4",
+"area": "brain/audio",
+"title": "fix(audio): reject WAV files with missing PCM data",
+"key": "audio-sources--truncated-wav-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "Truncated PCM WAV files were decoded silently into shortened/attenuated audio.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-595"
+]
+},
+{
+"id": "pr-238",
+"group": "pr-238",
+"area": "brain/audio",
+"title": "fix(audio): pace WAV playback by the samples in each chunk",
+"key": "audio-sources--wav-replay-pacing",
+"category": "bug",
+"platform": "all",
+"finding": "wav_chunks paces each chunk by the nominal chunk_ms (oversleeps the short final chunk) and computes a zero stride (range() ValueError) when rate*chunk_ms<1000.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-894"
+]
+},
+{
+"id": "pr-894",
+"group": "pr-238",
+"area": "brain/audio",
+"title": "fix(audio): pace WAV replay by cumulative sample deadlines",
+"key": "audio-sources--wav-replay-pacing",
+"category": "bug",
+"platform": "all",
+"finding": "Real-time WAV replay sleeps a full chunk after each consumer step, accumulating consumer latency instead of using cumulative sample deadlines.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-238"
+]
+},
+{
+"id": "pr-595",
+"group": "pr-595",
+"area": "brain/audio",
+"title": "fix(audio): validate WAV data before opening the output file",
+"key": "audio-sources--write-wav-validates-after-open",
+"category": "bug",
+"platform": "all",
+"finding": "write_wav opened (truncated) the destination before validating PCM/sample rate, so invalid input could clobber a working recording.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-4"
+]
+},
+{
+"id": "pr-226",
+"group": "pr-226",
+"area": "brain/audio",
+"title": "fix(audio): retain short frames that make up the speech onset",
+"key": "audio-vad--block-count-preroll-drops-onset",
+"category": "bug",
+"platform": "all",
+"finding": "With short input blocks (e.g. 5 ms), the fixed 10-block pre-roll drops the start of the speech onset.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2333",
+"pr-225"
+]
+},
+{
+"id": "issue-2333",
+"group": "issue-2333",
+"area": "brain/audio",
+"title": "EnergyVAD can count a 60 ms tone as 90 ms of speech depending on PCM chunk boundaries",
+"key": "audio-vad--block-size-dependent-classification",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD classifies whole input blocks, so a 60 ms tone can be credited as >=90 ms of speech (and open an utterance) depending on PCM chunk boundaries.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-226",
+"pr-2155"
+]
+},
+{
+"id": "pr-590",
+"group": "pr-590",
+"area": "brain/audio",
+"title": "fix(audio): ignore empty frames in voice activity detection",
+"key": "audio-vad--empty-frame-resets-onset",
+"category": "bug",
+"platform": "all",
+"finding": "A zero-byte audio frame reset pending VAD onset / repeated a speech event.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2591",
+"group": "pr-2591",
+"area": "brain/audio",
+"title": "fix(audio): flush resets a mid-utterance VAD like a natural end",
+"key": "audio-vad--flush-does-not-reset-utterance-state",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD.flush() leaves onset counter, pre-roll and peak behind, so a reused detector opens early with stale audio.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-225",
+"pr-2169",
+"pr-226"
+]
+},
+{
+"id": "pr-225",
+"group": "pr-2591",
+"area": "brain/audio",
+"title": "fix(audio): reset utterance state after flushing the VAD",
+"key": "audio-vad--flush-does-not-reset-utterance-state",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD.flush() leaves _voiced_samples and pre-roll behind so the next utterance on a reused detector starts with stale audio.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2169",
+"pr-2591",
+"pr-226"
+]
+},
+{
+"id": "pr-2169",
+"group": "pr-2591",
+"area": "brain/audio",
+"title": "fix(audio): reset utterance state on flush like a natural end",
+"key": "audio-vad--flush-does-not-reset-utterance-state",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD.flush() does not reset onset counter, peak and pre-roll like a natural end, including for idle flushes below start_ms.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-225",
+"pr-2591",
+"pr-226"
+]
+},
+{
+"id": "pr-53",
+"group": "pr-53",
+"area": "brain/audio",
+"title": "fix(audio): count PCM samples to prevent VAD timing drift",
+"key": "audio-vad--ms-rounding-timing-drift",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD truncated each chunk to whole milliseconds, drifting timing and missing hangover at 22.05/44.1 kHz.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1794",
+"group": "pr-1794",
+"area": "brain/audio",
+"title": "Check the PCM16 byte rate before overwriting a WAV file",
+"key": "audio-wav--byte-rate-overflow-truncates-file",
+"category": "bug",
+"platform": "all",
+"finding": "write_wav opens (truncates) the destination before the WAV header byte-rate is validated, so a huge sample rate raises struct.error and destroys an existing file.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1791",
+"pr-595"
+]
+},
+{
+"id": "issue-1791",
+"group": "pr-1794",
+"area": "misc",
+"title": "write_wav truncates an existing recording when the PCM byte rate overflows",
+"key": "audio-wav--byte-rate-overflow-truncates-destination",
+"category": "bug",
+"platform": "all",
+"finding": "audio.sources.write_wav accepts a sample rate whose PCM16 byte rate overflows the 32-bit WAV header, raising struct.error after the destination file was already truncated (existing recording destroyed).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1794"
+]
+},
+{
+"id": "pr-418",
+"group": "pr-418",
+"area": "brain/audio",
+"title": "Honor the selected speech language in on-device Canary",
+"key": "canary--stt-language-not-forwarded",
+"category": "bug",
+"platform": "all",
+"finding": "On-device Canary ignored the selected speech language (always English with an English system locale).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-379",
+"group": "issue-379",
+"area": "brain/audio",
+"title": "[Feature] Enable hands-free computer control with voice and gaze",
+"key": "capture--gaze-hint-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Request: opt-in eye-tracking gaze hint combined with voice so the model knows what 'this' refers to.",
+"local_status": "n/a",
+"related": [
+"pr-380"
+]
+},
+{
+"id": "pr-698",
+"group": "pr-698",
+"area": "brain/audio",
+"title": "Avoid loading the speech stack to validate CLI language settings",
+"key": "cli--language-normalize-imports-speech-stack",
+"category": "perf",
+"platform": "all",
+"finding": "CLI imports freefall.audio (speech + HTTP stack) just to normalize the stt_language code, slowing every command such as notes --json.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-898",
+"group": "pr-898",
+"area": "brain/audio",
+"title": "Say \"this computer\" instead of \"this Mac\" when the brain runs off a Mac",
+"key": "cli--mac-wording-on-non-mac-hosts",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows/Linux, `freefall doctor`, run/serve notes, --stt help and whisper-local errors say 'this Mac'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-566",
+"issue-63"
+]
+},
+{
+"id": "pr-566",
+"group": "pr-898",
+"area": "brain/audio",
+"title": "Show the correct host in local Whisper diagnostics",
+"key": "cli--mac-wording-on-non-mac-hosts",
+"category": "bug",
+"platform": "windows",
+"finding": "With --stt whisper-local, doctor/serve tell Windows users audio stays on a Mac; makes host wording and loopback error platform-neutral.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-898",
+"issue-63"
+]
+},
+{
+"id": "issue-2000",
+"group": "issue-2000",
+"area": "brain/audio",
+"title": "CLI voice exits can leave the run log and task store open when _run_async returns",
+"key": "cli--run-early-return-skips-log-and-store-close",
+"category": "bug",
+"platform": "all",
+"finding": "_run_async early returns on the voice path (no utterance, empty, TranscriptionFailed, VoiceDecisionFailed, input unavailable) skip tele.close() and tasks.close().",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2008",
+"pr-2046",
+"pr-1049"
+]
+},
+{
+"id": "pr-2008",
+"group": "issue-2000",
+"area": "brain/cli",
+"title": "Close run log and task store on voice-run early exits",
+"key": "cli-run--early-exit-leaks-log-and-task-store",
+"category": "bug",
+"platform": "all",
+"finding": "On voice-run early exits (STT/decision failure, no utterance, nothing to do) freefall run returns from inside try without closing the telemetry log and TaskStore.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2000",
+"pr-390"
+]
+},
+{
+"id": "pr-338",
+"group": "pr-338",
+"area": "brain/audio",
+"title": "Queue spoken requests while the CLI planner is busy",
+"key": "cli-voice--continuous-request-queue",
+"category": "feature",
+"platform": "all",
+"finding": "Adds `freefall run --voice --continuous` queueing spoken requests while the CLI planner is busy.",
+"local_status": "n/a",
+"related": [
+"issue-145",
+"issue-142"
+]
+},
+{
+"id": "pr-315",
+"group": "pr-315",
+"area": "brain/audio",
+"title": "Stop CLI voice input when the microphone stops or drops audio",
+"key": "cli-voice--mic-stream-end-overflow-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "CLI mic_chunks ignores stream completion and input-overflow status, so `run --voice` can wait forever if the microphone stops and can merge speech across a dropped-sample gap into one request.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-718",
+"group": "pr-718",
+"area": "brain/audio",
+"title": "Skip repeated speech recognition when the CLI needs the final transcript",
+"key": "cli-voice--redundant-partial-transcription-local-decider",
+"category": "perf",
+"platform": "all",
+"finding": "With the built-in local decider (intent_complete fixed at 0.5 < 0.7 threshold), the CLI voice pipeline transcribes partials that can never act early; skip them and warm the model on speech onset.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-704"
+]
+},
+{
+"id": "pr-180",
+"group": "pr-180",
+"area": "brain/audio",
+"title": "voice: report a transcription outage instead of silence",
+"key": "cli-voice--stt-outage-reported-as-silence",
+"category": "bug",
+"platform": "all",
+"finding": "Voice pipeline swallowed transcription failures so an STT outage was reported as silence/no utterance.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-784",
+"group": "pr-784",
+"area": "brain/audio",
+"title": "Say when speech is too quiet for `run --voice` to pick up",
+"key": "cli-voice--too-quiet-speech-hint",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a hint when speech stays under the VAD level during `run --voice`, so quiet input is not silently ignored.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1005",
+"group": "pr-1005",
+"area": "brain/audio",
+"title": "Fix/doctor unboundlocalerror",
+"key": "config--env-var-validation-grab-bag",
+"category": "junk-spam",
+"platform": "all",
+"finding": "Grab-bag of env-var 'validation' unrelated to its title (doctor UnboundLocalError); among others it turns an invalid FREEFALL_MCP_TOKEN into an empty token (no auth) instead of an error.",
+"local_status": "n/a",
+"related": [
+"pr-994"
+]
+},
+{
+"id": "pr-966",
+"group": "pr-966",
+"area": "brain/audio",
+"title": "fix(audio): collect failed early transcriptions before retrying",
+"key": "early-stt--failed-task-exception-not-retrieved",
+"category": "bug",
+"platform": "all",
+"finding": "EarlyTranscriber._start replaces a finished-but-failed early task without retrieving its exception, causing 'Task exception was never retrieved' noise.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-870",
+"group": "pr-870",
+"area": "brain/audio",
+"title": "Keep a soft word that gets louder after a pause in push to talk",
+"key": "early-stt--noise-floor-creeps-over-soft-rising-word",
+"category": "bug",
+"platform": "all",
+"finding": "In push-to-talk early STT, a soft word rising after a pause lifts the noise floor window by window, so the early (truncated) transcript is reused and the end of the request is dropped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-914"
+]
+},
+{
+"id": "pr-998",
+"group": "pr-998",
+"area": "brain/audio",
+"title": "Cancel early transcription if Stop or disconnect follows key release",
+"key": "early-stt--not-cancelled-when-listen-cancelled-early",
+"category": "bug",
+"platform": "all",
+"finding": "If Stop/disconnect arrives right after talk-key release, the listen() task is cancelled before it takes the EarlyTranscriber, leaving the early (possibly cloud) transcription running.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1551",
+"pr-1963"
+]
+},
+{
+"id": "pr-914",
+"group": "pr-914",
+"area": "brain/audio",
+"title": "Keep final speech after an early STT snapshot",
+"key": "early-stt--residual-window-ignored-on-take",
+"category": "bug",
+"platform": "all",
+"finding": "EarlyTranscriber.take() ignores the carried partial window (_rest), so speech in the last <30 ms after the snapshot does not invalidate the early transcript.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-870"
+]
+},
+{
+"id": "pr-1551",
+"group": "pr-1551",
+"area": "brain/audio",
+"title": "audio: the early transcript covers the last partial window or is not used",
+"key": "early-stt--tail-partial-window-unchecked",
+"category": "bug",
+"platform": "all",
+"finding": "EarlyTranscriber.take ignores the sub-30ms remainder in _rest, so a sound at the very end of the recording is missing while the early transcript is still used.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-998",
+"pr-1963"
+]
+},
+{
+"id": "pr-2155",
+"group": "pr-2155",
+"area": "brain/audio",
+"title": "fix(audio): fall back to full transcription when the tail window holds speech",
+"key": "early-stt--tail-window-not-judged",
+"category": "bug",
+"platform": "all",
+"finding": "EarlyTranscriber.take() reuses the early transcript without judging the trailing partial (<30 ms) window, so speech there can be dropped (or re-judged twice after a snapshot).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2333"
+]
+},
+{
+"id": "pr-1963",
+"group": "pr-1963",
+"area": "brain/audio",
+"title": "Cap early speech-to-text at one run per push to talk for cloud services",
+"key": "early-stt--unbounded-cloud-runs-per-recording",
+"category": "bug",
+"platform": "all",
+"finding": "stt_early=on starts a new early run after every pause, so a cloud STT gets N uploads of the growing recording per push-to-talk instead of at most two as documented.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-998",
+"pr-1551"
+]
+},
+{
+"id": "issue-2321",
+"group": "issue-2321",
+"area": "brain/audio",
+"title": "serve --only-named-hosted: a downloaded speech model is used only as a silent fallback",
+"key": "egress--only-named-hosted-ignores-downloaded-speech-model",
+"category": "bug",
+"platform": "windows",
+"finding": "`serve --only-named-hosted` (Windows client brain) sets stt=off when STT is unnamed even if a speech model is downloaded, so it is not preloaded, early transcription is off, and push to talk is 3+ s slower via fallback.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2329"
+]
+},
+{
+"id": "pr-2329",
+"group": "issue-2321",
+"area": "clients/windows",
+"title": "A downloaded speech model is the speech-to-text when none is named (#2321)",
+"key": "egress--unnamed-stt-ignores-downloaded-local-model",
+"category": "feature",
+"platform": "all",
+"finding": "With --only-named-hosted / local planner and no stt named, keep_unnamed_local sets stt=off even when a local speech model is already downloaded; PR uses the downloaded model instead (which turns Live off).",
+"local_status": "n/a",
+"related": [
+"issue-2321"
+]
+},
+{
+"id": "pr-711",
+"group": "pr-711",
+"area": "brain/audio",
+"title": "Skip the extra JSON pass over Gemini speech audio",
+"key": "gemini-stt--json-base64-encoding-overhead",
+"category": "perf",
+"platform": "all",
+"finding": "Gemini transcription base64-encodes the WAV to str and lets httpx JSON-escape-scan it; proposes splicing bytes into the JSON once.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1281",
+"group": "issue-1281",
+"area": "brain/audio",
+"title": "Add Roman Urdu and Urdu Hindi code switching voice command fixtures",
+"key": "instant--urdu-hindi-code-switch-fixtures",
+"category": "tests-only",
+"platform": "n/a",
+"finding": "Proposal to add offline Roman Urdu / Hindi / code-switched instant-command fixtures with safety expectations.",
+"local_status": "n/a",
+"related": [
+"pr-2025",
+"pr-952",
+"pr-1004"
+]
+},
+{
+"id": "pr-1964",
+"group": "pr-1964",
+"area": "brain/audio",
+"title": "Skip an on-device transcription that was cancelled while waiting for the model",
+"key": "local-speech--cancelled-transcription-runs-after-lock",
+"category": "perf",
+"platform": "all",
+"finding": "A cancelled LocalTranscription whose worker thread is waiting on the model lock still runs a full inference afterwards, delaying the transcription the user is waiting for.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-998",
+"pr-737"
+]
+},
+{
+"id": "pr-1464",
+"group": "pr-1464",
+"area": "brain/audio",
+"title": "Stop CLI voice with the engine's reason when an on-device speech model cannot start",
+"key": "local-speech--engine-load-failure-not-surfaced",
+"category": "bug",
+"platform": "windows",
+"finding": "CLI voice with an on-device speech model loads the model lazily on each transcription; when ONNX Runtime cannot load (e.g. Windows missing VC++ DLL) every utterance fails and the error blames service/key/network instead of the engine.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-580",
+"group": "pr-580",
+"area": "brain/audio",
+"title": "Keep listing speech models when a file disappears or cannot be checked",
+"key": "local-speech--installed-check-toctou-stat-race",
+"category": "bug",
+"platform": "all",
+"finding": "speech-model status can crash mid-list if a model file disappears between is_file() and stat(), or stat raises an access error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-601",
+"group": "pr-601",
+"area": "brain/audio",
+"title": "fix(speech): honor the effective locale for local transcription",
+"key": "local-speech--locale-language-precedence",
+"category": "bug",
+"platform": "linux",
+"finding": "Local speech language selection ignores LC_ALL/LC_MESSAGES and mis-parses territory-less locales like 'fr.UTF-8'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1094"
+]
+},
+{
+"id": "pr-1094",
+"group": "pr-1094",
+"area": "brain/audio",
+"title": "fix(local speech): honor a set models dir, accept full language tags,\u2026",
+"key": "local-speech--models-dir-and-language-tag",
+"category": "bug",
+"platform": "all",
+"finding": "Claims models_root ignores a non-existent FREEFALL_MODELS_DIR, language() rejects full tags and doctor misreports; the diff only restructures models_root and adds a warning.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-601"
+]
+},
+{
+"id": "issue-1526",
+"group": "issue-1526",
+"area": "brain/audio",
+"title": "macOS: run Parakeet v3 with Core ML (Neural Engine) instead of ONNX on the CPU",
+"key": "local-speech--parakeet-coreml-backend",
+"category": "feature",
+"platform": "macos",
+"finding": "Proposal to run Parakeet v3 via Core ML/Neural Engine on Apple silicon instead of ONNX on CPU.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2430",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "Fix Parakeet v3 model downloads",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Parakeet v3 download 404s because the pinned Hugging Face revision vanished; HTTP errors also show a misleading 'check your connection' message.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2147",
+"pr-1724",
+"pr-1809"
+]
+},
+{
+"id": "pr-2147",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "fix(audio): repin parakeet:v3 and canary:180m-flash revisions and clarify 404 errors (#2059, #1959)",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Parakeet v3 and Canary 180M flash pinned Hugging Face revisions return 404, and HTTP 404/410 errors are reported as connection problems.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1724",
+"pr-1809",
+"pr-2430"
+]
+},
+{
+"id": "pr-1724",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "fix(speech): pin Parakeet v3 and Canary 180M to existing revisions",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Parakeet v3 and Canary 180M pinned Hugging Face revisions no longer exist, so local model downloads fail with HTTPStatusError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2147",
+"pr-1809",
+"pr-2430"
+]
+},
+{
+"id": "pr-1809",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "fix(speech): re-pin Parakeet v3 and Canary 180M after upstream force-push",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Same Parakeet/Canary re-pin after upstream force-push, plus opt-in live Hugging Face liveness tests gated by FREEFALL_LIVE_HUB_TESTS.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2147",
+"pr-1724",
+"pr-2430"
+]
+},
+{
+"id": "issue-2156",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "Local voice download fails: parakeet:v3 pinned to a Hugging Face revision that returns 404 (0.3.0)",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Pinned Hugging Face revisions for parakeet:v3 and canary:180m-flash return 404, so on-device model download fails.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1720",
+"pr-2134",
+"pr-2147"
+]
+},
+{
+"id": "issue-2059",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "Parakeet v3 and Canary downloads fail: pinned Hugging Face revisions return 404",
+"key": "speech-models--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Parakeet v3 and Canary 180M Flash downloads fail with HTTPStatusError because the pinned Hugging Face revisions return 404 (and the 404 is reported as a connection problem).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1720",
+"issue-2470",
+"pr-2107",
+"pr-1724",
+"pr-1809",
+"pr-1742",
+"pr-2430",
+"issue-1935"
+]
+},
+{
+"id": "issue-2470",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "parakeet v3 Download fails",
+"key": "speech-models--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "freefall speech-model install parakeet:v3 fails with HTTPStatusError because the pinned Parakeet revision 36f28a2 returns 404.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1720",
+"issue-2059",
+"pr-2107",
+"pr-2430"
+]
+},
+{
+"id": "issue-1720",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "Parakeet v3 download fails: pinned Hugging Face revision 36f28a2 no longer exists (404)",
+"key": "speech-models--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Parakeet v3 download fails because pinned HF revision 36f28a2 no longer exists; 676e7dfc holds identical files; 404 is reported as 'check your connection'.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-2059",
+"issue-2470",
+"pr-2107",
+"pr-1724",
+"pr-1742",
+"pr-1809",
+"pr-2430",
+"issue-1935"
+]
+},
+{
+"id": "pr-2107",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "Repin Parakeet and Canary speech models: the pinned revisions return 404",
+"key": "speech-models--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Repin Parakeet (676e7dfc, same hashes) and Canary (0c076ef5, new LFS hashes) because both pinned HF revisions return 404.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2059",
+"issue-1720",
+"issue-2470",
+"pr-1724",
+"pr-1809"
+]
+},
+{
+"id": "pr-2134",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "Speech models download again: pins point to copies under huggingface.co/loootai",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "Local speech model pins: istupakov repos rewrote history so pinned revisions 404; PR moves all four models to loootai mirror copies and updates Canary hashes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1935",
+"issue-1959"
+]
+},
+{
+"id": "issue-1935",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "speech-model install fails for parakeet:v3 and canary:180m-flash \u2014 pinned HF revisions return 404",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "speech-model install fails (HTTPStatusError) for parakeet:v3 and canary:180m-flash because the pinned Hugging Face revisions return 404.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2134",
+"issue-1959"
+]
+},
+{
+"id": "issue-1959",
+"group": "pr-2430",
+"area": "brain/audio",
+"title": "v0.3.0: parakeet:v3 and canary:180m-flash downloads fail (pinned revisions 404, Parakeet SHA-256 pins don't match)",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "v0.3.0 parakeet:v3 and canary:180m-flash downloads fail: pinned revisions 404, and Hub main has different Parakeet hashes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1935",
+"pr-2134"
+]
+},
+{
+"id": "pr-2574",
+"group": "pr-2430",
+"area": "mac-app",
+"title": "Add Italian and Nemotron on-device speech",
+"key": "local-speech--pinned-hf-revision-404",
+"category": "bug",
+"platform": "all",
+"finding": "On-device Canary (and Parakeet) downloads fail with HTTP 404 because pinned Hugging Face revisions are gone; PR also adds Italian to the speech language picker and Nemotron ASR.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2430",
+"pr-1724",
+"pr-1809",
+"pr-2147",
+"pr-2134",
+"pr-2281",
+"pr-1942",
+"issue-1720"
+]
+},
+{
+"id": "pr-2533",
+"group": "pr-2533",
+"area": "brain/audio",
+"title": "Check that local speech libraries load before reporting a model ready",
+"key": "local-speech--ready-without-import-check",
+"category": "bug",
+"platform": "all",
+"finding": "Local speech readiness/fallback trusts package metadata only, so a model is reported ready and chosen as fallback even when numpy/onnx-asr/onnxruntime fail to import.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2499",
+"pr-2329"
+]
+},
+{
+"id": "pr-704",
+"group": "pr-704",
+"area": "brain/audio",
+"title": "Prepare spoken audio for on-device models without building interpolation grids",
+"key": "local-speech--resample-interp-perf",
+"category": "perf",
+"platform": "all",
+"finding": "On-device speech audio prep builds full np.interp grids for 24->16 kHz; proposes exact stride/averaging path for faster prep with identical output.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-535",
+"group": "pr-535",
+"area": "brain/audio",
+"title": "fix(speech): isolate overlapping model downloads",
+"key": "local-speech--shared-part-tempfile-race",
+"category": "bug",
+"platform": "all",
+"finding": "Overlapping local speech-model installs shared one fixed .part temp file and could clobber/miss each other's temp file.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1392",
+"group": "pr-1392",
+"area": "brain/audio",
+"title": "Download speech model files when an optional local copy is unreadable",
+"key": "local-speech--unreadable-source-copy-aborts-install",
+"category": "bug",
+"platform": "macos",
+"finding": "Local speech-model install aborts when an optional copy from another app (Handy) passes the size check but cannot be read, instead of falling back to the download.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2358",
+"group": "pr-2358",
+"area": "brain/audio",
+"title": "Local speech: retry transient Windows sharing errors when replacing model files",
+"key": "local-speech--windows-replace-sharing-violation-no-retry",
+"category": "bug",
+"platform": "windows",
+"finding": "local_speech.install() publishes the verified .part with a single replace(); a transient Windows sharing violation (winerror 5/32) fails the install and deletes the 652 MB download.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1223",
+"group": "pr-1223",
+"area": "brain/audio",
+"title": "Report malformed local Whisper transcripts instead of silence",
+"key": "local-whisper--malformed-transcript-json-unvalidated",
+"category": "bug",
+"platform": "all",
+"finding": "LocalWhisper accepts HTTP 200 replies with a missing/non-string `text` (treated as silence) or a lone-surrogate string that later crashes the CLI on saving the task title.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-628",
+"pr-2362"
+]
+},
+{
+"id": "pr-687",
+"group": "pr-687",
+"area": "brain/audio",
+"title": "Skip loading certificates on every plain HTTP Whisper request",
+"key": "local-whisper--per-request-ca-bundle-load",
+"category": "perf",
+"platform": "all",
+"finding": "LocalWhisper creates an httpx client per request that loads the CA bundle synchronously (100-200 ms) even for plain-HTTP loopback, blocking the event loop.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-628",
+"group": "pr-628",
+"area": "brain/audio",
+"title": "Name the local Whisper failure in push-to-talk errors",
+"key": "local-whisper--transport-error-swallowed-generic-message",
+"category": "bug",
+"platform": "all",
+"finding": "With whisper-local and no server running, LocalWhisper raised a plain RuntimeError so push-to-talk showed only 'Cannot transcribe or start task'.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1223"
+]
+},
+{
+"id": "issue-1612",
+"group": "issue-1612",
+"area": "brain/audio",
+"title": "macOS logs a switch to the on-device voice even when it skips fallback after a partial reply",
+"key": "mac-app--cloud-voice-fallback-log-misleading",
+"category": "bug",
+"platform": "macos",
+"finding": "Cloud TTS failure after the first audio block logs 'using the on-device voice' even though fallback is skipped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1710"
+]
+},
+{
+"id": "pr-1710",
+"group": "issue-1612",
+"area": "mac-app",
+"title": "Say a cloud reply was cut off instead of claiming an on-device handoff",
+"key": "mac-speech--cloud-voice-failure-log-misreports-fallback",
+"category": "bug",
+"platform": "macos",
+"finding": "OpenAISpeech.drain logs 'using the on-device voice' on every cloud TTS failure even when the fallback is not used (after first block played or no fallback configured).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1612"
+]
+},
+{
+"id": "issue-2344",
+"group": "issue-2344",
+"area": "brain/audio",
+"title": "Speak replies with the Default voice is silent for a reply in another language than the Mac's",
+"key": "mac-app--default-tts-voice-ignores-reply-language",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS SystemSpeech with the Default voice sets utterance.voice=nil, so a reply in a language other than the Mac's (e.g. Chinese on an English Mac) renders as silence or only its Latin words.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2347",
+"group": "issue-2344",
+"area": "mac-app",
+"title": "Spoken replies with the Default voice read a reply in the reply's language",
+"key": "mac-speech--default-voice-ignores-reply-language",
+"category": "bug",
+"platform": "macos",
+"finding": "With the Default on-device voice, a reply in another script than the Mac's language (e.g. Chinese on an English Mac) is spoken as silence or only its Latin words, because SystemSpeech always uses the system voice.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1574"
+]
+},
+{
+"id": "issue-1156",
+"group": "issue-1156",
+"area": "brain/audio",
+"title": "macOS keeps showing Listening when microphone audio stops arriving",
+"key": "mac-app--listening-shown-when-no-mic-audio",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS app keeps showing Listening when microphone PCM never arrives or stops arriving.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1642"
+]
+},
+{
+"id": "pr-1177",
+"group": "issue-1156",
+"area": "mac-app",
+"title": "Warn when microphone audio stops arriving while Listening",
+"key": "mac-audio--no-pcm-stall-shows-listening",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS app kept showing Listening when no microphone PCM arrived; adds a MicrophoneAudioWatch stall warning.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1156"
+]
+},
+{
+"id": "issue-1207",
+"group": "issue-1207",
+"area": "brain/audio",
+"title": "Mic never starts: \"Failed to create tap due to format mismatch\" when the input device rate differs from the output (48 k",
+"key": "mac-app--mic-tap-format-mismatch-input-output-rate",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS mic never starts: MicStreamer installs the tap with input.outputFormat (output device rate) so AVAudioEngine throws format mismatch when input and output rates differ.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1642",
+"pr-2285",
+"pr-2564"
+]
+},
+{
+"id": "issue-2285",
+"group": "issue-2285",
+"area": "brain/audio",
+"title": "macOS: Freefall.app crashes (SIGSEGV in CoreAudio IO thread) in MicStreamer.stop() when the talk key is released",
+"key": "mac-app--micstreamer-stop-coreaudio-crash",
+"category": "bug",
+"platform": "macos",
+"finding": "Freefall.app crashed (SIGSEGV in CoreAudio IO thread) inside MicStreamer.stop() on talk-key release; stop removes the tap then stops the engine.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2367",
+"pr-2522"
+]
+},
+{
+"id": "issue-1642",
+"group": "issue-1642",
+"area": "brain/audio",
+"title": "macOS: No speech heard even if microphone is connected.",
+"key": "mac-app--multichannel-interface-input-silent",
+"category": "question-support",
+"platform": "macos",
+"finding": "macOS reports 'No speech heard' with a Focusrite Clarett+ interface at 96 kHz/24-bit even though levels show in the interface app.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1156",
+"pr-2564"
+]
+},
+{
+"id": "issue-1731",
+"group": "issue-1731",
+"area": "brain/audio",
+"title": "macOS: speech fallback can send a recording that was rejected as busy",
+"key": "mac-app--speech-fallback-uses-wrong-recording-buffer",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS push-to-talk: when recording B is rejected with audio_busy and A's transcription then asks for on-device fallback, ClientSession hands B (the single overwritten TalkAudio buffer) to Apple's recognizer and sends it as a spoken request.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1788"
+]
+},
+{
+"id": "pr-1788",
+"group": "issue-1731",
+"area": "mac-app",
+"title": "macOS: speech fallback uses the recording its error is about",
+"key": "mac-voice--speech-fallback-uses-wrong-recording",
+"category": "bug",
+"platform": "macos",
+"finding": "On-device speech fallback transcribes the wrong recording: a push-to-talk refused with audio_busy (or the next in-progress hold) is what TalkAudio.take() hands to the recognizer when an earlier transcription asks for speech_fallback.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1731"
+]
+},
+{
+"id": "issue-1597",
+"group": "issue-1597",
+"area": "brain/audio",
+"title": "macOS: fix Swift 6 concurrency warnings in Capture.swift and SpeechModel.swift",
+"key": "mac-app--swift6-concurrency-warnings",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Swift 6 toolchain emits Sendable/capture warnings in Capture.swift (ScreenCaptureKit import, closures) and SpeechModel.swift (weak/strong capture).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1605",
+"group": "issue-1597",
+"area": "mac-app",
+"title": "fix(macos): resolve Swift 6 concurrency warnings in Capture and SpeechModel",
+"key": "mac-build--swift6-concurrency-warnings-capture-speechmodel",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Swift 6 concurrency/closure-capture warnings in Capture.swift (non-Sendable SCContentFilter captures) and SpeechModel.swift (implicit strong self capture).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1597"
+]
+},
+{
+"id": "issue-2500",
+"group": "issue-2500",
+"area": "brain/audio",
+"title": "VoiceOver and screen reader accessibility",
+"key": "mac-app--voiceover-accessibility",
+"category": "feature",
+"platform": "macos",
+"finding": "Request for VoiceOver/screen reader accessibility: AX-first actions everywhere, spoken step and confirmation announcements, no focus stealing, labelled app UI.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2576",
+"group": "issue-2576",
+"area": "brain/audio",
+"title": "swift test never finishes on macOS 27.3: SpokenReplyTests waits for a closing buffer that AVSpeechSynthesizer.write does",
+"key": "mac-app-tests--tts-write-render-waits-for-empty-buffer",
+"category": "tests-only",
+"platform": "macos",
+"finding": "SpokenReplyTests.render waits for an empty closing buffer from AVSpeechSynthesizer.write that macOS 27.3 never delivers, so swift test hangs forever.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2125",
+"group": "issue-2125",
+"area": "brain/audio",
+"title": "Support Azure OpenAI deployments for planning and speech transcription",
+"key": "providers--azure-openai-support",
+"category": "feature",
+"platform": "all",
+"finding": "Request to support Azure OpenAI deployments (endpoint + deployment names) for planning and transcription, with named Keychain profiles on macOS.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2127",
+"group": "issue-2125",
+"area": "mac-app",
+"title": "Support Azure OpenAI Responses, transcription and named Mac profiles",
+"key": "providers--azure-openai-support",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Azure OpenAI (Responses v1 + transcription) provider and named Azure profiles in the Mac app (#2125).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2047",
+"group": "issue-2047",
+"area": "brain/audio",
+"title": "Speak replies is silent for Guide responses although voice test works",
+"key": "speech-output--guide-answer-card-not-spoken",
+"category": "feature",
+"platform": "macos",
+"finding": "With Speak replies on, a Guide answer shown as a written answer card is not spoken, while the voice test works.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2344",
+"pr-2347",
+"pr-1936"
+]
+},
+{
+"id": "issue-2578",
+"group": "issue-2578",
+"area": "brain/audio",
+"title": "ChatGPT plan with \"Cloud\" speech recognition: push to talk is off, and nothing says so before the talk key is held",
+"key": "stt--cloud-speech-without-key-silently-off",
+"category": "bug",
+"platform": "macos",
+"finding": "With the ChatGPT plan and Cloud speech (no OpenAI key) the brain silently switches push-to-talk off; readiness.json reports no problem and the app gives no warning before the talk key is held.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2589",
+"pr-79"
+]
+},
+{
+"id": "pr-20",
+"group": "pr-20",
+"area": "brain/audio",
+"title": "feat(gemini): add Gemini STT backend and fix Gemini 3.8 Flash thinkin\u2026",
+"key": "stt--gemini-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a Gemini STT backend (and an unconfirmed Gemini 3.8 Flash thinkingConfig change).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-897"
+]
+},
+{
+"id": "pr-897",
+"group": "pr-897",
+"area": "brain/audio",
+"title": "fix(stt): keep alternative Gemini transcripts separate",
+"key": "stt--gemini-candidates-concatenated",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini STT concatenates text from all candidates, so multiple alternatives would yield 'open settingsopen preferences'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-20"
+]
+},
+{
+"id": "pr-326",
+"group": "pr-326",
+"area": "brain/audio",
+"title": "Keep incomplete Gemini transcripts from starting voice tasks",
+"key": "stt--gemini-incomplete-finish-reason-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini STT accepts HTTP 200 with finishReason MAX_TOKENS/SAFETY or blocked prompts, and joins multiple candidates into one command.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-644",
+"pr-234"
+]
+},
+{
+"id": "pr-1315",
+"group": "pr-1315",
+"area": "brain/audio",
+"title": "Add optional offline GigaAM-Dev GGUF recognition for developer dictation",
+"key": "stt--gigaam-dev-gguf-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds optional offline GigaAM-Dev GGUF recognizer (transcribe.cpp bindings) for Russian/English developer dictation.",
+"local_status": "n/a",
+"related": [
+"pr-277",
+"issue-272"
+]
+},
+{
+"id": "pr-277",
+"group": "pr-277",
+"area": "brain/audio",
+"title": "Add streaming GigaAM v4 and Russian voice command aliases",
+"key": "stt--gigaam-v4-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Adds optional streaming GigaAM v4 recognizer and Russian spoken app-name aliases in the voice path (+1888 lines).",
+"local_status": "n/a",
+"related": [
+"issue-272",
+"pr-1315",
+"pr-1181",
+"pr-1318"
+]
+},
+{
+"id": "issue-272",
+"group": "pr-277",
+"area": "misc",
+"title": "Support offline Russian and English transcription with GigaAM v4",
+"key": "speech--gigaam-local-engine",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add GigaAM v4 offline Russian/English transcription engine.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-82",
+"group": "issue-82",
+"area": "brain/audio",
+"title": "STT mis-detects the language on short French utterances, no way to force it",
+"key": "stt--language-not-forwarded",
+"category": "bug",
+"platform": "all",
+"finding": "STT never forwarded a language, so short French utterances were misdetected as English.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-83",
+"group": "issue-82",
+"area": "docs",
+"title": "Forward an optional language hint to speech-to-text",
+"key": "stt--language-hint-not-forwarded",
+"category": "feature",
+"platform": "all",
+"finding": "Push-to-talk STT should forward an optional language hint (stt_language) to OpenAI-style transcription endpoints.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1972"
+]
+},
+{
+"id": "pr-2356",
+"group": "pr-2356",
+"area": "brain/audio",
+"title": "STT: never echo credentials or raw URLs in loopback_url errors",
+"key": "stt--local-url-errors-echo-credentials",
+"category": "security",
+"platform": "all",
+"finding": "loopback_url() checks userinfo last and echoes the raw URL (credentials/query tokens) in LocalURLError, and voice_check prints the raw base URL in its fix hint.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-644",
+"group": "pr-644",
+"area": "brain/audio",
+"title": "fix(stt): raise RuntimeError on non-JSON transcription responses",
+"key": "stt--malformed-success-response-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-234",
+"pr-326"
+]
+},
+{
+"id": "pr-234",
+"group": "pr-644",
+"area": "brain/audio",
+"title": "fix(stt): reject malformed successful transcription responses",
+"key": "stt--malformed-success-response-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI-style STT treats a 2xx body without a string 'text' ({} / {\"text\":null}) as silence instead of an error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-644",
+"pr-326"
+]
+},
+{
+"id": "pr-196",
+"group": "pr-196",
+"area": "brain/audio",
+"title": "Say which speech-to-text key is missing instead of a bare \"Cannot transcribe\"",
+"key": "stt--missing-key-generic-error",
+"category": "bug",
+"platform": "all",
+"finding": "Missing speech-to-text API key surfaced only as 'Cannot transcribe or start task' with no hint which key is missing.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-628"
+]
+},
+{
+"id": "pr-101",
+"group": "pr-101",
+"area": "brain/audio",
+"title": "fix(stt): let openai-compatible transcription run without an API key",
+"key": "stt--openai-compatible-requires-api-key",
+"category": "bug",
+"platform": "all",
+"finding": "openai-compatible STT raised 'no API key' for keyless local servers, so push-to-talk failed against LiteLLM/vLLM without a dummy key.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-80"
+]
+},
+{
+"id": "pr-183",
+"group": "pr-183",
+"area": "brain/audio",
+"title": "feat(voice): add real-time WebSocket streaming ASR for Deepgram and local servers",
+"key": "stt--websocket-streaming-asr",
+"category": "feature",
+"platform": "all",
+"finding": "Adds incremental WebSocket streaming ASR (Deepgram, ws-stt local servers) wired into VoicePipeline and Session.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-351",
+"group": "pr-351",
+"area": "brain/audio",
+"title": "Ignore fullwidth noise tags in push-to-talk transcripts",
+"key": "transcript--fullwidth-noise-tags-not-filtered",
+"category": "bug",
+"platform": "all",
+"finding": "clean_transcript does not strip fullwidth noise tags like \uff08\u97f3\u697d\uff09 \uff3b\u96d1\u97f3\uff3d \u3010\u62cd\u624b\u3011, so a wordless recording can become a request.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1540",
+"pr-363"
+]
+},
+{
+"id": "pr-363",
+"group": "pr-363",
+"area": "brain/audio",
+"title": "Keep area codes and other quoted text intact in spoken type commands",
+"key": "transcript--noise-tag-filter-strips-dictated-brackets",
+"category": "bug",
+"platform": "all",
+"finding": "clean_transcript strips parenthesised/bracketed text inside a quoted `type \"...\"` command, so 'Type \"Call (212) 555-0147\"' types 'Call 555-0147'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1540",
+"pr-351"
+]
+},
+{
+"id": "pr-1540",
+"group": "pr-363",
+"area": "brain/audio",
+"title": "Keep the brackets a person dictates in a transcript",
+"key": "transcript--noise-tag-filter-strips-dictated-brackets",
+"category": "bug",
+"platform": "all",
+"finding": "clean_transcript drops every bracketed group, so dictated brackets ('translate (hello)', '(2024) revenue', area codes) are silently removed from the request.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-363",
+"pr-351"
+]
+},
+{
+"id": "pr-702",
+"group": "pr-702",
+"area": "brain/audio",
+"title": "Skip volume calculations for digital silence in push-to-talk",
+"key": "utterance--heard-speech-silence-rms-perf",
+"category": "perf",
+"platform": "all",
+"finding": "heard_speech computes RMS for every 30 ms window even for digital silence (up to ~177 ms for a 120 s muted recording).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1047",
+"group": "pr-1047",
+"area": "brain/audio",
+"title": "Keep a Mandarin request together across a pause before a negation",
+"key": "vad--endpoint-splits-request-at-short-pause",
+"category": "bug",
+"platform": "all",
+"finding": "500 ms VAD hangover splits a Mandarin request across a pause before a negation ('\u8bfb\u51fa\u6807\u9898\uff0c\u4e0d\u8981\u70b9\u51fb'), so the first half can start a task alone.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1017",
+"pr-773"
+]
+},
+{
+"id": "issue-1017",
+"group": "pr-1047",
+"area": "misc",
+"title": "Continuous Mandarin input can split a single command before its negation",
+"key": "voice--endpoint-splits-utterance-on-short-pause",
+"category": "bug",
+"platform": "all",
+"finding": "Continuous (hands-free) voice endpointing splits a single Mandarin request at a comma pause, so the trailing negation ('do not click') arrives as a separate utterance.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-145"
+]
+},
+{
+"id": "pr-2348",
+"group": "pr-2348",
+"area": "brain/audio",
+"title": "Flush resets onset tracking, pre-roll and the peak like a natural end",
+"key": "vad--flush-does-not-reset-onset-state",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD.flush() closes the utterance without resetting _voiced_samples, _peak_db and _pre, so a reused detector starts the next utterance from stale onset/pre-roll/peak state.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-982",
+"pr-1589",
+"pr-773"
+]
+},
+{
+"id": "pr-2566",
+"group": "pr-2566",
+"area": "brain/audio",
+"title": "Reset all VAD state on flush so a stopped stream cannot leak into the next one",
+"key": "vad--flush-leaves-onset-state",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD.flush() resets only _active/_buf, leaving _voiced_samples, _peak_db and _pre so a reused detector opens the next utterance instantly with stale pre-roll.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2348",
+"pr-988"
+]
+},
+{
+"id": "pr-1589",
+"group": "pr-1589",
+"area": "brain/audio",
+"title": "Learn steady room noise that keeps voice requests open from startup",
+"key": "vad--loud-steady-noise-from-startup-not-learned",
+"category": "bug",
+"platform": "all",
+"finding": "A fan loud enough to cross the speech gate from the first frame is never learned as noise, so the VAD keeps opening 20-second utterances.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-773",
+"pr-2348"
+]
+},
+{
+"id": "pr-773",
+"group": "pr-773",
+"area": "brain/audio",
+"title": "Keep quiet syllables from ending a voice request early",
+"key": "vad--noise-escape-cuts-quiet-syllables",
+"category": "bug",
+"platform": "all",
+"finding": "Steady-noise escape counts the peaks of quiet syllables that dip below the gate as continuous noise and ends a voice request early.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1589",
+"pr-2348",
+"pr-1047"
+]
+},
+{
+"id": "pr-982",
+"group": "pr-982",
+"area": "brain/audio",
+"title": "Handle incomplete samples and endpoint boundaries in EnergyVAD",
+"key": "vad--odd-pcm-and-max-length-at-onset",
+"category": "bug",
+"platform": "all",
+"finding": "EnergyVAD accepts odd-length PCM16 chunks (misaligning later samples) and does not end an utterance whose pre-roll already exceeds max_utterance_s on the opening chunk.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2348"
+]
+},
+{
+"id": "pr-297",
+"group": "pr-297",
+"area": "brain/audio",
+"title": "Keep voice callback failures visible and let short requests finish",
+"key": "voice--callback-lifetime-hang-and-lost-exception",
+"category": "bug",
+"platform": "all",
+"finding": "VoicePipeline awaits an async on_intent before delivering on_final (a handler waiting for the final hangs) and can drop a failed intent task's exception.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-12"
+]
+},
+{
+"id": "issue-1598",
+"group": "issue-1598",
+"area": "brain/audio",
+"title": "Custom voice and transcription engines: plug in the app you already use, plus a \"give this to your agent\" button",
+"key": "voice--custom-speech-engine-plugin",
+"category": "feature",
+"platform": "macos",
+"finding": "Request for user-pluggable custom STT/TTS engines (command or loopback OpenAI-style endpoint) plus an agent-brief button.",
+"local_status": "n/a",
+"related": [
+"issue-146"
+]
+},
+{
+"id": "issue-146",
+"group": "issue-146",
+"area": "brain/audio",
+"title": "Custom words for speech-to-text (names, products, jargon)",
+"key": "voice--custom-words-vocabulary",
+"category": "feature",
+"platform": "all",
+"finding": "Request for a Custom words list passed to STT prompt/keyword boosting and post-correction.",
+"local_status": "n/a",
+"related": [
+"issue-1598",
+"issue-147"
+]
+},
+{
+"id": "pr-252",
+"group": "issue-146",
+"area": "mac-app",
+"title": "feat(voice): support custom words for speech-to-text and post-correction",
+"key": "voice--stt-custom-words",
+"category": "feature",
+"platform": "all",
+"finding": "Custom vocabulary words passed to STT prompts plus fuzzy post-correction and a Settings editor (closes #146).",
+"local_status": "n/a",
+"related": [
+"issue-146"
+]
+},
+{
+"id": "issue-147",
+"group": "issue-147",
+"area": "brain/audio",
+"title": "Dictation mode: a second shortcut that types what you say into the focused field",
+"key": "voice--dictation-mode-shortcut",
+"category": "feature",
+"platform": "all",
+"finding": "Request for a dictation shortcut that types transcribed text into the focused field without the planner.",
+"local_status": "n/a",
+"related": [
+"issue-146"
+]
+},
+{
+"id": "pr-674",
+"group": "pr-674",
+"area": "brain/audio",
+"title": "Avoid copying the whole utterance between partial transcripts",
+"key": "voice--partial-snapshot-copied-every-chunk",
+"category": "perf",
+"platform": "all",
+"finding": "Voice pipeline copied the whole utterance for every voiced chunk even between partial transcripts.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2132",
+"group": "pr-2132",
+"area": "brain/audio",
+"title": "Answer a confirmation by voice in `run --voice`",
+"key": "voice--spoken-confirmation-answer",
+"category": "feature",
+"platform": "all",
+"finding": "Lets run --voice answer a confirmation prompt by saying yes/no (English + Arabic), fail-closed.",
+"local_status": "n/a",
+"related": [
+"issue-148",
+"issue-2131"
+]
+},
+{
+"id": "issue-148",
+"group": "pr-2132",
+"area": "brain/audio",
+"title": "Answer a confirmation by voice: \"yes\" or \"no\" while the countdown shows",
+"key": "voice--spoken-confirmation-answer",
+"category": "feature",
+"platform": "all",
+"finding": "Maintainer feature request: answer a confirmation pill by voice yes/no during the countdown.",
+"local_status": "n/a",
+"related": [
+"pr-2132",
+"pr-165",
+"pr-2206",
+"pr-260"
+]
+},
+{
+"id": "issue-2131",
+"group": "pr-2132",
+"area": "clients/windows",
+"title": "Windows, `run --voice --live`: answering a confirmation at the terminal undoes the step it approves",
+"key": "cli-confirm--terminal-prompt-steals-focus-and-interrupts",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows `run --voice --live`: answering a terminal y/N confirmation needs a click/mouse move, which counts as a takeover and skips the approved step (and closes Start search).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1260"
+]
+},
+{
+"id": "pr-260",
+"group": "pr-2132",
+"area": "mac-app",
+"title": "feat(safety): answer confirmations by voice (#148)",
+"key": "safety--voice-answered-confirmations",
+"category": "feature",
+"platform": "macos",
+"finding": "Answer confirmation pills by voice ('yes'/'no') with strict matching and stale-answer dropping (closes #148).",
+"local_status": "n/a",
+"related": [
+"issue-148"
+]
+},
+{
+"id": "pr-12",
+"group": "pr-12",
+"area": "brain/audio",
+"title": "fix(voice): stop stale partial transcripts at utterance boundaries",
+"key": "voice--stale-partial-intent-after-final",
+"category": "bug",
+"platform": "all",
+"finding": "Late partial transcription work could fire an intent after the final transcript / during teardown.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-297"
+]
+},
+{
+"id": "pr-2041",
+"group": "pr-2041",
+"area": "brain/audio",
+"title": "fix(audio): fold character width and strip format marks when matching stop words",
+"key": "voice--stop-word-normalization-width-and-format-marks",
+"category": "bug",
+"platform": "all",
+"finding": "Stop-word matching uses NFD only, so fullwidth/halfwidth forms (STOP fullwidth, halfwidth katakana) and BOM/bidi format marks prevent a spoken stop from matching.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2217"
+]
+},
+{
+"id": "pr-2217",
+"group": "pr-2217",
+"area": "brain/audio",
+"title": "feat(voice): add Turkish spoken stop words",
+"key": "voice--stop-words-language-coverage",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Turkish spoken stop words (dur, iptal, vazgec, ...) to the stop-word matcher.",
+"local_status": "n/a",
+"related": [
+"pr-2041"
+]
+},
+{
+"id": "pr-251",
+"group": "pr-251",
+"area": "brain/audio",
+"title": "fix(voice): report transcription outage instead of no utterance on --voice-file",
+"key": "voice-cli--stt-outage-reported-as-no-utterance",
+"category": "bug",
+"platform": "all",
+"finding": "--voice/--voice-file reported 'no utterance addressed' when every transcription attempt failed (outage hidden), and HTTP error bodies could leak keys.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-166",
+"issue-180"
+]
+},
+{
+"id": "pr-1886",
+"group": "pr-1886",
+"area": "brain/audio",
+"title": "Voice: start transcription during the pause after a short request",
+"key": "voice-early-stt--short-request-in-preroll-not-heard",
+"category": "perf",
+"platform": "all",
+"finding": "When the whole short request is in the VAD pre-roll, the early transcriber only sees silence and waits the full hangover before starting STT; PR seeds it with the VAD's speech decision.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2212",
+"group": "pr-2212",
+"area": "brain/audio",
+"title": "Bangla spoken stop words and the Bengali language name",
+"key": "voice-language--bangla-stop-words",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Bangla spoken stop words and 'bn': 'Bengali' language name.",
+"local_status": "n/a",
+"related": [
+"pr-1942",
+"pr-2209"
+]
+},
+{
+"id": "pr-2209",
+"group": "pr-2209",
+"area": "brain/audio",
+"title": "Add Czech language support (\u010ce\u0161tina) for voice commands on macOS",
+"key": "voice-language--czech-support",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Czech to the voice language picker, STT language hints and Czech stop words.",
+"local_status": "n/a",
+"related": [
+"pr-1942",
+"pr-1972",
+"pr-2212"
+]
+},
+{
+"id": "pr-345",
+"group": "pr-345",
+"area": "brain/audio",
+"title": "Discard cancelled partial transcripts before they can start a voice task",
+"key": "voice-pipeline--cancelled-partial-starts-task",
+"category": "bug",
+"platform": "all",
+"finding": "VoicePipeline could accept a partial transcript/decision returned after cancellation and start a voice task on background speech or after an input error.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-445",
+"group": "pr-445",
+"area": "brain/audio",
+"title": "Require both voice decisions before acting on a partial transcript",
+"key": "voice-pipeline--partial-decision-missing-answer-acts-early",
+"category": "bug",
+"platform": "all",
+"finding": "VoicePipeline._addressed takes min of whatever probabilities the decider returns, so a reply missing addressed_to_agent or intent_complete (or out-of-range values) can start a task from a partial and skip the final address check.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-838",
+"group": "pr-838",
+"area": "brain/audio",
+"title": "Recognize common Mandarin stop phrases during push to talk",
+"key": "voice-stop--mandarin-polite-stop-phrases-unrecognized",
+"category": "bug",
+"platform": "all",
+"finding": "Push-to-talk stop matcher misses common Mandarin stop phrases with attached \u8bf7/\u8acb or \u4e00\u4e0b/\u4e0b\u6765 (e.g. '\u8bf7\u505c\u4e00\u4e0b'), so the spoken stop is sent to the planner instead of stopping.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-145",
+"pr-825",
+"pr-988"
+]
+},
+{
+"id": "pr-1023",
+"group": "pr-1023",
+"area": "brain/audio",
+"title": "Voice: \"stop\" said many times in a row still stops the task",
+"key": "voice-stop--repeated-stop-phrases-not-recognized",
+"category": "bug",
+"platform": "all",
+"finding": "is_stop accepts a stop phrase repeated only 2-3 times of a single word, so 'Stop! Stop! Stop! Stop!' or 'Stop it! Stop it!' does not stop a running task and may start a new task.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2076",
+"group": "pr-2076",
+"area": "brain/audio",
+"title": "Preserve filenames and formulas in voice transcripts",
+"key": "voice-transcript--noise-tag-regex-strips-bracketed-text",
+"category": "bug",
+"platform": "all",
+"finding": "clean_transcript strips any [..], (..), *..* text, so spoken filenames/formulas like 'Draft [2026].txt' or '(2 + 3) * 4' are mangled before the planner.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2446",
+"group": "pr-2446",
+"area": "brain/audio",
+"title": "read_wav reports cut-off WAV files as ValueErrors",
+"key": "wav-reader--header-truncation-raw-eoferror",
+"category": "bug",
+"platform": "all",
+"finding": "read_wav on a WAV truncated inside its headers raises raw EOFError/wave.Error, so --voice-file reports an empty 'voice input unavailable:' message.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1400",
+"pr-419"
+]
+},
+{
+"id": "pr-419",
+"group": "pr-419",
+"area": "brain/audio",
+"title": "Reject an incomplete final WAV frame before voice transcription",
+"key": "wav-reader--incomplete-final-frame",
+"category": "bug",
+"platform": "all",
+"finding": "A WAV whose last frame is incomplete was accepted (getnframes rounds down) and passed to transcription.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2446"
+]
+},
+{
+"id": "pr-1400",
+"group": "pr-1400",
+"area": "brain/audio",
+"title": "Refuse a WAV that declares a zero sample rate, by name",
+"key": "wav-reader--zero-sample-rate-unchecked",
+"category": "bug",
+"platform": "all",
+"finding": "read_wav accepts a WAV declaring a 0 Hz sample rate; wav_chunks then calls range() with step 0 and resample divides by zero, surfacing internal errors.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2446",
+"pr-2460"
+]
+},
+{
+"id": "pr-2396",
+"group": "pr-2396",
+"area": "brain/audio",
+"title": "Real-time WAV playback holds the audio clock instead of drifting behind",
+"key": "wav-source--realtime-pacing-drift",
+"category": "bug",
+"platform": "all",
+"finding": "wav_chunks(realtime=True) sleeps a full chunk_ms per chunk relative to the previous yield, so --voice-file playback drifts behind real time by consumer work per chunk.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1318",
+"group": "pr-1318",
+"area": "brain/audio",
+"title": "Windows voice preview: local push-to-talk, bounded navigation and streaming scroll",
+"key": "windows--python-voice-preview-client",
+"category": "feature",
+"platform": "windows",
+"finding": "Draft Windows Python desktop client with local push-to-talk, GigaAM speech, bounded navigation and streaming scroll.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1008",
+"group": "pr-1008",
+"area": "brain/audio",
+"title": "Hold F8 for a single voice request in the Windows Python CLI",
+"key": "windows-cli--push-to-talk-hold-key",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds hold-F8 push-to-talk to the Windows Python CLI (freefall run --push-to-talk).",
+"local_status": "n/a",
+"related": []
+}
+]

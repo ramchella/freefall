@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C19-085",
+  "title": "Test Windows display selection without using the live cursor",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-373",
+    "category": "tests-only",
+    "finding": "The Windows display-selection test reads the live cursor (GetCursorPos), which flakes with OSError on runners without input-desktop access.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "diff applies cleanly, not present; Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-088",
+  "title": "Restore eight Windows element cases and wait for accessibility tables",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-377",
+    "category": "tests-only",
+    "finding": "Six stale Windows skip-list entries hide element/confirmation tests, and those tests race the accessibility-table delivery with asyncio.sleep(0.05) instead of waiting for the table.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:49-54 test_elements entries still TMP_PATH-skipped; tests/test_elements.py has 11 asyncio.sleep(0.05); Windows run pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-092",
+  "title": "Check Guide prompts for Windows and Linux clients without drawing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-339",
+    "category": "tests-only",
+    "finding": "Guide-without-draw test only simulates a macOS client, so Windows/Linux clients could receive the wrong platform prompt undetected; PR parametrizes over all three.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; Windows tester confirmed pass, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_draw.py client() hardcodes platform='macos'; only as_brain_host(monkeypatch,'macos') used; diff applies cleanly (test coverage gap, not product bug)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-093",
+  "title": "Fix acting-lock test in a Windows venv by killing the real lock holder",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1157",
+    "category": "tests-only",
+    "finding": "Acting-lock test kills the Windows venv python.exe launcher instead of the child interpreter that actually holds the lock, so the follow-up acquisition fails intermittently.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, independently reproduced by a reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_acting_lock.py:42-55 still kills Popen handle (holder.kill()); holder does not report its PID. Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-096",
+  "title": "Check both task IDs after a second Windows field refuses text (depends on #2400)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2416",
+    "category": "tests-only",
+    "finding": "Draft test that a second Windows field reselection after a refused insert happens and stops the right same-title task; depends on #2400.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open draft, depends on #2400 (open)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Test fails on upstream main per author (client only received first insert); parent fix #2400 not in fork; Windows runtime unverifiable here"
+   }
+  ]
+ },
+ {
+  "cid": "C09-058",
+  "title": "mypy: a ratchet at today's 134 errors, not a report",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2204",
+    "category": "build-ci",
+    "finding": "make ci-types only reports the mypy error count (134) and never gates; the PR turns it into a ratchet with a baseline file.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:225-227 ci-types still echoes 'mypy (report only, not a gate yet)'; no scripts/ci/mypy-baseline.txt"
+   }
+  ]
+ },
+ {
+  "cid": "C19-049",
+  "title": "test: reject quoted values in observed MSI RUSTFLAGS",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1093",
+    "category": "tests-only",
+    "finding": "Tightens test_msi_rustflags to fail if RUSTFLAGS arrive with literal single quotes around the remapped paths.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_msi_rustflags.py:53 checks only the -notlike pattern, no quote guard; build-msi.ps1:61 itself is correct (no quotes)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-054",
+  "title": "Tests: exercise the Windows branch of the acting lock with a fake msvcrt",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1423",
+    "category": "tests-only",
+    "finding": "Adds a fake msvcrt harness so the Windows branch of the acting lock (lseek before LK_UNLCK, busy-lock refusal) is exercised on any host.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "closed by author: folded into open #1410",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no msvcrt/FakeMsvcrt in tests/test_acting_lock.py; coverage gap only, no behavioural bug shown"
+   }
+  ]
+ },
+ {
+  "cid": "C19-072",
+  "title": "test(install): skip sh-dependent installer tests when sh is unavailable",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-636",
+    "category": "tests-only",
+    "finding": "tests/test_install_script.py runs ['sh', install.sh] unconditionally, so on Windows without sh on PATH 5 tests fail with FileNotFoundError instead of skipping.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer asked to try Git-for-Windows sh first (#352) rather than skip",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_install_script.py:49 and :238 subprocess.run(['sh', ...]) with no shutil.which('sh') guard"
+   }
+  ]
+ }
+]

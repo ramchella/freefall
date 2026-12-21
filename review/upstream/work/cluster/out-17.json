@@ -1,0 +1,905 @@
+{
+ "clusters": [
+  {
+   "title": "macOS confirmation pill: unbounded width on long summaries pushes buttons off screen, plus dropped/takeover after Approve",
+   "members": [
+    "pr-1805",
+    "issue-1804"
+   ],
+   "note": "Issue and its fix PR (same triage key)."
+  },
+  {
+   "title": "macOS PTT: late Apple on-device fallback transcript after Stop is still sent/appended",
+   "members": [
+    "issue-1812",
+    "pr-2029"
+   ],
+   "note": "Issue and its fix PR describing the same late-result-after-stop defect."
+  },
+  {
+   "title": "macOS SecureFieldMask: system-wide AXFocusedApplication read fails (-25204), holding every whole-screen frame",
+   "members": [
+    "issue-1217",
+    "pr-1278"
+   ],
+   "note": "Issue and its fix PR (frontmost-app fallback)."
+  },
+  {
+   "title": "macOS talk shortcut: fresh-install move off Ctrl+Space sets the moved flag but never saves the new shortcut, reverting on relaunch",
+   "members": [
+    "pr-1836",
+    "issue-1774"
+   ],
+   "note": "Issue and its fix PR, same persistence bug."
+  },
+  {
+   "title": "macOS reply bubble: negative String.prefix crash when animation timestamp predates reply (regression coverage)",
+   "members": [
+    "pr-905",
+    "issue-210",
+    "pr-212"
+   ],
+   "note": "Issue #210 plus two competing regression-test PRs."
+  },
+  {
+   "title": "macOS Settings: pane heading attached as transparent safeAreaInset over the Form, so rows scroll under/overlap the heading",
+   "members": [
+    "pr-1127",
+    "pr-1649",
+    "issue-2100",
+    "pr-2098"
+   ],
+   "note": "All describe the same safeAreaInset heading overlapping scrolled form content; issue plus competing fix PRs."
+  },
+  {
+   "title": "macOS Settings: priced model pop-up menu per provider (OpenRouter vision models)",
+   "members": [
+    "pr-1070",
+    "pr-1069"
+   ],
+   "note": "Already linked; same requested model-menu change."
+  },
+  {
+   "title": "macOS tests: OnboardingAccessibilityTests hardcodes 'Accessibility: ' label, failing on macOS 27.3 renamed permission",
+   "members": [
+    "issue-2577",
+    "pr-1914"
+   ],
+   "note": "Same hardcoded-label test defect; pr-1914 fixes it (plus a SpokenReply test hang)."
+  },
+  {
+   "title": "macOS tests: FlightDispatchTests compares main-queue completion time to landing deadline, flaky under load",
+   "members": [
+    "pr-2558",
+    "pr-2213"
+   ],
+   "note": "Competing test-only fixes for the same flaky click-dispatch timing assertion."
+  },
+  {
+   "title": "Providers: add oMLX local model server (macOS app + CLI)",
+   "members": [
+    "pr-2495",
+    "pr-2193"
+   ],
+   "note": "Already linked; same provider addition."
+  },
+  {
+   "title": "Providers: add OpenCode / OpenCode Go planner provider",
+   "members": [
+    "pr-546",
+    "pr-1825",
+    "pr-2006",
+    "pr-1527",
+    "pr-1026"
+   ],
+   "note": "Competing PRs adding the same OpenCode/OpenCode Go provider."
+  },
+  {
+   "title": "macOS Settings/providers: user-defined custom OpenAI-compatible endpoint (base URL, key, model)",
+   "members": [
+    "pr-1813",
+    "pr-1103",
+    "pr-1643"
+   ],
+   "note": "Competing PRs for the same custom OpenAI-compatible provider slot."
+  },
+  {
+   "title": "Speech: custom OpenAI-compatible TTS endpoint for spoken replies",
+   "members": [
+    "pr-184",
+    "pr-2153"
+   ],
+   "note": "Already linked; same requested TTS endpoint setting."
+  },
+  {
+   "title": "Voice: stream spoken replies sentence-by-sentence with barge-in",
+   "members": [
+    "pr-267",
+    "issue-149"
+   ],
+   "note": "Roadmap issue and its implementing PR."
+  },
+  {
+   "title": "macOS STT: on-device Apple speech recognition for push-to-talk without a cloud key",
+   "members": [
+    "pr-1507",
+    "pr-198",
+    "pr-208"
+   ],
+   "note": "Competing PRs adding Apple Speech framework on-device PTT transcription."
+  },
+  {
+   "title": "Providers: add Mistral planner provider",
+   "members": [
+    "pr-649",
+    "pr-2604"
+   ],
+   "note": "Competing PRs adding Mistral as a planner provider."
+  },
+  {
+   "title": "Providers: add Doubao Seed via Volcengine Ark",
+   "members": [
+    "pr-396",
+    "pr-988"
+   ],
+   "note": "Competing PRs adding the same Doubao Seed (Ark) provider."
+  },
+  {
+   "title": "macOS STT: local Parakeet/Whisper speech models for push-to-talk",
+   "members": [
+    "pr-115",
+    "pr-116"
+   ],
+   "note": "Competing/stacked PRs for the same local-model PTT transcription feature."
+  },
+  {
+   "title": "feat(app): skip setup when everything is already set",
+   "members": [
+    "pr-1058"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): cancel stale onboarding permission transitions",
+   "members": [
+    "pr-15"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Refuse an ambiguous running app name when resolving open on macOS",
+   "members": [
+    "pr-2628"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "open: find an app by one whole word of its name",
+   "members": [
+    "pr-209"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Mac: expose Stop task separately from the floating status for VoiceOver",
+   "members": [
+    "pr-2503"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: keep confirmation pill visible when Show the buddy is off",
+   "members": [
+    "pr-1780"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep full-display overlays aligned when the Mac safe area changes",
+   "members": [
+    "pr-2677"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS 26.2: Freefall 0.3.0 crashes (SIGABRT) in NSDisplayCycle via NSHostingView.invalidateSafeAreaInsets() -> _postWind",
+   "members": [
+    "issue-2672"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS companion: show \"Listening\" only while the microphone is open",
+   "members": [
+    "pr-1242"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: continue Live reply bubble type-on instead of replaying from char 0",
+   "members": [
+    "pr-1904"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix/speech bubble crash and live close",
+   "members": [
+    "pr-22"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: dismiss the last Live input caption when the session ends",
+   "members": [
+    "pr-2565"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(app): add top-center no-cursor HUD overlay style and auto-start \u2026",
+   "members": [
+    "pr-23"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(app): add macOS AppIcon.icns and make install target",
+   "members": [
+    "pr-21"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Mac: keep quotes out of typed text that starts with a combining mark",
+   "members": [
+    "pr-2490"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show the correct macOS privacy pane when password masking pauses screen sharing",
+   "members": [
+    "pr-1595"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show a recent capture separately from macOS Screen Recording access",
+   "members": [
+    "pr-2679"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS popover: show active recording state on the mic button",
+   "members": [
+    "pr-1830"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Switch between Local and ChatGPT from the Mac command box",
+   "members": [
+    "pr-1454"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reuse current and recent tasks between Mac popover updates",
+   "members": [
+    "pr-697"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the macOS command popover readable over dark windows",
+   "members": [
+    "pr-1284"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Private mode: follow the shared app to another display",
+   "members": [
+    "pr-1536"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Private Drive on macOS: clicks and keys reach the shared app",
+   "members": [
+    "pr-1583"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Private mode: pick the app by clicking a window",
+   "members": [
+    "pr-1232"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: cancel push to talk instead of ending audio when a silent mic stalls",
+   "members": [
+    "pr-1927"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Probe our own AX tree on main; stop stale task records (#1855)",
+   "members": [
+    "pr-1883"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: identify non-focus system owners by executable path across locales",
+   "members": [
+    "pr-1771"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Freefall v0.3.0 repeatedly stops mid-task, freezes screen capture, and disconnects from brain on macOS",
+   "members": [
+    "issue-1995"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): preserve API keys while editing replacements",
+   "members": [
+    "pr-13"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): preserve per-app note edits made during save",
+   "members": [
+    "pr-588"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): keep saved and selected apps in the notes picker",
+   "members": [
+    "pr-605"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): expose native accessibility controls in Settings",
+   "members": [
+    "pr-523"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Onboarding and Settings: point a provider at your own endpoint",
+   "members": [
+    "pr-1244"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(app): add Settings > Safety toggle for input takeover (#371)",
+   "members": [
+    "pr-1497"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Start the API key picker on the selected model's key",
+   "members": [
+    "pr-197"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the macOS Memory list in sync while Settings stays open",
+   "members": [
+    "pr-1615"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: identify each permission and its state on the Settings buttons",
+   "members": [
+    "pr-2530"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Refresh macOS privacy permission indicators after returning to Freefall",
+   "members": [
+    "pr-814"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Move Permissions into its own Settings pane",
+   "members": [
+    "pr-1111"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Restore the selected model when switching macOS providers",
+   "members": [
+    "pr-805"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): keep on-device speech selected if removal fails",
+   "members": [
+    "pr-594"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): show speech model status failures with a retry",
+   "members": [
+    "pr-600"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Mac: a shortcut turned off or moved in System Settings frees those keys (Spotlight on \u2318Space)",
+   "members": [
+    "pr-2303"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: explain when Cloud speech is off on the ChatGPT plan",
+   "members": [
+    "pr-2589"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: use the on-device voice when a cloud reply has no playable audio",
+   "members": [
+    "pr-2093"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS \u2014 add opt-in Core ML for short Parakeet commands on Apple silicon",
+   "members": [
+    "pr-2402"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Support Siri voices and editable pronunciations on macOS",
+   "members": [
+    "pr-1574"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Make spoken replies opt-in in the Swift client",
+   "members": [
+    "pr-368"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Prevent an immediate speech download cancellation from crashing Freefall on macOS",
+   "members": [
+    "pr-1943"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: disable Download and Remove while checking speech models",
+   "members": [
+    "pr-2024"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix: ignore talk-shortcut modifier release on endAudio and log nack stop reasons",
+   "members": [
+    "pr-1625"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(test): find the swift-testing interop library with Command Line Tools 6.3",
+   "members": [
+    "pr-25"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Optional accentColor default recolors the cursor",
+   "members": [
+    "pr-1656"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Customize the on-screen pointer appearance",
+   "members": [
+    "pr-822"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Drawing layer: stop re-rendering settled drawings 60 times a second",
+   "members": [
+    "pr-1873"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS updater: check install location before downloading",
+   "members": [
+    "pr-2028"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): let idle listeners restart for updates",
+   "members": [
+    "pr-531"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: Keep hold-to-talk by default and offer continuous listening with queued requests",
+   "members": [
+    "pr-2128"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS app: double-tap the talk shortcut to lock the microphone open",
+   "members": [
+    "pr-2105"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS app: hands-free listening with a \"Freefall\" wake word",
+   "members": [
+    "pr-265"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Mac: pick the speaker Freefall's voice plays on",
+   "members": [
+    "pr-1925"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Mac: show the local Whisper server instead of Cloud when configured",
+   "members": [
+    "pr-2504"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: add local Voicebox replies, optional K2 style and verified Desktop folder creation",
+   "members": [
+    "pr-2064"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reuse the Mac system voice and save the speech rate once per drag",
+   "members": [
+    "pr-739"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Harden the MCP server and control channel",
+   "members": [
+    "pr-479"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS & MCP: dynamic capture switching and cross-Space single-window capture",
+   "members": [
+    "pr-2026"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "open: a site without https:// opens in the browser opened last",
+   "members": [
+    "pr-217"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Open web links and mail drafts with the Mac open command",
+   "members": [
+    "pr-543"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Support for Intel Macs (macOS x86_64) + Developer Help Wanted",
+   "members": [
+    "issue-1238"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Support macOS 13 Ventura",
+   "members": [
+    "pr-813"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Speed: cut per-action round-trips and capture latency",
+   "members": [
+    "pr-1974"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Private mode: 20 PRs in one batch, tested together",
+   "members": [
+    "pr-2195"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Nous Portal (nous:) as a first-class provider",
+   "members": [
+    "pr-1604"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Requesty as a native provider",
+   "members": [
+    "pr-1210"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Gemini plan provider through the user's own Antigravity CLI (antigravity:)",
+   "members": [
+    "pr-2260"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add cc-switch as a provider: use the proxy Claude Code and Codex already run",
+   "members": [
+    "pr-2366"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add DeepSeek: planner (deepseek-flash) and push-to-talk dictation",
+   "members": [
+    "pr-68"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Fireworks.ai Nexus provider",
+   "members": [
+    "pr-1275"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Gemini, Groq and OmniRoute model support",
+   "members": [
+    "pr-444"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add LiteLLM support: integrate proxy configuration and update related\u2026",
+   "members": [
+    "pr-2377"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check and dry-run Magpie and CC Switch planners from macOS Settings",
+   "members": [
+    "pr-1629"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Choose a quality-tested local vision preset",
+   "members": [
+    "pr-1107"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add first-party Ollama Cloud model setup on macOS",
+   "members": [
+    "pr-2411"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(providers): add OpenDesign Go BYOK provider support",
+   "members": [
+    "pr-1697"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Codex/intel rdcore",
+   "members": [
+    "pr-2314"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows arm64",
+   "members": [
+    "pr-1695"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(app): awake reporting, RoutineSchedule type, recorder model (#139/#140 app slice)",
+   "members": [
+    "pr-749"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "perf(runtime): bound Live diagnostics and avoid redundant task, frame and history work",
+   "members": [
+    "pr-924"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Gate: refuse a non-finite risk threshold; Mac app: don't pass other services' secrets to the brain",
+   "members": [
+    "pr-2187"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix: harden safety gate, brain-client auth, loop lifecycle, and supply chain",
+   "members": [
+    "pr-33"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show opt-in screen watches and their cost in the Mac app",
+   "members": [
+    "pr-550"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Explain unavailable on-device speech model downloads",
+   "members": [
+    "pr-1742"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Sarvam speech to text for Gujarati, Hindi and mixed speech",
+   "members": [
+    "pr-1012"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Doubao realtime ASR as a speech-to-text backend",
+   "members": [
+    "pr-69"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix: Gemini 4 STT thinking budget, shortcut fallback persistence, and trailing app-name matching",
+   "members": [
+    "pr-552"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Use Groq for speech-to-text when none was chosen and it is the only voice key",
+   "members": [
+    "pr-254"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Voice: add nine Indian languages to the speech list, app picker and s\u2026",
+   "members": [
+    "pr-1942"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep Swift JSON integer conversion within range",
+   "members": [
+    "pr-1390"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Expose the shared task queue through the protocol and Mac popover",
+   "members": [
+    "pr-359"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add Groq (Orpheus) as a cloud voice for spoken replies",
+   "members": [
+    "pr-301"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: keep Unicode events within 20 UTF-16 units for long graphemes",
+   "members": [
+    "pr-2327"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Custom voice and transcription engines: command spec + loopback server (#1598)",
+   "members": [
+    "pr-1878"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "App not running smoothly on mac",
+   "members": [
+    "issue-544"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(voice): add Persian (fa) to the speech language lists and stop words",
+   "members": [
+    "pr-794"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Discussion: plan and act while the user is still speaking (app sessions)",
+   "members": [
+    "issue-959"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Review and edit voice commands beside the macOS pointer before running",
+   "members": [
+    "pr-370"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Choose and test a wake word, for hands-free Live with DeepSeek",
+   "members": [
+    "pr-78"
+   ],
+   "note": "single"
+  }
+ ]
+}

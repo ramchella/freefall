@@ -1,0 +1,36 @@
+{
+  "items": [
+    {"id": "pr-1635", "cid": "C07-051", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "Empirical claim about Gemini 3.5/3.6 server-side patch quantization (41x26 vs 41x27) for 1.535-1.575 aspect frames. Fork has no aspect nudge (no such code in providers/gemini*.py), but confirming needs live Gemini API calls on a notched-Mac frame size; not reproducible offline. The PR also adds model-name-specific re-encoding heuristics (Pillow re-encode, +41 tokens) that would need re-validation per model release.",
+     "fix_commit": ""},
+    {"id": "pr-2531", "cid": "C07-053", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "gemini_computer_use.py scroll branch fell back to denormalize_point(500,500) when _extract_xy failed, so scroll_at with a missing/NaN/huge coordinate scrolled the screen centre; 10**400 raised OverflowError. Adapted upstream patch (None args still treated as untargeted scroll). tests/test_gemini_providers.py: new cases fail before, all pass after.",
+     "fix_commit": "368f7762"},
+    {"id": "pr-2443", "cid": "C07-040", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "chatgpt.py finally block interrupted only 'if turn_id and not finished'; a cancel during await turn/start sent no turn/interrupt. Applied upstream patch as is (empty turnId interrupt on a fresh single-turn thread). tests/test_chatgpt_provider.py: new case fails before, passes after.",
+     "fix_commit": "ad2371d6"},
+    {"id": "pr-1328", "cid": "C07-047", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "All four sub-findings confirmed and fixed, one commit each: (1) act/executor.py wait slept through kill switch with keys held -> 50 ms sliced wait, stops and releases (c48f4d60, tests/test_act.py fail->pass); (2) openai_responses.py/decide/jev.py AsyncClient trust_env=True on loopback -> shared trusts_env() (9a35bf41, tests/test_openai_adapters.py fail->pass, test_http_client_loops.py); (3) brain/loop.py AX-focus fallback double-recorded typed_line -> rewind before re-check (e11d4e7d, tests/test_gate_fast_path.py fail->pass); (4) audio/stt.py probe_local called HTTP 5xx 'answers' -> 'not answering' when every probe is 5xx, 404 stays healthy per PR comment (2499712b, tests/test_voice_local.py fail->pass). Not done: user takeover during wait (PR comment), a separate signal. macOS app path uses its own executor; fixes cover the Python executor/brain.",
+     "fix_commit": "c48f4d60 9a35bf41 e11d4e7d 2499712b"}
+  ],
+  "commits": [
+    {"sha": "368f7762", "cids": ["C07-053"], "upstream_refs": ["#2531"],
+     "user_symptom": "A Gemini Computer Use scroll_at with a missing or bad point scrolled whatever panel was in the screen centre.",
+     "tests_run": "pytest tests/test_gemini_providers.py", "fail_before_pass_after": true, "pending_verification": "none"},
+    {"sha": "ad2371d6", "cids": ["C07-040"], "upstream_refs": ["#2443"],
+     "user_symptom": "Stop pressed while Codex was starting a turn left Codex working on the cancelled request.",
+     "tests_run": "pytest tests/test_chatgpt_provider.py", "fail_before_pass_after": true, "pending_verification": "real Codex CLI not run (in-memory fake peer only)"},
+    {"sha": "c48f4d60", "cids": ["C07-047"], "upstream_refs": ["#1328"],
+     "user_symptom": "Esc twice during a wait left an earlier held key down until the wait (up to 10 s) ended.",
+     "tests_run": "pytest tests/test_act.py", "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"},
+    {"sha": "9a35bf41", "cids": ["C07-047"], "upstream_refs": ["#1328"],
+     "user_symptom": "With HTTP_PROXY set, loopback OpenAI Responses/Jev requests and their bearer key went through the proxy.",
+     "tests_run": "pytest tests/test_openai_adapters.py tests/test_http_client_loops.py", "fail_before_pass_after": true, "pending_verification": "none"},
+    {"sha": "e11d4e7d", "cids": ["C07-047"], "upstream_refs": ["#1328"],
+     "user_symptom": "A typed line whose AX focus failed was recorded twice, so a later Return was checked against a line never on screen.",
+     "tests_run": "pytest tests/test_gate_fast_path.py", "fail_before_pass_after": true, "pending_verification": "none"},
+    {"sha": "2499712b", "cids": ["C07-047"], "upstream_refs": ["#1328"],
+     "user_symptom": "doctor reported a local Whisper server that only returned HTTP 5xx as healthy.",
+     "tests_run": "pytest tests/test_voice_local.py", "fail_before_pass_after": true, "pending_verification": "none"}
+  ]
+}

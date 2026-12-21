@@ -1,0 +1,11 @@
+{
+  "verdicts": [
+    {"original_sha": "201918fa", "decision": "accept", "final_sha": "201918fa", "reason": "Real defect: brain specs gemini-decision/gemini-duplex fell through to raw vendor ids in Rust company() and Swift company(vendor:), causing re-consent. One-line map additions plus a Rust test; no behaviour change beyond naming Google."},
+    {"original_sha": "340bc6a3", "decision": "accept", "final_sha": "340bc6a3", "reason": "Real defect: any 'gemma3' tag counted as vision, so text-only 1b/270m could be picked. Size gate applied at the pick stage in both Python and Swift, kept in step, bare/latest stay vision. Sanity: tests/test_first_model.py passes."},
+    {"original_sha": "19e8909b", "decision": "accept", "final_sha": "19e8909b", "reason": "Real defect: text after a quoted open name became part of the app name. Fix is at the parser (the right stage) in Python, Swift and Rust; it only turns an already-failing open_not_found into a clear one-command-per-line rejection; single-quote apostrophes stay lenient. Sanity: tests/test_commands.py passes."},
+    {"original_sha": "bbc58362", "decision": "accept", "final_sha": "bbc58362", "reason": "Real defect: explicit .app paths were refused. The path branch now resolves only .app bundles directly inside the same appDirectories that by-name open already permits, so the open scope is unchanged; arbitrary bundles, missing apps and bundle internals stay refused."},
+    {"original_sha": "c904eee2", "decision": "accept", "final_sha": "c904eee2", "reason": "Real defect: AppState.current ignored session, pinning orphaned active runs under Now. current is used only by PopoverView, now scoped to the connected session via the existing TaskBook.activeIndex; settleStale runs on session.created, and the brain mints a fresh session id per connection (server/session.py Session.__init__), so stale runs can never be reported again. Small, UI/history-only change with tests."}
+  ],
+  "item_updates": [],
+  "lane_head": "c904eee236e228b8a597ea1e664f81545ce9eb76"
+}

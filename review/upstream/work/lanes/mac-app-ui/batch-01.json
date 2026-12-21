@@ -1,0 +1,147 @@
+[
+ {
+  "cid": "C17-066",
+  "title": "Prevent an immediate speech download cancellation from crashing Freefall on macOS",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1943",
+    "category": "bug",
+    "finding": "Settings > Voice: cancelling a speech-model download immediately after starting calls terminate() on a Process not yet launched, crashing the app with NSInvalidArgumentException.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SpeechModel.swift:91 `process = p` set on main, `p.run()` happens later on DispatchQueue.global() (line 94-95); cancel() (68-69) calls process?.terminate() unconditionally -> 'task not launched' exception if run() not yet executed."
+   }
+  ]
+ },
+ {
+  "cid": "C15-003",
+  "title": "Brain dispatch: refused line stop reason replaced by generic 'command failed or denied'",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-928",
+    "category": "bug",
+    "finding": "When a refused/failed line stops a task, the brain replaces the client error, gate verdict and verb with the constant 'command failed or denied', and the refused line never gets a History row.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:580 and :619 killswitch.trigger(\"command failed or denied\") drop `error`/verdict/verb"
+   },
+   {
+    "id": "pr-949",
+    "category": "bug",
+    "finding": "When a refused/denied line stops a run, overlay, History and brain.log only say 'command failed or denied' without naming the line or reason (#928).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:573,580,619 killswitch.trigger('no fresh frame' / 'command failed or denied') unchanged"
+   }
+  ]
+ },
+ {
+  "cid": "C15-004",
+  "title": "Stale-target exact pixel compare refuses clicks on animated screens; menu-bar popover/command box placed off screen (clipped at top, too tall)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1031",
+    "category": "bug",
+    "finding": "stale_target check compares 17x17 px byte-for-byte after 1.5 s, so on any animated screen every click is refused and the run ends at max_turns; also popover layout on short screens.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:86-110 stale(): returns pixels(frame) != pixels(latest) on a 17x17 crop once frame older than 1.5 s"
+   },
+   {
+    "id": "pr-854",
+    "category": "bug",
+    "finding": "macOS command popover runs off screen as steps accumulate / when the menu-bar icon is hidden by the notch.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "closed; maintainer shipped it in 6066e577 with co-author credit",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "6066e577 is ancestor of HEAD (fork contains upstream main)"
+   },
+   {
+    "id": "issue-853",
+    "category": "bug",
+    "finding": "Menu-bar popover could open partly off screen (notch/crowded menu bar) and grow taller than the screen, hiding the command field and footer.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "maintainer fixed in 6066e577 (v0.3.0); issue left open awaiting reporter confirmation",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "6066e577 is ancestor of local main; app/Sources/FreefallApp/main.swift:170 CommandBox.maxHeight(visibleFrame:), :200 fits(), :261 clamped()"
+   },
+   {
+    "id": "pr-1025",
+    "category": "bug",
+    "finding": "Command box popover/floating panel opened at screen top could be clipped by the menu bar/notch and not take focus (#1007).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; upstream fixed #1007 differently in its own commit",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "app/Sources/FreefallApp/main.swift:146-165 showCommandBox checks visible frame and falls back to floating panel (comment cites public #1007, #854); CommandBox.maxHeight/clamped (6066e577). PR's .maxY edge change not needed."
+   }
+  ]
+ },
+ {
+  "cid": "C15-029",
+  "title": "Requests submitted while connecting are flushed together on connect; second is rejected and lost",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1756",
+    "category": "bug",
+    "finding": "A second Ask submitted while the brain is connecting is queued in pendingText and all queued texts are sent at once on connect (Hub gets two tasks, bad_event); a mode change while waiting still sends the old-mode request.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open draft; reviewer found a remaining mode-change stuck case",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1131 appends to pendingText with no guard; :1025-1027 sends every queued text on connect; mode didSet does not clear pendingText"
+   },
+   {
+    "id": "issue-1732",
+    "category": "bug",
+    "finding": "Requests submitted while the app is still connecting are all queued and flushed back-to-back on session.created; the brain accepts one turn, so the second gets bad_event and its text is already cleared from the Ask field.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; candidate PRs #1756/#1837/#2541, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:1131-1135 appends to pendingText and clears draft; :1025-1027 sends every queued text without waiting for the previous task"
+   }
+  ]
+ },
+ {
+  "cid": "C15-095",
+  "title": "mac-app: Pressing Talk while the brain is still connecting opens the mic before a session can receive audio (double connect on two presses), and a held recording is not ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-802",
+    "category": "bug",
+    "finding": "Pressing Talk while the brain is still connecting opens the mic before a session can receive audio (double connect on two presses), and a held recording is not discarded when the session/mode changes, leaving the companion on Thinking.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1455-1476 startListening: `if session == nil || status != .connected { connect() }` then session?.beginTalk() and mic.start() regardless; mic.onChunk sends to self.session (whatever is current); no discardTalkOnDisconnect"
+   }
+  ]
+ }
+]

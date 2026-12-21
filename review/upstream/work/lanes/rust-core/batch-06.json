@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C10-079",
+  "title": "clients/core: After Esc twice the Rust Client keeps its stopped latch for the session's life and has no resume_input, so an embedding host must reconnect before run",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1198",
+    "category": "bug",
+    "finding": "After Esc twice the Rust Client keeps its stopped latch for the session's life and has no resume_input, so an embedding host must reconnect before running another task (macOS ClientSession.resumeInput clears it).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; reviewer raised a failed-send edge case",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:524-525 refuses every command once stopped; no resume_input in clients/core/src; CLI runner exits after stop so only embedders are affected"
+   }
+  ]
+ },
+ {
+  "cid": "C10-080",
+  "title": "clients/core: Rust client task timeout error ('timed out before the task ended') does not name the client limit or the --seconds flag, and --seconds 0 with --text s",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2354",
+    "category": "bug",
+    "finding": "Rust client task timeout error ('timed out before the task ended') does not name the client limit or the --seconds flag, and --seconds 0 with --text silently submits nothing.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community testers confirmed)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:92 TASK_TIMEOUT const unchanged; diff applies cleanly, not present"
+   }
+  ]
+ },
+ {
+  "cid": "C10-083",
+  "title": "clients/core: freefall-windows/freefall-linux --help prints usage to stderr and exits 2, and USAGE lacks the program name.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1123",
+    "category": "bug",
+    "finding": "freefall-windows/freefall-linux --help prints usage to stderr and exits 2, and USAGE lacks the program name.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:59 `\"--help\" | \"-h\" => return Err(USAGE.into())`; :85 USAGE starts 'usage: --fake'"
+   }
+  ]
+ },
+ {
+  "cid": "C10-084",
+  "title": "clients/core: Rust media decoder accepts PCM16 audio payloads with an odd byte count.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2483",
+    "category": "bug",
+    "finding": "Rust media decoder accepts PCM16 audio payloads with an odd byte count.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/media.rs:37-48 decode() has no payload-length parity check; only caller is a synthetic test"
+   }
+  ]
+ },
+ {
+  "cid": "C10-087",
+  "title": "clients/core: Rust client wait_for_task drops brain error events other than missing_key/dry_run_only, so a failed task exits with a bare 'task stopped' instead of t",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1932",
+    "category": "bug",
+    "finding": "Rust client wait_for_task drops brain error events other than missing_key/dry_run_only, so a failed task exits with a bare 'task stopped' instead of the brain's reason.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community reviewer noted a stale test expectation",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:351 'stopped' => Err(\"task stopped\"); :357 only REFUSED_REQUEST errors surfaced"
+   }
+  ]
+ },
+ {
+  "cid": "C10-091",
+  "title": "clients/core: Rust Background clients refresh frames only once per second, delaying the next planning turn after a successful action.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-549",
+    "category": "perf",
+    "finding": "Rust Background clients refresh frames only once per second, delaying the next planning turn after a successful action.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "runner.rs:365 capture only when >=1s since last frame"
+   }
+  ]
+ },
+ {
+  "cid": "C10-097",
+  "title": "clients/core: owner.rs probe test releases a loopback port then probes it expecting Nothing, racing any process that grabs the freed port (flaky Other vs Nothing).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2431",
+    "category": "tests-only",
+    "finding": "owner.rs probe test releases a loopback port then probes it expecting Nothing, racing any process that grabs the freed port (flaky Other vs Nothing).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/owner.rs ~L346 `let empty = TcpListener::bind(\"127.0.0.1:0\")...local_addr()` dropped then listener(empty) asserted Nothing; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C10-099",
+  "title": "clients/core: Rust client drops the transport on receiving a WebSocket Close before flushing tungstenite's queued close reply, so the brain never gets the close ack",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2592",
+    "category": "bug",
+    "finding": "Rust client drops the transport on receiving a WebSocket Close before flushing tungstenite's queued close reply, so the brain never gets the close acknowledgment.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:259-261 returns Incoming::Closed on Message::Close without flushing the queued reply"
+   }
+  ]
+ },
+ {
+  "cid": "C10-100",
+  "title": "clients/core: Rust client WebSocket uses tungstenite defaults (64 MiB max message) instead of matching the brain's 8 MiB cap, so a loopback peer can force a large a",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1042",
+    "category": "security",
+    "finding": "Rust client WebSocket uses tungstenite defaults (64 MiB max message) instead of matching the brain's 8 MiB cap, so a loopback peer can force a large allocation.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:231 tungstenite::client::client(url, pipe) with no WebSocketConfig; brain caps at max_size=8<<20 (server/__init__.py:291)"
+   }
+  ]
+ }
+]

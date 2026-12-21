@@ -1,0 +1,132 @@
+[
+ {
+  "cid": "C03-089",
+  "title": "brain/brain: When a planner reply contains a parser-rejected line, Guide narration or a question before it can end the task as done/asked and the early step_done check can cancel the corrected plan.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-289",
+    "category": "bug",
+    "finding": "When a planner reply contains a parser-rejected line, Guide narration or a question before it can end the task as done/asked and the early step_done check can cancel the corrected plan.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no _turn_rejected in loop.py; rejected flag at loop.py:1854/1876 is local; early check (2408-2415) and guide done (2507) do not consider rejection"
+   }
+  ]
+ },
+ {
+  "cid": "C03-090",
+  "title": "brain/brain: The repeat guard compares only action lines and `move` is not recorded, so three `hold mouse left` strokes starting at different points look identical and the third stroke is skipped.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-823",
+    "category": "bug",
+    "finding": "The repeat guard compares only action lines and `move` is not recorded, so three `hold mouse left` strokes starting at different points look identical and the third stroke is skipped.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2016-2021 _repeats appends cmd.as_written only; commands.py:88 MUTATING excludes `move`; no _posted_pointer tracking"
+   }
+  ]
+ },
+ {
+  "cid": "C03-092",
+  "title": "brain/brain: A parse error returned as HTTP 500 qualifies for both the unreadable-reply retry and the blip retry, so the same turn is planned three times and a third reply's click runs.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1879",
+    "category": "bug",
+    "finding": "A parse error returned as HTTP 500 qualifies for both the unreadable-reply retry and the blip retry, so the same turn is planned three times and a third reply's click runs.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (duplicate of #1801)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2455 checks only `not reread`; loop.py:2470 checks only `not blip_retried`; blip_delay returns a wait for 5xx (providers/base.py:122-131)"
+   },
+   {
+    "id": "pr-1801",
+    "category": "bug",
+    "finding": "Same as #1789: separate reread/blip_retried flags allow two retries (three planner calls) on one turn.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer verified 25 scripted failure pairs, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2455 and 2470 use independent flags; neither checks the other"
+   },
+   {
+    "id": "issue-1789",
+    "category": "bug",
+    "finding": "Planner retries the same turn twice (three calls) when a parse error comes back as HTTP 500, and the third reply's click runs.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; candidate PRs #1801, #1879",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2455 (`not reread`) and 2470 (`not blip_retried`) independent; providers/base.py:126 5xx is a blip"
+   }
+  ]
+ },
+ {
+  "cid": "C03-094",
+  "title": "brain/brain: In Background mode the planner loops on inspect trying to see an app hidden behind the front window until max_turns; BACKGROUND_HINT does not say inspect cannot reveal it.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2109",
+    "category": "bug",
+    "finding": "In Background mode the planner loops on inspect trying to see an app hidden behind the front window until max_turns; BACKGROUND_HINT does not say inspect cannot reveal it.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/prompt.py:141-147 BACKGROUND_HINT unchanged; evidence only with one local model"
+   }
+  ]
+ },
+ {
+  "cid": "C03-098",
+  "title": "brain/brain: OpenAI-compatible providers send only reasoning_effort/think to turn thinking off, which llama.cpp and some hosted servers ignore, so a thinking model exhausts the token budget and the turn fails...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1737",
+    "category": "bug",
+    "finding": "OpenAI-compatible providers send only reasoning_effort/think to turn thinking off, which llama.cpp and some hosted servers ignore, so a thinking model exhausts the token budget and the turn fails with an unexplained empty reply.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer requested changes (template switches missing on default think_off path, keep budget)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/openai_compatible.py:20 OLLAMA_THINK_OFF only {reasoning_effort, think}; no chat_template_kwargs anywhere in src; fork's LM Studio path not checked"
+   }
+  ]
+ },
+ {
+  "cid": "C03-105",
+  "title": "brain/brain: StreamGuard stops the turn when two matching out-of-order fragments at the same pending offset have different lengths (a retry ending at another chunk boundary).",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2485",
+    "category": "bug",
+    "finding": "StreamGuard stops the turn when two matching out-of-order fragments at the same pending offset have different lengths (a retry ending at another chunk boundary).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/stream_guard.py:74 `if self._pending.get(o, s) != s: return self._stop(...)` exact-equality check unchanged"
+   }
+  ]
+ }
+]

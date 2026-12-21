@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C08-000",
+  "title": "brain/redact: redact() misses Bearer/Basic tokens containing ':' and single-quoted Python-dict headers ({'x-api-key': ...}, {'Authorization': 'Token ...'}), and #key= fragments.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-213",
+    "category": "security",
+    "finding": "redact() misses Bearer/Basic tokens containing ':' and single-quoted Python-dict headers ({'x-api-key': ...}, {'Authorization': 'Token ...'}), and #key= fragments.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer fuzzed and requested follow-ups, author pushed and rebased; no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local redact('Authorization: Bearer v1:supersecret999') unchanged; \"{'x-api-key': 'abcdefgh12345'}\" unchanged; \"{'Authorization': 'Token abcdefghijk'}\" unchanged. (#access_token= is already scrubbed by the label rule.) Applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C08-003",
+  "title": "brain/redact: redact() does not scrub credentials under labels outside its short list (password=, client_secret, refresh_token, X-Auth-Token, Cookie/Set-Cookie, AWS_SECRET_ACCESS_KEY) when the value is not random-look...",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1447",
+    "category": "security",
+    "finding": "redact() does not scrub credentials under labels outside its short list (password=, client_secret, refresh_token, X-Auth-Token, Cookie/Set-Cookie, AWS_SECRET_ACCESS_KEY) when the value is not random-looking.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (author asks to land after #1424)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local redact('password=correcthorsebatterystaple'), '{\"client_secret\": ...}', 'refresh_token=...', 'Cookie: session=...', 'X-Auth-Token: ...' all returned unchanged; patch does not apply cleanly."
+   },
+   {
+    "id": "pr-1711",
+    "category": "security",
+    "finding": "redact() leaves opaque OAuth id_token / refresh_token / client_secret values in JSON, query and form data unscrubbed.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local redact('{\"id_token\": \"abcdefghijkl\"}'), 'refresh_token=ab%22cdefghij', 'client_secret=abc.def.ghi' all unchanged. Overlaps #1447; one labelled-credential fix should cover both."
+   }
+  ]
+ },
+ {
+  "cid": "C08-004",
+  "title": "brain/redact: redact() does not scrub multi-line PEM private key blocks (PRIVATE KEY, RSA, EC, OPENSSH, PGP) echoed in errors.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1384",
+    "category": "security",
+    "finding": "redact() does not scrub multi-line PEM private key blocks (PRIVATE KEY, RSA, EC, OPENSSH, PGP) echoed in errors.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local redact('-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----') returned unchanged; no PEM handling in src/freefall/redact.py. Patch does not apply cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C08-005",
+  "title": "brain/redact: redact() applies the 8-character floor to proxy passwords and extra values, so a short proxy password quoted outside a URL is left visible (#2074).",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2150",
+    "category": "security",
+    "finding": "redact() applies the 8-character floor to proxy passwords and extra values, so a short proxy password quoted outside a URL is left visible (#2074).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "With https_proxy=http://user:abc123@127.0.0.1:9, local redact('proxy auth failed for password abc123 retry') returned it unchanged; redact.py:157 filters candidates by len>=_MIN_SECRET_LEN. Note this PR also drops the floor for `extra` and does unbounded substring replacement (short password scrubs inside ordinary words); #2115's word-boundary approach is safer."
+   },
+   {
+    "id": "pr-2115",
+    "category": "security",
+    "finding": "A proxy password shorter than 8 characters quoted outside a URL is not scrubbed by redact() (#2074).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Same local repro as #2150: short proxy password abc123 left visible by redact(); redact.py:157 length floor applies to proxy_passwords(). This PR keeps the floor for key envs/extra and adds an alphanumeric boundary for short values (preferred candidate)."
+   }
+  ]
+ }
+]

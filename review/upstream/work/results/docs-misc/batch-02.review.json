@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {
+      "original_sha": "b0cd101a960f4a559e65977622ab46a628ea4126",
+      "decision": "accept",
+      "final_sha": "b0cd101a960f4a559e65977622ab46a628ea4126",
+      "reason": "Real gap: _clean_text drops only Cf characters, so variation selectors (Mn, printable) reached the planner prompt through element lines, and plain_note kept all invisible characters. The scrub is applied at the prompt boundary (build_context, plain_note), which leaves the Rust-mirrored _clean_text/lines parity untouched. It adds no dependency, and whitespace collapse is already done by _clean_text and plain_note, so the only visible change is that the model no longer sees invisible carriers. Element commands still use #N ids. Minimal, and the PR's #2216-dependent prompt line and doc are correctly left out. Sanity: tests/test_injection.py + tests/test_app_notes.py, 57 passed."
+    }
+  ],
+  "item_updates": [],
+  "lane_head": "b0cd101a960f4a559e65977622ab46a628ea4126"
+}

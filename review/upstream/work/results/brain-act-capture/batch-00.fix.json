@@ -1,0 +1,43 @@
+{
+  "items": [
+    {"id": "pr-1316", "cid": "C00-006", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/act/windows.py normalize_absolute used round((v-origin)*65535/(span-1)) on pixel centres; Windows decodes origin + n*span//65536 (rule already used by clients/windows/src/keys.rs absolute()). Adopted #1316's pixel-centre mapping with clamping. tests/test_windows_absolute_mapping.py: 11 cases fail on HEAD, all pass after; tests/test_windows_*.py + tests/test_act*.py pass. Windows runtime (native cursor read-back) pending.",
+     "fix_commit": "92affbc02f2dcf125d3955671f76d5563a8fc146"},
+    {"id": "pr-281", "cid": "C00-006", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same defect as #1316 (959.5,539.5 on 1920x1080 encoded to 32768 -> pixel 960,540). Fixed by the #1316 mapping; #281's ValueError on out-of-range desktop sizes not taken (would turn clamping into a failed line). test_mouse_move_is_absolute_virtual_desk_and_tagged now expects the centre of pixel (959,539).",
+     "fix_commit": "92affbc02f2dcf125d3955671f76d5563a8fc146"},
+    {"id": "issue-1834", "cid": "C00-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/act/focus.py make_front_app() returned None off darwin, so the brain's #236 refocus (brain/loop.py _ask_terminal/_refocus/_still_in_front) never ran on Windows. Scratch dispatch through the CLI brain with sys.platform=win32 + fake Win32 desktop: on HEAD the approved type was sent with the terminal window (0x7e) in front; after the fix with the target window in front. Regression tests in tests/test_cli_refocus.py (test_windows_confirmed_type_goes_to_the_recorded_window_or_nowhere etc.). Windows runtime pending. The separate 'done after unverified type' verdict concern is not addressed here.",
+     "fix_commit": "2d79d8ce95d8c929762c50e33563f75124aa4281"},
+    {"id": "pr-1193", "cid": "C00-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Took #1193's WindowsFrontApp (window handle + owner pid packed id; exact-window activation with AttachThreadInput; open_app fails closed) and Windows ADOPT_NEVER names. Not taken: its extra _refocus floor refusing an unreadable/system-agent original target, because it also changes macOS behaviour. Fake-desktop tests cover same-process windows, closed/hidden/minimized/reused handles, owner change after activation, activation refused.",
+     "fix_commit": "2d79d8ce95d8c929762c50e33563f75124aa4281"},
+    {"id": "pr-2145", "cid": "C00-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same root cause as #1834; fixed via the #1193 design (no brain/loop.py FrontTarget tuple refactor needed: the packed id is opaque to the brain). Stale-HWND decline requested in #2145 review is covered (closed/hidden/reassigned window -> TARGET_NOT_IN_FRONT). Added consent/credentialuibroker/smartscreen/logonui/lockapp.exe to ADOPT_NEVER as #2145 proposed.",
+     "fix_commit": "2d79d8ce95d8c929762c50e33563f75124aa4281"},
+    {"id": "pr-1660", "cid": "C00-036", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/act/executor.py had no send-time display check; the CLI fixes the display once (cli.py pick_display) and maps every pointer line and release_all drag-back through it. Adapted #1660: Executor.display_moved + live_displays (capture.displays.list_displays, same source as the frame's display), wired for live win32 in cli.py. tests/test_windows_display_at_send.py: 14 fail on HEAD, 18 pass after. Windows runtime pending.",
+     "fix_commit": "aeb1805117ff7d6b2dfd3b46387d81f2370f89fd"},
+    {"id": "pr-1325", "cid": "C00-037", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Executor._post_events posted every 20-char unicode chunk with only kill-switch/user-input checks (src/freefall/act/events.py TYPE_CHUNK=20, windows.py 15 ms per char). Added Executor.foreground check between chunks (FOREGROUND_CHANGED) and cli.watch_foreground wiring WindowsFrontApp.front_pid on win32 instead of #1325's separate win_focus module. tests/test_py_type_foreground.py: 8 fail on HEAD, 16 pass after. Windows runtime pending.",
+     "fix_commit": "f8111a993e6f5a39a7c81f2cfcafb1f8ffb3aff0"}
+  ],
+  "commits": [
+    {"sha": "92affbc02f2dcf125d3955671f76d5563a8fc146", "cids": ["C00-006"], "upstream_refs": ["#1316", "#281"],
+     "user_symptom": "Windows CLI clicks landed one pixel right/below the target about half the time; at a shared monitor edge they could land on the adjacent monitor.",
+     "tests_run": "tests/test_windows_absolute_mapping.py (new), tests/test_windows_*.py, tests/test_act*.py; full suite: only the 10 known baseline failures",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (no native cursor read-back)"},
+    {"sha": "2d79d8ce95d8c929762c50e33563f75124aa4281", "cids": ["C00-007"], "upstream_refs": ["#1834", "#1193", "#2145"],
+     "user_symptom": "Windows CLI --live: after answering the terminal [y/N] confirmation, the approved type/press went into the terminal instead of the target app.",
+     "tests_run": "tests/test_cli_refocus.py (new Windows fake-desktop cases), test_stop_before_send.py, test_gate_focus_holds.py, test_elements.py, test_brain.py, test_cli*.py; scratch CLI-brain dispatch repro (terminal in front before, target after); full suite: only the 10 known baseline failures",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (SetForegroundWindow/foreground lock not exercised natively)"},
+    {"sha": "aeb1805117ff7d6b2dfd3b46387d81f2370f89fd", "cids": ["C00-036"], "upstream_refs": ["#1660"],
+     "user_symptom": "If a monitor was unplugged, moved, made primary or resized during a Windows live run, clicks and the release_all drag-back landed on another screen or wrong spot.",
+     "tests_run": "tests/test_windows_display_at_send.py (new), test_act*.py, test_cli*.py, test_hold*.py, test_brain.py, test_windows_*.py, all Executor tests; full suite: only the 10 known baseline failures",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"},
+    {"sha": "f8111a993e6f5a39a7c81f2cfcafb1f8ffb3aff0", "cids": ["C00-037"], "upstream_refs": ["#1325"],
+     "user_symptom": "A long Windows type line kept typing (including Return) into a dialog or other window that took the foreground mid-line.",
+     "tests_run": "tests/test_py_type_foreground.py (new, adapted), test_act*.py, test_cli*.py, test_windows_*.py, test_brain.py, all Executor tests; full suite: only the 10 known baseline failures",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"}
+  ]
+}

@@ -1,0 +1,147 @@
+{
+ "items": [
+  {
+   "id": "pr-446",
+   "cid": "C07-037",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "chatgpt.py CodexClient.request awaited t.send() (unbounded stdin.drain) before the asyncio.timeout block and popped _pending only on TimeoutError. Adapted upstream patch: send+reply share one deadline, finally releases the pending entry and cancels/consumes the future. Upstream tests in tests/test_chatgpt_provider.py: 3 fail before, all pass after; file passes.",
+   "fix_commit": "c6306ec2"
+  },
+  {
+   "id": "pr-1903",
+   "cid": "C07-079",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "openai_compatible.create fell back to key_vendor 'openai-compatible' for lmstudio/vllm (no key_envs entry), sending OPENAI_COMPATIBLE_API_KEY as Bearer. Upstream patch applied (config.api_key(vendor)); [keys] lmstudio/vllm still opts in. tests/test_local_vendor_api_keys.py fails before, passes after; test_providers and test_ollama_api_key_1276 pass.",
+   "fix_commit": "105de178"
+  },
+  {
+   "id": "issue-2527",
+   "cid": "C07-004",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "gemini.py _drop_thinking_for_retry popped thinkingConfig but kept maxOutputTokens from output_budget(minimal/0 thinking); same for gemini_computer_use. Fixed with upstream #2537 patch: retry recomputes output_budget(max_tokens, None). New test fails before (3 params), passes after; test_providers, test_gemini_providers, test_gemini_thinking_budget pass.",
+   "fix_commit": "5a04d821"
+  },
+  {
+   "id": "pr-2537",
+   "cid": "C07-004",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Patch applied as-is (gemini.py, gemini_computer_use.py, test). See issue-2527. Process note: a `git stash` during the before/after check collided with the audio lane's stash (the stash list is shared across worktrees), so the two lanes briefly swapped uncommitted changes. Both were restored and checked: the audio lane committed its own e9c38449 intact, and this lane's commit contains only the Gemini diff. Later checks used patch files, not stash.",
+   "fix_commit": "5a04d821"
+  },
+  {
+   "id": "pr-872",
+   "cid": "C07-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "openai_compatible.build_payload always sent temperature 0.2 (used also by OpenRouter/DeepSeek/Vercel subclasses); Claude models reject it. Combined #872 and #708 into temperature_for(model): claude* -> omitted, kimi-* -> 1, else 0.2. Both upstream tests fail before, pass after; test_providers passes.",
+   "fix_commit": "4c6d49fb"
+  },
+  {
+   "id": "pr-708",
+   "cid": "C07-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as pr-872 (hardcoded 0.2); Kimi models need temperature 1. Fixed in the same commit via temperature_for().",
+   "fix_commit": "4c6d49fb"
+  },
+  {
+   "id": "pr-2241",
+   "cid": "C07-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "openai_responses.py json.loads('') on an empty data: keep-alive ended the turn; event['delta'] / event['response'].get raised raw KeyError/AttributeError. Upstream #2241 patch applied as-is; tests/test_openai_responses_stream.py fails before (several cases), passes after.",
+   "fix_commit": "e9bf87c0"
+  },
+  {
+   "id": "pr-656",
+   "cid": "C07-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Shape-check part (delta/response guards -> ProviderError) fixed by the #2241 patch. Its wrapping of httpx.HTTPError as ProviderError was deliberately NOT taken: it would defeat base._network blip retry.",
+   "fix_commit": "e9bf87c0"
+  },
+  {
+   "id": "pr-231",
+   "cid": "C07-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Its findings (empty SSE data, malformed events reported as provider errors) are fixed by the #2241 patch. A reviewer's extra point (joining one event split over several data: lines, as _http.sse_json does) is not handled; OpenAI's Responses API sends one data line per event, so it was not taken as speculative.",
+   "fix_commit": "e9bf87c0"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "c6306ec2",
+   "cids": [
+    "C07-037"
+   ],
+   "upstream_refs": [
+    "#446"
+   ],
+   "user_symptom": "A Codex (ChatGPT) child that stopped reading stdin could hang a request forever; cancelled requests leaked pending futures.",
+   "tests_run": "pytest tests/test_chatgpt_provider.py (all pass; new codex_rpc tests fail without fix)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "105de178",
+   "cids": [
+    "C07-079"
+   ],
+   "upstream_refs": [
+    "#1903"
+   ],
+   "user_symptom": "OPENAI_COMPATIBLE_API_KEY was sent as a Bearer token to LM Studio / vLLM addresses.",
+   "tests_run": "pytest tests/test_local_vendor_api_keys.py tests/test_providers.py tests/test_ollama_api_key_1276.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "5a04d821",
+   "cids": [
+    "C07-004"
+   ],
+   "upstream_refs": [
+    "#2527",
+    "#2537"
+   ],
+   "user_symptom": "After Gemini rejected thinkingConfig, the retry could return no visible text (budget eaten by default thinking).",
+   "tests_run": "pytest tests/test_providers.py tests/test_gemini_providers.py tests/test_gemini_thinking_budget.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "No live Gemini API call made."
+  },
+  {
+   "sha": "4c6d49fb",
+   "cids": [
+    "C07-007"
+   ],
+   "upstream_refs": [
+    "#872",
+    "#708"
+   ],
+   "user_symptom": "Every turn failed with HTTP 400 for Claude models behind OpenAI-compatible gateways and for Moonshot Kimi models.",
+   "tests_run": "pytest tests/test_providers.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "No live gateway call made."
+  },
+  {
+   "sha": "e9bf87c0",
+   "cids": [
+    "C07-008"
+   ],
+   "upstream_refs": [
+    "#2241",
+    "#656",
+    "#231"
+   ],
+   "user_symptom": "An SSE keep-alive ended an OpenAI Responses turn as 'not valid JSON'; malformed events surfaced as bare KeyError/AttributeError.",
+   "tests_run": "pytest tests/test_openai_responses_stream.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "verdicts": [
+  {"original_sha": "53ee6743", "decision": "accept", "final_sha": "53ee6743",
+   "reason": "Real failed-stop: brain checks the kill switch only per stream chunk, so a stalled stream kept the CLI waiting with input held. KillSwitch.on_stop hook (thread-safe via call_soon_threadsafe) wakes the CLI, releases held input and cancels/drains the planner, mirroring the app's Stop path; normal completion and single Esc unchanged. No dependency; test file passes."},
+  {"original_sha": "e3c7ba6b", "decision": "accept", "final_sha": "e3c7ba6b",
+   "reason": "Real: _voice_start awaited the first utterance with no stop check, and every intent re-set task_from_partial so a later sentence replaced the running task (Brain.add_utterance). Fix waits on the stop event, drops post-stop transcripts, cancels the worker when no request is returned, and limits refinement to the first request's own final. Existing _voice_start callers (stop defaults to None) unaffected. Tests pass."},
+  {"original_sha": "88254610", "decision": "accept", "final_sha": "88254610",
+   "reason": "Real on Windows redirected cp1252 stdout (strict handler). Single entry-point fix in cli.main sets errors=backslashreplace on stdout/stderr and restores afterwards; UTF-8 output unchanged, does not affect MCP stdio (binary buffer). Deliberately skips the broader BrokenPipe/Ctrl-C changes. Minimal; Windows runtime verification pending."},
+  {"original_sha": "8ae338ee", "decision": "accept", "final_sha": "8ae338ee",
+   "reason": "Real crash: building the trust_env httpx client with a missing SSL_CERT_FILE raises before any request, tracebacking doctor. Each client is built separately and a failed one is reported for the servers that need it; loopback checks continue. Minimal, test passes."}
+ ],
+ "item_updates": [
+  {"id": "pr-320", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 53ee6743; tests/test_cli_planner_stop.py passes. Windows runtime verification pending.", "fix_commit": "53ee6743"},
+  {"id": "pr-286", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted e3c7ba6b; tests/test_voice_stop.py and tests/test_voice_followup.py pass.", "fix_commit": "e3c7ba6b"},
+  {"id": "pr-1468", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 88254610 (encoding part only; broken-pipe/Ctrl-C exit codes not taken). tests/test_cli_narrow_console.py passes. Windows runtime verification pending.", "fix_commit": "88254610"},
+  {"id": "pr-931", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 88254610; models cp1252 case in tests/test_cli_narrow_console.py passes. Windows runtime verification pending.", "fix_commit": "88254610"},
+  {"id": "pr-466", "disposition": "confirmed-fixed", "evidence": "Same root cause as pr-931, fixed at cli.main by 88254610. Windows runtime verification pending.", "fix_commit": "88254610"},
+  {"id": "pr-389", "disposition": "confirmed-fixed", "evidence": "doctor prints covered by the cli.main escape in 88254610. Windows runtime verification pending.", "fix_commit": "88254610"},
+  {"id": "pr-1087", "disposition": "invalid-finding", "evidence": "CPython always opens sys.stderr with errors=backslashreplace, so a real process prints the escaped ConfigError; only an in-process strict stderr substitute fails, and 88254610 covers that too.", "fix_commit": ""},
+  {"id": "pr-303", "disposition": "already-fixed-locally", "evidence": "cmd_replay emit() backslashreplace fallback (upstream d6441f0e) present; tests/test_replay.py passes.", "fix_commit": ""},
+  {"id": "pr-1401", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 8ae338ee; new case in tests/test_doctor_local_servers.py passes.", "fix_commit": "8ae338ee"}
+ ],
+ "lane_head": "8ae338eea50f6869c353728fd8f2d9ca763d8d6b"
+}

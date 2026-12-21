@@ -1,0 +1,129 @@
+diff --git a/src/freefall/act/executor.py b/src/freefall/act/executor.py
+index 6d8ac0a1..3ba48b27 100644
+--- a/src/freefall/act/executor.py
++++ b/src/freefall/act/executor.py
+@@ -65,6 +65,9 @@ class Executor:
+         self.live_displays: Callable[[], list[DisplayGeometry]] | None = None
+         self._display: DisplayGeometry | None = None
+         self.pressed_on: DisplayGeometry | None = None
++        # Why the last release_all could not let go of some input (empty: it
++        # let go of everything). What failed stays held, so the next one retries.
++        self.release_errors: list[str] = []
+ 
+     async def execute(self, cmd: Command, frame: Frame | None) -> ExecResult:
+         res = ExecResult(cmd)
+@@ -186,25 +189,39 @@ class Executor:
+         dragged back to where it went down and let go there, since a button
+         fires where it is released. Posts even after the kill switch: it only
+         lets go. A `release all` line from the planner is planned like any
+-        line and lets go where the pointer is."""
++        line and lets go where the pointer is. A key or button whose release
++        fails stays held (and is named in `release_errors`), so the next call
++        tries it again; only the events that posted are returned."""
++        self.release_errors = []
+         back = self.pressed_at if self.held.button else None
+         if back is not None and self.display_moved(self.pressed_on):
+             back = None  # that point is now on another screen or none: let go in place
+-        self.pressed_at = None
+-        self.pressed_on = None
+-        evs = release_all(self.held)
++        if not self.held.button:
++            self.pressed_at = None
++            self.pressed_on = None
++        evs = release_all(deepcopy(self.held))
+         if back is not None:
+             x, y = back
+             evs = [OSEvent("mouse_drag", x, y, button=evs[0].button)] + [
+                 OSEvent("mouse_up", x, y, button=e.button) if e.kind == "mouse_up" else e for e in evs
+             ]
+-            self.pointer = back
++        posted: list[OSEvent] = []
+         for ev in evs:
+             try:
+                 self.backend.post(ev)
+-            except Exception:
+-                pass
+-        return evs
++            except Exception as exc:
++                self.release_errors.append(f"{ev.describe()}: {exc}")
++                continue
++            posted.append(ev)
++            if ev.kind == "mouse_drag":
++                self.pointer = back
++            elif ev.kind == "mouse_up":
++                self.held.button = None
++                self.pressed_at = None
++                self.pressed_on = None
++            elif ev.kind == "key_up" and ev.key in self.held.keys:
++                self.held.keys.remove(ev.key)
++        return posted
+ 
+     def display_moved(self, display: DisplayGeometry | None) -> bool:
+         """True unless the live monitor list still has `display` with the same id,
+diff --git a/src/freefall/brain/loop.py b/src/freefall/brain/loop.py
+index 70b59c9a..cb41c8bc 100644
+--- a/src/freefall/brain/loop.py
++++ b/src/freefall/brain/loop.py
+@@ -533,6 +533,16 @@ class Brain:
+         self._repeat_blocked: list[str] = []  # display lines for the stuck result
+ 
+     # ------------------------------------------------------------------ utils
++    def _release_held_input(self) -> None:
++        """Let go of held keys and buttons, and say what could not be let go."""
++        released = self.executor.release_all()
++        if released:
++            self.print(f"released held input: {' '.join(e.describe() for e in released)}")
++        errors = list(getattr(self.executor, "release_errors", ()) or ())
++        if errors:
++            self.print(f"failed to release held input: {'; '.join(errors)}")
++            self._log("release_failed", errors=errors)
++
+     def _log(self, type_: str, **fields) -> None:
+         if self.telemetry:
+             self.telemetry.event(type_, **fields)
+@@ -2357,9 +2367,7 @@ class Brain:
+                     w.cancel()
+                 self._watchers = []
+                 await self._let_go_bounded("run ended with an error or a cancel")
+-                released = self.executor.release_all()
+-                if released:
+-                    self.print(f"released held input: {' '.join(e.describe() for e in released)}")
++                self._release_held_input()
+                 raise
+ 
+     def acting(self):
+@@ -2398,9 +2406,7 @@ class Brain:
+                 break
+             if self.interrupted.is_set():
+                 await self._let_go_before_exit("interrupted")
+-                released = self.executor.release_all()
+-                if released:
+-                    self.print(f"released held input: {' '.join(e.describe() for e in released)}")
++                self._release_held_input()
+                 self.print("interrupted: waiting for the user to be idle for 1.5 s")
+                 while self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
+                     await asyncio.sleep(0.1)
+@@ -2592,9 +2598,7 @@ class Brain:
+         await asyncio.gather(*self._watchers, return_exceptions=True)
+         self._watchers = []
+         await self._let_go_before_exit(f"run ended: {result.status}")
+-        released = self.executor.release_all()
+-        if released:
+-            self.print(f"released held input: {' '.join(e.describe() for e in released)}")
++        self._release_held_input()
+         result.timings = self.timings
+         for t in self.timings:
+             self._log("timing", **t.to_dict())
+diff --git a/src/freefall/cli.py b/src/freefall/cli.py
+index 76e088ce..8f1ab0b6 100644
+--- a/src/freefall/cli.py
++++ b/src/freefall/cli.py
+@@ -1105,6 +1105,8 @@ async def _run_async(args, cfg: Config) -> int:
+             tasks.done(request.id)
+     finally:
+         executor.release_all()
++        if errors := getattr(executor, "release_errors", None):
++            out(f"failed to release held input: {'; '.join(errors)}")
+         capturer.stop()
+         if monitor:
+             monitor.stop()

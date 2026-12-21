@@ -1,0 +1,20 @@
+[
+ {
+  "cid": "C10-029",
+  "title": "clients/brain: Linux AT-SPI element table drops the EditableText distinction, so the planner tries `type #N` on Chromium search boxes that only expose Text and the t",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2408",
+    "category": "bug",
+    "finding": "Linux AT-SPI element table drops the EditableText distinction, so the planner tries `type #N` on Chromium search boxes that only expose Text and the task fails on unsupported InsertText.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no `can_type` in src/freefall/*.py, clients/linux/src/atspi.rs or protocol/freefall-protocol.v1.json"
+   }
+  ]
+ }
+]

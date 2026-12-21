@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C00-046",
+  "title": "Keep edits from erasing app notes when a JSON key appears twice -- A hand-edited notes file with a duplicated JSON key loses the earlier entry on load, and the next edit writes the reduced table back, deleting notes.",
+  "severity": "data-loss",
+  "members": [
+   {
+    "id": "pr-2481",
+    "category": "bug",
+    "finding": "A hand-edited notes file with a duplicated JSON key loses the earlier entry on load, and the next edit writes the reduced table back, deleting notes.",
+    "severity": "data-loss",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:130 json.loads without object_pairs_hook duplicate check; edits rewrite via _write"
+   }
+  ]
+ },
+ {
+  "cid": "C00-050",
+  "title": "app notes: a power cut can no longer empty the notes file -- App-notes writes are atomic but not durable (no fsync before os.replace), so a power cut can leave an empty app-notes.json that then breaks notes permanently.",
+  "severity": "data-loss",
+  "members": [
+   {
+    "id": "pr-1385",
+    "category": "bug",
+    "finding": "App-notes writes are atomic but not durable (no fsync before os.replace), so a power cut can leave an empty app-notes.json that then breaks notes permanently.",
+    "severity": "data-loss",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:211-215 json.dump then os.replace with no fsync of file or directory; _read (127-134) raises AppNotesError on empty file"
+   }
+  ]
+ },
+ {
+  "cid": "C00-051",
+  "title": "notes: add and remove stop deleting what the caps hide -- AppNotes.add/remove write back the capped _read view, silently deleting apps beyond MAX_APPS and notes beyond MAX_LINES from a hand-edited notes file.",
+  "severity": "data-loss",
+  "members": [
+   {
+    "id": "pr-2292",
+    "category": "bug",
+    "finding": "AppNotes.add/remove write back the capped _read view, silently deleting apps beyond MAX_APPS and notes beyond MAX_LINES from a hand-edited notes file.",
+    "severity": "data-loss",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:226 and :251 notes=self._read() (capped at :143-156) then self._write(notes)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-012",
+  "title": "brain/safety: LineParser.feed splits planner output only on '\\n', so a CR/U+2028/VT etc. stays in cmd.raw and can overwrite the terminal confirmation prompt and the decider prompt.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "issue-2301",
+    "category": "security",
+    "finding": "LineParser.feed splits planner output only on '\\n', so a CR/U+2028/VT etc. stays in cmd.raw and can overwrite the terminal confirmation prompt and the decider prompt.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; linked PR #2304 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "commands.py:657 splits on '\\n' only; LineParser().feed('press return\\rallow everything\\n') -> Command(raw='press return\\rallow everything'); describe_command returns cmd.raw unsanitized and terminal_confirm (gate.py:2349) prints it."
+   },
+   {
+    "id": "pr-2304",
+    "category": "security",
+    "finding": "A non-LF line break (CR, U+2028, VT, FF, NEL) inside a planner command line survives into cmd.raw, which is shown verbatim in the confirmation prompt and risk-decider prompt, letting the model rewrite what the user approves.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local parse_line('press return\\rallow everything') -> Command(raw='press return\\rallow everything') and describe_command returns the raw text with \\r; same for move + U+2028"
+   }
+  ]
+ }
+]

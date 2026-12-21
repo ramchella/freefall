@@ -1,0 +1,190 @@
+[
+ {
+  "cid": "C06-077",
+  "title": "MCP: listing tasks can stop an active local dry run when the app connects",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2630",
+    "category": "bug",
+    "finding": "An MCP freefall_tasks call answered by a newly connected app makes Bridge.call close its local session, cancelling an active local dry run and leaving its id unknown to the caller.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:104-106 `if \"value\" in response: await self.close()` closes self.local (Session.close stops active job) on any successful app reply"
+   }
+  ]
+ },
+ {
+  "cid": "C09-026",
+  "title": "A signed update manifest that lists a new platform still updates the known ones",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2157",
+    "category": "bug",
+    "finding": "update.parse_manifest refuses the whole signed manifest when it lists a platform key unknown to this build, so a release adding e.g. macos-x86_64 would break updates for every existing install.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py:341 `if plat not in ASSET_KEYS ... raise UpdateError(asset ...)`; ASSET_KEYS lacks macos-x86_64"
+   }
+  ]
+ },
+ {
+  "cid": "C00-014",
+  "title": "Keep the CLI exit status without classifying unfinished output -- A status CLI that exits while a helper keeps the stdout pipe open is reported as timed out even though its exit code answers the question.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2479",
+    "category": "bug",
+    "finding": "A status CLI that exits while a helper keeps the stdout pipe open is reported as timed out even though its exit code answers the question.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py run_status waits on communicate() for pipe EOF; TimeoutExpired -> None -> TIMED_OUT regardless of p.returncode"
+   }
+  ]
+ },
+ {
+  "cid": "C00-015",
+  "title": "Doctor: a CLI this system will not run is not a CLI that timed out -- accounts.run_status returns None for both a launch OSError and a timeout, so doctor reports an unrunnable CLI (broken shebang/ENOEXEC) as 'no answer within 5 s'",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1477",
+    "category": "bug",
+    "finding": "accounts.run_status returns None for both a launch OSError and a timeout, so doctor reports an unrunnable CLI (broken shebang/ENOEXEC) as 'no answer within 5 s'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py run_status: `except OSError: return None`; check(): `if r is None: return TIMED_OUT`"
+   }
+  ]
+ },
+ {
+  "cid": "C00-016",
+  "title": "Report a probe that cannot run as unknown, not as a timeout -- accounts.detect() runs check() in threads without catching exceptions, so a probe that raises (e.g. Path.home RuntimeError) prints a thread traceback and is rep",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1370",
+    "category": "bug",
+    "finding": "accounts.detect() runs check() in threads without catching exceptions, so a probe that raises (e.g. Path.home RuntimeError) prints a thread traceback and is reported as timed-out.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer (Theskr142) requested changes (record result before writing diagnostic, Windows-run test)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py detect(): lambda out.__setitem__(c.id, check(...)) with no try; returns out.get(c.id, TIMED_OUT)"
+   }
+  ]
+ },
+ {
+  "cid": "C00-017",
+  "title": "fix(accounts): keep at most LIMIT bytes of status output in memory -- accounts.run_status uses communicate() which buffers the full status output before truncating to LIMIT, so a chatty CLI can grow memory unbounded within the 5 s",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1841",
+    "category": "bug",
+    "finding": "accounts.run_status uses communicate() which buffers the full status output before truncating to LIMIT, so a chatty CLI can grow memory unbounded within the 5 s deadline.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/accounts.py: `out, _ = p.communicate(timeout=timeout)` then `out[:LIMIT]`"
+   }
+  ]
+ },
+ {
+  "cid": "C04-031",
+  "title": "fix(catalog): only lists of names can turn a model capability on",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1895",
+    "category": "bug",
+    "finding": "Catalog capability checks use 'in' on fields that may be dicts/strings, so {'image': false} or 'no-tools' marks a model as vision/tools capable and it is cached.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:_openrouter/_vercel 'image' in inputs; venv parse with input_modalities={'image':False}, supported_parameters='no-tools' -> vision=True tools=True"
+   }
+  ]
+ },
+ {
+  "cid": "C04-033",
+  "title": "catalog: refuse a model list past the cap while it arrives",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1376",
+    "category": "bug",
+    "finding": "catalog.fetch reads the whole HTTP body (c.get + len(resp.content)) before applying the 16 MB MAX_BYTES cap, so an oversized model list is fully buffered in memory.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author in favour of #1387",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 still resp = c.get(url); if len(resp.content) > MAX_BYTES"
+   },
+   {
+    "id": "pr-2302",
+    "category": "bug",
+    "finding": "catalog.fetch buffers the entire body (also for >=400 statuses) before the MAX_BYTES check; fix streams and stops at the cap.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 uses c.get, not c.stream"
+   },
+   {
+    "id": "pr-2185",
+    "category": "bug",
+    "finding": "Enforce catalog 16 MB limit while streaming (Content-Length precheck + per-chunk count) instead of after full download.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:154-158 unchanged"
+   },
+   {
+    "id": "pr-524",
+    "category": "bug",
+    "finding": "Stop reading the model catalog once the body exceeds MAX_BYTES instead of after buffering it.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked to combine with #2138",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:154-158 unchanged"
+   },
+   {
+    "id": "pr-2138",
+    "category": "bug",
+    "finding": "Stream catalog responses, reject >=400 and oversized Content-Length before reading body, abort on first chunk over 16 MB.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "catalog.py:154-158 unchanged"
+   }
+  ]
+ }
+]

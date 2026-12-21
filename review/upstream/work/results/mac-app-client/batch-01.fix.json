@@ -1,0 +1,99 @@
+{
+ "items": [
+  {
+   "id": "pr-2628",
+   "cid": "C17-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork resolveOpen (Executor.swift:794) used Apps.find(name)?.bundleURL; Apps.find (AX.swift:200-206) returns apps.first{} by enumeration order, so two running bundles with the same name picked one arbitrarily. Applied upstream patch: ApplicationNames.running requires the winning matches to share one bundle path, tie -> nil. ApplicationNamesTests pass (scripts/test.sh --filter).",
+   "fix_commit": "5d6a887e"
+  },
+  {
+   "id": "pr-1625",
+   "cid": "C17-068",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork InputArbiter.observe (Safety.swift:126-142) interrupted on any changed flagsChanged while agentBusy; AppState.stopListening called session?.endAudio() with no modifier handling; session.py:864 nack called self.stop() with no note/log. Applied upstream patch (one-shot ignoreRelease mask for talk-shortcut modifiers held at endAudio; nack stop note + brain.log line). SafetyTests and tests/test_session_audio_stop.py (4 passed) pass.",
+   "fix_commit": "b46437b0"
+  },
+  {
+   "id": "issue-1167",
+   "cid": "C15-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Three original sites already use `<` (Shortcuts.swift:211, Capture.swift:125, Executor.swift:1142), but Executor.waitRunning (Executor.swift:981) still had `if Date() >= deadline`. Changed to `!(Date() < deadline)`. Build OK; nm on debug objects shows no Foundation4DateV2geoiy/leoiy imports. Runtime check on macOS 27.2 with a 27.3-SDK build pending (environment unavailable).",
+   "fix_commit": "e0a9e18e"
+  },
+  {
+   "id": "pr-1206",
+   "cid": "C15-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "PR's three sites already present locally (reverse-applies); the remaining reintroduced site Executor.swift:981 fixed in the same cluster commit.",
+   "fix_commit": "e0a9e18e"
+  },
+  {
+   "id": "pr-353",
+   "cid": "C15-065",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork BrainProcess.start set no currentDirectoryURL, so a Finder-launched app's brain ran in '/'; config.py:288 runs_dir='runs' relative and telemetry.py:30 mkdir(Path(runs_dir)) with log_sessions -> Errno 30. BrainLaunch uses absolute paths (--project root), so a cwd change is safe. Applied upstream patch (brain cwd ~/.freefall, 0700, failure reported). BrainProcessTests pass incl. brainStartsInAFreshFolder (run with a temporary .venv link).",
+   "fix_commit": "b3417044"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "5d6a887e",
+   "cids": [
+    "C17-020"
+   ],
+   "upstream_refs": [
+    "#2628"
+   ],
+   "user_symptom": "With two different apps running under the same name, a spoken/typed open went to whichever one the system listed first.",
+   "tests_run": "app/scripts/test.sh --filter ApplicationNamesTests (passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "none (sanity check only; before/after demo skipped per speed rule)"
+  },
+  {
+   "sha": "e0a9e18e",
+   "cids": [
+    "C15-020"
+   ],
+   "upstream_refs": [
+    "#1167",
+    "#1206"
+   ],
+   "user_symptom": "A 27.3-SDK build crashed on macOS 27.2 when a Background open waited for the launched app.",
+   "tests_run": "Swift build; nm on debug objects: 0 Foundation Date >=/<= imports",
+   "fail_before_pass_after": false,
+   "pending_verification": "Runtime on macOS 27.2 with a 27.3-SDK build"
+  },
+  {
+   "sha": "b46437b0",
+   "cids": [
+    "C17-068"
+   ],
+   "upstream_refs": [
+    "#1625"
+   ],
+   "user_symptom": "Tasks stopped 0.1-0.5 s after speaking when the push-to-talk modifier was released late; History showed a blank failure with no reason.",
+   "tests_run": "app/scripts/test.sh --filter SafetyTests (passed); pytest tests/test_session_audio_stop.py (4 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Manual push-to-talk check in the built app; ruff not installed in venv"
+  },
+  {
+   "sha": "b3417044",
+   "cids": [
+    "C15-065"
+   ],
+   "upstream_refs": [
+    "#353"
+   ],
+   "user_symptom": "With log_sessions on, every app session from a Finder-launched app failed with 'Read-only file system: runs'.",
+   "tests_run": "app/scripts/test.sh --filter BrainProcessTests (passed, incl. brainStartsInAFreshFolder with venv)",
+   "fail_before_pass_after": false,
+   "pending_verification": "none"
+  }
+ ]
+}

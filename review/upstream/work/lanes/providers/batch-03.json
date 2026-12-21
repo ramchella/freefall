@@ -1,0 +1,198 @@
+[
+ {
+  "cid": "C07-009",
+  "title": "OpenRouter: reasoning always disabled, so mandatory-reasoning models fail with HTTP 400 (and fallback is forgotten per task)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-915",
+    "category": "bug",
+    "finding": "OpenRouter always sent reasoning.enabled=false, so models with mandatory reasoning failed every request with HTTP 400; PR retries once with low effort.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; equivalent fallback implemented on main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/providers/openrouter.py:27-72 reasoning_mandatory() and reasoning_required retry with MANDATORY_REASONING."
+   },
+   {
+    "id": "pr-934",
+    "category": "bug",
+    "finding": "OpenRouter always disabled reasoning, so models with mandatory reasoning failed every planner call with HTTP 400.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; equivalent retry already in maintainer main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "openrouter.py:27-30 reasoning_mandatory(); :46-52 MANDATORY_REASONING when reasoning_required; :70-72 retry and remember"
+   },
+   {
+    "id": "pr-2532",
+    "category": "perf",
+    "finding": "The mandatory-reasoning fallback is remembered per provider instance only, so each new task in a session repeats the rejected reasoning-off request (one extra 400 round-trip per task).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openrouter.py:36 reasoning_required is an instance attribute; server/session.py:1017 builds a fresh get_provider(...) per task. Cost is latency only; task still succeeds."
+   },
+   {
+    "id": "issue-423",
+    "category": "question-support",
+    "finding": "Vague report: onboarding not smooth and Gemini models not working (later narrowed to OpenRouter mandatory-reasoning and Gemini-only voice key).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: partly fixed in v0.3.0 (OpenRouter reasoning retry), rest in review",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "openrouter.py:27-72 retries with MANDATORY_REASONING (v0.3.0 part present); audio/stt.py:434 has a gemini STT vendor. Original report has no error details; per-task provider recreation repeating the rejected request is a perf follow-up."
+   }
+  ]
+ },
+ {
+  "cid": "C07-016",
+  "title": "chatgpt: Codex binary trust check unusable on Windows (POSIX getuid/st_mode only, codex.cmd not discovered)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2215",
+    "category": "bug",
+    "finding": "chatgpt: provider refuses every Windows Codex install (ownership_issue rejects platforms without os.getuid) and discovery ignores codex.cmd.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (closes #2194)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:189 'if not hasattr(os, \"getuid\")' still refuses; no codex.cmd/ACL logic. Windows runtime verification pending."
+   },
+   {
+    "id": "issue-2194",
+    "category": "bug",
+    "finding": "chatgpt: provider fails on Windows because ownership_issue() rejects platforms without os.getuid and discovery ignores codex.cmd.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:187-189 `if not hasattr(os, \"getuid\")` returns an issue (fail-closed); :205 uses os.getuid. Fail-closed by design until a Windows ACL check exists."
+   },
+   {
+    "id": "pr-1785",
+    "category": "feature",
+    "finding": "ChatGPT/Codex provider is unusable on Windows because its binary trust check uses POSIX getuid/st_mode; PR adds NTFS owner/DACL checks via ctypes.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open; competing #1948/#2215",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:189-205 refuses when os.getuid missing ('unavailable on this platform'). Security-sensitive ACL code; Windows verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C07-018",
+  "title": "Loopback (local model) provider requests routed through HTTP_PROXY env proxies",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-79",
+    "category": "bug",
+    "finding": "Shared provider HTTP client sent loopback (local model) requests through environment proxies.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "merged (commit 80eecb40)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "_http.py:57 trust_env=not _is_loopback(host); pool keyed by _origin(url)"
+   },
+   {
+    "id": "pr-433",
+    "category": "bug",
+    "finding": "OpenAIResponses opens its own httpx.AsyncClient with trust_env on, so a loopback FREEFALL_OPENAI_BASE_URL is routed through HTTP_PROXY and fails.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/openai_responses.py:54 `httpx.AsyncClient(timeout=60)` (trust_env default True), unlike pooled _http.client which disables trust_env for loopback."
+   }
+  ]
+ },
+ {
+  "cid": "C07-019",
+  "title": "Pooled httpx provider clients cache the proxy route at creation, ignoring later proxy changes",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-980",
+    "category": "bug",
+    "finding": "Pooled httpx clients are cached per base URL and loop with trust_env resolved at creation, so a changed proxy setting is ignored and remote requests keep failing via the dead proxy until the pool is recreated.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1049 proposes fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/_http.py:39-62 _clients keyed by base_url only, client reused while loop same and not closed; no proxy in key. Real-world impact depends on whether app restarts the brain on proxy change (env proxy usually fixed per process)."
+   },
+   {
+    "id": "pr-1049",
+    "category": "bug",
+    "finding": "Pooled httpx provider clients keep the proxy captured at creation, so a long-running brain fails remote model calls after the system/env proxy changes until restart (#980).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer on #980: 'Not fixed in v0.3.0. #1049 proposes a fix and is open'",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/_http.py:48-62 client() reuses per-base-URL client per loop with trust_env and never rechecks proxy settings"
+   }
+  ]
+ },
+ {
+  "cid": "C07-024",
+  "title": "SSE reader: httpx aiter_lines splits on U+2028/U+2029/NEL, dropping events with raw line separators",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-475",
+    "category": "bug",
+    "finding": "httpx aiter_lines splits on U+2028/U+2029/NEL, so an unescaped line separator inside an SSE JSON string splits the event and the whole delta is dropped (shared reader) or rejected (Responses).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; superseded by #2167, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "_http.py:100 and openai_responses.py:73 use aiter_lines; httpx 0.29 LineDecoder.decode('data: {\"t\":\"a\\u2028b\"}\\n') -> two lines (verified in venv)."
+   },
+   {
+    "id": "pr-2167",
+    "category": "bug",
+    "finding": "httpx aiter_lines splits on U+2028/U+2029/NEL like str.splitlines, so an SSE event whose JSON contains a raw U+2028 is split and dropped/rejected as invalid JSON.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Reproduced with venv httpx LineDecoder: 'data: {\"t\":\"a\\u2028b\"}' -> ['data: {\"t\":\"a', 'b\"}']. _http.py:100 and openai_responses.py:73 use aiter_lines()."
+   }
+  ]
+ },
+ {
+  "cid": "C07-033",
+  "title": "brain/providers: User report: Background-mode tasks with claude-haiku fail (Calculator sequence replay, TextEdit typing refused) and end with a generic 'planner returned no text' lacking Anthropic's stop_reason and...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2294",
+    "category": "bug",
+    "finding": "User report: Background-mode tasks with claude-haiku fail (Calculator sequence replay, TextEdit typing refused) and end with a generic 'planner returned no text' lacking Anthropic's stop_reason and the refused command.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; diagnostic PR #2313 and #2315 proposed",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:1938 raises 'the planner returned no text' without reason; providers/anthropic.py:84 only records stop_reason=='max_tokens'. Model-quality part (replaying sequences) not reproducible offline."
+   }
+  ]
+ }
+]

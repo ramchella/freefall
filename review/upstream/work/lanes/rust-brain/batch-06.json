@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C10-051",
+  "title": "clients/brain: robocopy /mir and /purge (delete destination extras) are not denied.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1519",
+    "category": "security",
+    "finding": "robocopy /mir and /purge (delete destination extras) are not denied.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('robocopy src dst /mir') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-052",
+  "title": "clients/brain: starts_freefall_agent downgrades Windows self-launch forms to confirm or misses them: quoted bundled MSI python.exe path, `py -3.12-64`, freefall.cmd/",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2355",
+    "category": "security",
+    "finding": "starts_freefall_agent downgrades Windows self-launch forms to confirm or misses them: quoted bundled MSI python.exe path, `py -3.12-64`, freefall.cmd/.bat, freefall-brain wrappers; with confirmations off they run.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local starts_freefall_agent: quoted 'C:\\\\Program Files\\\\Freefall\\\\...python.exe -m freefall.cli run --live --yes-live' -> confirm; 'py -3.12-64 -m freefall run --live --yes-live' -> confirm; 'freefall.cmd run ...' and 'freefall-brain run ...' -> None"
+   }
+  ]
+ },
+ {
+  "cid": "C10-053",
+  "title": "clients/brain: Windows service stop commands (Stop-Service, spsv, Restart-Service, sc stop, net/net1 stop) are not denied.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1517",
+    "category": "security",
+    "finding": "Windows service stop commands (Stop-Service, spsv, Restart-Service, sc stop, net/net1 stop) are not denied.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open; community Windows test passed (91 tests) but no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('Stop-Service spooler'), ('sc stop spooler'), ('net stop spooler') -> None. Hard deny vs ask for non-Defender services is a product decision."
+   }
+  ]
+ },
+ {
+  "cid": "C10-055",
+  "title": "clients/brain: takeown (ownership change) is not in the Windows deny list.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1522",
+    "category": "security",
+    "finding": "takeown (ownership change) is not in the Windows deny list.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('takeown /f dir /r') -> None."
+   }
+  ]
+ }
+]

@@ -1,0 +1,39 @@
+{
+  "items": [
+    {"id": "pr-1580", "cid": "C05-002", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork had no <think> handling in src/freefall (grep); LineParser._line ran every streamed line, so lines drafted inside an inline thinking block (LM Studio/vLLM without reasoning parser) ran. Upstream patch applied as is to src/freefall/commands.py (LineParser.thinking, THINK_OPEN/THINK_CLOSE, Rejected on unclosed block). tests/test_reply_thinking.py, tests/test_commands.py, tests/test_brain.py pass. Rust brain line parser (clients/brain/lines) not changed.",
+     "fix_commit": "a84d2a22"},
+    {"id": "pr-1529", "cid": "C05-007", "finding_valid": "valid", "disposition": "already-fixed-locally",
+     "evidence": "src/freefall/commands.py:752 model_space regex already matches qwen3\\.5 and holo-?3(\\.\\d+)? (upstream 8fc22dd, in local main).",
+     "fix_commit": ""},
+    {"id": "pr-1425", "cid": "C05-007", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork model_space (commands.py:752) mapped Qwen3.6-3.8 ids to pixels although Qwen's Model Studio vision guide documents 0-999 normalized output; author probe 2/16 hits as pixels vs 13/16 on grid. Upstream patch applied as is (adds qwen3\\.[6-8](?!-omni)). tests/test_coordinates.py passes.",
+     "fix_commit": "1fb94f7b"},
+    {"id": "pr-623", "cid": "C05-007", "finding_valid": "n/a-feature", "disposition": "already-fixed-locally",
+     "evidence": "reasoning_effort already in src/freefall/providers/openai_compatible.py:55; grid auto-detect handled by exact model-id rule in commands.py model_space (now also Qwen3.6-3.8 via 1fb94f7b); substring auto-detect was declined upstream.",
+     "fix_commit": ""},
+    {"id": "pr-2058", "cid": "C05-007", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "PR gives no documentation or probe that nemotron-3.5-super-vl answers on a 0-1000 grid; upstream reviewer asked for evidence and a narrower pattern. Not applied: mapping a pixel model to the grid would misplace every click.",
+     "fix_commit": ""},
+    {"id": "pr-2676", "cid": "C05-066", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "elements.py:206-221 receive() indeed has no frame_seq ordering check, but tables arrive over one ordered WebSocket and the macOS client reads one table at a time in frame order (app/Sources/FreefallClient/ClientSession.swift:754-781, readingElements/pendingElements keeps only the newest). Author states no field evidence of reordering. Defensive hardening without a reproduction through a real client.",
+     "fix_commit": ""},
+    {"id": "pr-1256", "cid": "C05-081", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork is_browser (instant.py:139-144) returned False for C:\\Apps\\chrome.exe and True for 'Firefox Installer'/'Firefox Helper.exe' (Ctrl+R/Alt+Left to an installer). Upstream patch adapted (import context differs): is_browser(platform, private_target), session passes private_capture to instant.match. tests/test_instant_browser_only.py and tests/test_instant.py pass. Windows runtime verification pending. Live agent is_browser callers unchanged.",
+     "fix_commit": "6e51d0e6"}
+  ],
+  "commits": [
+    {"sha": "a84d2a22", "cids": ["C05-002"], "upstream_refs": ["#1580"],
+     "user_symptom": "With a local reasoning model that leaves <think> text in the reply, Freefall pressed keys, typed text or finished the task from the model's draft thoughts before its real reply.",
+     "tests_run": "pytest tests/test_reply_thinking.py tests/test_commands.py tests/test_brain.py (pass)",
+     "fail_before_pass_after": false, "pending_verification": "Live run with LM Studio/vLLM reasoning model not done; Rust brain parser not covered."},
+    {"sha": "1fb94f7b", "cids": ["C05-007"], "upstream_refs": ["#1425"],
+     "user_symptom": "Qwen3.6-3.8 planners clicked in the wrong place on screenshots (grid answers read as pixels).",
+     "tests_run": "pytest tests/test_coordinates.py (pass)",
+     "fail_before_pass_after": false, "pending_verification": "No live Qwen3.6-3.8 run here."},
+    {"sha": "6e51d0e6", "cids": ["C05-081"], "upstream_refs": ["#1256"],
+     "user_symptom": "On Windows, 'reload'/'go back' went to the model for a full-path browser target, and browser shortcuts were sent to Firefox/Chrome installers or helpers.",
+     "tests_run": "pytest tests/test_instant_browser_only.py tests/test_instant.py (pass)",
+     "fail_before_pass_after": false, "pending_verification": "Windows runtime verification pending."}
+  ]
+}

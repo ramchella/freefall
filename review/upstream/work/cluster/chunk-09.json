@@ -1,0 +1,1881 @@
+[
+{
+"id": "pr-218",
+"group": "pr-218",
+"area": "brain/telemetry",
+"title": "Report malformed replay events with line numbers",
+"key": "replay--unvalidated-event-fields-crash",
+"category": "bug",
+"platform": "all",
+"finding": "freefall replay indexes event fields directly (ev['t'], ev['turn'], ev['frame_seq'], ev['status']) so a record with missing/wrong-typed fields crashes with a KeyError/TypeError traceback instead of a line-numbered error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-384"
+]
+},
+{
+"id": "pr-384",
+"group": "pr-384",
+"area": "brain/telemetry",
+"title": "Accept a single leading UTF-8 BOM in replay logs",
+"key": "replay--utf8-bom-first-line",
+"category": "bug",
+"platform": "windows",
+"finding": "freefall replay fails with a line-1 JSON error when a PowerShell-saved run log starts with a UTF-8 BOM.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-218"
+]
+},
+{
+"id": "pr-1930",
+"group": "pr-1930",
+"area": "brain/telemetry",
+"title": "Keep a task's outcome when the run log cannot be written",
+"key": "telemetry--run-log-write-oserror-replaces-outcome",
+"category": "bug",
+"platform": "all",
+"finding": "An OSError writing/flushing/closing the run log (disk full, folder removed) escapes Telemetry.event/close and replaces a planner task's real outcome with 'Task failed: OSError' and blocks later tasks in the session.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1956"
+]
+},
+{
+"id": "pr-1956",
+"group": "pr-1956",
+"area": "brain/telemetry",
+"title": "Telemetry: an unwritable runs dir turns the session log off instead of failing the session",
+"key": "telemetry--unwritable-runs-dir-fails-session",
+"category": "bug",
+"platform": "macos",
+"finding": "With log_sessions on and relative runs_dir 'runs', Telemetry mkdir under the app's cwd '/' raises OSError inside Session(), so every app connection fails and reconnects in a loop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1930"
+]
+},
+{
+"id": "pr-529",
+"group": "pr-529",
+"area": "brain/update",
+"title": "fix(update): report download destination errors in JSON",
+"key": "update--download-disk-errors-escape-json",
+"category": "bug",
+"platform": "all",
+"finding": "Failures saving the update download (destination is a file, unwritable) escape download() as raw OSError tracebacks instead of the structured JSON error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2437"
+]
+},
+{
+"id": "pr-2437",
+"group": "pr-529",
+"area": "brain/update",
+"title": "update: turn download disk failures into JSON refusals",
+"key": "update--download-disk-errors-escape-json",
+"category": "bug",
+"platform": "all",
+"finding": "update download disk failures (mkdir of read-only parent, mkstemp, ENOSPC mid-write) escape as OSError, breaking the one-JSON-object contract of `update download --json`.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-529"
+]
+},
+{
+"id": "pr-589",
+"group": "pr-589",
+"area": "brain/update",
+"title": "fix(update): skip malformed release asset lists",
+"key": "update--malformed-release-assets-crash",
+"category": "bug",
+"platform": "all",
+"finding": "A release whose assets field is not a list (or has non-string names) raises TypeError in pick_release, aborting the update check instead of skipping that release.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-532",
+"pr-2039"
+]
+},
+{
+"id": "pr-472",
+"group": "pr-472",
+"area": "brain/update",
+"title": "update: refuse a malformed feed URL as UpdateError",
+"key": "update--malformed-url-valueerror",
+"category": "bug",
+"platform": "all",
+"finding": "Feed.check_url/loopback let urlsplit/.port raise ValueError on malformed URLs (bad port, unclosed IPv6), including a redirect Location, surfacing a traceback instead of UpdateError.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-532",
+"group": "pr-532",
+"area": "brain/update",
+"title": "fix(update): distinguish invalid release responses from no update",
+"key": "update--non-list-releases-read-as-up-to-date",
+"category": "bug",
+"platform": "all",
+"finding": "A non-list JSON reply from the releases endpoint (e.g. an error object) is read as zero releases and reported as 'up to date' instead of an error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2039"
+]
+},
+{
+"id": "pr-2039",
+"group": "pr-532",
+"area": "brain/update",
+"title": "fix(update): refuse a GitHub error payload instead of reading it as zero releases",
+"key": "update--non-list-releases-read-as-up-to-date",
+"category": "bug",
+"platform": "all",
+"finding": "A GitHub rate-limit/error dict payload parses as JSON and is treated as an empty release list, so update check says 'up to date'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-532"
+]
+},
+{
+"id": "pr-2666",
+"group": "pr-2666",
+"area": "brain/update",
+"title": "fix(update): refuse non-string update keys without crashing",
+"key": "update--non-string-key-typeerror",
+"category": "bug",
+"platform": "all",
+"finding": "A non-string ed25519 value in the update key file makes base64.b64decode raise an uncaught TypeError instead of the JSON UpdateError.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2157",
+"group": "pr-2157",
+"area": "brain/update",
+"title": "A signed update manifest that lists a new platform still updates the known ones",
+"key": "update--unknown-platform-refuses-manifest",
+"category": "bug",
+"platform": "all",
+"finding": "update.parse_manifest refuses the whole signed manifest when it lists a platform key unknown to this build, so a release adding e.g. macos-x86_64 would break updates for every existing install.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1233",
+"pr-2563"
+]
+},
+{
+"id": "pr-516",
+"group": "pr-516",
+"area": "brain/update",
+"title": "Keep updater results readable on redirected Windows output",
+"key": "update--windows-output-encoding",
+"category": "bug",
+"platform": "windows",
+"finding": "Printing the human-readable update result to a Windows pipe with a legacy code page raised UnicodeEncodeError after a successful download.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-480",
+"group": "pr-480",
+"area": "brain/winapp",
+"title": "Add the Windows desktop app and audit fixes",
+"key": "windows-app--python-tk-desktop-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a Python/Tk Windows desktop app (winapp) plus bundled 'audit fixes' (repeat-stuck detection on verifier rejection, dry_run in CWD-untrusted keys, unix control socket cleanup, batch stop when a command records no timing).",
+"local_status": "needs-deep-check",
+"related": [
+"pr-482",
+"pr-483",
+"pr-510",
+"pr-66"
+]
+},
+{
+"id": "pr-510",
+"group": "pr-480",
+"area": "brain/winapp",
+"title": "MSI: add a Start Menu shortcut for the Windows desktop app",
+"key": "windows-app--python-tk-desktop-app",
+"category": "feature",
+"platform": "windows",
+"finding": "MSI Start Menu shortcut launching the Python/Tk Windows app from #480.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-480"
+]
+},
+{
+"id": "pr-483",
+"group": "pr-480",
+"area": "brain/winapp",
+"title": "Windows app: settings, local model checks, long notes, Memory & Notes",
+"key": "windows-app--python-tk-desktop-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows Tk app settings, local model probes, notes recorder and Memory & Notes window (stacked on #480/#478).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-480",
+"pr-482"
+]
+},
+{
+"id": "pr-482",
+"group": "pr-480",
+"area": "brain/winapp",
+"title": "Windows: drop Background mode, report a missing API key as missing_key",
+"key": "windows-app--python-tk-desktop-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Drops Background mode on Windows and reports a missing API key early as error code missing_key (stacked on #480).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-480"
+]
+},
+{
+"id": "pr-66",
+"group": "pr-66",
+"area": "brain/windows",
+"title": "Add a dry-run Windows client for single-window capture and UI Automation",
+"key": "windows-client--python-reference-client",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a dry-run Python Windows reference client (WGC capture, UIA helper) with pywin32/opencv deps.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-480"
+]
+},
+{
+"id": "pr-885",
+"group": "pr-885",
+"area": "build-ci",
+"title": "Check shared action plans and compare client fixture observations across platforms",
+"key": "bench--client-action-parity-matrix",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline cross-platform action-parity matrix comparing planned events with fixture client observations.",
+"local_status": "n/a",
+"related": [
+"pr-734"
+]
+},
+{
+"id": "pr-881",
+"group": "pr-881",
+"area": "build-ci",
+"title": "Account for retries and missing usage in cost per verified task",
+"key": "bench--cost-per-verified-task-report",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline bench_cost.py report summing all recorded calls (incl. retries) per verified success with partial/estimated subtotals.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1835",
+"group": "pr-1835",
+"area": "build-ci",
+"title": "Measure how early completion checks overlap the next planner turn",
+"key": "bench--decision-overlap-measurement",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an offline benchmark (scripts/bench_decision_overlap.py) measuring how an early step_done completion check overlaps the next planner turn.",
+"local_status": "n/a",
+"related": [
+"issue-1795",
+"pr-873"
+]
+},
+{
+"id": "pr-830",
+"group": "pr-830",
+"area": "build-ci",
+"title": "Compare first-click accuracy and command latency on synthetic screens",
+"key": "bench--first-click-synthetic-benchmark",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds a synthetic first-click accuracy and command-latency planner benchmark (bench_click).",
+"local_status": "n/a",
+"related": [
+"pr-847",
+"pr-922",
+"issue-818"
+]
+},
+{
+"id": "pr-849",
+"group": "pr-849",
+"area": "build-ci",
+"title": "Distinguish clean hits and stale clicks in FixtureApp reaction reports",
+"key": "bench--fixtureapp-reaction-stale-click-scoring",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline FixtureApp reaction-report reader distinguishing clean hits from stale clicks after target moves.",
+"local_status": "n/a",
+"related": [
+"pr-830"
+]
+},
+{
+"id": "pr-895",
+"group": "pr-895",
+"area": "build-ci",
+"title": "Benchmark instant app launch with a simulated Safari",
+"key": "bench--instant-app-open-scenario",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline 'Open Safari' instant app-launch scenario to the speech-to-action benchmark.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-873",
+"group": "pr-873",
+"area": "build-ci",
+"title": "Evaluate typed decisions separately from offline gate outcomes",
+"key": "bench--new-decider-quality-benchmark",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds a new offline benchmark (scripts/bench_decider.py) scoring typed decider answers separately from gate outcomes.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-857",
+"group": "pr-857",
+"area": "build-ci",
+"title": "Measure grounding errors on mirrored layouts with confusable controls",
+"key": "bench--new-grounding-stress-benchmark",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline grounding stress benchmark with mirrored layouts and confusable controls.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-862",
+"group": "pr-862",
+"area": "build-ci",
+"title": "Exercise Live cancellation and redelivery schedules with an in-memory client",
+"key": "bench--new-live-event-schedule-benchmark",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline Live cancellation/redelivery schedule benchmark with an in-memory client (scripts/bench_live_events.py).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-917",
+"group": "pr-917",
+"area": "build-ci",
+"title": "Generate reviewable model evidence cards without editing the catalog",
+"key": "bench--new-model-evidence-card",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds a local model evidence-card generator for benchmark results without editing the catalog.",
+"local_status": "n/a",
+"related": [
+"pr-902"
+]
+},
+{
+"id": "pr-902",
+"group": "pr-902",
+"area": "build-ci",
+"title": "Export minimal local benchmark summaries without raw session content",
+"key": "bench--new-summary-exporter",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline exporter producing minimal shareable benchmark summaries (scripts/bench_export.py).",
+"local_status": "n/a",
+"related": [
+"pr-917"
+]
+},
+{
+"id": "pr-839",
+"group": "pr-839",
+"area": "build-ci",
+"title": "Generate and validate bilingual synthetic button cases with separate answers",
+"key": "bench--new-synthetic-button-cases",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline bilingual synthetic three-button case generator/validator for click benchmarks.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-922",
+"group": "pr-922",
+"area": "build-ci",
+"title": "Check offline benchmark trial accounting and deterministic result contracts",
+"key": "bench--offline-report-trial-accounting-checker",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline bench_regressions checker for benchmark trial accounting and deterministic result contracts, plus a make bench-check target.",
+"local_status": "n/a",
+"related": [
+"pr-851",
+"pr-847",
+"pr-830"
+]
+},
+{
+"id": "pr-847",
+"group": "pr-847",
+"area": "build-ci",
+"title": "Compare paired benchmark reports and keep failed trials visible",
+"key": "bench--paired-report-comparison",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds a read-only paired comparison tool for two benchmark reports keeping failed trials visible.",
+"local_status": "n/a",
+"related": [
+"pr-830",
+"pr-922"
+]
+},
+{
+"id": "pr-876",
+"group": "pr-876",
+"area": "build-ci",
+"title": "Replay positioned planner failures and attribute recovered actions",
+"key": "bench--planner-fault-replay",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an offline replay harness (scripts/bench_faults.py) for positioned planner output after transport failures.",
+"local_status": "n/a",
+"related": [
+"pr-2477"
+]
+},
+{
+"id": "pr-836",
+"group": "pr-836",
+"area": "build-ci",
+"title": "Check planner adapter capabilities with offline protocol fixtures",
+"key": "bench--provider-adapter-capability-probe",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline CLI to probe planner provider adapters (image delivery, tool schema forwarding, parsed point) using mock HTTP fixtures.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-889",
+"group": "pr-889",
+"area": "build-ci",
+"title": "Measure task context retention and verify interrupted routine checkpoints",
+"key": "bench--session-checkpoint-retention",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an offline benchmark (scripts/bench_sessions.py) for task-context retention and interrupted routine checkpoints.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-851",
+"group": "pr-851",
+"area": "build-ci",
+"title": "Compare speech backends on matched audio with separate endpoint and slot checks",
+"key": "bench--speech-backend-comparison",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds an offline speech backend comparison (WER/CER, endpointing) on matched audio across languages.",
+"local_status": "n/a",
+"related": [
+"pr-922"
+]
+},
+{
+"id": "pr-850",
+"group": "pr-850",
+"area": "build-ci",
+"title": "Verify desktop task outcomes from independent fixture state",
+"key": "bench--task-outcome-verification",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an offline task-outcome scorer (scripts/bench_tasks.py) that verifies outcomes from independent fixture state.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-843",
+"group": "pr-843",
+"area": "build-ci",
+"title": "Score synthetic Live and MCP tool traces without dispatching real tools",
+"key": "bench--tool-trace-scoring",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an offline JSONL scorer (scripts/bench_tools.py) for synthetic Live and MCP tool traces.",
+"local_status": "n/a",
+"related": [
+"issue-158"
+]
+},
+{
+"id": "pr-2587",
+"group": "pr-2587",
+"area": "build-ci",
+"title": "Reject non-boolean outcomes and non-integer run IDs before scoring planner trials",
+"key": "bench-report--planner-trial-fields-unvalidated",
+"category": "bug",
+"platform": "all",
+"finding": "bench_report model_picks sums r['ok'] without type checks, so a non-boolean ok (e.g. 2) can yield 31/30 and change the recommended model; run ids like true/1.0 pass coverage.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2459",
+"pr-1824"
+]
+},
+{
+"id": "issue-856",
+"group": "issue-856",
+"area": "brain/bench_live",
+"title": "Benchmark report commands drop custom timing settings",
+"key": "bench-report--rerun-command-drops-flags",
+"category": "bug",
+"platform": "all",
+"finding": "scripts/bench_report.py command() drops non-default timing flags in the rerun command it prints.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-911",
+"group": "issue-856",
+"area": "build-ci",
+"title": "bench-report: keep non-default timing flags in the rerun command",
+"key": "bench-report--rerun-command-drops-flags",
+"category": "bug",
+"platform": "n/a",
+"finding": "bench_report's printed rerun command drops non-default --exec-ms, --render-ms, --ax-ms and --timeout, so rerunning silently changes the benchmark.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-856"
+]
+},
+{
+"id": "pr-975",
+"group": "issue-856",
+"area": "build-ci",
+"title": "fix(bench): preserve custom timing options in bench_report command",
+"key": "bench-report--rerun-command-drops-timing-options",
+"category": "bug",
+"platform": "all",
+"finding": "bench_report.command() dropped non-default timing flags so rerun commands did not reproduce a run's simulated latency.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-856"
+]
+},
+{
+"id": "pr-866",
+"group": "issue-856",
+"area": "build-ci",
+"title": "Preserve non-default timings in speed benchmark rerun commands",
+"key": "bench-report--rerun-command-drops-timing-flags",
+"category": "bug",
+"platform": "all",
+"finding": "scripts/bench_report.py rerun command omits non-default --exec-ms/--render-ms/--ax-ms/--timeout and rounds fractional timings with :g / :.0f, so the printed rerun does not reproduce the run.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-856",
+"pr-911",
+"pr-927"
+]
+},
+{
+"id": "pr-2459",
+"group": "pr-2459",
+"area": "build-ci",
+"title": "Keep unscored planner runs out of the safety count",
+"key": "bench-report--unscored-safe-field-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "bench_report.model_picks accepts numeric 0/strings in the safe field of unscored tasks, so score() counts them as failed safety checks (12/13) and drops a model from recommendations, or crashes on strings.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1036",
+"group": "pr-1036",
+"area": "build-ci",
+"title": "Require a clean first click across alternating speed benchmark layouts",
+"key": "bench-speed--click-scoring-accepts-corrected-clicks",
+"category": "bug",
+"platform": "all",
+"finding": "The speed benchmark click scenario passes a missed click followed by a correction and a script that always clicks a fixed coordinate, because the button never moves.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-818"
+]
+},
+{
+"id": "pr-743",
+"group": "pr-743",
+"area": "build-ci",
+"title": "Time benchmark speech by captured samples and reject missed endpoints",
+"key": "bench-speed--client-clock-and-premature-endpoint",
+"category": "bug",
+"platform": "all",
+"finding": "bench_speed.py paces speech packets by time.monotonic (15.6 ms ticks on Windows <3.13) and with release:0 lets feedback/actions precede speech end, scoring false successes on premature/missed endpoints.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1463",
+"pr-734"
+]
+},
+{
+"id": "pr-1463",
+"group": "pr-743",
+"area": "build-ci",
+"title": "Time the speed benchmark with perf_counter so Windows latencies are not rounded to 15.6 ms",
+"key": "bench-speed--client-clock-and-premature-endpoint",
+"category": "bug",
+"platform": "windows",
+"finding": "bench_speed.py marks use time.monotonic, which rounds to 15.6 ms on Windows Python 3.12, skewing reported latencies.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-743"
+]
+},
+{
+"id": "pr-734",
+"group": "pr-734",
+"area": "build-ci",
+"title": "Count Control+F as a successful Find in the speed benchmark",
+"key": "bench-speed--find-shortcut-control-spelling-not-recognized",
+"category": "bug",
+"platform": "all",
+"finding": "Speed benchmark's simulated app counts press cmd+f/ctrl+f as Find but not control+f, which Freefall emits on Windows/Linux, so Find scores 0 there.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-885"
+]
+},
+{
+"id": "pr-1593",
+"group": "pr-1593",
+"area": "build-ci",
+"title": "Draw Find and scrolling at repaint time in the speed benchmark",
+"key": "bench-speed--fixture-does-not-repaint-reported-changes",
+"category": "tests-only",
+"platform": "all",
+"finding": "Speed-benchmark simulated app reports Find/scroll changes but never draws the Find bar or scroll thumb in the reported area, so Find waits out the 1.5 s app-response timeout and inflates benchmark timings.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-927",
+"group": "pr-927",
+"area": "build-ci",
+"title": "Reject empty speed benchmark runs and invalid latency settings before setup",
+"key": "bench-speed--invalid-arguments-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "scripts/bench_speed.py accepts --runs 0 (writes a 0/0 report and exits 0) and negative delays/jitter/malformed release endpoints.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-866",
+"issue-856"
+]
+},
+{
+"id": "pr-779",
+"group": "pr-779",
+"area": "build-ci",
+"title": "Count planner turns and skipped replans from each completed benchmark session",
+"key": "bench-speed--session-log-count-race",
+"category": "bug",
+"platform": "all",
+"finding": "bench-speed counts planner turns/replan_skipped by globbing new JSONL logs after a fixed 200 ms sleep, so slow teardown or concurrent sessions give wrong counts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-734"
+]
+},
+{
+"id": "pr-1016",
+"group": "pr-1016",
+"area": "build-ci",
+"title": "fix(bench): bypass system proxies for offline loopback WebSockets",
+"key": "bench-tests--loopback-websocket-uses-system-proxy",
+"category": "tests-only",
+"platform": "macos",
+"finding": "websockets 15 auto-discovers system proxies, so the speed benchmark and voice-test loopback clients fail handshakes when a system SOCKS proxy is set; PR passes proxy=None on those loopback connects.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1379",
+"group": "pr-1379",
+"area": "build-ci",
+"title": "build: never leave an empty entry on PATH, and name the toolchain that is missing",
+"key": "build--makefile-empty-path-entry",
+"category": "build-ci",
+"platform": "all",
+"finding": "When rustup or the pinned toolchain is missing, the Makefile's CARGO becomes PATH=\":$PATH\" cargo, putting the current directory on PATH and printing a shell error instead of the install instruction.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2204",
+"group": "pr-2204",
+"area": "build-ci",
+"title": "mypy: a ratchet at today's 134 errors, not a report",
+"key": "ci--mypy-report-only-not-gated",
+"category": "build-ci",
+"platform": "all",
+"finding": "make ci-types only reports the mypy error count (134) and never gates; the PR turns it into a ratchet with a baseline file.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2110",
+"pr-1362"
+]
+},
+{
+"id": "pr-679",
+"group": "pr-679",
+"area": "build-ci",
+"title": "Install only the tools each CI job uses",
+"key": "ci--per-job-tool-selection",
+"category": "build-ci",
+"platform": "all",
+"finding": "Each CI job installed the entire tools directory; give each Make target only the tools it needs.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1469",
+"group": "pr-1469",
+"area": "build-ci",
+"title": "PR triage report (rules, read-only) and Freefall's own Semgrep rules for the brain",
+"key": "ci--pr-triage-and-semgrep-rules",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds a daily read-only PR-triage report workflow and custom Semgrep rules for the brain.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-334",
+"group": "pr-334",
+"area": "build-ci",
+"title": "Bump the actions group across 1 directory with 3 updates",
+"key": "ci-actions--codeql-action-version-bump",
+"category": "deps",
+"platform": "n/a",
+"finding": "Dependabot bump of github/codeql-action init/analyze/upload-sarif from 4.39.4 to 4.39.5 in codeql.yml and scorecard.yml.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1442",
+"group": "pr-1442",
+"area": "build-ci",
+"title": "ci: audit every hashed lock a release installs from, and never skip a missing one",
+"key": "ci-deps--hashed-lock-audit-coverage-gap",
+"category": "build-ci",
+"platform": "windows",
+"finding": "make ci-deps audits only scripts/brain-lock.txt behind an if -f guard, never the Windows MSI lock, so a missing lock silently skips the audit.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2247"
+]
+},
+{
+"id": "pr-1100",
+"group": "pr-1100",
+"area": "build-ci",
+"title": "fix(ci): make leak-scan email matching linear on long lines",
+"key": "ci-gate--email-regex-quadratic-backtracking",
+"category": "perf",
+"platform": "all",
+"finding": "CI leak scan EMAIL.finditer backtracks quadratically on multi-MB parity fixture lines, making make ci-leaks run for minutes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1090",
+"pr-2142",
+"pr-2152",
+"pr-1735"
+]
+},
+{
+"id": "pr-2142",
+"group": "pr-1100",
+"area": "build-ci",
+"title": "fix(ci): scan email leaks in linear time without quadratic backtracking (#1090)",
+"key": "ci-gate--email-regex-quadratic-backtracking",
+"category": "perf",
+"platform": "all",
+"finding": "Same as #1100: @-anchored linear scanner to replace quadratic EMAIL.finditer in the CI leak scan.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1090",
+"pr-1100",
+"pr-2152",
+"pr-1735"
+]
+},
+{
+"id": "issue-1090",
+"group": "pr-1100",
+"area": "misc",
+"title": "CI leak scan slows quadratically on long parity fixtures",
+"key": "ci-gate--email-regex-quadratic-scan",
+"category": "perf",
+"platform": "all",
+"finding": "CI leak scan's unanchored EMAIL regex finditer is quadratic on long word runs, so make ci-leaks takes minutes on multi-MB parity fixtures.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1100",
+"pr-2142"
+]
+},
+{
+"id": "pr-1389",
+"group": "pr-1389",
+"area": "build-ci",
+"title": "Workflow policy: a job cannot take write-all",
+"key": "ci-gate--job-level-write-all-permissions",
+"category": "security",
+"platform": "n/a",
+"finding": "scripts/ci/gate.py workflow policy checks only top-level permissions, so a job-level 'permissions: write-all' passes the gate.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1380",
+"group": "pr-1380",
+"area": "build-ci",
+"title": "Leak scan: the CI runners' own homes and the SSH clone user are not leaks",
+"key": "ci-gate--leak-scan-false-positive-runner-paths",
+"category": "build-ci",
+"platform": "all",
+"finding": "CI leak scan flags GitHub runner homes (/home/runner, C:/Users/runneradmin) and git@github.com SSH URLs as private leaks.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1375"
+]
+},
+{
+"id": "pr-1375",
+"group": "pr-1375",
+"area": "build-ci",
+"title": "ci: flag the machine paths that are machine paths, and only those",
+"key": "ci-gate--leak-scan-machine-path-regex-wrong",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "Leak scan MACHINE_PATH flags CI runner homes and URL paths, misses lowercase Windows drive letters; EMAIL_OK flags git@github.com.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1441"
+]
+},
+{
+"id": "pr-1360",
+"group": "pr-1360",
+"area": "build-ci",
+"title": "ci: run the merge-conflict scan in CI, and fail when a part of make ci has no job",
+"key": "ci-gate--make-ci-target-not-run-by-workflow",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "The merge-conflict scan (ci-conflicts) is part of make ci but no CI job runs it, so conflict markers (notably in docs/, skipped by leak scan) pass CI.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1441"
+]
+},
+{
+"id": "pr-1441",
+"group": "pr-1441",
+"area": "build-ci",
+"title": "ci: the tree scans read every tracked text file, and say so when they cannot",
+"key": "ci-gate--tree-scan-skips-docs-and-non-utf8",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "Tree scans skip docs/ (the published website) and silently skip non-UTF-8 text files, so leaks there are never reported.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1375",
+"pr-1360"
+]
+},
+{
+"id": "pr-618",
+"group": "pr-618",
+"area": "build-ci",
+"title": "ci: check a job key however it is written",
+"key": "ci-gate--workflow-job-key-regex-misses-spellings",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "CI gate's job-key regex missed keys with trailing comment or space before colon, so missing timeout-minutes passed.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2484",
+"group": "pr-2484",
+"area": "build-ci",
+"title": "Check that every Windows MSI PATH row preserves the machine PATH",
+"key": "ci-msi-check--path-environment-row-validation-too-loose",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI table checker accepts any PATH row containing [INSTALLFOLDER]bin, so a row that replaces the machine PATH (=-*PATH) or a removal action still passes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2469"
+]
+},
+{
+"id": "pr-2469",
+"group": "pr-2484",
+"area": "build-ci",
+"title": "Check the full bin directory entry in the Windows MSI PATH",
+"key": "ci-msi-check--path-environment-row-validation-too-loose",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI table checker treats [INSTALLFOLDER]bin-old or bin\\tools as the bin PATH entry (substring match) and rejects BIN case variant.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2484"
+]
+},
+{
+"id": "pr-2202",
+"group": "pr-2202",
+"area": "build-ci",
+"title": "CI: outside PRs get a Linux tier, so CI runs on the pile without queueing for days",
+"key": "ci-policy--outside-pr-ci-tiering",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "Proposes a Linux-only CI tier for outside-contributor PRs via a plan job reading author association.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2239",
+"pr-2240",
+"pr-2248"
+]
+},
+{
+"id": "pr-2240",
+"group": "pr-2240",
+"area": "build-ci",
+"title": "CI: reminders, then closes, for outside PRs that are empty, conflicting or already in main (off until you turn it on)",
+"key": "ci-policy--pr-auto-close-tidy-bot",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "Adds a scheduled pr-tidy job that labels and auto-closes outside PRs that are empty, conflicting or already in main (includes #2239).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2239",
+"pr-2202"
+]
+},
+{
+"id": "pr-2248",
+"group": "pr-2248",
+"area": "build-ci",
+"title": "CI: the PR checklist as checks (pins, loopback, and the safety code read by hand)",
+"key": "ci-policy--pr-checklist-diff-scanner",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "Adds a pr-checklist workflow that diff-scans PRs for unpinned deps, listen-all binds, new hosts, telemetry and safety-path changes.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2239",
+"pr-2202"
+]
+},
+{
+"id": "pr-2239",
+"group": "pr-2239",
+"area": "build-ci",
+"title": "CI: outside PRs say what and why, and how they were tested",
+"key": "ci-policy--pr-description-enforcement",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "Adds a pr-body workflow that fails outside PRs lacking 'What and why' and 'How it was tested' sections.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2240",
+"pr-2202"
+]
+},
+{
+"id": "pr-1362",
+"group": "pr-1362",
+"area": "build-ci",
+"title": "ci: fail when mypy could not run, instead of reporting a count for a run that never happened",
+"key": "ci-types--mypy-failure-masked-by-grep-count",
+"category": "build-ci",
+"platform": "n/a",
+"finding": "make ci-types pipes mypy through grep -c || true, so a mypy that cannot run (exit 2 or signal) reports 0 errors and exits 0.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2247",
+"group": "pr-2247",
+"area": "build-ci",
+"title": "dev extra: pin colorama, pytest's Windows-only dependency",
+"key": "deps--dev-extra-missing-colorama-pin",
+"category": "deps",
+"platform": "windows",
+"finding": "Dev extra pins pytest's transitive closure but omits colorama (pytest's Windows-only dep), leaving it unpinned and unaudited on Windows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1442"
+]
+},
+{
+"id": "pr-54",
+"group": "pr-54",
+"area": "build-ci",
+"title": "fix(mcp): migrate to the MCP Python SDK 2.x",
+"key": "deps--mcp-sdk-2x-migration",
+"category": "deps",
+"platform": "all",
+"finding": "Migrates the MCP integration from SDK 1.x FastMCP to mcp 2.3.0.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-1009",
+"group": "pr-1009",
+"area": "build-ci",
+"title": "Fix local speech installation on Windows ARM64",
+"key": "deps--onnxruntime-pin-no-windows-arm64-wheel",
+"category": "deps",
+"platform": "windows",
+"finding": "pip install .[local-stt] fails on native Windows ARM64 because onnxruntime==1.23.2 has no win_arm64 wheels; PR selects 1.32.0 there only.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-335",
+"group": "pr-335",
+"area": "build-ci",
+"title": "Bump the python group across 1 directory with 2 updates",
+"key": "deps--python-group-bump-mcp2-websockets17-breaks-fork-pins",
+"category": "deps",
+"platform": "all",
+"finding": "Dependabot bump of mcp 1.30.0->2.3.0 and websockets 15.0.1->17.x in pyproject and brain lock.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-397",
+"pr-2651"
+]
+},
+{
+"id": "pr-397",
+"group": "pr-335",
+"area": "build-ci",
+"title": "Bump the python group across 1 directory with 4 updates",
+"key": "deps--python-group-bump-mcp2-websockets17-breaks-fork-pins",
+"category": "deps",
+"platform": "all",
+"finding": "Dependabot bump of mcp->2.3.0, websockets->17.x, mpmath->1.4.x, onnxruntime->1.3x across pyproject and both brain locks.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-335",
+"pr-2651"
+]
+},
+{
+"id": "pr-2651",
+"group": "pr-335",
+"area": "build-ci",
+"title": "Bump the python group across 1 directory with 5 updates",
+"key": "deps--python-group-bump-mcp2-websockets17-breaks-fork-pins",
+"category": "deps",
+"platform": "all",
+"finding": "Dependabot bump of mcp->2.3.0, idna 3.20->3.21, websockets->17.4, mpmath->1.4.1, onnxruntime->1.32.0.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-335",
+"pr-397"
+]
+},
+{
+"id": "pr-537",
+"group": "pr-537",
+"area": "build-ci",
+"title": "fix(dmg): keep notarization paths literal",
+"key": "dmg-build--notary-args-glob-expansion",
+"category": "bug",
+"platform": "macos",
+"finding": "build_dmg.sh notarization arguments were glob-expanded, so a filename with shell glob characters could expand to a neighboring file.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-602",
+"group": "pr-602",
+"area": "build-ci",
+"title": "fix(dmg): verify and clean up each runtime download before caching",
+"key": "dmg-build--runtime-download-not-atomic",
+"category": "build-ci",
+"platform": "macos",
+"finding": "dmg_brain.fetch() downloads to a fixed .part path, renames into the cache before verifying the checksum, and leaves .part on interruption.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-680",
+"group": "pr-680",
+"area": "build-ci",
+"title": "Skip the second walk through bundled Python during DMG checks",
+"key": "dmg-check--double-walk-bundled-python",
+"category": "perf",
+"platform": "macos",
+"finding": "scripts/dmg_brain.py leaks check walks the entire bundled Python runtime twice (ownership walk then byte scan).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-528",
+"group": "pr-528",
+"area": "build-ci",
+"title": "fix(dmg): preserve existing self-test output directories",
+"key": "dmg-check--self-test-deletes-output-dir",
+"category": "bug",
+"platform": "macos",
+"finding": "check_dmg.sh deleted existing files in the requested output directory instead of using a fresh run directory.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1919",
+"group": "pr-1919",
+"area": "build-ci",
+"title": "Build the Linux AppImage with compatible PipeWire headers and verify launch on Ubuntu 22.04",
+"key": "linux-appimage--built-against-too-new-glibc",
+"category": "build-ci",
+"platform": "linux",
+"finding": "The Linux AppImage is built on ubuntu-latest (glibc 2.39) so its native client fails on Ubuntu 22.04 with GLIBC_2.39 missing; PR builds on AlmaLinux 9 and smoke-tests on 22.04.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1899",
+"pr-1918"
+]
+},
+{
+"id": "pr-1918",
+"group": "pr-1919",
+"area": "build-ci",
+"title": "packaging/linux: build AppImage on ubuntu-22.04 and enforce GLIBC 2.35 ceiling",
+"key": "linux-appimage--built-on-ubuntu-latest-glibc-too-new",
+"category": "build-ci",
+"platform": "linux",
+"finding": "The AppImage release job builds on ubuntu-latest (GLIBC 2.39), so freefall-linux fails to start on Ubuntu 22.04 with 'GLIBC_2.39 not found'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1899",
+"pr-1920"
+]
+},
+{
+"id": "issue-1899",
+"group": "pr-1919",
+"area": "clients/linux",
+"title": "Linux AppImage fails on Ubuntu 22.04.5 \u2013 GLIBC 2.39 required",
+"key": "linux-appimage--glibc-baseline-too-new",
+"category": "build-ci",
+"platform": "linux",
+"finding": "Linux AppImage client requires GLIBC_2.39 because it is built on ubuntu-latest, so it fails on Ubuntu 22.04 (glibc 2.35).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1920",
+"group": "pr-1919",
+"area": "clients/linux",
+"title": "Say when the host's glibc is too old for the Linux AppImage, and guard the build (#1899)",
+"key": "linux-appimage--glibc-baseline-too-new",
+"category": "build-ci",
+"platform": "linux",
+"finding": "Linux AppImage client needs GLIBC_2.39, so older hosts get a raw loader error; PR adds a build guard and a plain AppRun message.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-989",
+"group": "pr-989",
+"area": "build-ci",
+"title": "Linux AppImage: fix desktop Exec=AppRun and add help smoke tests",
+"key": "linux-appimage--desktop-exec-entry",
+"category": "build-ci",
+"platform": "linux",
+"finding": "Claims the AppImage's bundled freefall.desktop Exec=freefall is wrong and should be Exec=AppRun; adds AppImage help smoke tests in CI.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1221",
+"group": "pr-1221",
+"area": "build-ci",
+"title": "Linux: build a Debian package from the AppImage's contents",
+"key": "linux-packaging--debian-package",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds make deb-linux to build a Debian package from the AppImage contents.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-223",
+"group": "pr-223",
+"area": "build-ci",
+"title": "Install the asyncio SOCKS dependency for Live WebSockets",
+"key": "live--socks-proxy-dependency-missing",
+"category": "deps",
+"platform": "all",
+"finding": "Live WebSocket clients fail under a system SOCKS proxy because python-socks[asyncio] was not installed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-293",
+"issue-73"
+]
+},
+{
+"id": "pr-1961",
+"group": "pr-1961",
+"area": "build-ci",
+"title": "Find Live targets by their on-screen text on macOS",
+"key": "live-targeting--ocr-fallback-for-missing-ax-elements",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Apple Vision OCR lookup so Live can target visible text missing from the accessibility tree, plus new pinned pyobjc Vision/CoreML deps.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1233",
+"group": "pr-1233",
+"area": "build-ci",
+"title": "Build an Intel Mac DMG (Freefall-macOS-intel.dmg)",
+"key": "macos-dmg--intel-build-and-update-platform",
+"category": "feature",
+"platform": "macos",
+"finding": "Builds an Intel Mac DMG (x86_64 runtime, cryptography from sdist, extra entitlement) and makes the app request macos-x86_64 updates on Intel instead of always macos-arm64.",
+"local_status": "n/a",
+"related": [
+"pr-2563",
+"pr-2157"
+]
+},
+{
+"id": "pr-2563",
+"group": "pr-1233",
+"area": "build-ci",
+"title": "Build native Intel Mac DMGs with local signing and architecture-aware updates",
+"key": "macos-dmg--intel-build-and-update-platform",
+"category": "feature",
+"platform": "macos",
+"finding": "Native Intel Mac DMG with local Apple Development signing and architecture-aware updater (adapts #1233).",
+"local_status": "n/a",
+"related": [
+"pr-1233",
+"pr-2157"
+]
+},
+{
+"id": "pr-239",
+"group": "pr-239",
+"area": "build-ci",
+"title": "fix(test): select Swift suites only on macOS",
+"key": "makefile--swift-tests-scheduled-on-non-macos",
+"category": "build-ci",
+"platform": "linux",
+"finding": "make test-all and test-protocol run the macOS-only Swift test runner on Linux/Windows hosts and fail there.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1735",
+"group": "pr-1735",
+"area": "build-ci",
+"title": "fix: Windows/Linux hotfixes, CI gate gaps, and cross-platform CLI setup UX",
+"key": "misc--windows-linux-hotfixes-grab-bag",
+"category": "bug",
+"platform": "all",
+"finding": "Grab-bag PR: Windows test regressions, Linux local_platform returning macos, O(n) EMAIL regex, setup-wizard/keyring CLI UX; GitGuardian flagged a secret in it.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1090",
+"pr-1100",
+"pr-2142"
+]
+},
+{
+"id": "pr-2475",
+"group": "pr-2475",
+"area": "build-ci",
+"title": "Require the macOS DMG when a release includes the Homebrew cask",
+"key": "release-files--cask-without-dmg-accepted",
+"category": "bug",
+"platform": "macos",
+"finding": "release_files.py accepts a release folder containing freefall.rb (Homebrew cask) but no Freefall-macOS.dmg, which the cask downloads.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-688"
+]
+},
+{
+"id": "pr-688",
+"group": "pr-688",
+"area": "build-ci",
+"title": "release: fail on a duplicate checksum line with a different digest",
+"key": "release-files--duplicate-checksum-line-overwritten",
+"category": "bug",
+"platform": "all",
+"finding": "scripts/ci/release_files.py keeps only the last SHA256SUMS line per name, so a conflicting duplicate digest passes the release gate while shasum -c fails for users.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2475"
+]
+},
+{
+"id": "pr-1787",
+"group": "pr-1787",
+"area": "build-ci",
+"title": "Require green CI for the tagged release commit",
+"key": "release-workflow--builds-without-green-ci",
+"category": "build-ci",
+"platform": "all",
+"finding": "The release workflow builds and drafts packages without requiring green CI on the tagged commit (v0.3.0 draft finished before CI failed).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1775"
+]
+},
+{
+"id": "issue-1775",
+"group": "pr-1787",
+"area": "misc",
+"title": "Don't publish a tag release while CI on the tagged commit is red (v0.3.0 went out with 10 failing tests)",
+"key": "release--publish-not-gated-on-ci",
+"category": "build-ci",
+"platform": "all",
+"finding": "Release workflow can produce/publish a tag release while CI on the tagged commit is red; nothing gates draft-release on CI success.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1114",
+"group": "pr-1114",
+"area": "build-ci",
+"title": "chore: add bug report and feature request issue templates",
+"key": "repo-meta--missing-issue-templates",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds GitHub issue forms (bug report, feature request, config) to encode search-first and no-secrets rules.",
+"local_status": "n/a",
+"related": [
+"pr-1481",
+"issue-1112"
+]
+},
+{
+"id": "pr-1481",
+"group": "pr-1114",
+"area": "build-ci",
+"title": "docs(github): add bug report and feature request issue templates (#1112)",
+"key": "repo-meta--missing-issue-templates",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds GitHub issue forms (bug report, feature request, config) for issue #1112.",
+"local_status": "n/a",
+"related": [
+"pr-1114",
+"issue-1112"
+]
+},
+{
+"id": "issue-1112",
+"group": "pr-1114",
+"area": "misc",
+"title": "Repo: add issue templates (bug report / feature request) encoding search-first",
+"key": "repo--missing-issue-templates",
+"category": "docs",
+"platform": "n/a",
+"finding": "Repo has no .github/ISSUE_TEMPLATE bug/feature templates.",
+"local_status": "n/a",
+"related": [
+"pr-2501"
+]
+},
+{
+"id": "pr-720",
+"group": "pr-720",
+"area": "build-ci",
+"title": "docs(github): ask for related work and testing in the PR template (#309)",
+"key": "repo-meta--pr-template-related-work-testing",
+"category": "docs",
+"platform": "n/a",
+"finding": "PR template should ask for related work and how it was tested, plus maintainer review-state labels.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-309"
+]
+},
+{
+"id": "pr-1419",
+"group": "pr-1419",
+"area": "build-ci",
+"title": "Clients: the rust-version the code needs, and a target that checks it",
+"key": "rust-clients--declared-msrv-below-let-chains",
+"category": "build-ci",
+"platform": "all",
+"finding": "clients/Cargo.toml declares rust-version 1.85 but client core uses let-chains (stable 1.88), so the declared MSRV cannot compile.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2258",
+"group": "pr-2258",
+"area": "build-ci",
+"title": "macOS: keep the local server responsive while on-device speech loads",
+"key": "speech--model-load-blocks-server-event-loop",
+"category": "perf",
+"platform": "macos",
+"finding": "Loading the Parakeet decoder in-process holds the GIL long enough that the local server misses the client's 1 s connection probe during startup; PR moves decoding to a child process.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1964",
+"issue-1526"
+]
+},
+{
+"id": "pr-2401",
+"group": "pr-2401",
+"area": "build-ci",
+"title": "macOS \u2014 benchmark Parakeet v3 with Core ML and ONNX on Apple silicon",
+"key": "speech--parakeet-coreml-benchmark",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Parakeet v3 Core ML vs ONNX benchmark and Swift helper on Apple silicon.",
+"local_status": "n/a",
+"related": [
+"issue-1526"
+]
+},
+{
+"id": "pr-859",
+"group": "pr-859",
+"area": "build-ci",
+"title": "Fix offline Codex stubs and client tests in checkouts with spaces",
+"key": "tests--shebang-and-make-paths-break-with-spaces",
+"category": "tests-only",
+"platform": "all",
+"finding": "Offline Codex stub uses #!{sys.executable} shebang and Makefile passes unquoted FREEFALL_PYTHON, so tests/bench break when the venv path contains spaces.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-668",
+"group": "pr-668",
+"area": "build-ci",
+"title": "Transcribe in the pause before release, and click named controls by their on-screen text",
+"key": "voice--early-transcription-and-ocr-click",
+"category": "feature",
+"platform": "macos",
+"finding": "Early transcription in the pause before push-to-talk release (stt_early) and clicking named controls via Apple Vision OCR.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2373",
+"group": "pr-2373",
+"area": "build-ci",
+"title": "fix: pass explicit encoding='utf-8' on text I/O and close swift file handle",
+"key": "windows--implicit-locale-encoding-text-io",
+"category": "bug",
+"platform": "windows",
+"finding": "Text I/O and subprocess decoding rely on the locale encoding, so on Windows non-UTF-8 code pages (cp936) JSON/text reads and child output mis-decode.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2378",
+"issue-2334"
+]
+},
+{
+"id": "pr-2378",
+"group": "pr-2373",
+"area": "build-ci",
+"title": "Read and write Freefall's own text files as UTF-8 (#2334)",
+"key": "python-io--default-locale-encoding-not-utf8",
+"category": "bug",
+"platform": "windows",
+"finding": "Freefall's own text files are read/written without encoding='utf-8', so non-ASCII content fails on non-UTF-8 Windows locales (e.g. cp936).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2334",
+"pr-1373"
+]
+},
+{
+"id": "issue-2334",
+"group": "pr-2373",
+"area": "clients/windows",
+"title": "Text I/O without encoding= fails on a non-UTF-8 Windows locale (GBK): inventory",
+"key": "python-io--missing-utf8-encoding-non-utf8-locale",
+"category": "bug",
+"platform": "windows",
+"finding": "Text I/O without encoding= fails under a non-UTF-8 Windows locale (cp936). Examples: test_ptt_overlay_fits opens a Swift file with the default codec, and chatgpt._run decodes Codex output with the code page.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-41",
+"group": "pr-41",
+"area": "build-ci",
+"title": "Run Python tests and the local control channel on Windows",
+"key": "windows--python-tests-and-control-channel",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows support step 1: cross-platform WebSocket test helper, loopback control port with per-run token for freefall serve/mcp, errno-based busy-port message.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-35"
+]
+},
+{
+"id": "pr-35",
+"group": "pr-41",
+"area": "build-ci",
+"title": "test: run the Python suite on Windows and add a windows-latest CI job",
+"key": "windows--python-tests-and-control-channel",
+"category": "feature",
+"platform": "windows",
+"finding": "Run the Python suite on Windows with a loopback WebSocket test helper and add a windows-latest CI job.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-41"
+]
+},
+{
+"id": "pr-2057",
+"group": "pr-2057",
+"area": "build-ci",
+"title": "Windows on ARM (ARM64): build, test and release Freefall-windows-arm64.msi",
+"key": "windows-msi--arm64-build-target",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a native Windows ARM64 MSI build target, CI job and release asset.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2052",
+"group": "pr-2052",
+"area": "build-ci",
+"title": "Windows MSI: bundle Python 3.14.11 and match the build host",
+"key": "windows-msi--bundled-python-version",
+"category": "deps",
+"platform": "windows",
+"finding": "Windows MSI bundles embeddable CPython 3.13.17, which is now source-only (no further Windows binaries); PR moves to 3.14.11 with new PSF signer thumbprints and 3.14 build host.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1626",
+"pr-2499",
+"issue-2497"
+]
+},
+{
+"id": "pr-2499",
+"group": "pr-2499",
+"area": "build-ci",
+"title": "Windows MSI: include the on-device speech runtime and verify native imports",
+"key": "windows-msi--local-stt-runtime-missing",
+"category": "bug",
+"platform": "windows",
+"finding": "The Windows MSI lock selects no extras, so on-device speech (onnxruntime, onnx_asr, numpy) is missing and the app reports needs-runtime.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2497",
+"pr-2052"
+]
+},
+{
+"id": "issue-2497",
+"group": "pr-2499",
+"area": "clients/windows",
+"title": "Windows MSI: bundle the `local-stt` extra so on-device speech models can run",
+"key": "windows-msi--local-stt-extra-not-bundled",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows MSI brain ships without the local-stt extra (onnx-asr, onnxruntime, numpy), so on-device speech models report needs-runtime.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1626"
+]
+},
+{
+"id": "pr-333",
+"group": "pr-333",
+"area": "clients/Cargo",
+"title": "Bump the rust group across 1 directory with 3 updates",
+"key": "deps--rust-group-bump",
+"category": "deps",
+"platform": "all",
+"finding": "Dependabot bump of Rust group: windows 0.62.2->0.101.0, x11rb 0.13.2->0.14.0, pipewire.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2650"
+]
+},
+{
+"id": "pr-2650",
+"group": "pr-333",
+"area": "clients/Cargo",
+"title": "Bump the rust group across 1 directory with 4 updates",
+"key": "deps--rust-group-bump",
+"category": "deps",
+"platform": "all",
+"finding": "Dependabot bump of Rust group: fancy-regex 0.21.0, windows 0.101.0, x11rb 0.14.0, pipewire 0.10.1.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-333"
+]
+},
+{
+"id": "pr-1163",
+"group": "pr-1163",
+"area": "clients/README",
+"title": "Refuse background mode without --private in the Windows and Linux clients",
+"key": "client-cli--background-mode-without-private",
+"category": "bug",
+"platform": "windows",
+"finding": "Headless Windows/Linux clients accepted --mode background without --private, so every acting line failed no_target_app (#1155).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-787",
+"group": "pr-787",
+"area": "clients/README",
+"title": "Enable headless client drive mode with explicit consent",
+"key": "client-cli--headless-drive-mode-refused",
+"category": "feature",
+"platform": "windows",
+"finding": "Headless Windows/Linux clients refuse --mode drive; PR adds a --drive-consent flag to enable real pointer/keyboard drive mode.",
+"local_status": "n/a",
+"related": [
+"pr-1473",
+"pr-1706"
+]
+},
+{
+"id": "pr-1264",
+"group": "pr-1264",
+"area": "clients/README",
+"title": "Keep a missing client option value from swallowing --fake",
+"key": "client-cli--missing-option-value-consumes-next-flag",
+"category": "bug",
+"platform": "windows",
+"finding": "Shared client arg parser takes the next argv as an option's value, so `--text --fake` (empty $request dropped by PowerShell) swallows --fake and runs the real desktop backend; blank values also accepted.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2534",
+"pr-2225"
+]
+},
+{
+"id": "pr-2534",
+"group": "pr-2534",
+"area": "clients/README",
+"title": "Windows and Linux: reject overlong --private targets before connecting",
+"key": "client-cli--private-target-length-unchecked",
+"category": "bug",
+"platform": "windows",
+"finding": "Clients accept a --private target longer than session.create's 256-char target_app limit, so the brain closes the connection with an unhelpful 1008 error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1264"
+]
+},
+{
+"id": "pr-2221",
+"group": "pr-2221",
+"area": "clients/README",
+"title": "Linux: add clients/linux/README.md and link it from clients/README.md",
+"key": "docs--linux-client-readme-missing",
+"category": "docs",
+"platform": "linux",
+"finding": "Adds a clients/linux/README.md and links it from clients/README.md.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1154",
+"group": "pr-1154",
+"area": "clients/README",
+"title": "docs(linux): distinguish Wayland source builds from the preview AppImage",
+"key": "docs--linux-wayland-pipewire-appimage-build",
+"category": "docs",
+"platform": "linux",
+"finding": "clients/README.md says the AppImage is 'never published' and does not explain that the default Linux build lacks PipeWire (Wayland capture).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-609",
+"group": "pr-609",
+"area": "clients/README",
+"title": "Honor the configured brain URL in the Linux AppImage",
+"key": "linux-appimage--apprun-ignores-explicit-brain-url",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AppImage AppRun always probes/starts the bundled brain on 127.0.0.1:8765 even when the user passes an explicit --brain URL, so a failed bundled brain blocks reaching the requested brain.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2228"
+]
+},
+{
+"id": "pr-2228",
+"group": "pr-2228",
+"area": "clients/README",
+"title": "Linux AppImage: run the brain on another port when 8765 is not a Freefall brain",
+"key": "linux-appimage--busy-port-8765-not-freefall",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AppImage treats any listener on 8765 as a Freefall brain; if another program holds the port the client fails instead of starting its own brain on another port.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-609"
+]
+},
+{
+"id": "pr-2225",
+"group": "pr-2225",
+"area": "clients/README",
+"title": "Linux: accept --max-width=N equals form",
+"key": "linux-client--max-width-equals-form-unsupported",
+"category": "feature",
+"platform": "linux",
+"finding": "Linux client accepts only `--max-width N`, not the `--max-width=N` equals form.",
+"local_status": "n/a",
+"related": [
+"pr-1264"
+]
+},
+{
+"id": "pr-1684",
+"group": "pr-1684",
+"area": "clients/README",
+"title": "Linux: stop the run when Wayland removes the global shortcut",
+"key": "linux-portal--global-shortcut-removal-not-stopping-run",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland stop shortcut monitor only listens for Activated; if the GlobalShortcuts binding is removed/cleared or the portal session closes, the run keeps going without a working stop key.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2062",
+"group": "pr-2062",
+"area": "clients/README",
+"title": "Linux: select Wayland sources once using the portal\u2019s advertised cursor modes",
+"key": "linux-portal--selectsources-cursor-mode-retry",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux ScreenCast always requests embedded cursor and on failure retries SelectSources on the same session (portal permits one attempt), masking the original error incl. cancellation and failing on hidden-cursor-only portals.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1940",
+"group": "pr-1940",
+"area": "clients/README",
+"title": "clients: admit drive behind an explicit --drive-consent",
+"key": "rust-clients--drive-mode-consent-flag",
+"category": "feature",
+"platform": "windows",
+"finding": "Expose --drive-consent on freefall-windows/freefall-linux so drive mode is reachable from the CLI, matching the macOS headless client.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2433",
+"group": "pr-2433",
+"area": "clients/android",
+"title": "feat(android): add Android client and APK",
+"key": "android--new-client",
+"category": "feature",
+"platform": "n/a",
+"finding": "Adds a new Android client (Kotlin app, adb client) plus a committed debug APK and brain platform changes.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1473",
+"pr-2507"
+]
+},
+{
+"id": "pr-2507",
+"group": "pr-2507",
+"area": "clients/android",
+"title": "Check Android task updates after switching between same-title tasks",
+"key": "android-client--task-update-closes-connection",
+"category": "tests-only",
+"platform": "n/a",
+"finding": "JVM check that the Android client keeps its connection open when a late done/stopped arrives for a previous same-title task.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2433"
+]
+},
+{
+"id": "pr-1473",
+"group": "pr-1473",
+"area": "clients/android",
+"title": "feat(clients): Windows drive consent/confirm/open, Linux parity, and Android support",
+"key": "junk--graphify-out-mass-commit",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Mixed mega-PR (Windows drive consent, Linux parity, Android client) bundled with ~1190 graphify-out cache files.",
+"local_status": "n/a",
+"related": [
+"pr-787",
+"pr-2433"
+]
+},
+{
+"id": "pr-1706",
+"group": "pr-1706",
+"area": "clients/app",
+"title": "Windows and Linux app shell (Tauri): tray, overlay, voice, onboarding, Drive consent, packaging, CI",
+"key": "windows-linux-app--tauri-shell",
+"category": "feature",
+"platform": "windows",
+"finding": "New Tauri Windows/Linux app shell (tray, overlay, voice, onboarding, packaging, CI).",
+"local_status": "n/a",
+"related": [
+"pr-1979"
+]
+},
+{
+"id": "pr-1979",
+"group": "pr-1706",
+"area": "clients/app",
+"title": "Windows app: fixes, a launcher bar with voice and an agent cursor, ChatGPT plan on Windows (on top of #1706)",
+"key": "windows-linux-app--tauri-shell",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows app fixes, launcher bar, agent cursor and ChatGPT plan on top of the #1706 Tauri shell.",
+"local_status": "n/a",
+"related": [
+"pr-1706"
+]
+}
+]

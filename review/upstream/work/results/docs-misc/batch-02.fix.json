@@ -1,0 +1,47 @@
+{
+  "items": [
+    {
+      "id": "issue-1079",
+      "cid": "C18-025",
+      "finding_valid": "unclear",
+      "disposition": "unconfirmed",
+      "evidence": "The only diagnosed sample shows the process at _dyld_start with ~0 CPU, so no Freefall code ran. Reinstalling or removing quarantine in /Applications did not help; moving the app to ~/Applications did. That points to a macOS launch or policy check on the /Applications path, not app logic. The original reporter later said the app opens. To reproduce you need the signed v0.3.0 DMG on an affected macOS 26.7.x Apple-silicon machine, which this host is not. Nothing in the fork's code can be changed for a hang that happens before main.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-1714",
+      "cid": "C14-020",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "Confirmed gap. elements._clean_text (src/freefall/elements.py:69) drops Cf characters (tag block, zero-width, bidi, BOM). Variation selectors U+FE00-FE0F and U+E0100-E01EF are printable Mn, so they passed through ElementTable.lines into build_context. plain_note (src/freefall/brain/prompt.py) also kept every invisible character. Fix: added src/freefall/injection.py with scrub() from the upstream PR, and applied it to each element line in build_context and in plain_note. _clean_text and lines() are left alone because Rust mirrors them (clients/brain/lines, tests/test_lines_parity_fixture.py). Not taken from the PR: the extra prompt line, which refers to #2216's pending-injection state that this fork does not have, the unused screen_warning parameter, and the planning doc. Sanity check: tests/test_injection.py fails on the prompt and note cases without the prompt.py change and passes with it (57 passed together with tests/test_app_notes.py). Ruff is not in the venv, so lint was not run.",
+      "fix_commit": "b0cd101a960f4a559e65977622ab46a628ea4126"
+    },
+    {
+      "id": "pr-1867",
+      "cid": "C14-074",
+      "finding_valid": "valid",
+      "disposition": "feature-or-intentional",
+      "evidence": "Still true locally. docs/install.sh checks the DMG only against SHA256SUMS from the same release (download_checked), then runs xattr -dr com.apple.quarantine (around docs/install.sh:133), and there is no attestation step. .github/workflows/release.yml:294 already creates build-provenance attestations, so verifying them is possible. The PR is a new trust policy, not a defect fix: it adds an optional gh CLI dependency, a network call to the GitHub attestation API, warn-and-continue when gh is missing or not logged in, and FREEFALL_ATTESTATION=strict/off settings. Since most users have no gh, the default protection changes little. The product decision needed: whether the installer should depend on gh attestation (and fail closed on what), or use offline signed sums (the Ed25519 path, with update_keys.json still empty). An upstream reviewer also asked for the tests to be made independent of the host before this lands.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-1470",
+      "cid": "C14-109",
+      "finding_valid": "valid",
+      "disposition": "feature-or-intentional",
+      "evidence": "Valid: a brain started with `freefall serve` has no owner token, so binding a non-loopback host exposes an unauthenticated session endpoint. cli.py:1557 accepts --host (default 127.0.0.1), and server/__init__.py serve() passes it straight to listen(). The exposure needs an explicit --host flag; the default is loopback. The fork's README.md:275 documents running the brain on a remote machine, and the PR would remove that. Choosing between loopback-only plus SSH/VPN tunnels, an explicit --allow-remote opt-in, or token auth for manual brains is a product decision. It is not taken as a fix.",
+      "fix_commit": ""
+    }
+  ],
+  "commits": [
+    {
+      "sha": "b0cd101a960f4a559e65977622ab46a628ea4126",
+      "cids": ["C14-020"],
+      "upstream_refs": ["#1714"],
+      "user_symptom": "A web page or app could hide bytes in invisible variation-selector characters inside an accessibility label, and they reached the planner model's prompt unseen. Invisible characters in user notes or app names also went straight into the prompt.",
+      "tests_run": "PYTHONPATH=src .venv/bin/python -m pytest -p no:cacheprovider -q tests/test_injection.py tests/test_app_notes.py -> 57 passed; with the prompt.py change reverted, the prompt-path and note tests in test_injection.py fail",
+      "fail_before_pass_after": true,
+      "pending_verification": "ruff lint not run (not installed in the venv); full suite not run (speed rule)"
+    }
+  ]
+}

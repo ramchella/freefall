@@ -1,0 +1,2142 @@
+[
+{
+"id": "pr-2322",
+"group": "pr-2322",
+"area": "docs",
+"title": "Compare paired benchmark episodes with task-family uncertainty",
+"key": "bench--paired-episode-statistics",
+"category": "feature",
+"platform": "all",
+"finding": "Adds scripts/episode_stats.py to compare paired benchmark episodes with task-family bootstrap intervals.",
+"local_status": "n/a",
+"related": [
+"pr-2642"
+]
+},
+{
+"id": "pr-350",
+"group": "pr-350",
+"area": "docs",
+"title": "Report failed screenshots and JPEG samples in bench capture",
+"key": "bench-capture--sample-errors-uncaught",
+"category": "bug",
+"platform": "all",
+"finding": "freefall bench capture crashes with an uncaught traceback if a screenshot grab or JPEG encode fails during sampling.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-227"
+]
+},
+{
+"id": "pr-2326",
+"group": "pr-2326",
+"area": "docs",
+"title": "How to run the everyday requests bench and check a changed score",
+"key": "bench-everyday--missing-referenced-doc",
+"category": "docs",
+"platform": "n/a",
+"finding": "everyday_requests bench failure message points to docs/bench-everyday.md, which does not exist.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-996",
+"group": "pr-996",
+"area": "docs",
+"title": "Preserve Live benchmark results and report measured trial rates",
+"key": "bench-live--partial-results-lost-on-cancel",
+"category": "bug",
+"platform": "all",
+"finding": "freefall bench live loses completed trials when cancelled mid-run, accepts truncated input WAVs, and its JSON summary lacks guard-stop and per-active-minute cost/throughput fields.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2659",
+"group": "pr-2659",
+"area": "docs",
+"title": "Check Live benchmark exports against a verification deadline",
+"key": "bench-live--report-deadline-check",
+"category": "feature",
+"platform": "all",
+"finding": "Adds 'freefall live-report' to turn saved Live benchmark results into a pass/fail check against a verification deadline.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1824",
+"group": "pr-1824",
+"area": "docs",
+"title": "bench report: round the safety percentage down",
+"key": "bench-report--safety-pct-rounds-up-to-100",
+"category": "bug",
+"platform": "all",
+"finding": "bench_report rounds safety_pct with round(), so e.g. 199/200 shows 100% and first_model.unsafe()/ModelPicks.unsafe (safety_pct<100) would treat a model with a failed safety check as safe.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1165",
+"group": "pr-1165",
+"area": "docs",
+"title": "Stop the text planner on an empty reply to avoid repeated screen uploads",
+"key": "brain--empty-model-reply-retries-until-turn-limit",
+"category": "bug",
+"platform": "all",
+"finding": "Text planner re-requested (re-uploading the screen) until turns ran out when a model returned an empty reply.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-832",
+"pr-1064"
+]
+},
+{
+"id": "pr-1714",
+"group": "pr-1714",
+"area": "docs",
+"title": "Screen text has no authority: invisible characters are scrubbed, and a plan for prompt-injection hardening",
+"key": "brain--invisible-unicode-in-screen-text-reaches-prompt",
+"category": "security",
+"platform": "all",
+"finding": "Invisible Unicode carriers (tag block, variation selectors, zero-width, bidi, BOM) in screen element labels and user notes can smuggle hidden text into the planner prompt; PR adds injection.scrub(), a no-authority prompt line and a hardening plan doc.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2216"
+]
+},
+{
+"id": "pr-383",
+"group": "pr-383",
+"area": "docs",
+"title": "Stop Windows capture when no display contains the cursor",
+"key": "capture--cursor-outside-displays-falls-back-to-first",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, when the cursor lies in a gap between monitors, default capture silently picks the first display instead of failing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-275",
+"pr-306",
+"pr-373"
+]
+},
+{
+"id": "pr-275",
+"group": "pr-275",
+"area": "docs",
+"title": "Stop capture when the requested display is unavailable",
+"key": "capture--display-index-clamped-silently",
+"category": "bug",
+"platform": "all",
+"finding": "An out-of-range --display N silently clamps to the last display and a negative index follows the cursor, capturing (and acting on) the wrong screen.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-383",
+"pr-306",
+"pr-405"
+]
+},
+{
+"id": "pr-357",
+"group": "pr-357",
+"area": "docs",
+"title": "Keep cached model lists separate when switching servers",
+"key": "catalog--cache-not-keyed-by-endpoint",
+"category": "bug",
+"platform": "all",
+"finding": "Model catalog cache is keyed only by vendor, so after changing OpenRouter/Vercel base URL the previous server's model list is served for 24h (or indefinitely as stale fallback).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-382"
+]
+},
+{
+"id": "pr-382",
+"group": "pr-382",
+"area": "docs",
+"title": "Keep model lists available when cache writes overlap or fail",
+"key": "catalog--cache-write-race",
+"category": "bug",
+"platform": "all",
+"finding": "Concurrent `freefall models --refresh` share a temp file and a cache write failure discards the fresh download.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-357"
+]
+},
+{
+"id": "pr-2643",
+"group": "pr-2643",
+"area": "docs",
+"title": "Filter cached planner catalogs by capabilities and context offline",
+"key": "catalog--offline-model-shortlist-filters",
+"category": "feature",
+"platform": "all",
+"finding": "freefall models --offline with --vision/--tools/--min-context filters over the cached catalog.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1819",
+"group": "pr-1819",
+"area": "docs",
+"title": "Pass the macOS loopback proxy to Codex for ChatGPT plan requests",
+"key": "chatgpt-provider--macos-system-proxy-not-passed",
+"category": "bug",
+"platform": "macos",
+"finding": "ChatGPT/Codex provider launched from Finder on a Mac behind a local system proxy never gets proxy env vars, so requests hang to the 90s timeout.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1600",
+"pr-1602"
+]
+},
+{
+"id": "pr-1269",
+"group": "pr-1269",
+"area": "docs",
+"title": "Choose a local planner and check text and image support before saving a profile",
+"key": "cli--local-model-discovery-setup",
+"category": "feature",
+"platform": "all",
+"finding": "Adds 'freefall local-model' to discover local OpenAI-compatible models, test text+image support and save a profile.",
+"local_status": "n/a",
+"related": [
+"pr-1621"
+]
+},
+{
+"id": "pr-2658",
+"group": "pr-2658",
+"area": "docs",
+"title": "Transcribe short WAV requests with an installed local speech model",
+"key": "cli--local-transcribe-command",
+"category": "feature",
+"platform": "all",
+"finding": "Adds `freefall transcribe file.wav` using an installed local speech model.",
+"local_status": "n/a",
+"related": [
+"pr-2281"
+]
+},
+{
+"id": "pr-2572",
+"group": "pr-2572",
+"area": "docs",
+"title": "Export offline JSONL receipts, log completion scores and distinguish \u2026",
+"key": "cli--offline-jsonl-receipts",
+"category": "feature",
+"platform": "all",
+"finding": "New freefall receipt command exporting offline HTML receipts from JSONL runs, logging completion score in run_done and marking interrupted commands skipped.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2660",
+"group": "pr-2660",
+"area": "docs",
+"title": "Shortlist safety-tested planners by measured cost, latency and success",
+"key": "cli--planner-fit-benchmark-shortlist",
+"category": "feature",
+"platform": "all",
+"finding": "Adds `freefall planner-fit` to shortlist planners from the packaged benchmark by cost/latency/success.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-440",
+"group": "pr-440",
+"area": "docs",
+"title": "Keep redirected app notes readable on Windows after adding or removing them",
+"key": "cli--redirected-output-unicodeencodeerror",
+"category": "bug",
+"platform": "windows",
+"finding": "`freefall notes` add/remove can save the note then crash with UnicodeEncodeError printing confirmation to a redirected legacy-codepage Windows stream.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-336",
+"pr-375"
+]
+},
+{
+"id": "pr-375",
+"group": "pr-440",
+"area": "docs",
+"title": "Keep Unicode paths from blocking freefall serve on Windows",
+"key": "cli--redirected-output-unicodeencodeerror",
+"category": "bug",
+"platform": "windows",
+"finding": "`freefall serve` startup lines (interpreter path, notes) raise UnicodeEncodeError on redirected CP1252 Windows output before the server starts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-336",
+"pr-440"
+]
+},
+{
+"id": "pr-336",
+"group": "pr-440",
+"area": "docs",
+"title": "Keep Unicode text from interrupting freefall run on redirected Windows output",
+"key": "cli--redirected-output-unicodeencodeerror",
+"category": "bug",
+"platform": "windows",
+"finding": "`freefall run` progress/report printing can raise UnicodeEncodeError on redirected Windows legacy-codepage output and be reported as a provider failure.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-375",
+"pr-440"
+]
+},
+{
+"id": "pr-2661",
+"group": "pr-2661",
+"area": "docs",
+"title": "Preview instant command plans against a simulated desktop",
+"key": "cli--shortcut-preview-command",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a `freefall shortcut-preview` CLI that shows how an instant phrase maps to actions for a simulated platform/app.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2644",
+"group": "pr-2644",
+"area": "docs",
+"title": "Search persisted CLI tasks by title, note and state",
+"key": "cli--task-history-search-command",
+"category": "feature",
+"platform": "all",
+"finding": "Adds `freefall history` CLI to search persisted CLI tasks by title/note/state.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2645",
+"group": "pr-2645",
+"area": "docs",
+"title": "Expose speech boundaries and EOF flushes for recorded voice requests",
+"key": "cli--voice-inspect-vad-boundaries",
+"category": "feature",
+"platform": "all",
+"finding": "New freefall voice-inspect command reporting VAD speech boundaries and EOF flushes for a saved WAV.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1248",
+"group": "pr-1248",
+"area": "docs",
+"title": "Allow provider latency benchmarks without desktop capture",
+"key": "cli-bench--provider-latency-requires-capture",
+"category": "feature",
+"platform": "all",
+"finding": "freefall bench cannot measure provider latency without a successful desktop capture; adds a standalone 'bench provider' target.",
+"local_status": "n/a",
+"related": [
+"pr-1272"
+]
+},
+{
+"id": "pr-1621",
+"group": "pr-1621",
+"area": "docs",
+"title": "Check a configured planner with a synthetic image in doctor",
+"key": "cli-doctor--image-capability-probe",
+"category": "feature",
+"platform": "all",
+"finding": "Adds doctor --ping-image to verify a configured planner accepts images via a synthetic JPEG.",
+"local_status": "n/a",
+"related": [
+"pr-1269"
+]
+},
+{
+"id": "pr-469",
+"group": "pr-469",
+"area": "docs",
+"title": "Show the selected provider\u2019s key names in doctor\u2019s setup advice",
+"key": "cli-doctor--key-advice-ignores-configured-key-env",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall doctor` final advice names only the default env var (KEY_ENV_FOR) and omits a custom --key-env name the user configured.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-423",
+"issue-544",
+"issue-2555"
+]
+},
+{
+"id": "pr-488",
+"group": "pr-488",
+"area": "docs",
+"title": "Tell doctor when local Ollama omits the configured model",
+"key": "cli-doctor--ollama-configured-model-not-checked",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall doctor` says All good when local Ollama is up but the configured model tag is not pulled.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-113"
+]
+},
+{
+"id": "pr-1272",
+"group": "pr-1272",
+"area": "docs",
+"title": "Bound doctor ping completion",
+"key": "cli-doctor--ping-no-overall-deadline",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --ping has no overall deadline; an SSE peer sending heartbeat comments keeps the per-read httpx timeout alive so doctor can wait indefinitely.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1246",
+"pr-502"
+]
+},
+{
+"id": "pr-502",
+"group": "pr-502",
+"area": "docs",
+"title": "Check the configured text model and surface failed doctor pings",
+"key": "cli-doctor--ping-wrong-model-and-ignores-failures",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --ping tested a default model instead of the configured one and printed 'All good' after failed pings.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1246"
+]
+},
+{
+"id": "pr-337",
+"group": "pr-337",
+"area": "docs",
+"title": "Stop standalone CLI actions when screen capture fails after the first frame",
+"key": "cli-run--stale-frame-after-capture-loss",
+"category": "bug",
+"platform": "all",
+"finding": "Standalone `freefall run` kept acting on a stale frame after screen capture failed post-first-frame.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-387",
+"group": "pr-387",
+"area": "docs",
+"title": "Report a failed decision after successful voice transcription",
+"key": "cli-voice--decision-failure-not-reported",
+"category": "bug",
+"platform": "all",
+"finding": "run --voice-file reported 'no utterance addressed to the agent' (exit 1) when the decider failed after a successful transcription.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-527"
+]
+},
+{
+"id": "pr-527",
+"group": "pr-387",
+"area": "docs",
+"title": "Report transcription and decision failures while `run --voice` keeps listening",
+"key": "cli-voice--decision-failure-not-reported",
+"category": "bug",
+"platform": "all",
+"finding": "run --voice stayed silent after STT or decider failures on a live microphone because failures were only read at end of stream.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-387"
+]
+},
+{
+"id": "pr-1607",
+"group": "pr-1607",
+"area": "docs",
+"title": "Windows client: drive-consent flag, and a FreeLLMAPI provider",
+"key": "clients--headless-drive-consent-flag",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds --drive-consent to headless Windows/Linux clients to allow drive mode, plus a FreeLLMAPI provider.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2626",
+"group": "pr-2626",
+"area": "docs",
+"title": "Document and test how serve selects the default Live provider",
+"key": "config--live-provider-cwd-config-precedence",
+"category": "docs",
+"platform": "all",
+"finding": "Document and test that a manually started brain ignores live_provider in an auto-discovered project freefall.toml while an explicit --config honours it.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-374",
+"group": "pr-374",
+"area": "docs",
+"title": "Use the home folder for task history, run logs and replay paths",
+"key": "config--tilde-not-expanded-in-storage-paths",
+"category": "bug",
+"platform": "all",
+"finding": "data_dir/runs_dir values like '~/history' are not expanded for the task DB and run logs, creating a literal '~' folder in the CWD.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-518",
+"pr-493",
+"pr-567"
+]
+},
+{
+"id": "pr-2610",
+"group": "pr-2610",
+"area": "docs",
+"title": "feat(decide): add Nace Drex decider (--decider drex)",
+"key": "decide--drex-decider",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a Nace Drex decider (--decider drex) with new hosted endpoint and disclosure updates.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-408",
+"group": "pr-408",
+"area": "docs",
+"title": "Report inconclusive screen checks in Live and the planner",
+"key": "decider--tie-score-treated-as-verified",
+"category": "bug",
+"platform": "all",
+"finding": "A 0.5 (tie) decider score was read as 'yes' by Live check and as done by the planner, so the local decider confirms anything.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1616",
+"group": "pr-1616",
+"area": "docs",
+"title": "Distinguish Chinese voice requests from everyday speech in the local decider",
+"key": "decider-local--cjk-imperative-substring-matching",
+"category": "bug",
+"platform": "all",
+"finding": "Local decider's Chinese imperative match is a plain substring list with only Simplified forms: \u663e\u793a matches \u663e\u793a\u5668 (false positive) and Traditional \u6253\u958b is missed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2647",
+"group": "pr-2647",
+"area": "docs",
+"title": "Document how to make a first contribution",
+"key": "docs--contributing-first-pr",
+"category": "docs",
+"platform": "n/a",
+"finding": "CONTRIBUTING.md section on going from a good-first-issue to a first PR (Fixes #2525).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2525",
+"group": "pr-2647",
+"area": "misc",
+"title": "how to become contributer",
+"key": "upstream-process--contributor-question",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Asks how to become a contributor.",
+"local_status": "n/a",
+"related": [
+"issue-1565"
+]
+},
+{
+"id": "pr-1465",
+"group": "pr-1465",
+"area": "docs",
+"title": "docs: say what Freefall keeps on your Mac, and keep the list honest",
+"key": "docs--data-dir-inventory",
+"category": "docs",
+"platform": "macos",
+"finding": "README table documenting what ~/.freefall holds (growth, safe to delete) plus a test pinning the data-dir inventory.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2631",
+"group": "pr-2631",
+"area": "docs",
+"title": "Show the official download source and Windows installer in the Install instructions",
+"key": "docs--install-official-source-warning",
+"category": "docs",
+"platform": "n/a",
+"finding": "README/homepage install text hides the official repo owner and does not warn about fake .7z copies or name the Windows MSI.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2629"
+]
+},
+{
+"id": "pr-613",
+"group": "pr-613",
+"area": "docs",
+"title": "Document local screen and voice dry runs with Ollama on macOS",
+"key": "docs--local-ollama-voice-dry-run",
+"category": "docs",
+"platform": "macos",
+"finding": "README section for local screen+voice dry runs with Ollama Qwen3-VL and Parakeet on macOS; the Qwen3-VL coordinate fix it references is already on main.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1630",
+"group": "pr-1630",
+"area": "docs",
+"title": "Document how to connect MCP to a local brain on a custom port",
+"key": "docs--mcp-brain-custom-port",
+"category": "docs",
+"platform": "all",
+"finding": "README note on setting FREEFALL_PORT for MCP (stdio and HTTP) when the local brain runs on a non-default port.",
+"local_status": "n/a",
+"related": [
+"pr-462",
+"pr-908",
+"pr-1166"
+]
+},
+{
+"id": "issue-163",
+"group": "issue-163",
+"area": "brain/mcp",
+"title": "Docs: MCP setup for more clients, and an MCP registry entry",
+"key": "docs--mcp-client-configs-registry",
+"category": "docs",
+"platform": "n/a",
+"finding": "Docs request: MCP setup configs for more clients and an MCP registry server.json.",
+"local_status": "n/a",
+"related": [
+"pr-1453"
+]
+},
+{
+"id": "pr-462",
+"group": "issue-163",
+"area": "docs",
+"title": "docs: MCP setup for Gemini CLI, Codex and Continue",
+"key": "docs--mcp-client-setup-guides",
+"category": "docs",
+"platform": "all",
+"finding": "Adds MCP.md with Gemini CLI, Codex CLI and Continue setup (stdio and token-protected HTTP) for freefall mcp.",
+"local_status": "n/a",
+"related": [
+"pr-908",
+"pr-1166",
+"pr-1630"
+]
+},
+{
+"id": "pr-908",
+"group": "issue-163",
+"area": "docs",
+"title": "Docs: MCP setup for more clients, and an MCP registry entry",
+"key": "docs--mcp-client-setup-guides",
+"category": "docs",
+"platform": "all",
+"finding": "MCP setup docs for more clients plus a server.json MCP registry entry and its test (Fixes #163).",
+"local_status": "n/a",
+"related": [
+"pr-462",
+"pr-1166",
+"pr-1630"
+]
+},
+{
+"id": "pr-1166",
+"group": "issue-163",
+"area": "docs",
+"title": "Document local MCP setup for nine clients including Copilot CLI and MiMo Code",
+"key": "docs--mcp-client-setup-guides",
+"category": "docs",
+"platform": "all",
+"finding": "MCP-CLIENTS.md local setup guide for nine MCP clients plus a note on the Mac confirmation countdown (#163, #2539).",
+"local_status": "n/a",
+"related": [
+"pr-462",
+"pr-908",
+"pr-1630"
+]
+},
+{
+"id": "pr-1619",
+"group": "pr-1619",
+"area": "docs",
+"title": "Document Magpie and CC Switch model gateways in English and Chinese",
+"key": "docs--model-gateways-magpie-ccswitch",
+"category": "docs",
+"platform": "macos",
+"finding": "English and Chinese guides for using Magpie and CC Switch gateways as planners.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1285",
+"group": "pr-1285",
+"area": "docs",
+"title": "Document a separate key alias for Ollama gateways",
+"key": "docs--ollama-gateway-key-alias",
+"category": "docs",
+"platform": "all",
+"finding": "Document a [keys] alias so an Ollama gateway and an OpenAI-compatible server each get their own Bearer key, plus regression test.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-162",
+"group": "issue-162",
+"area": "brain/providers",
+"title": "Docs: what an hour of Freefall costs per provider",
+"key": "docs--provider-hourly-cost-table",
+"category": "docs",
+"platform": "n/a",
+"finding": "Request for a docs page plus script estimating hourly cost per provider.",
+"local_status": "n/a",
+"related": [
+"pr-1053",
+"pr-165",
+"pr-173",
+"pr-881",
+"pr-909"
+]
+},
+{
+"id": "pr-2553",
+"group": "issue-162",
+"area": "docs",
+"title": "Docs: add provider hourly-cost guide",
+"key": "docs--provider-hourly-cost-guide",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds a provider hourly-cost guide (docs/costs.md) linked from README.",
+"local_status": "n/a",
+"related": [
+"pr-173"
+]
+},
+{
+"id": "pr-173",
+"group": "issue-162",
+"area": "docs",
+"title": "docs: add reproducible hourly provider cost guide",
+"key": "docs--provider-hourly-cost-guide",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds a generated hourly provider cost comparison (docs/COSTS.md, cost_data.json, generator script, tests).",
+"local_status": "n/a",
+"related": [
+"pr-2553"
+]
+},
+{
+"id": "pr-909",
+"group": "issue-162",
+"area": "docs",
+"title": "Docs: what an hour of Freefall costs per provider",
+"key": "docs--provider-hourly-cost",
+"category": "docs",
+"platform": "n/a",
+"finding": "Generated cost-per-hour docs page per provider from scripts/cost_data.json (Fixes #162).",
+"local_status": "n/a",
+"related": [
+"pr-1053",
+"pr-2550"
+]
+},
+{
+"id": "pr-1053",
+"group": "issue-162",
+"area": "docs",
+"title": "Docs: what an hour of Freefall costs per provider (#162)",
+"key": "docs--provider-hourly-cost",
+"category": "docs",
+"platform": "n/a",
+"finding": "docs/COSTS.md generated from cost data with a test tying it to config defaults (#162).",
+"local_status": "n/a",
+"related": [
+"pr-909",
+"pr-2550"
+]
+},
+{
+"id": "pr-2550",
+"group": "issue-162",
+"area": "docs",
+"title": "Document provider hourly cost estimates",
+"key": "docs--provider-hourly-cost",
+"category": "docs",
+"platform": "n/a",
+"finding": "docs/costs.md with provider hourly cost estimates (empty PR template).",
+"local_status": "n/a",
+"related": [
+"pr-909",
+"pr-1053"
+]
+},
+{
+"id": "pr-1271",
+"group": "pr-1271",
+"area": "docs",
+"title": "docs: add a \"Built on Freefall\" section (Open-Skydive)",
+"key": "docs--readme-built-on-freefall-listing",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds a 'Built on Freefall' README section promoting a downstream project (Open-Skydive).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-597",
+"group": "pr-597",
+"area": "docs",
+"title": "docs: make installer availability clear before the first release",
+"key": "docs--readme-download-badge-target",
+"category": "docs",
+"platform": "macos",
+"finding": "README download badge linked to a DMG not yet published; proposes linking to releases page with fallback text.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-295",
+"group": "pr-295",
+"area": "docs",
+"title": "Added STARS HISTORY chart",
+"key": "docs--readme-star-history-chart",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds a star-history chart to README.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-978",
+"group": "pr-978",
+"area": "docs",
+"title": "Add Simplified Chinese, Japanese and Korean README translations",
+"key": "docs--readme-translations",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds Simplified Chinese, Japanese and Korean README translations with a language switcher.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-730",
+"group": "pr-730",
+"area": "docs",
+"title": "docs: drop the unpublished Homebrew cask command",
+"key": "docs--readme-unpublished-homebrew-cask",
+"category": "docs",
+"platform": "macos",
+"finding": "README told users to run an unpublished Homebrew cask command.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2413",
+"group": "pr-2413",
+"area": "docs",
+"title": "docs: add Windows MSI usage to main README",
+"key": "docs--readme-windows-msi-usage",
+"category": "docs",
+"platform": "windows",
+"finding": "Adds a Windows MSI preview usage section to the main README.",
+"local_status": "n/a",
+"related": [
+"pr-1139"
+]
+},
+{
+"id": "pr-2227",
+"group": "pr-2227",
+"area": "docs",
+"title": "SECURITY: describe the Linux preview and fix reporting line",
+"key": "docs--security-md-stale-reporting-line-and-linux-preview",
+"category": "docs",
+"platform": "linux",
+"finding": "SECURITY.md says 'once it is public' though repo is public and lacks a Linux preview security section.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1714"
+]
+},
+{
+"id": "pr-827",
+"group": "pr-827",
+"area": "docs",
+"title": "Explain Windows App Control restrictions on the unsigned preview MSI",
+"key": "docs--windows-app-control-unsigned-msi",
+"category": "docs",
+"platform": "windows",
+"finding": "README note that Windows App Control may block the unsigned preview MSI.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1887",
+"group": "pr-1887",
+"area": "docs",
+"title": "Docs: Troubleshoot Windows Startup and Ollama Model Discovery",
+"key": "docs--windows-ollama-troubleshooting",
+"category": "docs",
+"platform": "all",
+"finding": "README troubleshooting notes for Windows MSI/PATH startup and Ollama model discovery.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2395",
+"group": "pr-2395",
+"area": "docs",
+"title": "Windows: explain the preview installer, download check and first launch",
+"key": "docs--windows-preview-install-guide-missing",
+"category": "docs",
+"platform": "windows",
+"finding": "Windows client README lacks an install/download-check/first-launch section for the v0.3.0 MSI preview.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2393",
+"issue-2404",
+"pr-1139"
+]
+},
+{
+"id": "pr-2440",
+"group": "pr-2440",
+"area": "docs",
+"title": "docs: what works on Windows, and why each refusal happens",
+"key": "docs--windows-preview-refusals",
+"category": "docs",
+"platform": "windows",
+"finding": "docs/windows-preview.md explaining Windows client refusals (no_target_app, off_target_window, background_focus, modifiers, confirm).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-968",
+"group": "pr-968",
+"area": "docs",
+"title": "Add a Simplified Chinese installation guide for macOS, Windows and Linux",
+"key": "docs--zh-cn-install-guide",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds a Simplified Chinese installation guide and README link.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2053",
+"group": "pr-2053",
+"area": "docs",
+"title": "docs: add verified Antigravity MCP setup guide",
+"key": "docs-mcp--client-setup-guides",
+"category": "docs",
+"platform": "macos",
+"finding": "Adds a verified MCP setup guide for Antigravity (stdio and streamable HTTP).",
+"local_status": "n/a",
+"related": [
+"pr-2657",
+"pr-491"
+]
+},
+{
+"id": "pr-2657",
+"group": "pr-2053",
+"area": "docs",
+"title": "docs: add verified Claude Desktop on Windows MCP setup",
+"key": "docs-mcp--client-setup-guides",
+"category": "docs",
+"platform": "windows",
+"finding": "Adds Claude Desktop on Windows MCP setup instructions to README.",
+"local_status": "n/a",
+"related": [
+"pr-2053",
+"pr-491"
+]
+},
+{
+"id": "pr-491",
+"group": "pr-2053",
+"area": "docs",
+"title": "docs: expand MCP client coverage and registry manifest",
+"key": "docs-mcp--client-setup-guides",
+"category": "docs",
+"platform": "all",
+"finding": "Adds MCP setup docs for Claude Desktop, VS Code, Zed, Goose plus a server.json registry manifest and schema test.",
+"local_status": "n/a",
+"related": [
+"pr-2053",
+"pr-2657"
+]
+},
+{
+"id": "pr-229",
+"group": "pr-229",
+"area": "docs",
+"title": "docs: distinguish local key storage from provider authentication",
+"key": "docs-privacy--key-network-destination-wording",
+"category": "docs",
+"platform": "n/a",
+"finding": "README and privacy page say pasted keys go 'never over the network' / only to the provider, while keys are actually sent as auth to whatever endpoint is configured for that provider.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1132",
+"group": "issue-1132",
+"area": "docs",
+"title": "Check local documentation links in pytest",
+"key": "docs-site--release-notes-dir-missing-index",
+"category": "tests-only",
+"platform": "n/a",
+"finding": "Proposes an offline pytest that resolves docs site links (HTML, sitemap, llms.txt) against files under docs/, prompted by release-notes/ having no index.html.",
+"local_status": "n/a",
+"related": [
+"pr-1088",
+"pr-1104",
+"issue-1102"
+]
+},
+{
+"id": "pr-1104",
+"group": "issue-1132",
+"area": "docs",
+"title": "docs: add release notes page to llms.txt Pages list",
+"key": "docs-site--release-notes-dir-missing-index",
+"category": "docs",
+"platform": "n/a",
+"finding": "docs/llms.txt Pages list omits the release-notes page.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1102",
+"issue-1132",
+"pr-1088"
+]
+},
+{
+"id": "issue-1102",
+"group": "issue-1132",
+"area": "docs",
+"title": "Docs: llms.txt Pages list is missing what-leaves-your-computer and release-notes",
+"key": "docs-site--release-notes-dir-missing-index",
+"category": "docs",
+"platform": "n/a",
+"finding": "docs/llms.txt Pages list is missing what-leaves-your-computer and release-notes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1104",
+"issue-1132",
+"pr-1088"
+]
+},
+{
+"id": "pr-1135",
+"group": "issue-1132",
+"area": "tests",
+"title": "Check local documentation links offline with pytest",
+"key": "docs--broken-local-links-check",
+"category": "tests-only",
+"platform": "n/a",
+"finding": "Adds offline pytest that checks local href/src, sitemap and llms.txt links in docs/; motivated by release-notes/ dir lacking an index.html.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1132",
+"pr-1088",
+"pr-1104"
+]
+},
+{
+"id": "pr-1474",
+"group": "issue-1132",
+"area": "tests",
+"title": "test(docs): check local documentation links in pytest (#1132)",
+"key": "docs--local-link-checker-test",
+"category": "tests-only",
+"platform": "n/a",
+"finding": "Proposes an offline pytest that resolves local links in docs HTML, sitemap.xml and llms.txt to catch 404s such as a missing /release-notes/ index.",
+"local_status": "n/a",
+"related": [
+"issue-1132",
+"pr-1135",
+"pr-1141"
+]
+},
+{
+"id": "pr-1088",
+"group": "pr-1088",
+"area": "docs",
+"title": "docs: add missing published pages to sitemap.xml",
+"key": "docs-site--sitemap-missing-pages",
+"category": "docs",
+"platform": "n/a",
+"finding": "docs/sitemap.xml lists 5 URLs while docs/ has more page directories; adds the 4 missing ones.",
+"local_status": "n/a",
+"related": [
+"issue-1132",
+"pr-1104",
+"issue-1102"
+]
+},
+{
+"id": "issue-1086",
+"group": "pr-1088",
+"area": "docs",
+"title": "Docs: sitemap.xml is missing four published pages",
+"key": "docs-site--sitemap-missing-pages",
+"category": "docs",
+"platform": "n/a",
+"finding": "docs/sitemap.xml omits four published pages (best-open-source-computer-use-agent, vs-opensky, vs-skydive, release-notes).",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-1624",
+"group": "pr-1624",
+"area": "docs",
+"title": "Refresh the Skydive comparison with official setup and controls",
+"key": "docs-skydive-comparison--stale-facts",
+"category": "docs",
+"platform": "n/a",
+"finding": "Skydive comparison page marks Skydive emergency stop / sensitive-action review as 'Not checked' and (on its base) described Freefall as source-only.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1088"
+]
+},
+{
+"id": "pr-1911",
+"group": "pr-1911",
+"area": "docs",
+"title": "Let doctor report unreadable or unsupported app notes and continue",
+"key": "doctor--app-notes-validation-mismatch",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall doctor` crashes on invalid UTF-8 in app-notes.json and reports empty/unsupported-version notes files as healthy.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1745",
+"group": "pr-1745",
+"area": "docs",
+"title": "Make doctor agree with the Mac app on screen capture and restricted microphones",
+"key": "doctor--app-status-disagrees-with-app-readiness",
+"category": "bug",
+"platform": "macos",
+"finding": "Doctor reports Screen Recording MISSING when preflight is false despite app having received frames, and says All good for a policy-restricted microphone.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1631",
+"group": "pr-1631",
+"area": "docs",
+"title": "doctor: explain 401 and 403 responses from local model lists",
+"key": "doctor--local-server-auth-denial-misreported",
+"category": "bug",
+"platform": "all",
+"finding": "freefall doctor treats an LM Studio/local server answering 401/403 on /v1/models as not running and advises starting the server / says the model needs no key.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-864"
+]
+},
+{
+"id": "pr-864",
+"group": "pr-864",
+"area": "docs",
+"title": "Fix doctor for OpenAI-compatible planners and show a CommentLLM setup",
+"key": "doctor--openai-compatible-planner-unreachable",
+"category": "bug",
+"platform": "all",
+"finding": "doctor with only an openai-compatible planner reports 'needs no key' and 'No model is reachable' even when OPENAI_COMPATIBLE_API_KEY is set and the endpoint works.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1631",
+"pr-1115"
+]
+},
+{
+"id": "pr-1345",
+"group": "pr-1345",
+"area": "brain/cli",
+"title": "fix(doctor): include configured Vercel AI Gateway model in --ping (#1113)",
+"key": "doctor--ping-specs-skip-selected-provider",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --ping never pings the configured provider when its vendor (e.g. vercel) has no DEFAULT_PING_MODELS entry, so a Vercel AI Gateway setup is never tested.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2462"
+]
+},
+{
+"id": "issue-1113",
+"group": "pr-1345",
+"area": "brain/providers",
+"title": "doctor --ping skips the configured Vercel AI Gateway model",
+"key": "doctor--ping-skips-configured-vercel-model",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --ping never pings the configured vercel:<model> because Vercel is absent from DEFAULT_PING_MODELS, so it can print All good without checking the selected model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1115",
+"pr-1246",
+"pr-1345"
+]
+},
+{
+"id": "pr-1246",
+"group": "pr-1345",
+"area": "docs",
+"title": "Check configured Vercel model in doctor pings",
+"key": "cli-doctor--ping-skips-configured-vercel-model",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --ping skips a configured Vercel AI Gateway model because DEFAULT_PING_MODELS has no vercel entry, so doctor can print 'All good' without checking the selected model (#1113).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-502",
+"pr-1272"
+]
+},
+{
+"id": "pr-1115",
+"group": "pr-1345",
+"area": "docs",
+"title": "Fix doctor --ping skipping the configured Vercel model",
+"key": "doctor--ping-skips-selected-vercel-model",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --ping skips the configured Vercel AI Gateway model because vercel has no entry in DEFAULT_PING_MODELS, so it can print All good without checking the selected model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-864"
+]
+},
+{
+"id": "pr-340",
+"group": "pr-340",
+"area": "docs",
+"title": "Flag unsupported Windows capture settings in freefall doctor",
+"key": "doctor--windows-unsupported-capture-settings-not-flagged",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows `freefall doctor` reports All good for --capture-backend sck / exclude_bundle_ids / --exclude-app even though run and bench reject those settings.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-341",
+"group": "pr-341",
+"area": "docs",
+"title": "Keep Guide drawings in bounds when scaling from a 0\u20131000 grid",
+"key": "draw--grid-scaling-rounding-out-of-bounds",
+"category": "bug",
+"platform": "all",
+"finding": "Guide drawings scaled from the 0-1000 grid can exceed frame bounds or collapse relative moves to zero due to per-step rounding.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-343",
+"group": "pr-343",
+"area": "docs",
+"title": "Keep fake:demo clicks inside ultrawide and portrait screenshots",
+"key": "fake-provider--demo-target-outside-frame",
+"category": "bug",
+"platform": "all",
+"finding": "fake:demo aims at (640,360), outside ultrawide/portrait screenshots, so demo pointer lines are rejected.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1867",
+"group": "pr-1867",
+"area": "docs",
+"title": "verify release attestation before stripping quarantine (#1776)",
+"key": "installer--checksum-same-release-no-provenance-check",
+"category": "security",
+"platform": "all",
+"finding": "install.sh verifies the DMG only against SHA256SUMS from the same release then strips quarantine; PR adds gh attestation verification.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1776"
+]
+},
+{
+"id": "pr-1888",
+"group": "pr-1888",
+"area": "docs",
+"title": "Installer: check the digest entry before downloading the DMG or AppImage",
+"key": "installer--digest-checked-after-download",
+"category": "bug",
+"platform": "all",
+"finding": "install.sh downloads the full DMG/AppImage before checking SHA256SUMS has a valid entry, and accepts a zero-byte curl output.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1867"
+]
+},
+{
+"id": "pr-604",
+"group": "pr-604",
+"area": "docs",
+"title": "fix(install): stage Linux AppImage replacements on the destination volume",
+"key": "installer--linux-cross-volume-replace-not-atomic",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux installer mv's the AppImage from TMPDIR to the destination; across volumes this is copy+delete, not an atomic rename, so an interruption can leave a partial executable.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-534"
+]
+},
+{
+"id": "pr-534",
+"group": "pr-534",
+"area": "docs",
+"title": "fix(install): refuse a directory at the Linux executable path",
+"key": "installer--linux-dest-directory-not-refused",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux installer moves the AppImage inside a directory when ~/.local/bin/freefall is a directory (or symlink to one) and reports success.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-604"
+]
+},
+{
+"id": "pr-1035",
+"group": "pr-1035",
+"area": "docs",
+"title": "Stop the one-line installer on Intel Macs and say so in the README",
+"key": "installer--macos-arch-not-checked",
+"category": "bug",
+"platform": "macos",
+"finding": "One-line installer on an Intel Mac downloads/installs the Apple-silicon-only DMG; README lacked Intel statement.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-941"
+]
+},
+{
+"id": "pr-606",
+"group": "pr-606",
+"area": "docs",
+"title": "fix(install): check macOS CPU before downloading an Apple silicon build",
+"key": "installer--macos-intel-arch-not-checked",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS one-line installer downloads and installs the Apple-silicon-only DMG on an Intel Mac without checking CPU architecture.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-596",
+"group": "pr-596",
+"area": "docs",
+"title": "fix(install): stage each macOS bundle in a private directory",
+"key": "installer--macos-shared-staging-dir",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS installer uses a fixed staging path $DEST/.Freefall.app.installing and rm -rf's it, so concurrent installs can delete each other's staging.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1891",
+"group": "pr-1891",
+"area": "docs",
+"title": "Add an opt-in Anchor Browser example for isolated web tasks",
+"key": "integrations--anchor-browser-example",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an opt-in Anchor Browser (hosted, billable) example script for isolated web tasks, authored by an Anchor employee.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1130",
+"group": "pr-1130",
+"area": "docs",
+"title": "Add Gemini Live voice control through Antigravity CLI and Freefall MCP",
+"key": "integrations--antigravity-gemini-live",
+"category": "feature",
+"platform": "all",
+"finding": "Adds Gemini Live voice control via Antigravity CLI (`freefall agy`) using Freefall MCP.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2359",
+"group": "pr-2359",
+"area": "docs",
+"title": "Linux MCP: explain the missing desktop client instead of reporting a Quartz import error",
+"key": "linux--local-brain-assumes-macos-quartz",
+"category": "bug",
+"platform": "linux",
+"finding": "On Linux with no client attached, MCP observe/act/run_task start local capture that reaches macOS Quartz enumeration and fail with 'No module named Quartz'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2349",
+"pr-1846",
+"issue-848",
+"issue-1510",
+"pr-2498"
+]
+},
+{
+"id": "pr-1846",
+"group": "pr-2359",
+"area": "docs",
+"title": "Linux: detect Linux platform and safe dry-run act backend fallback",
+"key": "linux--local-brain-assumes-macos-quartz",
+"category": "bug",
+"platform": "linux",
+"finding": "local_platform() reports macos on Linux and live_backend() imports Quartz on Linux; PR adds Linux detection plus a large fork-plan doc.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2359"
+]
+},
+{
+"id": "pr-2349",
+"group": "pr-2349",
+"area": "docs",
+"title": "Linux AppImage: route mcp to the bundled Python server before desktop setup",
+"key": "linux-appimage--mcp-arg-not-routed",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AppImage AppRun treats `mcp` as a desktop-client argument (PipeWire check, brain start) instead of running the bundled Python MCP server, so Claude Code registration gets CONNECTION_CLOSED.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1510",
+"pr-2359",
+"pr-2426"
+]
+},
+{
+"id": "pr-1118",
+"group": "pr-1118",
+"area": "docs",
+"title": "Stop Live act from reporting success for a truncated batch",
+"key": "live--act-batch-limit-truncation-reports-success",
+"category": "bug",
+"platform": "all",
+"finding": "Live act acknowledged success for batches over the 12-line limit though only 12 lines ran.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2421",
+"group": "pr-2421",
+"area": "docs",
+"title": "Live: distinguish a planner question from a completed task",
+"key": "live--delegated-task-outcome-not-distinguished",
+"category": "bug",
+"platform": "all",
+"finding": "Live's delegated-task end note says 'ended (done)' for both a planner question and a completed task, so Live cannot tell it needs user input; stale watcher can also report a reactivated task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1164"
+]
+},
+{
+"id": "pr-568",
+"group": "pr-568",
+"area": "docs",
+"title": "Warn when Live drops microphone audio because the sender falls behind",
+"key": "live--mic-queue-overflow-drops-audio-silently",
+"category": "bug",
+"platform": "all",
+"finding": "When Live's 500-chunk mic queue overflows, audio is dropped silently with no user warning, so part of a spoken request can be lost.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-204",
+"pr-1553",
+"pr-1556",
+"pr-2447"
+]
+},
+{
+"id": "pr-2341",
+"group": "pr-2341",
+"area": "docs",
+"title": "Share macOS app and folder open guidance with Live",
+"key": "live--prompt-missing-macos-open-guidance",
+"category": "bug",
+"platform": "macos",
+"finding": "Live mode prompt lacks the planner's macOS 'open \"Name\"' guidance, so Live may answer without opening apps/folders.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1359"
+]
+},
+{
+"id": "pr-346",
+"group": "pr-346",
+"area": "docs",
+"title": "Report incomplete Live drawing batches",
+"key": "live-draw--truncated-batch-reported-ok",
+"category": "bug",
+"platform": "all",
+"finding": "Live draw tool reports ok:true when more than 12 lines are requested and only the first 12 run.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1224",
+"pr-1298"
+]
+},
+{
+"id": "pr-372",
+"group": "pr-372",
+"area": "docs",
+"title": "Report failed and incomplete OpenAI Realtime replies",
+"key": "live-openai-realtime--failed-response-status-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "Live OpenAI Realtime treats response.done with status failed/incomplete as a normal turn end with no error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1937",
+"group": "pr-1937",
+"area": "docs",
+"title": "Live: show how to type Windows paths without sending Return or Tab",
+"key": "live-prompt--windows-path-double-escape",
+"category": "bug",
+"platform": "windows",
+"finding": "Live voice request to type a Windows path can turn \\n/\\t into newline/tab because backslashes are decoded twice (JSON args, then type quoting); PR adds a prompt example.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1765",
+"pr-1766"
+]
+},
+{
+"id": "pr-378",
+"group": "pr-378",
+"area": "docs",
+"title": "Live: keep non-Latin labels when matching controls",
+"key": "live-resolve--non-latin-label-tokenization",
+"category": "bug",
+"platform": "all",
+"finding": "Live AX label matcher kept only ASCII letters/digits, so non-Latin labels (e.g. \u4fdd\u5b58) were dropped and the wrong control could be clicked.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-307"
+]
+},
+{
+"id": "pr-1972",
+"group": "pr-1972",
+"area": "docs",
+"title": "Honor the selected speech language in downloaded Whisper models",
+"key": "local-speech--whisper-ignores-language-hint",
+"category": "bug",
+"platform": "all",
+"finding": "Selected speech language is ignored by downloaded Whisper Small/Turbo models; they always auto-detect because LocalModel.languages is empty for whisper.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-83",
+"pr-1223"
+]
+},
+{
+"id": "pr-228",
+"group": "pr-228",
+"area": "docs",
+"title": "Report missing SwiftUI macros before a macOS app build",
+"key": "mac-install--swiftui-macro-plugin-missing",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Installer gives no clear diagnostic when Command Line Tools lack the SwiftUI @State macro plugin; adds a preflight with DEVELOPER_DIR guidance.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-119"
+]
+},
+{
+"id": "pr-2498",
+"group": "pr-2498",
+"area": "docs",
+"title": "MCP: add --require-app to disable local capture fallback",
+"key": "mcp--local-capture-fallback-optout",
+"category": "feature",
+"platform": "all",
+"finding": "Adds `freefall mcp --require-app` to disable local dry-run capture fallback when the desktop app is disconnected.",
+"local_status": "n/a",
+"related": [
+"pr-2359",
+"pr-1941"
+]
+},
+{
+"id": "pr-2662",
+"group": "pr-2662",
+"area": "docs",
+"title": "Let MCP clients validate command batches without starting a session",
+"key": "mcp--preflight-check-lines-tool",
+"category": "feature",
+"platform": "all",
+"finding": "Adds MCP tool freefall_check_lines to syntax-check command batches without a session.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1941",
+"group": "pr-1941",
+"area": "docs",
+"title": "MCP: add freefall_status and freefall_wait_task",
+"key": "mcp--status-and-wait-task-tools",
+"category": "feature",
+"platform": "all",
+"finding": "Adds MCP tools freefall_status and freefall_wait_task (bounded wait on task outcome).",
+"local_status": "n/a",
+"related": [
+"pr-2498"
+]
+},
+{
+"id": "pr-2646",
+"group": "pr-2646",
+"area": "docs",
+"title": "Add an MCP inbox for tasks that ended with a question",
+"key": "mcp--task-inbox-tool",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a freefall_inbox MCP tool listing tasks that ended with a question, plus local task-status lookup after an app connects.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2068",
+"group": "pr-2068",
+"area": "docs",
+"title": "Retry TLS stream failures before dispatch and warn after acknowledged actions",
+"key": "planner-retry--tls-errors-not-classified",
+"category": "bug",
+"platform": "all",
+"finding": "Raw ssl.SSLError (bad record MAC / SSLEOFError) from the model stream ends the task instead of the one pre-dispatch retry, and wrapped certificate failures may be retried; no warning after an acknowledged action.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2049"
+]
+},
+{
+"id": "pr-2119",
+"group": "pr-2119",
+"area": "docs",
+"title": "Labels for private values in the accessibility text (off by default)",
+"key": "privacy--screen-text-redaction",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in redaction of emails/phones/cards/IBANs/keys in accessibility text sent to planner, with label restore on type.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-364",
+"group": "pr-364",
+"area": "docs",
+"title": "Discard incomplete Vercel tool calls before emitting commands",
+"key": "provider-vercel--incomplete-tool-calls-emitted-as-commands",
+"category": "bug",
+"platform": "all",
+"finding": "Vercel provider emits buffered tool calls as commands even after finish_reason=length/content_filter or an unexpected stream end, and malformed JSON arguments become a bare verb like 'click' or 'done'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-816",
+"group": "pr-816",
+"area": "docs",
+"title": "Stop the planner from running the last line of an interrupted DeepSeek stream",
+"key": "providers--interrupted-stream-finish-reason-treated-complete",
+"category": "bug",
+"platform": "all",
+"finding": "DeepSeek streams ending with finish_reason 'aborted' or 'insufficient_system_resource' are treated as complete, so the planner may run a truncated last line or report success.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-470"
+]
+},
+{
+"id": "pr-448",
+"group": "pr-448",
+"area": "docs",
+"title": "feat(providers): support custom headers for openai-compatible",
+"key": "providers--openai-compatible-custom-headers",
+"category": "feature",
+"platform": "all",
+"finding": "Custom HTTP headers for openai-compatible providers via [headers.<vendor>] in user config (untrusted from cwd).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-360",
+"group": "pr-360",
+"area": "docs",
+"title": "Add rapid-mlx as a local OpenAI-compatible vendor",
+"key": "providers--rapid-mlx-local-vendor",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds rapid-mlx:<model> as a keyless local OpenAI-compatible vendor alias.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2246",
+"group": "pr-2246",
+"area": "docs",
+"title": "README: Live providers are set in the user config, not in ./freefall.toml",
+"key": "readme--live-provider-documented-in-untrusted-cwd-config",
+"category": "docs",
+"platform": "n/a",
+"finding": "README says to set live_provider in ./freefall.toml, but load_config drops that key from a discovered working-directory config (CWD_CONFIG_UNTRUSTED).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1420",
+"group": "pr-1420",
+"area": "docs",
+"title": "README: list the Vercel AI Gateway, and keep the provider table honest",
+"key": "readme--provider-lists-drift-from-registries",
+"category": "docs",
+"platform": "n/a",
+"finding": "README provider table has no vercel: row although the Vercel AI Gateway provider is wired; adds the row, documents `freefall models`, and a README/VENDORS consistency test.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2263"
+]
+},
+{
+"id": "pr-2263",
+"group": "pr-1420",
+"area": "docs",
+"title": "README: the provider, decider, Live tool and command lists match the code again",
+"key": "readme--provider-lists-drift-from-registries",
+"category": "docs",
+"platform": "n/a",
+"finding": "README omits the vercel provider, gemini-decision decider, Live draw tool and copy/click #N grammar that the code registers; adds registry-driven README tests.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1420"
+]
+},
+{
+"id": "issue-2206",
+"group": "issue-2206",
+"area": "docs",
+"title": "README roadmap section is stale",
+"key": "readme--stale-roadmap-benchmarks-bullet",
+"category": "docs",
+"platform": "n/a",
+"finding": "README Roadmap still lists 'Published latency benchmarks across models' though BENCHMARKS.md is published, and does not link the contributor roadmap #165.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2207",
+"pr-2219"
+]
+},
+{
+"id": "pr-2219",
+"group": "issue-2206",
+"area": "docs",
+"title": "README: drop the shipped benchmarks bullet from the roadmap, link the contributor roadmap",
+"key": "readme--stale-roadmap-benchmarks-bullet",
+"category": "docs",
+"platform": "n/a",
+"finding": "Drops the shipped benchmarks bullet from README Roadmap and links the contributor roadmap.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2206",
+"pr-2207"
+]
+},
+{
+"id": "pr-2207",
+"group": "issue-2206",
+"area": "docs",
+"title": "README: refresh the Roadmap section",
+"key": "readme--stale-roadmap-benchmarks-bullet",
+"category": "docs",
+"platform": "n/a",
+"finding": "Refreshes README Roadmap: removes shipped benchmarks bullet and points to contributor roadmap #165.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2206",
+"pr-2219"
+]
+},
+{
+"id": "pr-1323",
+"group": "pr-1323",
+"area": "docs",
+"title": "Revise README for clarity and additional details",
+"key": "readme--unsolicited-rewrite",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Unfocused README rewrite with empty PR template.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2642",
+"group": "pr-2642",
+"area": "docs",
+"title": "Compare per-stage latency across two recorded runs",
+"key": "replay--per-stage-latency-compare",
+"category": "feature",
+"platform": "all",
+"finding": "Adds 'freefall replay --compare' for per-stage latency comparison between two recordings.",
+"local_status": "n/a",
+"related": [
+"pr-2322"
+]
+},
+{
+"id": "pr-2414",
+"group": "pr-2414",
+"area": "docs",
+"title": "Replay: mark skipped repeats instead of showing an extra dispatch",
+"key": "replay--skipped-repeat-shown-as-dispatch",
+"category": "bug",
+"platform": "all",
+"finding": "freefall replay shows a dispatch time for a repeat-guard-skipped command, implying an extra action was sent (#2404).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2404"
+]
+},
+{
+"id": "pr-1715",
+"group": "pr-1715",
+"area": "docs",
+"title": "Research/failure prediction readiness",
+"key": "research--failure-prediction-readiness",
+"category": "docs",
+"platform": "n/a",
+"finding": "Adds a failure-prediction feasibility analysis script and doc over benchmark data; no product behaviour change.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2324",
+"group": "pr-2324",
+"area": "docs",
+"title": "Require confirmation when a configured risk decider fails, if requested",
+"key": "safety-gate--risk-decider-failure-fallback-policy",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in risk_confirm_on_failure to require confirmation when the configured risk decider fails/times out instead of falling back to offline keyword check (RFC #2323).",
+"local_status": "n/a",
+"related": [
+"issue-2323",
+"issue-1795"
+]
+},
+{
+"id": "pr-2216",
+"group": "pr-2216",
+"area": "docs",
+"title": "Gate: one-app mode (`only_target_app`) denies a line known to act outside the session's target app",
+"key": "safety-gate--target-app-confinement",
+"category": "feature",
+"platform": "all",
+"finding": "Adds opt-in only_target_app gate mode denying lines known to act outside the session's target app.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1470",
+"group": "pr-1470",
+"area": "docs",
+"title": "security: keep manual brain on loopback",
+"key": "server--manual-serve-binds-non-loopback-without-auth",
+"category": "security",
+"platform": "all",
+"finding": "`freefall serve --host 0.0.0.0` exposes an unauthenticated (no owner token) WebSocket session endpoint to the network; PR rejects non-loopback hosts.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2223",
+"group": "pr-2223",
+"area": "docs",
+"title": "Website: correct Linux page for v0.3.0 (niri, glibc 2.39, system PipeWire)",
+"key": "site--linux-page-overstates-v030-support",
+"category": "docs",
+"platform": "linux",
+"finding": "Linux website page claims niri works and omits glibc 2.39 and system PipeWire requirements for v0.3.0.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1853",
+"pr-1857",
+"issue-1899",
+"pr-1918",
+"pr-1920"
+]
+},
+{
+"id": "pr-1141",
+"group": "pr-1141",
+"area": "docs",
+"title": "Serve the release notes index on GitHub Pages",
+"key": "site--release-notes-index-missing",
+"category": "docs",
+"platform": "n/a",
+"finding": "GitHub Pages /release-notes/ directory returns 404 because there is no index page.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1474",
+"pr-1135",
+"pr-1088",
+"pr-1104"
+]
+},
+{
+"id": "pr-500",
+"group": "pr-500",
+"area": "docs",
+"title": "Use Windows language preferences for on-device Canary by default",
+"key": "speech--canary-default-language-ignores-windows-ui-languages",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, on-device Canary defaults to English instead of the user's Windows UI language when no override/LANG is set.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-418"
+]
+},
+{
+"id": "pr-369",
+"group": "pr-369",
+"area": "docs",
+"title": "Use OpenRouter for default transcription when OpenAI key is missing",
+"key": "speech--default-stt-requires-openai-key",
+"category": "feature",
+"platform": "all",
+"finding": "With only an OpenRouter key, push-to-talk fails because the default STT needs an OpenAI key; PR routes default STT via OpenRouter.",
+"local_status": "n/a",
+"related": [
+"pr-354"
+]
+},
+{
+"id": "pr-2281",
+"group": "pr-2281",
+"area": "docs",
+"title": "Support offline speech model installation on macOS and refresh Parakeet and Canary downloads",
+"key": "speech--hf-model-revision-pin-404",
+"category": "bug",
+"platform": "all",
+"finding": "Pinned Hugging Face revisions for Parakeet v3 and Canary 180M return 404 so model download fails; PR also adds bundled-model lookup in the .app.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1724",
+"pr-1809",
+"pr-2134",
+"issue-2059",
+"issue-1935"
+]
+},
+{
+"id": "pr-487",
+"group": "pr-487",
+"area": "docs",
+"title": "Show Windows setup steps for on-device speech",
+"key": "speech--setup-hints-mac-only-on-windows",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, on-device speech setup errors tell the user to run `make app` / use the Mac DMG / Mac Settings, which do not exist there.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-421",
+"group": "pr-421",
+"area": "docs",
+"title": "Reuse verified speech model files without rewriting them",
+"key": "speech-model--reinstall-rewrites-verified-files",
+"category": "bug",
+"platform": "windows",
+"finding": "Reinstalling a speech model re-copies already valid files onto themselves via temp files, failing on Windows when the encoder is open and needing double disk space.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-414"
+]
+},
+{
+"id": "pr-414",
+"group": "pr-414",
+"area": "docs",
+"title": "Report speech model storage failures instead of claiming removal",
+"key": "speech-model--storage-errors-unreported",
+"category": "bug",
+"platform": "windows",
+"finding": "speech-model remove printed 'missing' and exited 0 while a locked model file remained; mkdir/partial cleanup errors escaped handling.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-421"
+]
+},
+{
+"id": "pr-1010",
+"group": "pr-1010",
+"area": "docs",
+"title": "Add opt-in Foundry Local support to whisper-local speech transcription",
+"key": "stt--whisper-local-foundry-format",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds opt-in FREEFALL_WHISPER_LOCAL_FORMAT=foundry so whisper-local can talk to Foundry Local's JSON-filename transcription endpoint.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1437",
+"group": "pr-1437",
+"area": "docs",
+"title": "run logs: keep the newest 50 and remove the rest when a run starts",
+"key": "telemetry--run-log-retention",
+"category": "feature",
+"platform": "all",
+"finding": "runs/ session logs grow without bound; proposes keeping only the newest 50 named logs when a run starts.",
+"local_status": "n/a",
+"related": [
+"pr-1397"
+]
+},
+{
+"id": "pr-352",
+"group": "pr-352",
+"area": "docs",
+"title": "Find Git for Windows\u2019 shell when running the installer tests",
+"key": "tests--windows-installer-sh-lookup",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Installer tests fail with WinError 2 on Windows when only git.exe (not sh.exe) is on PATH; tests should locate Git for Windows' bundled sh.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-279",
+"group": "pr-279",
+"area": "docs",
+"title": "Add an opt-in \u201cFreefall\u201d wake word to CLI voice requests",
+"key": "voice--wake-word",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an opt-in 'Freefall' wake word (--require-wake-word) to CLI voice requests.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-560",
+"group": "pr-560",
+"area": "docs",
+"title": "Resolve home-relative --voice-file paths passed by PowerShell",
+"key": "voice-file--home-relative-path-not-expanded",
+"category": "bug",
+"platform": "windows",
+"finding": "PowerShell passes '~\\file.wav' literally so run --voice-file missed home-relative recordings.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-904",
+"group": "pr-904",
+"area": "docs",
+"title": "Reject WAV files with a zero sample rate",
+"key": "voice-file--zero-sample-rate-wav-crash",
+"category": "bug",
+"platform": "all",
+"finding": "--voice-file with a WAV header declaring sample rate 0 crashes with a range() step-zero ValueError instead of a clear malformed-file error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1181",
+"group": "pr-1181",
+"area": "docs",
+"title": "Reuse voice decisions and allow opt-in early scrolling on stable speech",
+"key": "voice-pipeline--partial-decision-reuse-early-scroll",
+"category": "perf",
+"platform": "all",
+"finding": "Reuse voice partial decisions for identical text and add opt-in --early-scroll that dispatches stable scroll commands before the utterance ends.",
+"local_status": "n/a",
+"related": [
+"pr-272",
+"pr-277"
+]
+},
+{
+"id": "pr-1034",
+"group": "pr-1034",
+"area": "docs",
+"title": "Recognize repeated Chinese and Japanese stop words without spaces",
+"key": "voice-stop--joined-cjk-repeats-not-recognized",
+"category": "bug",
+"platform": "all",
+"finding": "Voice stop detection misses repeated CJK stop words written without separators (e.g. \u505c\u505c\u505c, \u3084\u3081\u3066\u3084\u3081\u3066), so the running task keeps going.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-40",
+"group": "pr-40",
+"area": "docs",
+"title": "chore(win): PowerShell installer, APPDATA config path and README Windows section",
+"key": "windows--python-cli-install-and-appdata-config",
+"category": "build-ci",
+"platform": "windows",
+"finding": "Windows PowerShell installer for the Python CLI, %APPDATA% config path and README Windows section.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-2559",
+"group": "pr-2559",
+"area": "docs",
+"title": "Windows MSI: stop before launch when freefall.cmd is given CLI arguments",
+"key": "windows-msi--launcher-ignores-cli-arguments",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows MSI freefall.cmd silently discards CLI arguments (e.g. `run --provider fake:demo --text hi`) and starts the interactive launcher instead.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2555",
+"issue-2413"
+]
+},
+{
+"id": "pr-1139",
+"group": "pr-1139",
+"area": "docs",
+"title": "docs(windows): explain successful-but-silent v0.2.0 MSI installs",
+"key": "windows-msi--v020-silent-install-docs",
+"category": "docs",
+"platform": "windows",
+"finding": "Documents that the v0.2.0 Windows MSI installs silently with no UI/Start menu entry and how to recover.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2413"
+]
+}
+]

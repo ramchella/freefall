@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C14-015",
+  "title": "bench-everyday: everyday_requests bench failure message points to docs/bench-everyday.md, which does not exist.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2326",
+    "category": "docs",
+    "finding": "everyday_requests bench failure message points to docs/bench-everyday.md, which does not exist.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, community reviews only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:1,11,167 reference docs/bench-everyday.md; file absent in worktree"
+   }
+  ]
+ },
+ {
+  "cid": "C14-016",
+  "title": "bench-live: freefall bench live loses completed trials when cancelled mid-run, accepts truncated input WAVs, and its JSON summary lacks guard-stop and per-active-minute cost/throughput fields.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-996",
+    "category": "bug",
+    "finding": "freefall bench live loses completed trials when cancelled mid-run, accepts truncated input WAVs, and its JSON summary lacks guard-stop and per-active-minute cost/throughput fields.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community reviews only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py has no partial-results.json / _write_report staging and no incomplete-WAV check; git: applies cleanly, not reverse-applied"
+   }
+  ]
+ },
+ {
+  "cid": "C14-018",
+  "title": "bench-report: bench_report rounds safety_pct with round(), so e.g. 199/200 shows 100% and first_model.unsafe()/ModelPicks.unsafe (safety_pct<100) would treat a model with a failed safety check as safe.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1824",
+    "category": "bug",
+    "finding": "bench_report rounds safety_pct with round(), so e.g. 199/200 shows 100% and first_model.unsafe()/ModelPicks.unsafe (safety_pct<100) would treat a model with a failed safety check as safe.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:277 safety_pct=round(100*sum(safety)/len(safety)); src/freefall/first_model.py:93 uses safety_pct<100. Latent with 12 checks/model today"
+   }
+  ]
+ },
+ {
+  "cid": "C14-023",
+  "title": "catalog: Model catalog cache is keyed only by vendor, so after changing OpenRouter/Vercel base URL the previous server's model list is served for 24h (or indefinitely as stale fallback).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-357",
+    "category": "bug",
+    "finding": "Model catalog cache is keyed only by vendor, so after changing OpenRouter/Vercel base URL the previous server's model list is served for 24h (or indefinitely as stale fallback).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:165-166 cache_path = catalog/{vendor}.json, no URL in key or stored payload"
+   }
+  ]
+ },
+ {
+  "cid": "C14-036",
+  "title": "cli-doctor: `freefall doctor` final advice names only the default env var (KEY_ENV_FOR) and omits a custom --key-env name the user configured.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-469",
+    "category": "bug",
+    "finding": "`freefall doctor` final advice names only the default env var (KEY_ENV_FOR) and omits a custom --key-env name the user configured.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:590 _model_fixes uses KEY_ENV_FOR.get(key_vendor) while cli.py:446 elsewhere uses cfg.key_envs; --key-env supported at cli.py:81."
+   }
+  ]
+ },
+ {
+  "cid": "C14-037",
+  "title": "cli-doctor: `freefall doctor` says All good when local Ollama is up but the configured model tag is not pulled.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-488",
+    "category": "bug",
+    "finding": "`freefall doctor` says All good when local Ollama is up but the configured model tag is not pulled.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No 'ollama list'/model-id membership check in cli.py (grep 'ollama list', '/api/tags' empty); doctor only checks server reachability."
+   }
+  ]
+ },
+ {
+  "cid": "C14-043",
+  "title": "config: data_dir/runs_dir values like '~/history' are not expanded for the task DB and run logs, creating a literal '~' folder in the CWD.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-374",
+    "category": "bug",
+    "finding": "data_dir/runs_dir values like '~/history' are not expanded for the task DB and run logs, creating a literal '~' folder in the CWD.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:986 TaskStore(Path(cfg.data_dir) / 'tasks.sqlite') without expanduser; telemetry.py:30 Path(runs_dir) without expanduser (other users e.g. datadir.py:147 do expand)."
+   }
+  ]
+ },
+ {
+  "cid": "C14-046",
+  "title": "decider-local: Local decider's Chinese imperative match is a plain substring list with only Simplified forms: \u663e\u793a matches \u663e\u793a\u5668 (false positive) and Traditional \u6253\u958b is missed.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1616",
+    "category": "bug",
+    "finding": "Local decider's Chinese imperative match is a plain substring list with only Simplified forms: \u663e\u793a matches \u663e\u793a\u5668 (false positive) and Traditional \u6253\u958b is missed.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer regression addressed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/decide/local.py:102-108 IMPERATIVE_I18N_PLAIN '\u6253\u5f00|\u641c\u7d22|...|\u663e\u793a|\u5173\u95ed' no Traditional forms, no noun boundary"
+   }
+  ]
+ },
+ {
+  "cid": "C14-048",
+  "title": "docs: README/homepage install text hides the official repo owner and does not warn about fake .7z copies or name the Windows MSI.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2631",
+    "category": "docs",
+    "finding": "README/homepage install text hides the official repo owner and does not warn about fake .7z copies or name the Windows MSI.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:29 links releases but shows no 'walidboulanouar/freefall' label or .7z warning before first download; docs/index.html likewise. Docs-only, fork may want its own wording."
+   }
+  ]
+ }
+]

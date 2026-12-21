@@ -1,0 +1,168 @@
+[
+ {
+  "cid": "C16-092",
+  "title": "macOS shows the same sharing message for cloud planning and cloud transcription alone",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2045",
+    "category": "bug",
+    "finding": "Connected-Mac sharing indicator says 'Sending your screen, voice and app text to OpenAI' both when OpenAI plans and when OpenAI only transcribes speech, because it receives a merged recipient list.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; fix proposed in #2119, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Disclosure.swift:339-351 indicator() takes a flat recipients list with no role; wording errs on the conservative (over-disclosing) side"
+   }
+  ]
+ },
+ {
+  "cid": "C16-095",
+  "title": "macOS: keep Guide arrows on screen for full-width and full-height controls",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2016",
+    "category": "bug",
+    "finding": "Guide 'arrow #N' for a full-width/full-height control falls back to an upper-left start that lies off screen when no corner fits.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "DrawGeometry.swift:105-114 arrowToElement keeps default start el.minX-reach,el.minY-reach*0.6 when no corner fits bounds."
+   }
+  ]
+ },
+ {
+  "cid": "C17-007",
+  "title": "macOS tests: OnboardingAccessibilityTests hardcodes 'Accessibility: ' label, failing on macOS 27.3 renamed permission",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2577",
+    "category": "tests-only",
+    "finding": "OnboardingAccessibilityTests expects 'Accessibility: ' label but on macOS 27.3+ ControlPermission.name() returns 'System & App Protection Override', so the test fails.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response; linked PR #1914 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Tests/FreefallAppTests/OnboardingAccessibilityTests.swift:84 hardcodes \"Accessibility: \"; ControlPermission.swift:11-17 movesToOverride for >=27.3. Only fails on macOS 27.3+ (this host is macOS 26, cannot reproduce here)."
+   },
+   {
+    "id": "pr-1914",
+    "category": "tests-only",
+    "finding": "On macOS 27.3 SpokenReplyTests.render hangs waiting for a 0-frame sentinel buffer that no longer arrives, and OnboardingAccessibilityTests hardcodes 'Accessibility: ' instead of ControlPermission.name().",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpokenReplyTests.swift:23-26 resumes only on empty buffer; OnboardingAccessibilityTests.swift:84 hardcodes \"Accessibility: \" while ControlPermission.name() returns override name on 27.3+. This Mac (macOS 26) may not reproduce"
+   }
+  ]
+ },
+ {
+  "cid": "C17-008",
+  "title": "macOS tests: FlightDispatchTests compares main-queue completion time to landing deadline, flaky under load",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2558",
+    "category": "tests-only",
+    "finding": "FlightDispatchTests compares main-queue completion time against the landing deadline, so a busy main queue makes it flaky even when the click was posted in time.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Tests/FreefallClientTests/FlightDispatchTests.swift:47 still `#expect(first.at < lands ...)`; patch applies cleanly"
+   },
+   {
+    "id": "pr-2213",
+    "category": "tests-only",
+    "finding": "Mac Swift tests for click dispatch, drawing limits and cloud speech assume scheduling speed and flake under load; PR makes them order-based.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "diff applies cleanly to local main (FlightDispatchTests/DrawClientTests/GuideTests unchanged); flakiness only under load, not reproduced here"
+   }
+  ]
+ },
+ {
+  "cid": "C17-032",
+  "title": "Mac: keep quotes out of typed text that starts with a combining mark",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2490",
+    "category": "bug",
+    "finding": "Mac command parser compares quote delimiters by Swift Character, so a quoted text starting with a combining mark (quote+U+0301 grapheme) types the quotes or rejects numbered/point-label commands.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Commands.swift:287 and :430 use r.first == \"\\\"\" Character checks; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C17-082",
+  "title": "Harden the MCP server and control channel",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-479",
+    "category": "security",
+    "finding": "MCP hardening: client-chosen provider/decider in run_task, freefall_act needing a planner key, bridge hangs/crashes on bad input or EOF, unquoted freefall_point text, OpenAIDecisions KeyError on missing key, brain_ctl.py POSIX-only.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Mostly addressed differently: session.py:1836-1839 egress.check on provider/decider; mcp/__init__.py:66-78 Windows loopback+token and connect timeout; :188 quotes point text. Remaining: readline() without timeout/EOF-JSON handling (mcp/__init__.py:99), openai_decisions.py:43 os.environ['OPENAI_API_KEY'] KeyError, app/scripts/brain_ctl.py:20 AF_UNIX only"
+   }
+  ]
+ },
+ {
+  "cid": "C17-109",
+  "title": "Explain unavailable on-device speech model downloads",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1742",
+    "category": "bug",
+    "finding": "A failed speech-model download gives a generic 'Download failed (HTTPStatusError)' without file name or HTTP status, and a later 'missing' status refresh overwrites the failure state so the explanation disappears from Settings/onboarding.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechInstall.swift:29-32 status(line:) unconditionally sets states[id] (overwrites .failed); local_speech.py:297-300 catches httpx.HTTPError with type name only, no file/status. Fork keeps Parakeet download pin; this PR leaves pins unchanged"
+   }
+  ]
+ },
+ {
+  "cid": "C17-118",
+  "title": "macOS: keep Unicode events within 20 UTF-16 units for long graphemes",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2327",
+    "category": "bug",
+    "finding": "Swift EventPlanner .type flushes an empty unicode event and then appends a single grapheme longer than 20 UTF-16 units to one event, exceeding CGEventKeyboardSetUnicodeString's limit.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/EventPlan.swift:130-140 flushes chunk even if empty and appends whole Character with no per-scalar split"
+   }
+  ]
+ }
+]

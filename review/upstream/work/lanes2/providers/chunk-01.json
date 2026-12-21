@@ -1,0 +1,411 @@
+[
+ {
+  "cid": "C07-000",
+  "title": "bench_report: missing model_frames counted as 0 in before/after comparisons",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-955",
+    "category": "bug",
+    "finding": "bench_report comparisons treat unrecorded model_frames as 0, reporting misleading before/after means.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #956 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:251-252 sum(r.get(key, 0) ...)/len(rs)"
+   },
+   {
+    "id": "pr-956",
+    "category": "bug",
+    "finding": "bench_report.changes() averages model_frames with r.get(key,0), so runs without recorded frame counts are counted as 0 and comparisons show a false drop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed positively by contributor, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/bench_report.py:251-253 still uses sum(r.get(key, 0))/len; table() in bench_speed.py excludes missing counts, so the two disagree"
+   }
+  ]
+ },
+ {
+  "cid": "C07-003",
+  "title": "Gemini adapters: non-dict 'error' field calls .get() and raises AttributeError instead of ProviderError",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2243",
+    "category": "bug",
+    "finding": "Gemini Computer Use calls .get() on event['error'], so a string/list error raises AttributeError (bypassing thinking retry) instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:502-503 event[\"error\"].get(...) unguarded; gemini.py:130 already guards with isinstance"
+   },
+   {
+    "id": "pr-1398",
+    "category": "bug",
+    "finding": "Gemini Live reads msg['error'].get() at setup and mid-turn and base64-decodes audio without guard, so string/list errors or bad base64 raise raw exceptions instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_live.py:308 and :559 msg[\"error\"].get(...) unguarded; :599 base64.b64decode(b64) unguarded"
+   }
+  ]
+ },
+ {
+  "cid": "C07-005",
+  "title": "Gemini Computer Use: magnitude_in_pixels scroll amount rescaled through the 0-999 grid",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2251",
+    "category": "bug",
+    "finding": "Gemini Computer Use feeds magnitude_in_pixels through denormalize_magnitude (0-999 grid), so pixel scroll amounts are rescaled by frame size.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "gemini_computer_use.py:239 raw_mag = magnitude_in_pixels or magnitude -> denormalize_magnitude (:103-110); whether the API actually sends a pixel-valued key needs API docs confirmation; tests pin current numbers"
+   },
+   {
+    "id": "pr-2325",
+    "category": "bug",
+    "finding": "Claimed Gemini Computer Use magnitude_in_pixels is wrongly rescaled from the 0-999 grid; author withdrew because Google's schema defines magnitude_in_pixels on the 0-999 normalized grid (default 300).",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "closed by author: premise wrong, code on main matches Google's spec",
+    "finding_valid": "likely-invalid",
+    "local_status": "n/a",
+    "evidence": "src/freefall/providers/gemini_computer_use.py:239 reads magnitude_in_pixels/magnitude through denormalize_magnitude (grid), matching the documented schema; author's closing comment confirms."
+   }
+  ]
+ },
+ {
+  "cid": "C07-017",
+  "title": "Planner HTTP connections not reused across turns (unread body after terminal event, per-call clients)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1587",
+    "category": "perf",
+    "finding": "Planner stops reading after [DONE]/message_stop and exits the stream context with unread body, so HTTPS connections are not reused and each turn redoes TLS.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "_http.py:108 returns on [DONE] inside async with c.stream(); anthropic.py:88-90 returns on message_stop; no read-to-end helper locally. Perf only."
+   },
+   {
+    "id": "pr-1638",
+    "category": "perf",
+    "finding": "OpenAI Responses and Jev create a fresh httpx.AsyncClient per call (no connection reuse); PR also adds HEAD preconnects to planner/decider/STT hosts while the user speaks.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_responses.py:54 and decide/jev.py:92 'async with httpx.AsyncClient(...)' per request. Preconnect HEAD requests are a product/network-disclosure decision."
+   }
+  ]
+ },
+ {
+  "cid": "C07-020",
+  "title": "providers._http.post_json returns resp.json() unguarded, leaking JSONDecodeError instead of ProviderError",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2136",
+    "category": "bug",
+    "finding": "providers._http.post_json returns resp.json() unwrapped, so a non-JSON 2xx body raises JSONDecodeError/UnicodeDecodeError instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "_http.py:188 `return resp.json()` bare; but post_json has no production callers in src/ (only tests), so no user impact today"
+   },
+   {
+    "id": "pr-643",
+    "category": "bug",
+    "finding": "post_json and openrouter.list_models call resp.json()/raise_for_status bare, leaking JSONDecodeError/HTTPStatusError instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "_http.py:188 bare resp.json(); openrouter.py:81-83 raise_for_status + .json(); neither has a production caller in src/ (grep), so impact is nil today"
+   },
+   {
+    "id": "pr-2186",
+    "category": "bug",
+    "finding": "post_json returns resp.json() unguarded, so an HTML or empty 200 body raises raw JSONDecodeError instead of ProviderError (retry/next_step logic cannot classify it).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; alternatives #2136/#2152 for issue #2073",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/_http.py:177-188 post_json ends with 'return resp.json()' with no try/except."
+   }
+  ]
+ },
+ {
+  "cid": "C07-021",
+  "title": "redact() scans the full body with every pattern before truncating provider error text",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1424",
+    "category": "perf",
+    "finding": "redact() runs all token patterns over up to 64 KB and error_text/_safe_error_text scrub the whole body before cutting to ~400 chars, costing ~15 ms per provider error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/redact.py:32,155-160 scans text[:MAX_SCAN] with every pattern, no literal skip; _http.py:73-97 _safe_error_text redacts whole text then [:limit]. Perf only; touches secret scrubbing so needs careful review."
+   },
+   {
+    "id": "pr-1403",
+    "category": "perf",
+    "finding": "Earlier revision of #1424: skip redact patterns whose literal is absent and scan only the kept window.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author, superseded by #1424",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Same as pr-1424; does not apply cleanly; no literal-skip in src/freefall/redact.py."
+   },
+   {
+    "id": "pr-1402",
+    "category": "perf",
+    "finding": "Earlier revision of #1424 stacked on #1384 (PEM pass): redact literal skip and windowed scan.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author after 25s, superseded by #1403/#1424",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Same as pr-1424; redact.py has no scan_for/literal skip."
+   }
+  ]
+ },
+ {
+  "cid": "C07-023",
+  "title": "SSE reader: leading UTF-8 BOM makes the first data: event be dropped",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-458",
+    "category": "bug",
+    "finding": "A leading UTF-8 BOM in an SSE stream makes the first 'data:' line fail startswith and get dropped.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "_http.py:100-104 _sse_data checks line.startswith(\"data:\") with no BOM strip; mainstream providers do not send a BOM"
+   },
+   {
+    "id": "pr-2369",
+    "category": "bug",
+    "finding": "OpenAI Responses stream reader keeps a leading UTF-8 BOM on the first line, so the first 'data:' event (possibly the only text delta) is skipped.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/openai_responses.py:73 response.aiter_lines() with default utf-8; httpx 0.29 LineDecoder yields '\\ufeffdata: x' (verified in venv). Rare in practice (needs a BOM-emitting proxy)."
+   }
+  ]
+ },
+ {
+  "cid": "C07-027",
+  "title": "Gemini planner ignores promptFeedback.blockReason, turning a blocked prompt into a silent empty turn",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-232",
+    "category": "bug",
+    "finding": "Gemini HTTP 200 responses with promptFeedback.blockReason and no candidates end silently instead of raising a provider error naming the block.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/gemini.py stream() has no promptFeedback/blockReason check; loop.py empty-reply guard turns it into generic 'the planner returned no text' so the reason is lost (not a blank completed turn)"
+   },
+   {
+    "id": "pr-995",
+    "category": "bug",
+    "finding": "Gemini planner adapter ignores promptFeedback.blockReason, so a blocked prompt becomes a silent empty turn; candidate/part shapes and sparse usage not validated.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini.py:129-149 no promptFeedback handling; usage overwrite both counts each event"
+   },
+   {
+    "id": "pr-2636",
+    "category": "bug",
+    "finding": "Gemini adapter misdetects named Gen-4 ids (gemini-helium) for thinking config, always sends temperature 0.2, and ignores promptFeedback.blockReason.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "gemini.py:21 regex needs numeric version (gemini-helium -> None thinking); :69 always temperature 0.2; no blockReason handling (empty reply then hits loop 'planner returned no text'). Whether helium/temperature cause real API failures is unverified offline"
+   }
+  ]
+ },
+ {
+  "cid": "C07-032",
+  "title": "brain/providers: Anthropic adapter overwrites output_tokens with None when a message_delta omits usage counters, losing token accounting.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-236",
+    "category": "bug",
+    "finding": "Anthropic adapter overwrites output_tokens with None when a message_delta omits usage counters, losing token accounting.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for rebase",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/anthropic.py:83 self.timing.output_tokens = ev.get('usage', {}).get('output_tokens') unconditional; message_delta input_tokens ignored"
+   }
+  ]
+ },
+ {
+  "cid": "C07-035",
+  "title": "brain/providers: chatgpt._run decodes Codex CLI status output with the locale codec (strict) and unbounded size, so non-ASCII output raises UnicodeDecodeError / mojibake on Windows and endless output is held in mem...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1373",
+    "category": "bug",
+    "finding": "chatgpt._run decodes Codex CLI status output with the locale codec (strict) and unbounded size, so non-ASCII output raises UnicodeDecodeError / mojibake on Windows and endless output is held in memory.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, reviewed by contributors, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:314-328 subprocess.run(capture_output=True, text=True) with no encoding/errors/size cap; on macOS UTF-8 locale impact is low"
+   }
+  ]
+ },
+ {
+  "cid": "C07-041",
+  "title": "brain/providers: The chatgpt: tool description hardcodes \"user's Mac\" and 'press cmd+t', contradicting the platform-aware prompt on Linux/Windows brains.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2517",
+    "category": "bug",
+    "finding": "The chatgpt: tool description hardcodes \"user's Mac\" and 'press cmd+t', contradicting the platform-aware prompt on Linux/Windows brains.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/chatgpt.py:56-58 TOOL_DESCRIPTION fixed to Mac/cmd+t; no effect on the macOS fork's primary platform"
+   }
+  ]
+ },
+ {
+  "cid": "C07-046",
+  "title": "brain/providers: doctor says 'No model is reachable' for a keyless openai-compatible: planner on a custom base_url because usable only considers env keys and the three hardcoded local vendors.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2453",
+    "category": "bug",
+    "finding": "doctor says 'No model is reachable' for a keyless openai-compatible: planner on a custom base_url because usable only considers env keys and the three hardcoded local vendors.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2232, #2462 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:571 usable = bool(key_vendors) or bool(local_up); _local_servers (cli.py:349) probes only ollama/lmstudio/vllm"
+   }
+  ]
+ },
+ {
+  "cid": "C07-048",
+  "title": "brain/providers: Fake provider accepts inf/NaN/negative FREEFALL_FAKE_CHUNK_MS/TTFT_MS, allowing an offline run to wait forever, and errors omit the setting name.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-233",
+    "category": "bug",
+    "finding": "Fake provider accepts inf/NaN/negative FREEFALL_FAKE_CHUNK_MS/TTFT_MS, allowing an offline run to wait forever, and errors omit the setting name.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for rebase",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/fake.py:144-145 float(os.environ.get(...))/1000 with no finiteness/sign check; test/dev-only path"
+   }
+  ]
+ },
+ {
+  "cid": "C07-050",
+  "title": "brain/providers: Fake provider reads FREEFALL_FAKE_SCRIPT_FILE as plain utf-8, so a BOM written by Windows PowerShell becomes part of the first verb and that command is silently skipped.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-305",
+    "category": "bug",
+    "finding": "Fake provider reads FREEFALL_FAKE_SCRIPT_FILE as plain utf-8, so a BOM written by Windows PowerShell becomes part of the first verb and that command is silently skipped.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by a contributor, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/fake.py:134 Path(path).read_text(encoding=\"utf-8\") (not utf-8-sig). Test/dev tooling only."
+   }
+  ]
+ },
+ {
+  "cid": "C07-052",
+  "title": "brain/providers: Gemini Computer Use denormalize_coord divides before multiplying, so float error lands clicks one pixel short (350,145 on 1440x800 -> 503,115 instead of 504,116).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2474",
+    "category": "bug",
+    "finding": "Gemini Computer Use denormalize_coord divides before multiplying, so float error lands clicks one pixel short (350,145 on 1440x800 -> 503,115 instead of 504,116).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:91 int((clamped/1000)*size); python: int(350/1000*1440)=503"
+   }
+  ]
+ },
+ {
+  "cid": "C07-055",
+  "title": "brain/providers: Gemini Computer Use flushes the whole text buffer when a part contains a newline, so 'Ready.\\nWhich re' + 'port?' becomes two wrong say lines and the question is cut.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-700",
+    "category": "bug",
+    "finding": "Gemini Computer Use flushes the whole text buffer when a part contains a newline, so 'Ready.\\nWhich re' + 'port?' becomes two wrong say lines and the question is cut.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_computer_use.py:539-541 appends text then flush_text_buffer() on any '\\n', joining partial tail into the say"
+   }
+  ]
+ }
+]

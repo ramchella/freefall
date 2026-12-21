@@ -1,0 +1,197 @@
+[
+ {
+  "cid": "C01-033",
+  "title": "brain/audio: A cancelled LocalTranscription whose worker thread is waiting on the model lock still runs a full inference afterwards, delaying the transcription the",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1964",
+    "category": "perf",
+    "finding": "A cancelled LocalTranscription whose worker thread is waiting on the model lock still runs a full inference afterwards, delaying the transcription the user is waiting for.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:372-380 _run takes _lock with no cancel flag; :402 asyncio.to_thread cancellation does not reach the thread"
+   }
+  ]
+ },
+ {
+  "cid": "C01-035",
+  "title": "brain/audio: speech-model status can crash mid-list if a model file disappears between is_file() and stat(), or stat raises an access error.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-580",
+    "category": "bug",
+    "finding": "speech-model status can crash mid-list if a model file disappears between is_file() and stat(), or stat raises an access error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:236 `is_file() and stat().st_size` unguarded"
+   }
+  ]
+ },
+ {
+  "cid": "C01-036",
+  "title": "brain/audio: Local speech language selection ignores LC_ALL/LC_MESSAGES and mis-parses territory-less locales like 'fr.UTF-8'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-601",
+    "category": "bug",
+    "finding": "Local speech language selection ignores LC_ALL/LC_MESSAGES and mis-parses territory-less locales like 'fr.UTF-8'.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asked for an extra LC_ALL='' case",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:332 appends only LANG; :334 'fr.UTF-8'.split('-')[0] -> 'fr.utf' so not matched. Only affects models with languages (canary); macOS checks NSLocale first."
+   }
+  ]
+ },
+ {
+  "cid": "C01-045",
+  "title": "brain/audio: LocalWhisper accepts HTTP 200 replies with a missing/non-string `text` (treated as silence) or a lone-surrogate string that later crashes the CLI on s",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1223",
+    "category": "bug",
+    "finding": "LocalWhisper accepts HTTP 200 replies with a missing/non-string `text` (treated as silence) or a lone-surrogate string that later crashes the CLI on saving the task title.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/stt.py:301 return (resp.json().get('text') or '').strip(): missing text -> '' (silence); surrogates not checked; non-string -> AttributeError caught (already handled)"
+   }
+  ]
+ },
+ {
+  "cid": "C01-046",
+  "title": "brain/audio: LocalWhisper creates an httpx client per request that loads the CA bundle synchronously (100-200 ms) even for plain-HTTP loopback, blocking the event ",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-687",
+    "category": "perf",
+    "finding": "LocalWhisper creates an httpx client per request that loads the CA bundle synchronously (100-200 ms) even for plain-HTTP loopback, blocking the event loop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/stt.py:261-264 _client() builds httpx.AsyncClient(trust_env=False, ...) per call with default verify"
+   }
+  ]
+ },
+ {
+  "cid": "C01-048",
+  "title": "brain/audio: Cloud TTS failure after the first audio block logs 'using the on-device voice' even though fallback is skipped.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1612",
+    "category": "bug",
+    "finding": "Cloud TTS failure after the first audio block logs 'using the on-device voice' even though fallback is skipped.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; #1710 proposed, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Speech.swift:215-216 logs fallback unconditionally, speaks fallback only if !played"
+   },
+   {
+    "id": "pr-1710",
+    "category": "bug",
+    "finding": "OpenAISpeech.drain logs 'using the on-device voice' on every cloud TTS failure even when the fallback is not used (after first block played or no fallback configured).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, reporter confirmed fix; no maintainer action",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Speech.swift:215-216 unconditional 'using the on-device voice' then if !played fallback"
+   }
+  ]
+ },
+ {
+  "cid": "C01-055",
+  "title": "brain/audio: Swift 6 toolchain emits Sendable/capture warnings in Capture.swift (ScreenCaptureKit import, closures) and SpeechModel.swift (weak/strong capture).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1597",
+    "category": "build-ci",
+    "finding": "Swift 6 toolchain emits Sendable/capture warnings in Capture.swift (ScreenCaptureKit import, closures) and SpeechModel.swift (weak/strong capture).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:6 plain `import ScreenCaptureKit`; SpeechModel.swift:108 inner `[weak self]` under outer async; warnings only, no behaviour change"
+   },
+   {
+    "id": "pr-1605",
+    "category": "build-ci",
+    "finding": "Swift 6 concurrency/closure-capture warnings in Capture.swift (non-Sendable SCContentFilter captures) and SpeechModel.swift (implicit strong self capture).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:6 plain 'import ScreenCaptureKit'; SpeechModel.swift:93 DispatchQueue.global().async without [weak self]"
+   }
+  ]
+ },
+ {
+  "cid": "C01-065",
+  "title": "brain/audio: loopback_url() checks userinfo last and echoes the raw URL (credentials/query tokens) in LocalURLError, and voice_check prints the raw base URL in its",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2356",
+    "category": "security",
+    "finding": "loopback_url() checks userinfo last and echoes the raw URL (credentials/query tokens) in LocalURLError, and voice_check prints the raw base URL in its fix hint.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/stt.py:229-242 errors include {url!r} before the userinfo check at :241; cli.py:708 interpolates ({base})"
+   }
+  ]
+ },
+ {
+  "cid": "C01-066",
+  "title": "brain/audio: STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-644",
+    "category": "bug",
+    "finding": "STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:160,212,380 still bare resp.json(); but voice.py:222-228 catches Exception and reports stt_error with type name (JSONDecodeError), so impact is only a less clear reason"
+   },
+   {
+    "id": "pr-234",
+    "category": "bug",
+    "finding": "OpenAI-style STT treats a 2xx body without a string 'text' ({} / {\"text\":null}) as silence instead of an error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:160 `(resp.json().get('text') or '').strip()` -> '' for {} ; voice.py _final returns silently on empty text"
+   }
+  ]
+ }
+]

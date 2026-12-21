@@ -1,0 +1,128 @@
+[
+ {
+  "cid": "C08-059",
+  "title": "brain/server: A planner turn reads frames then awaits the AX table/front app; if capture pauses meanwhile it can still plan on (and a Guide reply can show for) a frame from before the hold.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2682",
+    "category": "bug",
+    "finding": "A planner turn reads frames then awaits the AX table/front app; if capture pauses meanwhile it can still plan on (and a Guide reply can show for) a frame from before the hold.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open (opened at review start), no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "loop.py:1724-1730 _turn picks frames then awaits table with no frame_ready recheck; dispatch.py:334 refuses sending input on held frames, so impact limited to Guide/say replies and wasted calls"
+   }
+  ]
+ },
+ {
+  "cid": "C08-096",
+  "title": "brain/server: Server push-to-talk: a recording the Mac abandons without input.audio.end is merged into (or submitted by) the next press; PR expires buffers after 12 s without PCM.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1983",
+    "category": "bug",
+    "finding": "Server push-to-talk: a recording the Mac abandons without input.audio.end is merged into (or submitted by) the next press; PR expires buffers after 12 s without PCM.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "No gap expiry in session.py media(); but fork Mac watchdog stopListening() sends endAudio (AppState.swift:1383-1389,1479-1484), so the abandon path in the PR may not exist; other mic-failure paths unchecked"
+   }
+  ]
+ },
+ {
+  "cid": "C08-099",
+  "title": "brain/server: Server push-to-talk: after a rejected audio chunk (odd PCM length, non-finite timestamp, short header) later chunks keep appending and input.audio.end still transcribes and acts on the partial recording.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-292",
+    "category": "bug",
+    "finding": "Server push-to-talk: after a rejected audio chunk (odd PCM length, non-finite timestamp, short header) later chunks keep appending and input.audio.end still transcribes and acts on the partial recording.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:531-555 media(): bad ts / struct.error raise with no drop; odd PCM calls drop_audio() but no 'invalid' flag, so later chunks append and input.audio.end (session.py:785-810) transcribes them"
+   }
+  ]
+ },
+ {
+  "cid": "C08-111",
+  "title": "brain/server: Overlapping stops (Esc + MCP/Live stop) let the later stop close and label 'Paused' a newer request whose job still runs; a stop cancelled mid-wait leaves the task active with no outcome.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2056",
+    "category": "bug",
+    "finding": "Overlapping stops (Esc + MCP/Live stop) let the later stop close and label 'Paused' a newer request whose job still runs; a stop cancelled mid-wait leaves the task active with no outcome.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, contributor-reviewed, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1724-1760 stop() closes whatever self.current is after awaiting; CancelledError from gather skips the close block; no run capture"
+   }
+  ]
+ },
+ {
+  "cid": "C08-032",
+  "title": "brain/server: In Background mode a client refusal that posted no input (e.g. off-target open) still triggers the ~1.5 s settle wait and can credit an unrelated screen change to the refused action.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-696",
+    "category": "perf",
+    "finding": "In Background mode a client refusal that posted no input (e.g. off-target open) still triggers the ~1.5 s settle wait and can credit an unrelated screen change to the refused action.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:1487-1490 sets _last_dispatch_t for every MUTATING line 'failed or not'; _settle (loop.py:2152) waits on it; no _skip_settle in dispatch.py"
+   }
+  ]
+ },
+ {
+  "cid": "C08-034",
+  "title": "brain/server: Lines sent without a model request (instant, MCP/Live act, routines, pointer sub-lines, releases) report net/inf/line as measured 0.0 instead of null.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2023",
+    "category": "bug",
+    "finding": "Lines sent without a model request (instant, MCP/Live act, routines, pointer sub-lines, releases) report net/inf/line as measured 0.0 instead of null.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ActionTiming(..., now, now, now, now) at dispatch.py:735, routines.py:106, loop.py:989/1038/1556; no ActionTiming.unplanned"
+   }
+  ]
+ },
+ {
+  "cid": "C08-038",
+  "title": "brain/server: Pointer/wait lines with non-ASCII digits are accepted by the brain parser but sent raw (line=cmd.raw), so every client fails to parse them.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2162",
+    "category": "bug",
+    "finding": "Pointer/wait lines with non-ASCII digits are accepted by the brain parser but sent raw (line=cmd.raw), so every client fails to parse them.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "parse_line('click \u0664\u0661\u0664 \u0663\u0668\u0664') -> x=414,y=384; dispatch.py:305 item line=cmd.raw, no wire_line; client refuses (fails safe)"
+   }
+  ]
+ }
+]

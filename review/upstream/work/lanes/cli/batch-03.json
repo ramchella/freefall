@@ -1,0 +1,241 @@
+[
+ {
+  "cid": "C04-002",
+  "title": "cli.interpreter_line labels the Windows MSI bundled Python as 'not bundled'",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1121",
+    "category": "bug",
+    "finding": "The brain startup line reports the Windows MSI's embedded Python as 'not bundled'.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; reviewed and taken into a third-party Windows build",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1765-1783 interpreter_line recognizes Freefall.app manifest and AppImage only; no freefall-brain.cmd/MSI case. Windows-only verification pending"
+   },
+   {
+    "id": "pr-2598",
+    "category": "bug",
+    "finding": "interpreter_line labels the Windows MSI's bundled brain Python as 'not bundled' because it only recognises the Mac app and AppImage layouts.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; overlaps #1121",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1775-1782 only Freefall.app (manifest.json) and AppImage branches; no brain/python + bin/freefall-windows.exe check"
+   },
+   {
+    "id": "issue-2590",
+    "category": "bug",
+    "finding": "cli.interpreter_line labels the MSI's bundled brain Python as 'not bundled' because it only recognises the Mac app and AppImage layouts.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; #1121/#2598 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1776-1782 only Freefall.app and AppImage branches, else 'not bundled'"
+   }
+  ]
+ },
+ {
+  "cid": "C04-003",
+  "title": "bench capture: non-positive -n accepted, crashes with unbound img / empty median",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1875",
+    "category": "bug",
+    "finding": "freefall bench -n 0 (or negative) captures nothing then crashes with UnboundLocalError on img / IndexError in median.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1378-1391 loop over range(args.n) then uses img and sorted(xs)[len//2] with no n>=1 check"
+   },
+   {
+    "id": "pr-227",
+    "category": "bug",
+    "finding": "bench capture median takes the upper middle sample for even n, and nonpositive -n is not rejected.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1388 med = sorted(xs)[len(xs)//2]; no n validation"
+   },
+   {
+    "id": "pr-1395",
+    "category": "bug",
+    "finding": "freefall bench -n 0/negative crashes with an unbound img after opening capture, and --provider-n 0 silently skips the requested probe.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1378-1392 loops range(args.n) then uses img; no n>=1 check; parser -n/--provider-n type=int (cli.py:1521,1523)."
+   }
+  ]
+ },
+ {
+  "cid": "C04-041",
+  "title": "cli: decode argv as UTF-8 regardless of locale",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-562",
+    "category": "bug",
+    "finding": "CLI argv decoded with the locale encoding, so UTF-8 notes under a Latin-1 locale become mojibake or are rejected.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asked to narrow conversion",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1933 parse_args(argv) without re-decoding; macOS Python always uses UTF-8 for argv so fork's macOS target is effectively unaffected"
+   }
+  ]
+ },
+ {
+  "cid": "C04-044",
+  "title": "fix(cli): a --json command answers a failure in JSON, not empty stdout",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1692",
+    "category": "bug",
+    "finding": "`freefall models --json` prints nothing on stdout when config load or catalog fetch fails, so scripts get no JSON error object.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewed by community, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1936-1938 main prints ConfigError to stderr only; :1409 models catalog error to stderr only; app does not call models --json (only notes/update --json)"
+   }
+  ]
+ },
+ {
+  "cid": "C04-046",
+  "title": "Explain the Live benchmark\u2019s macOS requirement on Linux",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1393",
+    "category": "bug",
+    "finding": "freefall bench live only refuses on win32; on Linux it proceeds into config/fixture setup and reports a missing macOS build.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1356 `if args.target == 'live' and sys.platform == 'win32'` (not != 'darwin')"
+   }
+  ]
+ },
+ {
+  "cid": "C04-047",
+  "title": "Report failure when every benchmark provider probe fails",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1273",
+    "category": "bug",
+    "finding": "bench capture --provider exits 0 even when every provider probe fails, and a blank --provider silently skips probes.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (refs issue #1235)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1393-1397 discards the ok flag from _ping and always returns 0; 'if args.provider:' treats blank as absent."
+   }
+  ]
+ },
+ {
+  "cid": "C04-049",
+  "title": "Show the --display argument beside each device ID in doctor",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2467",
+    "category": "bug",
+    "finding": "doctor lists display IDs but run --display takes a 1-based list position, so copying an ID can select the wrong monitor.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:785 prints only 'id {display_id}'; capture/displays.py:78-79 pick_display uses sorted-list index."
+   }
+  ]
+ },
+ {
+  "cid": "C04-050",
+  "title": "fix(doctor): count only local model rows with a nonblank ID",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1001",
+    "category": "bug",
+    "finding": "doctor counts every entry in a local server's model list, so null/blank/non-object rows make it report reachable with N models and 'All good'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; duplicates #1149/#1501, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:336 return f'reachable at {url} ({len(data)} models)' counts raw rows"
+   },
+   {
+    "id": "pr-1501",
+    "category": "bug",
+    "finding": "doctor counts malformed local model rows as usable models (same as #1000).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; duplicate of #1001/#1149",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:336 len(data) counts every row"
+   },
+   {
+    "id": "pr-1149",
+    "category": "bug",
+    "finding": "doctor counts malformed local model rows as usable models (same as #1000).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; duplicate of #1001/#1501",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:336 len(data) counts every row"
+   },
+   {
+    "id": "issue-1000",
+    "category": "bug",
+    "finding": "doctor counts len(data) from a local server's /models list, so entries with no usable string id still count and doctor reports All good.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in 0.3.0, PRs #1149/#1501 pending",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py _local_server_status returns f\"({len(data)} models)\" without validating ids; _local_up trusts that count"
+   }
+  ]
+ },
+ {
+  "cid": "C04-054",
+  "title": "doctor: wrap permission and key rows under their own text",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1881",
+    "category": "bug",
+    "finding": "doctor permission/key/local-server rows pass hard-coded rest= indents (32/20) shorter than their first-column prefix (35/21), so wrapped text lands left of its column on narrow terminals.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:770 rest=' ' * 32 vs first f'  {name:<17} {status:<14} ' (35 cols); :806,:810 rest=' ' * 20 vs 21-col prefix"
+   }
+  ]
+ }
+]

@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {
+      "original_sha": "4846fba8fae94c5e5c38dabc30c9f789db72e4de",
+      "decision": "accept",
+      "final_sha": "4846fba8fae94c5e5c38dabc30c9f789db72e4de",
+      "reason": "Real defect: src/freefall/act/keys.py ALIASES maps rightwin/rightalt/rightctrl, but Keys.swift did not, so `press rightctrl+j` failed to parse on macOS. The 3-line alias addition matches Python exactly. Targets rightcmd/rightoption/rightcontrol already exist in Keys.codes and modifierFlags, and Shortcuts.swift handles them. No dependency, no pin, no fork behaviour touched. Left-side aliases are unchanged (the test asserts this). Sanity: scripts/test.sh --filter rightModifierAliases passed."
+    }
+  ],
+  "item_updates": [],
+  "lane_head": "4846fba8fae94c5e5c38dabc30c9f789db72e4de"
+}

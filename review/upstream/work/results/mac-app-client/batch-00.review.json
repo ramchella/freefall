@@ -1,0 +1,43 @@
+{
+  "verdicts": [
+    {
+      "original_sha": "e0906ac3",
+      "decision": "accept",
+      "final_sha": "e0906ac372f08b6905c5dca6b89c48b1636202a1",
+      "reason": "The defect is real. ElementCheck.changed compares only pid, role, name and frame, so on the parent an OK button whose dialog question changed in place still passes. Checked live against real AX with a small AppKit sheet app (a label that changes 'Open file A?' to 'Delete all files?' after 6 s), a temporary probe test and a dry-run executeElement. On 1e7e209c the press passed both before and after the change (bug). On e0906ac3 the listed snapshot.dialog matched currentDialogText exactly on the real AXSheet (no false refusal), and after the change the press was refused with stale_target 'dialog changed'. The new unit tests do not compile on the parent (no dialog field or recheck) and pass on the fix. The change closely follows upstream #2625. It uses the same walk rules as the listing (isDialog, 80 nodes, 200-char cap, nearest dialog through the parent chain, the same 32-ancestor limit as inheritedDialogText) and adds no wire or protocol change. ElementSnapshot equality is not used anywhere, so the new field changes nothing else. The fork's whole-screen axOnly path is untouched: the recheck uses whichever pid was resolved. Fail-safe: an unverifiable dialog is refused. Commit message is accurate, cites the upstream ref and has the Co-Authored-By line. Full Swift suite: 710 passed."
+    },
+    {
+      "original_sha": "edb326ff",
+      "decision": "accept",
+      "final_sha": "edb326ff3e1a9bc2cd4d49ca2d4e9b46946d6479",
+      "reason": "The defect is real. Copied the new ClientTests onto e0906ac3 and they fail with the 9 expectations the author reported: targetPID returned Finder's live pid for a dead bound instance, windowStack was non-nil, executeElement did not refuse with no_target_app, and a numeric pid target resolved to nil. They pass on the fix. resolvedTargetPID mirrors the existing AXSearch.app(target:bound:) and ScreenCapturer.targetProcess resolution: bound while alive, nil once exited, else by name, bundle id or pid. Input and checks now agree with capture and AX reads, and there is no new resolution policy. Whole-screen sessions (no bound target) behave as before, plus support for a pid target. isTargetApp still falls back to name or bundle id, so relaunching the shared app is not blocked. Wiring the dry-run simulation's boundTarget makes its element checks match. Minimal, consistent style, and the message is accurate with the upstream ref and Co-Authored-By line. Full Swift suite: 710 passed. Not done: a live run with two same-named instances."
+    }
+  ],
+  "item_updates": [
+    {
+      "id": "pr-2625",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced this live on real AX with a test AppKit sheet whose question changes in place. Before the fix (1e7e209c), a dry-run executeElement on the listed OK button succeeded after the change. After the fix (e0906ac3), the listed dialog matched the recheck, the press succeeded before the change, and it was refused with stale_target 'dialog changed' after. The new TransientTargetsTests do not compile on the parent and pass on the fix. Full Swift suite: 710 passed. Not done: a live check with a web modal (AXApplicationDialog).",
+      "fix_commit": "e0906ac372f08b6905c5dca6b89c48b1636202a1"
+    },
+    {
+      "id": "pr-1929",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer re-ran the new ClientTests against the parent e0906ac3. They fail with 9 expectations: a dead bound target resolved to the live same-named Finder pid, and a numeric pid target gave nil for targetPID, keyTarget and windowStack. They pass on edb326ff. Full Swift suite: 710 passed.",
+      "fix_commit": "edb326ff3e1a9bc2cd4d49ca2d4e9b46946d6479"
+    },
+    {
+      "id": "pr-2510",
+      "disposition": "feature-or-intentional",
+      "evidence": "Spot-check confirms the author. Executor.targetPID(at:) routes a whole-screen Background click (no targetApp) to Apps.pidAt(point), the app actually under the point in the frame the model sees, so input is not misrouted relative to the screenshot. The fork tells the model that an opened app stays behind (prompt.py BACKGROUND_HINT, loop.py BACKGROUND_OPENED). The remaining gap, that the frame does not show the opened app, needs a new capture-follow mode with unresolved lifecycle questions raised by reviewers. That is a product decision, not a misrouting fix.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-1368",
+      "disposition": "confirmed-unfixed",
+      "evidence": "Unchanged from the author's report. Drive `type` still posts key events without verifying that an editable input has focus. The upstream patch would lift the gate's 'focused element is unknown' confirmation floor and overlap the fork's 09b5b9d native-focus pipeline, and it needs live AX verification across apps.",
+      "fix_commit": ""
+    }
+  ],
+  "lane_head": "edb326ff3e1a9bc2cd4d49ca2d4e9b46946d6479"
+}

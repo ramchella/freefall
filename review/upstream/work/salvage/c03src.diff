@@ -1,0 +1,63 @@
+diff --git a/src/freefall/update.py b/src/freefall/update.py
+index 36143c8c..20b49a57 100644
+--- a/src/freefall/update.py
++++ b/src/freefall/update.py
+@@ -104,9 +104,12 @@ class Feed:
+         return f"{self.download_base}/{self.repo}/releases/download/{tag}/{name}"
+ 
+     def check_url(self, url: str) -> None:
+-        parts = urlsplit(url)
+-        host = (parts.hostname or "").lower()
+-        netloc = host if parts.port is None else f"{host}:{parts.port}"
++        try:
++            parts = urlsplit(url)
++            host = (parts.hostname or "").lower()
++            netloc = host if parts.port is None else f"{host}:{parts.port}"
++        except ValueError:
++            raise UpdateError("Refused a download from a malformed address.") from None
+         if parts.scheme != self.scheme or netloc not in self.allowed or parts.username or parts.password:
+             raise UpdateError(
+                 f"Refused a download from {parts.scheme}://{netloc or '?'}: updates come only from GitHub over HTTPS."
+@@ -115,15 +118,19 @@ class Feed:
+     @classmethod
+     def loopback(cls, base: str, keys_file: Path | None = None, repo: str = FEED_REPO) -> "Feed":
+         """A fake GitHub on this machine (tests). Refuses any other address."""
+-        parts = urlsplit(base.rstrip("/"))
+-        host = (parts.hostname or "").lower()
++        try:
++            parts = urlsplit(base.rstrip("/"))
++            host = (parts.hostname or "").lower()
++            port = parts.port
++        except ValueError:
++            raise UpdateError(f"{TEST_FEED_ENV} must be http://127.0.0.1:PORT, got {base!r}") from None
+         try:
+             loop = host == "localhost" or ipaddress.ip_address(host).is_loopback
+         except ValueError:
+             loop = False
+-        if parts.scheme != "http" or not loop or parts.port is None:
++        if parts.scheme != "http" or not loop or port is None:
+             raise UpdateError(f"{TEST_FEED_ENV} must be http://127.0.0.1:PORT, got {base!r}")
+-        netloc = f"{host}:{parts.port}"
++        netloc = f"{host}:{port}"
+         root = f"http://{netloc}"
+         return cls(
+             repo=repo,
+@@ -267,7 +274,7 @@ def load_keys(path: Path | None = None) -> list[bytes]:
+     for e in entries:
+         raw = e.get("ed25519") if isinstance(e, dict) else None
+         try:
+-            key = base64.b64decode(raw or "", validate=True)
++            key = base64.b64decode(raw if isinstance(raw, str) else "", validate=True)
+         except (binascii.Error, ValueError):
+             key = b""
+         if len(key) != 32:
+@@ -404,7 +411,8 @@ def pick_release(releases: list, current: tuple[int, int, int]) -> dict | None:
+         v = tag_version(r.get("tag_name") if isinstance(r.get("tag_name"), str) else "")
+         if v is None or v <= best_v:
+             continue
+-        names = {a.get("name") for a in r.get("assets") or [] if isinstance(a, dict)}
++        assets = r.get("assets")
++        names = {a.get("name") for a in assets if isinstance(a, dict) and isinstance(a.get("name"), str)} if isinstance(assets, list) else set()
+         if MANIFEST_NAME in names and SIGNATURE_NAME in names:
+             best, best_v = r, v
+     return best

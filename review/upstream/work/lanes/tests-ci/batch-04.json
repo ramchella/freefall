@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C09-062",
+  "title": "ci: audit every hashed lock a release installs from, and never skip a missing one",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1442",
+    "category": "build-ci",
+    "finding": "make ci-deps audits only scripts/brain-lock.txt behind an if -f guard, never the Windows MSI lock, so a missing lock silently skips the audit.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:277-278 `if [ -f scripts/brain-lock.txt ]; then pip-audit ... -r scripts/brain-lock.txt; fi`; scripts/brain-lock-windows.txt never audited."
+   }
+  ]
+ },
+ {
+  "cid": "C09-063",
+  "title": "Workflow policy: a job cannot take write-all",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1389",
+    "category": "security",
+    "finding": "scripts/ci/gate.py workflow policy checks only top-level permissions, so a job-level 'permissions: write-all' passes the gate.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:147-172 only top_perms validated; job bodies only checked for timeout-minutes"
+   }
+  ]
+ },
+ {
+  "cid": "C09-064",
+  "title": "ci: run the merge-conflict scan in CI, and fail when a part of make ci has no job",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1360",
+    "category": "build-ci",
+    "finding": "The merge-conflict scan (ci-conflicts) is part of make ci but no CI job runs it, so conflict markers (notably in docs/, skipped by leak scan) pass CI.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; reviewer approved from contributor side, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:265 ci-security includes ci-conflicts; .github/workflows/ci.yml runs ci-secrets/ci-deps/ci-workflows/ci-leaks (lines 222-264) but nothing runs ci-conflicts. PR does not apply cleanly; small adaptation needed."
+   }
+  ]
+ },
+ {
+  "cid": "C09-065",
+  "title": "ci: the tree scans read every tracked text file, and say so when they cannot",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1441",
+    "category": "build-ci",
+    "finding": "Tree scans skip docs/ (the published website) and silently skip non-UTF-8 text files, so leaks there are never reported.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; reviewer approved from contributor side, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/gate.py:62 SKIP_DIRS = (\"docs/\",) and lines 83/117 `continue  # binary` on UnicodeDecodeError."
+   }
+  ]
+ },
+ {
+  "cid": "C09-071",
+  "title": "ci: fail when mypy could not run, instead of reporting a count for a run that never happened",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1362",
+    "category": "build-ci",
+    "finding": "make ci-types pipes mypy through grep -c || true, so a mypy that cannot run (exit 2 or signal) reports 0 errors and exits 0.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open; reviewer-requested signal fix applied, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:226 `n=$$($(TPY)/mypy ... 2>&1 | grep -c ': error:' || true)`; scripts/ci/mypy_count.py absent. Report-only metric, not a gate."
+   }
+  ]
+ },
+ {
+  "cid": "C09-072",
+  "title": "dev extra: pin colorama, pytest's Windows-only dependency",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2247",
+    "category": "deps",
+    "finding": "Dev extra pins pytest's transitive closure but omits colorama (pytest's Windows-only dep), leaving it unpinned and unaudited on Windows.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer requested marker-aware test changes",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "pyproject.toml:99 dev extra lists pytest/iniconfig/packaging/pluggy/pygments, no colorama. Dev-only; shipped MSI lock has no pytest. Windows verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C09-076",
+  "title": "fix(dmg): verify and clean up each runtime download before caching",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-602",
+    "category": "build-ci",
+    "finding": "dmg_brain.fetch() downloads to a fixed .part path, renames into the cache before verifying the checksum, and leaves .part on interruption.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/dmg_brain.py:103-126 still uses dest.with_suffix('.part'), renames then verifies; a bad hash is deleted with an error, so impact is limited to stale .part/concurrent builds"
+   }
+  ]
+ },
+ {
+  "cid": "C09-077",
+  "title": "Skip the second walk through bundled Python during DMG checks",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-680",
+    "category": "perf",
+    "finding": "scripts/dmg_brain.py leaks check walks the entire bundled Python runtime twice (ownership walk then byte scan).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR applies cleanly and does not reverse-apply; packaging-time perf only, no user-facing defect"
+   }
+  ]
+ },
+ {
+  "cid": "C09-083",
+  "title": "fix(test): select Swift suites only on macOS",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-239",
+    "category": "build-ci",
+    "finding": "make test-all and test-protocol run the macOS-only Swift test runner on Linux/Windows hosts and fail there.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:107 test-all: test-brain test-macos test-clients and :114 app/scripts/test.sh unguarded (ci-swift is guarded at :261, these are not); no effect on macOS"
+   }
+  ]
+ }
+]

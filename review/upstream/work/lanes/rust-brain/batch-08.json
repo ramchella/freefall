@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C10-021",
+  "title": "clients/brain: Planner 0-1000 grid round-trip is lossy: element hints map back one pixel off (@820 on 128px -> 104 not 105) and grid 1000 never reaches the last pixe",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-740",
+    "category": "bug",
+    "finding": "Planner 0-1000 grid round-trip is lossy: element hints map back one pixel off (@820 on 128px -> 104 not 105) and grid 1000 never reaches the last pixel (3840 -> 3836).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer found Rust/Python pen parity blocker, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/commands.py:568-570 clamps to GRID-1 and floors; grid_to_px(1000,3840)=3836, grid_to_px(820,128)=104 while elements.py:116 rounds 105px->820"
+   }
+  ]
+ },
+ {
+  "cid": "C10-030",
+  "title": "clients/brain: open_links.link_error accepts unresolvable hosts (example..org, -example.org, 999.1.1.1, exa_mple.org, mailto:a..b@...) instead of returning open_inva",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1229",
+    "category": "bug",
+    "finding": "open_links.link_error accepts unresolvable hosts (example..org, -example.org, 999.1.1.1, exa_mple.org, mailto:a..b@...) instead of returning open_invalid_url.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local link_error() returns None for https://example..org, https://-example.org, https://999.1.1.1, https://exa_mple.org, mailto:a..b@example.org"
+   }
+  ]
+ }
+]

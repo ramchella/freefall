@@ -1,0 +1,37 @@
+{
+  "items": [
+    {"id": "pr-455", "cid": "C12-051", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "build-msi.ps1:76 copied from fixed clients\\target\\release\\freefall-windows.exe, ignoring CARGO_TARGET_DIR (missing file or stale client that then passed the VC++ import check). Adapted upstream patch onto the fork's CARGO_ENCODED_RUSTFLAGS block: cargo --message-format=json-render-diagnostics, UTF-8 decode restored in finally, exactly-one reported executable staged. tests/test_windows_msi_installer.py passes; upstream's Windows-only tests/test_windows_msi.py not taken (relies on a -PythonUrl param the fork lacks). Windows runtime verification pending.",
+     "fix_commit": "be7f5bf2d62abd92d834d059d82096bfa5df6f98"},
+    {"id": "pr-413", "cid": "C12-093", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "input.rs owned_by compared probe::pid_of(h) (ApplicationFrameHost pid for a Store app's frame) with target.pid (CoreWindow pid via winlist::owner), so Private/Drive keys to a Store app in front failed off_target_window (contributor live-verified on Win11 Calculator); screen_and_layout read the frame host thread's layout. Upstream patch applied by hand (fork's probe.rs/input.rs diverged): probe::window_owner_pid + winlist::window_owner_pid (fail-closed via winlist::owner), layout via owner_of(front). cargo test -p freefall-windows 122 passed incl. new winlist case; make check-windows passes. Windows runtime verification pending.",
+     "fix_commit": "d9c1ae39b291b338dfd04038c9c89f8d63023224"},
+    {"id": "pr-1265", "cid": "C12-100", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/windows/packaging/bin/freefall-brain.cmd used top-level \"%~dp0..\\freefall-brain.cmd\"; cmd.exe expands %~dp0 to the caller's folder when a batch file calls it by quoted bare name. Upstream patch taken (called :here label + setlocal) with its tests. tests/test_windows_msi_installer.py and ASCII check of tests/test_windows_brain_shim.py pass; cmd.exe cases are Windows-only, Windows runtime verification pending.",
+     "fix_commit": "339cb77565bd0b2983f53fe4257318c436b8aa25"},
+    {"id": "pr-1386", "cid": "C12-106", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork moved the Start menu prompt to src/freefall/windows_launcher.py; client_argv returned [client, '--text', task] so the client used its 30 s default (clients/core/src/runner.rs:45) vs brain max_seconds 120 (config.py:208). Adapted: client_argv passes --seconds 180 before --text (TASK_SECONDS). tests/test_windows_msi_installer.py passes incl. new budget>Config().max_seconds test (fails on old argv). Windows runtime verification pending.",
+     "fix_commit": "e9768de651460a6cb557e3b2790c1e39d69c055c"},
+    {"id": "issue-2399", "cid": "C13-009", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Partly fixed on this branch by 384ec804 (upstream #2400): 'bad_command: element takes no text' (run 2's abort) now gets a recovery hint and another planner turn (tests/test_background_recovery.py). stale_target already re-observes: dispatch.py:576-578 waits for a newer frame and replans (claim of no re-observation is wrong). Not changed: a generic 'uia: act: 0x80131509' still stops the task (dispatch.py:584) by design, because a UIA action error does not prove nothing was written and a retry could duplicate text; making it recoverable is a product/safety decision. Stale-dialog guard from linked #2609 handled in another lane (5e3adad7).",
+     "fix_commit": "384ec8043e76fbf79a3d66fe93833ddc01a91abb"}
+  ],
+  "commits": [
+    {"sha": "be7f5bf2d62abd92d834d059d82096bfa5df6f98", "cids": ["C12-051"], "upstream_refs": ["#455"],
+     "user_symptom": "Building the MSI with a CARGO_TARGET_DIR failed after compiling or packaged a stale older client.",
+     "tests_run": "tests/test_windows_msi_installer.py (pass)", "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime: run build-msi.ps1 with a short CARGO_TARGET_DIR on Windows PowerShell 5.1/7."},
+    {"sha": "339cb77565bd0b2983f53fe4257318c436b8aa25", "cids": ["C12-100"], "upstream_refs": ["#1265"],
+     "user_symptom": "A batch file calling \"freefall-brain.cmd\" by quoted name could not start the brain (launcher looked in the caller's folder).",
+     "tests_run": "tests/test_windows_msi_installer.py, tests/test_windows_brain_shim.py (cmd.exe cases skipped off Windows)", "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime: tests/test_windows_brain_shim.py cmd.exe cases."},
+    {"sha": "e9768de651460a6cb557e3b2790c1e39d69c055c", "cids": ["C12-106"], "upstream_refs": ["#1386"],
+     "user_symptom": "Start menu tasks longer than 30 s ended with the client disconnecting while the brain was still working.",
+     "tests_run": "tests/test_windows_msi_installer.py (pass; new budget test fails on old argv)", "fail_before_pass_after": true,
+     "pending_verification": "Windows runtime: a >30 s Start menu task."},
+    {"sha": "d9c1ae39b291b338dfd04038c9c89f8d63023224", "cids": ["C12-093"], "upstream_refs": ["#413"],
+     "user_symptom": "Private/Drive key input to a Store app in front (e.g. Calculator) was refused with off_target_window; layout read from the frame host.",
+     "tests_run": "cargo test -p freefall-windows (122 pass, host); make check-windows (pass)", "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime: Drive/Private keys to Calculator; non-US layout."}
+  ]
+}

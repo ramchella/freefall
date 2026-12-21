@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C18-025",
+  "title": "mac-app--launch-hangs-at-dyld-start-from-applications: macOS reports 'Freefall is not responding' on launch; one reporter sampled the process stuck at _dyld_start (no Freefall code ran) from /Applications, fixed by moving the app to ~/Applications.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "issue-1079",
+    "category": "bug",
+    "finding": "macOS reports 'Freefall is not responding' on launch; one reporter sampled the process stuck at _dyld_start (no Freefall code ran) from /Applications, fixed by moving the app to ~/Applications.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open; community troubleshooting, original reporter later says it opens now",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Hang is before app code runs (dyld), suggesting macOS launch/Gatekeeper check rather than app logic; cause unconfirmed, cannot reproduce without signed release DMG on affected macOS 26 machine"
+   }
+  ]
+ },
+ {
+  "cid": "C14-020",
+  "title": "brain: Invisible Unicode carriers (tag block, variation selectors, zero-width, bidi, BOM) in screen element labels and user notes can smuggle hidden text into the planner prompt; PR adds injection.scrub(), a no-authority",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1714",
+    "category": "security",
+    "finding": "Invisible Unicode carriers (tag block, variation selectors, zero-width, bidi, BOM) in screen element labels and user notes can smuggle hidden text into the planner prompt; PR adds injection.scrub(), a no-authority prompt line and a hardening plan doc.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (split with #2216)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/injection.py absent. elements._clean_text (elements.py:69) already drops Cf chars (tag block, ZW, bidi, BOM), but variation selectors U+FE00-FE0F/U+E0100-E01EF are Mn+printable and pass. brain/prompt.py:20 plain_note does not scrub. Partial gap only."
+   }
+  ]
+ },
+ {
+  "cid": "C14-074",
+  "title": "installer: install.sh verifies the DMG only against SHA256SUMS from the same release then strips quarantine; PR adds gh attestation verification.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1867",
+    "category": "security",
+    "finding": "install.sh verifies the DMG only against SHA256SUMS from the same release then strips quarantine; PR adds gh attestation verification.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:133 xattr -dr com.apple.quarantine after download_checked; no attestation step (grep attestation empty). Hardening; optional gh dependency is a product decision."
+   }
+  ]
+ },
+ {
+  "cid": "C14-109",
+  "title": "server: `freefall serve --host 0.0.0.0` exposes an unauthenticated (no owner token) WebSocket session endpoint to the network; PR rejects non-loopback hosts.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1470",
+    "category": "security",
+    "finding": "`freefall serve --host 0.0.0.0` exposes an unauthenticated (no owner token) WebSocket session endpoint to the network; PR rejects non-loopback hosts.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1547 serve --host default 127.0.0.1 with no validation; server/__init__.py:288 serve() passes host straight to listen(); owner_token only for app-started brains. Requires explicit user flag, so hardening."
+   }
+  ]
+ }
+]

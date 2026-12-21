@@ -1,0 +1,20 @@
+[
+ {
+  "cid": "C17-112",
+  "title": "fix: Gemini 4 STT thinking budget, shortcut fallback persistence, and trailing app-name matching",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-552",
+    "category": "bug",
+    "finding": "Three bugs: Gemini STT sends maxOutputTokens 256 with no thinkingConfig so thinking models return empty transcripts; unsaved talk-shortcut fallback (Ctrl+Shift+Space) reverts to Ctrl+Space on second launch; open \"Edge\"/\"Code\" requires exact .app name.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stt.py:198 maxOutputTokens 256 and no thinkingConfig; Companion.swift:39-46 sets talkMovedKey true but saves only if stored, so second launch guard skips and default Ctrl+Space returns; OpenTarget.swift:76-78 exact <name>.app match only (trailing-name match is a feature decision)"
+   }
+  ]
+ }
+]

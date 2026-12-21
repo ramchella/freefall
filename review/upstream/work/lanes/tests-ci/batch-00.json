@@ -1,0 +1,158 @@
+[
+ {
+  "cid": "C09-009",
+  "title": "Linux AppImage built on ubuntu-latest needs GLIBC 2.39, fails on Ubuntu 22.04",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1919",
+    "category": "build-ci",
+    "finding": "The Linux AppImage is built on ubuntu-latest (glibc 2.39) so its native client fails on Ubuntu 22.04 with GLIBC_2.39 missing; PR builds on AlmaLinux 9 and smoke-tests on 22.04.",
+    "severity": "crash",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": ".github/workflows/release.yml:166-198 appimage job runs-on ubuntu-latest with apt libpipewire-0.3-dev; no glibc floor check"
+   },
+   {
+    "id": "pr-1918",
+    "category": "build-ci",
+    "finding": "The AppImage release job builds on ubuntu-latest (GLIBC 2.39), so freefall-linux fails to start on Ubuntu 22.04 with 'GLIBC_2.39 not found'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": ".github/workflows/release.yml:169 appimage job runs-on: ubuntu-latest; ci.yml:144 linux-e2e ubuntu-latest; no GLIBC check in clients/linux/packaging/build-appimage.sh"
+   },
+   {
+    "id": "issue-1899",
+    "category": "build-ci",
+    "finding": "Linux AppImage client requires GLIBC_2.39 because it is built on ubuntu-latest, so it fails on Ubuntu 22.04 (glibc 2.35).",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; fixes proposed in #1918/#1919/#1920/#2223",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": ".github/workflows/release.yml:169 appimage job runs-on: ubuntu-latest; no MAX_GLIBC check in build-appimage.sh (only matters if the fork publishes Linux releases)"
+   },
+   {
+    "id": "pr-1920",
+    "category": "build-ci",
+    "finding": "Linux AppImage client needs GLIBC_2.39, so older hosts get a raw loader error; PR adds a build guard and a plain AppRun message.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (companion to #1919)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no glibc/GLIBC reference in clients/linux/packaging/AppRun or build-appimage.sh; no glibc-need.sh"
+   }
+  ]
+ },
+ {
+  "cid": "C09-089",
+  "title": "macOS: keep the local server responsive while on-device speech loads",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-2258",
+    "category": "perf",
+    "finding": "Loading the Parakeet decoder in-process holds the GIL long enough that the local server misses the client's 1 s connection probe during startup; PR moves decoding to a child process.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, contributor review only",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/audio/local_speech.py:370-387 still preloads in a daemon thread in-process; no speech_worker.py; needs timed probe against local server with Parakeet installed to confirm"
+   }
+  ]
+ },
+ {
+  "cid": "C19-056",
+  "title": "gate: read Latin-block lookalike letters as the ASCII ones they copy",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2278",
+    "category": "security",
+    "finding": "Safety gate folds Cyrillic/Greek lookalikes but not Latin-block lookalikes (e.g. U+0251 alpha, U+0261 script g, small capitals), so `p\\u0251y now` is not risky and a field labelled `p\\u0251ssword` passes fast_name_ok and is typed into with no decider call or confirmation.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (overlaps #1892); upstream diff only adds tests/test_latin_lookalikes.py",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local run: risky('p\\u0251y now')=False vs risky('pay now')=True; fast_name_ok('p\\u0251ssword')=True vs fast_name_ok('password')=False; src/freefall/decide/local.py:120 _LOOKALIKES has no Latin-block entries"
+   }
+  ]
+ },
+ {
+  "cid": "C09-013",
+  "title": "Python text I/O relies on locale encoding; breaks on non-UTF-8 Windows code pages",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2373",
+    "category": "bug",
+    "finding": "Text I/O and subprocess decoding rely on the locale encoding, so on Windows non-UTF-8 code pages (cp936) JSON/text reads and child output mis-decode.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "closed by author in favour of #2378",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/update.py:258 and catalog.py:185 json.loads(path.read_text()) without encoding; macOS default is UTF-8 so not hit on this fork's platform; Windows verification pending"
+   },
+   {
+    "id": "pr-2378",
+    "category": "bug",
+    "finding": "Freefall's own text files are read/written without encoding='utf-8', so non-ASCII content fails on non-UTF-8 Windows locales (e.g. cp936).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/catalog.py:185 and src/freefall/update.py:258 json.loads(path.read_text()) with no encoding; Windows runtime verification pending"
+   },
+   {
+    "id": "issue-2334",
+    "category": "bug",
+    "finding": "Text I/O without encoding= fails under a non-UTF-8 Windows locale (cp936). Examples: test_ptt_overlay_fits opens a Swift file with the default codec, and chatgpt._run decodes Codex output with the code page.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (linked PRs #1373, #2378 open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_ptt_overlay_fits.py:28 calls open(...).read() with no encoding. src/freefall/providers/chatgpt.py:318-325 runs subprocess with text=True and no encoding. catalog.py:185 calls read_text() with no encoding."
+   }
+  ]
+ },
+ {
+  "cid": "C09-015",
+  "title": "Windows MSI ships without local-stt extra, on-device speech reports needs-runtime",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2499",
+    "category": "bug",
+    "finding": "The Windows MSI lock selects no extras, so on-device speech (onnxruntime, onnx_asr, numpy) is missing and the app reports needs-runtime.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/brain-lock-windows.txt has 0 onnxruntime entries while dmg_brain.py:138 BRAIN_EXTRAS=('local-stt',) only for the DMG; PR does not apply cleanly; Windows verification pending; touches speech-package pins"
+   },
+   {
+    "id": "issue-2497",
+    "category": "feature",
+    "finding": "Windows MSI brain ships without the local-stt extra (onnx-asr, onnxruntime, numpy), so on-device speech models report needs-runtime.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; PR #2499 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/dmg_brain.py:247 windows target extras=() while macos uses BRAIN_EXTRAS=(\"local-stt\",)"
+   }
+  ]
+ }
+]

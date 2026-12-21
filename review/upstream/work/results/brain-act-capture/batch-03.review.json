@@ -1,0 +1,11 @@
+{
+ "verdicts": [
+  {"original_sha": "95cc757e", "decision": "accept", "final_sha": "95cc757e", "reason": "Real defect: chord.replace('+',' ') dropped the + key so 'press cmd +' posted a bare modifier. The fix is at the right stage (instant press parsing), reuses the existing parse_combo, which already reads 'cmd++', and plans a lone + as 'press plus', which parse_line accepts. The 5-key bound is kept. It is minimal, adds no dependency, and its targeted tests pass."},
+  {"original_sha": "fa812749", "decision": "accept", "final_sha": "fa812749", "reason": "Real defect: _quoted pairs the first and last quote, so a multi-step request was typed literally and reported as a success. The new check sends a request to the model only when task words separate the first and last inner quotes. Single values with inner quotes are still typed. The change is conservative (fall through to the model) and minimal, and its tests pass."},
+  {"original_sha": "2ea2fe0f", "decision": "accept", "final_sha": "2ea2fe0f", "reason": "Real defect: with re.I, Unicode case folding let dotless i and long s match ASCII i and s. I confirmed that every pattern that loses re.I is matched against `low` (s.lower()), and _SHORTCUT against NFC(low), so removing re.I loses no ordinary case handling. Look-alikes now fall through to the model. It is minimal, and the instant test files pass."},
+  {"original_sha": "b29e0bf5", "decision": "accept", "final_sha": "b29e0bf5", "reason": "Real defect: .zip and .mov are real TLDs, so 'open invoice.zip' opened https://invoice.zip with no model involved. The fix adds them to the existing local-suffix list, and explicit https:// links still open. It is a one-line change, and test_open_links passes."}
+ ],
+ "item_updates": [],
+ "lane_head": "b29e0bf5fd10f9d71867de63a2f90048de75ab7c",
+ "sanity_test": "pytest tests/test_instant.py tests/test_instant_shortcuts.py tests/test_instant_browser_only.py tests/test_open_links.py: all passed"
+}

@@ -1,0 +1,197 @@
+[
+ {
+  "cid": "C05-003",
+  "title": "brain/commands: LineParser rescans whole buffer per chunk (quadratic)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-735",
+    "category": "perf",
+    "finding": "LineParser re-concatenates and rescans the whole buffer per streamed chunk, quadratic for long type lines.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "commands.py:654-660 feed() does self.buffer += chunk and split per call; unchanged. Perf only, gains are microseconds in normal tasks."
+   }
+  ]
+ },
+ {
+  "cid": "C05-005",
+  "title": "brain/commands+instant: smart-quote normalization alters punctuation inside typed text",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-300",
+    "category": "bug",
+    "finding": "Dictated text loses typographic apostrophes/quotes: instant.match replaces \u2019 with ' before the type path and commands._clean translates all smart quotes in the whole line, so `type I\u2019m reading \u201cThe Moon\u201d` types altered punctuation.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (reviewer notes link-routing side effect of widening _quoted)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/instant.py:277 request.replace('\u2019',\"'\") before type branch at :303; commands.py:224 _SMART + :262 _clean translates whole line"
+   }
+  ]
+ },
+ {
+  "cid": "C05-008",
+  "title": "brain act batch: no size cap or type check outside Live (SessionBrain.raw/MCP act)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1560",
+    "category": "bug",
+    "finding": "The 12-line act batch cap lives only in the Live agent; SessionBrain.raw (MCP freefall_act and other callers) accepts unbounded batches and non-string lines crash with AttributeError instead of an invalid-batch error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:691-712 raw() has no length/type check; live/agent.py:62 ACT_LINE_LIMIT=12 local only; mcp/__init__.py:174 freefall_act passes lines through"
+   },
+   {
+    "id": "pr-1558",
+    "category": "security",
+    "finding": "The act call accepts unbounded command batches and a non-string element raises AttributeError from the parser instead of being refused as an invalid batch.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author as superseded by an app-core MAX_ACT_LINES design",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1844-1852 'act' passes args['lines'] straight to brain().raw with no length/type check; no MAX_ACT_LINES in src/; MCP freefall_act types list[str] but control socket does not"
+   }
+  ]
+ },
+ {
+  "cid": "C05-063",
+  "title": "draw: answer prose backslashes not escaped",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1632",
+    "category": "bug",
+    "finding": "Lowercase unquoted 'answer' prose is wrapped in quotes without escaping backslashes, so _unquote turns 'C:\\temp\\new' into tab/newline characters.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for matching Rust parser change",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/draw.py:318 body = rest...replace('\"','\\\\\"') only, no backslash escape; Rust parity also needed per review comment"
+   }
+  ]
+ },
+ {
+  "cid": "C05-071",
+  "title": "dispatch.stale(): exact pixel compare + bundled instant commands",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-181",
+    "category": "perf",
+    "finding": "Bundle: OpenRouter throughput provider sort, mean-pixel-diff tolerance in dispatch.stale() to avoid JPEG-jitter stale_target rejections, and many new instant commands (close tab, copy, paste, switch to app).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer (dahani9091) found the mean-diff stale check hides real small changes",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:110 still exact crop bytes compare; openrouter.py has no provider.sort; match('close tab')/'copy' -> None. Proposed stale patch weakens a safety check; do not take as-is"
+   }
+  ]
+ },
+ {
+  "cid": "C05-080",
+  "title": "instant is_browser(): browser names (Tor/Mullvad, Linux executable names) not recognized",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1085",
+    "category": "bug",
+    "finding": "is_browser does not recognise compact client-reported names 'torbrowser'/'mullvadbrowser', so browser-only shortcuts fall through to the model there.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; narrowed after review, reviewer acknowledged",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "instant.py:114-115 has 'tor browser','mullvad browser' only; venv is_browser('torbrowser')=False; unclear whether any client actually reports the compact name"
+   },
+   {
+    "id": "issue-1084",
+    "category": "bug",
+    "finding": "instant.is_browser() did not recognise Tor Browser / Mullvad Browser, so browser-only shortcuts fell through to the planner there.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "fixed by maintainer in 8fc22dd (v0.3.0)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/instant.py:114-115 '\"tor browser\"', '\"mullvad browser\"' in _BROWSER_NAMES"
+   },
+   {
+    "id": "pr-2465",
+    "category": "bug",
+    "finding": "Linux clients report browser targets by executable/class names (google-chrome, firefox-esr, chromium-browser...), which is_browser() does not recognise, so browser shortcuts go to the planner.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local is_browser('google-chrome')=False, 'chromium-browser'=False, 'firefox-esr'=False, 'microsoft-edge'=False; Linux runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C05-086",
+  "title": "instant: open \"Quoted App\" never matches",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1251",
+    "category": "bug",
+    "finding": "Instant 'open \"Safari\"' (quoted app/folder name) never matches and goes to the planner while 'open Safari' runs instantly.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('open \"Safari\"') -> None; match('open Safari') -> Intent open"
+   }
+  ]
+ },
+ {
+  "cid": "C05-088",
+  "title": "instant pointer_in_frame: accepts non-finite geometry",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-660",
+    "category": "bug",
+    "finding": "pointer_in_frame accepts bool or non-finite region/display geometry (inf width), mapping a pointer to bogus coordinates instead of None.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for more tests",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/instant.py:466-475 region check isinstance(v,(int,float)) without isfinite/bool reject; display float(...) values not checked for inf; only gx/gy finite-checked. Inputs come from the client so impact is malformed-client only"
+   }
+  ]
+ },
+ {
+  "cid": "C05-091",
+  "title": "instant: 'scroll N lines' treated as notches",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1651",
+    "category": "bug",
+    "finding": "Instant 'scroll down N lines' scrolls N notches (120 px each) instead of N lines (40 px), and 'scroll down 1 line' falls to the planner.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('scroll down 2 lines') -> dy=240; 'scroll down 1 line' -> None; instant.py:60-62 unit group non-capturing, :344 always NOTCH_PX"
+   }
+  ]
+ }
+]

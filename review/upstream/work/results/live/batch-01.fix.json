@@ -1,0 +1,30 @@
+{
+  "items": [
+    {"id": "pr-1786", "cid": "C06-051", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Still present in the fork. src/freefall/live/agent.py:541 creates the tool task, and on a duplex barge-in in the same batch, _barge_in (agent.py:657-662) cancels it before its first step. The CancelledError handler in _tool (agent.py:707-722) therefore never runs and no function_result is sent: _done (agent.py:552) only records {'error':'cancelled'} in _answered. A replayed finished call awaits _reply inline (agent.py:526), so it blocks event processing, and the user's speech, while the writer is held. Not fixed in this batch because the upstream +324-line concurrency rework of reply sending does not apply to the fork's diverged agent.py (declined_turn, diagnostics, fork confirmation flow). It needs its own focused change and tests, which goes beyond a sanity-only pass.",
+     "fix_commit": ""},
+    {"id": "pr-1721", "cid": "C06-052", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "In interactions.py, _await_created returned at interaction.created/connected and dropped the rest of that envelope. _reconnect also published the socket before interaction.connect was sent and acknowledged. Applied the upstream patch cleanly. In tests/test_live_duplex.py, the 6 new cases fail without the fix and all 27 pass with it.",
+     "fix_commit": "1341d5e29d4b6ef0e84f8dd06a09f58b9aef2f61"},
+    {"id": "pr-2295", "cid": "C06-060", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "In resolve.py, ORDINALS had no keys from '7th' to '10th', so '7th result' resolved to the topmost match. Applied the upstream patch. tests/test_resolve_digit_ordinals.py and tests/test_live.py pass (103).",
+     "fix_commit": "e040b4c642e24336763381e185174bb54fef3dc5"},
+    {"id": "pr-1784", "cid": "C06-060", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "The core defect (no ordinals from 7th to 10th) is fixed by the same commit as #2295. Its extra +317-line resolver rework, which tells positions apart from ordinals inside names such as '7th Avenue', was not taken. That ambiguity already exists for '1st' to '6th' and for the word ordinals, and it needs a separate design decision. The patch also does not apply to the fork.",
+     "fix_commit": "e040b4c642e24336763381e185174bb54fef3dc5"},
+    {"id": "pr-710", "cid": "C06-061", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "In score_candidate (resolve.py), number words prefix-matched: 'Invoice 12' took 'Invoice 123', and 'Report 13' reached the 0.5 threshold for 'Report 12'. The tie case where both are visible was already handled by the fork's exact-name preference (c92e96d7). Applied the upstream patch. tests/test_live_target_numbers.py fails 2 cases without the fix. With it, that file plus test_live, test_live_burst, test_resolve_digit_ordinals and test_transient_targets pass (122).",
+     "fix_commit": "72776e767ab470b978390ff017be0b7fffe358a4"}
+  ],
+  "commits": [
+    {"sha": "1341d5e29d4b6ef0e84f8dd06a09f58b9aef2f61", "cids": ["C06-052"], "upstream_refs": ["#1721"],
+     "user_symptom": "With Gemini duplex Live, a spoken 'Stop.' batched with the server handshake was dropped, so the next action (e.g. press tab) still ran. After a reconnect, audio and tool results could reach the new socket before it was acknowledged.",
+     "tests_run": "tests/test_live_duplex.py: 27 passed (6 new cases fail before the fix)", "fail_before_pass_after": true, "pending_verification": "No live Gemini service was used; verified with fake sockets only."},
+    {"sha": "e040b4c642e24336763381e185174bb54fef3dc5", "cids": ["C06-060"], "upstream_refs": ["#2295", "#1784"],
+     "user_symptom": "'Click the 7th result' (or 8th to 10th) acted on the first matching row instead of the requested one.",
+     "tests_run": "tests/test_resolve_digit_ordinals.py tests/test_live.py: 103 passed", "fail_before_pass_after": false, "pending_verification": ""},
+    {"sha": "72776e767ab470b978390ff017be0b7fffe358a4", "cids": ["C06-061"], "upstream_refs": ["#710"],
+     "user_symptom": "Asking Live for 'Invoice 12' or 'Report 12' could click 'Invoice 123' or 'Report 13' when the exact control was not visible.",
+     "tests_run": "tests/test_live_target_numbers.py (2 fail before the fix), plus test_live, test_live_burst, test_resolve_digit_ordinals, test_transient_targets: 122 passed", "fail_before_pass_after": true, "pending_verification": ""}
+  ]
+}

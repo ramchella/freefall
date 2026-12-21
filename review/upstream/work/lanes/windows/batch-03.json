@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C13-010",
+  "title": "Windows UIA read uses TreeScope_Subtree cache, snapshotting the whole window before MAX_NODES applies and stalling on huge lists",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1845",
+    "category": "perf",
+    "finding": "Windows UIA read uses ElementFromHandleBuildCache with TreeScope_Subtree, snapshotting the whole window subtree in one COM call before MAX_NODES applies, stalling on huge virtualized lists.",
+    "severity": "hang",
+    "platform": "windows",
+    "upstream_outcome": "open, reviewer (Theskr142) satisfied after tests added; not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/ax.rs:93 cache.SetTreeScope(TreeScope_Subtree); MAX_NODES only checked at :143 after snapshot; no budget/sibling cap"
+   }
+  ]
+ },
+ {
+  "cid": "C12-043",
+  "title": "Use UTF-16 conversion for Windows accessibility strings",
+  "severity": "regression",
+  "members": [
+   {
+    "id": "pr-835",
+    "category": "bug",
+    "finding": "windows 0.101.0 BSTR no longer implements Display/ToString, so the five or six .to_string() calls on BSTR in clients/windows/src/win/ax.rs fail to compile after the windows-crate bump.",
+    "severity": "regression",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "The fork merged the dependabot bump 8d0a0dd5: clients/windows/Cargo.toml pins windows =0.101.0 and clients/Cargo.lock has windows-strings 0.101.0. ax.rs:117-123,140,254 still call .to_string() on BSTR. The Windows target is not installed here, so the compile failure is unverified."
+   }
+  ]
+ },
+ {
+  "cid": "C12-068",
+  "title": "Windows: black out password fields in shared frames",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1457",
+    "category": "security",
+    "finding": "Windows client sends frames with password fields visible; macOS masks them; PR blacks out password field rects before JPEG encoding.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No secure_fields/mask in clients/core/src/backend.rs or clients/windows/src/win/capture.rs; uia.rs only hides password values from element table, not pixels. PR does not apply cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C13-003",
+  "title": "Windows Private mode: explorer binding pulls in shell surfaces (desktop, taskbar, other apps' names)",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-891",
+    "category": "security",
+    "finding": "Windows --private explorer binds to the shell's explorer.exe so frames/element table include desktop, taskbar and other apps' names; PR filters shell classes from window_infos for all Private paths.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; upstream partially addressed via ax_windows filter",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "winlist.rs:91 ax_windows drops shell classes only for the UIA read when a folder window exists; paint_order (:166) and find_target_in do not filter Shell_TrayWnd/Progman, so capture/binding may still include shell surfaces"
+   }
+  ]
+ }
+]

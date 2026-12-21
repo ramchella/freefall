@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C08-055",
+  "title": "brain/server: MCP freefall_observe returns every task ever run with notes, so each observation grows without bound with session history.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2233",
+    "category": "perf",
+    "finding": "MCP freefall_observe returns every task ever run with notes, so each observation grows without bound with session history.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1811 tasks=await self.call('tasks') with no cap; no tasks_omitted anywhere"
+   }
+  ]
+ },
+ {
+  "cid": "C08-058",
+  "title": "brain/server: The planner's 'Client state' hint is built once at task start, so later turns see a stale frontmost app (or none if the first report arrived after start).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-477",
+    "category": "bug",
+    "finding": "The planner's 'Client state' hint is built once at task start, so later turns see a stale frontmost app (or none if the first report arrived after start).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1059-1061 appends 'Client state (untrusted)' to b.hints once when the brain is built; no per-turn refresh"
+   }
+  ]
+ },
+ {
+  "cid": "C08-060",
+  "title": "brain/server: A speech setting the brain cannot use (e.g. whisper-local at http://localhost) surfaces only as 'Transcription failed. Try typing.' with the reason hidden in brain.log.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1459",
+    "category": "bug",
+    "finding": "A speech setting the brain cannot use (e.g. whisper-local at http://localhost) surfaces only as 'Transcription failed. Try typing.' with the reason hidden in brain.log.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:128-146 _transcription_error maps unknown reasons (LocalURLError) to generic text; no SpeechSetting; fork's downloaded-model fallback (transcribe 636-651) may mask it when a local model exists"
+   }
+  ]
+ },
+ {
+  "cid": "C08-062",
+  "title": "brain/server: Routine names are keyed by casefold+whitespace only, so composed vs decomposed Unicode spellings (Caf\u00e9) do not match and can both register as duplicates.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2111",
+    "category": "bug",
+    "finding": "Routine names are keyed by casefold+whitespace only, so composed vs decomposed Unicode spellings (Caf\u00e9) do not match and can both register as duplicates.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/routines.py:11-12 _key = ' '.join(name.split()).casefold(), no unicodedata.normalize"
+   }
+  ]
+ },
+ {
+  "cid": "C08-069",
+  "title": "brain/server: When an act batch (MCP freefall_act, Live act, insert) stops on a refused/failed/interrupted line, the returned result list is shorter than the lines sent with no indication which lines were skipped; an ...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1452",
+    "category": "bug",
+    "finding": "When an act batch (MCP freefall_act, Live act, insert) stops on a refused/failed/interrupted line, the returned result list is shorter than the lines sent with no indication which lines were skipped; an unreadable line gives only 'invalid command batch'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:711-712 raises bare 'invalid command batch'; dispatch.py:737-738 breaks loop and returns self.confirmed without '(skipped: ...)' entries"
+   }
+  ]
+ },
+ {
+  "cid": "C08-071",
+  "title": "brain/server: client.state merges the whole payload into Session.state, so undeclared keys accumulate unbounded and are re-serialized into each planner hint, pushing real fields out of the 1024-char hint.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2266",
+    "category": "bug",
+    "finding": "client.state merges the whole payload into Session.state, so undeclared keys accumulate unbounded and are re-serialized into each planner hint, pushing real fields out of the 1024-char hint.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer comment addressed; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:847 self.state.update(d) unfiltered; fork schema ClientState has 9 keys incl. voice_diagnostics, frames_held_since (adapt key list if porting)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-072",
+  "title": "brain/server: Direct Live act, MCP act and Insert build the configured planner provider (Codex executable discovery for chatgpt:/codex:) on the event loop although no planner is used.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2560",
+    "category": "perf",
+    "finding": "Direct Live act, MCP act and Insert build the configured planner provider (Codex executable discovery for chatgpt:/codex:) on the event loop although no planner is used.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1017 provider=model or get_provider(...) when brain() called without model, as in act (session.py:1850) and insert (session.py:1708)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-074",
+  "title": "brain/server: Non-owner client asking for Drive on a brain with drive_allowed=false gets a generic 1008 'invalid session.create or missing consent' close reason.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1831",
+    "category": "bug",
+    "finding": "Non-owner client asking for Drive on a brain with drive_allowed=false gets a generic 1008 'invalid session.create or missing consent' close reason.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer satisfied, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:443-444 single ValueError('drive requires explicit app consent'); server/__init__.py:178 generic close reason; no DriveNotAllowed"
+   }
+  ]
+ },
+ {
+  "cid": "C08-077",
+  "title": "brain/server: MCP freefall_decide before the first screen frame arrives answers a screen question without sending any image to the model.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-438",
+    "category": "bug",
+    "finding": "MCP freefall_decide before the first screen frame arrives answers a screen question without sending any image to the model.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1861-1873 decide calls self.fresh() (returns immediately when fresh_after is None, session.py:1208-1210) then images=self.ring.latest(); observe (1801-1803) does wait_first, decide does not"
+   }
+  ]
+ }
+]

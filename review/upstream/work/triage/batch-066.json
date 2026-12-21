@@ -1,0 +1,474 @@
+{
+ "items": [
+  {
+   "id": "pr-2427",
+   "category": "bug",
+   "finding": "When Drive mode cannot install the takeover input tap, the session is refused with 'Drive requires Input Monitoring' (wrong: Accessibility also works, and no hint where to fix), and because a pre-open refusal sets only status and not brainNote, the popover/Settings show just 'Not reachable'.",
+   "root_cause_key": "mac-app--drive-input-tap-refusal-message-misleading-and-hidden",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response (community reviewer confirmed the brainNote gap)",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "ClientSession.swift:306 still sends 'Drive requires Input Monitoring' while InputTap.swift:75/93 says Accessibility or Input Monitoring; AppState.swift:1039-1050 disconnected handler sets status but never brainNote",
+   "related": [
+    "issue-2379"
+   ]
+  },
+  {
+   "id": "pr-1368",
+   "category": "bug",
+   "finding": "In Drive mode a plain `type` is posted as HID key events without verifying an editable input has keyboard focus, so text lands in the wrong field (e.g. browser address bar) when the preceding click missed, yet reports success; brain also lacks verified focus so type+Return hits the 'focused element is unknown' confirm floor.",
+   "root_cause_key": "mac-drive--type-without-verifying-keyboard-focus",
+   "severity": "wrong-target-action",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response; community tester noted return_may_send check skipped by with_verified_focus",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "No app/Sources/FreefallClient/InputFocus.swift, no input_not_focused/with_verified_focus anywhere; Executor.swift focus checks only on background AX paths (lines 450-560); gate.py:2201/2218 still 'the focused element is unknown'. Large (+757) change: needs deep check before adopting",
+   "related": [
+    "issue-2048"
+   ]
+  },
+  {
+   "id": "pr-1894",
+   "category": "bug",
+   "finding": "History steps for a Dry-run task say 'Clicked'/'Typed' and the final summary can claim a click happened, because Step.words reads only the command line and ignores the dry-run mode/route.",
+   "root_cause_key": "mac-history--dry-run-steps-worded-as-performed",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response; community tester found task notes summary still unprefixed",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "AppState.swift:1617 commandDone calls Step.words(for: c.line) with no dry-run flag; AppState.swift:1636 words(for:) has no dryRun parameter",
+   "related": [
+    "issue-1889"
+   ]
+  },
+  {
+   "id": "issue-1217",
+   "category": "bug",
+   "finding": "In whole-screen mode the system-wide AXFocusedApplication read fails with -25204 on some Macs, so SecureFieldMask returns unknown and every frame is held ('can't check the focused field'); no task reaches the brain.",
+   "root_cause_key": "mac-securefield--systemwide-ax-focused-app-fails-holds-every-frame",
+   "severity": "functional",
+   "platform": "macos",
+   "upstream_outcome": "maintainer fixed in main 4ddb9ab (frontmost-app fallback when it owns top window), shipped v0.3.0; issue left open awaiting reporter",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "4ddb9ab5 is an ancestor of local main; SecureFieldMask.swift:312 `if case .failed(.cannotComplete) = app, let front, ax.frontOnTop(front)` fallback",
+   "related": [
+    "pr-1278",
+    "pr-1280",
+    "pr-1855",
+    "pr-1949",
+    "pr-1950"
+   ]
+  },
+  {
+   "id": "pr-1278",
+   "category": "bug",
+   "finding": "When the system-wide AXFocusedApplication read fails (-25204), every whole-screen frame is held; PR falls back to querying the frontmost app's element.",
+   "root_cause_key": "mac-securefield--systemwide-ax-focused-app-fails-holds-every-frame",
+   "severity": "functional",
+   "platform": "macos",
+   "upstream_outcome": "closed: fixed on main by 4ddb9ab with stricter checks (frontmost app must own top focusable window)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "4ddb9ab5 is an ancestor of local main; SecureFieldMask.swift:312 cannotComplete fallback guarded by ax.frontOnTop(front)",
+   "related": [
+    "issue-1217"
+   ]
+  },
+  {
+   "id": "issue-2091",
+   "category": "question-support",
+   "finding": "Reporter's tasks failed in 1-2 s with 0 actions (later explained by user input interrupting and model returning no text/max_turns); a residual report that Background mode typed into the frontmost app (Claude chat) instead of the already-running Notes remains unexplained.",
+   "root_cause_key": "mac-background--key-target-retargeted-to-frontmost-app",
+   "severity": "wrong-target-action",
+   "platform": "macos",
+   "upstream_outcome": "open, community triage only; original symptom explained as interruption/model behaviour; wrong-window Background typing unresolved",
+   "finding_valid": "unclear",
+   "local_status": "needs-deep-check",
+   "evidence": "Community trace: Executor target update (upstream Executor.swift:412-435) lets a planner move/scroll on app B rebind target from A; no command log from the run, so cause unconfirmed; needs offline target-selection repro",
+   "related": [
+    "pr-2094"
+   ]
+  },
+  {
+   "id": "pr-1742",
+   "category": "bug",
+   "finding": "A failed speech-model download gives a generic 'Download failed (HTTPStatusError)' without file name or HTTP status, and a later 'missing' status refresh overwrites the failure state so the explanation disappears from Settings/onboarding.",
+   "root_cause_key": "speech--model-download-failure-reason-lost",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open draft, no maintainer response",
+   "finding_valid": "likely-valid",
+   "local_status": "likely-still-broken-locally",
+   "evidence": "SpeechInstall.swift:29-32 status(line:) unconditionally sets states[id] (overwrites .failed); local_speech.py:297-300 catches httpx.HTTPError with type name only, no file/status. Fork keeps Parakeet download pin; this PR leaves pins unchanged",
+   "related": [
+    "issue-1720",
+    "pr-2430",
+    "pr-1724",
+    "pr-1809",
+    "pr-2570"
+   ]
+  },
+  {
+   "id": "pr-1582",
+   "category": "bug",
+   "finding": "On macOS 27.x the Accessibility settings link opens a page with a different name ('Device Control and Data Access' on 27.2, 'System & App Protection Override' on 27.3+), but the app/VoiceOver hint still says 'Accessibility', confusing users.",
+   "root_cause_key": "mac-onboarding--accessibility-permission-renamed-on-macos-27",
+   "severity": "minor",
+   "platform": "macos",
+   "upstream_outcome": "open draft, no maintainer response; maintainer addressed #1508 differently in main (ControlPermission)",
+   "finding_valid": "likely-valid",
+   "local_status": "present-in-local-main",
+   "evidence": "app/Sources/FreefallCore/ControlPermission.swift (from 8fc22dd, cites #1508) names 'System & App Protection Override' on 27.3+ and is used in SettingsView.swift:279 and OnboardingView.swift:391/445; the 27.2 'Device Control and Data Access' wording is not covered (minor gap)",
+   "related": [
+    "issue-1508",
+    "pr-814"
+   ]
+  },
+  {
+   "id": "pr-499",
+   "category": "feature",
+   "finding": "Adds exportable offline HTML task receipts from Mac History with optional frame thumbnails and private-text opt-in.",
+   "root_cause_key": "mac-history--export-task-receipts",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No RunReceipt in app/Sources; new feature requiring product decision on retention/privacy",
+   "related": [
+    "issue-144",
+    "pr-2572"
+   ]
+  },
+  {
+   "id": "pr-359",
+   "category": "feature",
+   "finding": "Exposes a shared persistent task queue over the protocol and Mac popover (queue, pause/resume, reorder, cancel).",
+   "root_cause_key": "tasks--shared-task-queue-protocol-and-popover",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open draft, stacked on #338/#347, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No task.queue protocol message or popover queue UI locally (only src/freefall/tasks/__init__.py mention); large cross-protocol feature",
+   "related": [
+    "issue-142",
+    "pr-338",
+    "pr-347",
+    "pr-551",
+    "pr-545"
+   ]
+  },
+  {
+   "id": "pr-21",
+   "category": "feature",
+   "finding": "Adds macOS AppIcon.icns, Info.plist icon key, bundle copy step and icon generator (plus a make install target).",
+   "root_cause_key": "mac-packaging--app-icon",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "closed; maintainer took icon/plist/bundle/generator into main 73a42cc (co-author), rejected make install",
+   "finding_valid": "n/a-feature",
+   "local_status": "present-in-local-main",
+   "evidence": "app/Resources/AppIcon.icns exists; app/scripts/bundle.sh:141 passes Resources/AppIcon.icns",
+   "related": []
+  },
+  {
+   "id": "pr-203",
+   "category": "feature",
+   "finding": "Adds a one-click Replay button in Recent/History and starts ScreenCaptureKit capture on demand (stop 3 s after idle) to remove the persistent sharing indicator.",
+   "root_cause_key": "mac-app--replay-button-and-on-demand-capture",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Replay partly exists differently (HistoryView.swift:99 'Replay in Dry-run'); no idle capture stop in ClientSession.swift; on-demand capture is a product/latency decision",
+   "related": []
+  },
+  {
+   "id": "pr-1497",
+   "category": "feature",
+   "finding": "Adds a Settings > Safety toggle to let user input interrupt a running task (interruptOnUserInput), previously only settable via CLI.",
+   "root_cause_key": "mac-settings--input-takeover-toggle",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "parked by maintainer: new features on hold",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No interruptOnUserInput setting in app/Sources/FreefallApp; product decision (safety default)",
+   "related": [
+    "issue-371",
+    "pr-1361"
+   ]
+  },
+  {
+   "id": "pr-553",
+   "category": "feature",
+   "finding": "Adds Simplified Chinese localization for the macOS app.",
+   "root_cause_key": "mac-app--ui-localization",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "closed by maintainer in favour of #288 (zh-Hans and zh-Hant)",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No .lproj localization resources in app/Resources locally",
+   "related": [
+    "pr-288",
+    "pr-2594",
+    "issue-159"
+   ]
+  },
+  {
+   "id": "pr-23",
+   "category": "feature",
+   "finding": "Adds a top-center no-cursor HUD overlay style and auto-start of Live mode at launch.",
+   "root_cause_key": "mac-overlay--top-center-hud-and-auto-live",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "rejected: auto-start Live sends mic/screen without user action; HUD hides click ripple/trail; ripple clamp taken via #22",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Maintainer rejection; no top-center HUD style locally",
+   "related": [
+    "pr-22"
+   ]
+  },
+  {
+   "id": "pr-749",
+   "category": "feature",
+   "finding": "App slice for routine schedules and teach-by-showing: awake reporting, RoutineSchedule type, Recorder model.",
+   "root_cause_key": "routines--schedules-and-teach-recorder",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, stacked on #723/#745, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No RoutineSchedule/Recorder in app/Sources locally",
+   "related": [
+    "issue-139",
+    "issue-140",
+    "pr-723",
+    "pr-745"
+   ]
+  },
+  {
+   "id": "pr-19",
+   "category": "feature",
+   "finding": "Bundle of custom shortcuts, live model picker and UI polish (including a Live hotkey and shorter confirm countdown).",
+   "root_cause_key": "mac-app--custom-shortcuts-ui-polish-bundle",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "rejected: asked to split; Live hotkey and shorter confirmation are safety changes; permission polling overlapped #15",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Maintainer closed asking for split PRs",
+   "related": [
+    "pr-15"
+   ]
+  },
+  {
+   "id": "pr-1070",
+   "category": "feature",
+   "finding": "Gives every provider a priced model pop-up menu, Ollama listing installed vision models.",
+   "root_cause_key": "mac-settings--priced-model-menu",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, stacked on #1069, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No ModelCatalog in app/Sources locally; would interact with fork's LM Studio provider selection",
+   "related": [
+    "pr-1069"
+   ]
+  },
+  {
+   "id": "pr-1069",
+   "category": "feature",
+   "finding": "OpenRouter model selection becomes a priced pop-up of vision-capable models and changes OpenRouter default to DeepSeek V4.1 Flash.",
+   "root_cause_key": "mac-settings--priced-model-menu",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No ModelCatalog locally; default model change is a product decision",
+   "related": [
+    "pr-1070"
+   ]
+  },
+  {
+   "id": "pr-114",
+   "category": "feature",
+   "finding": "Shows a drag-in card over System Settings to guide granting each permission.",
+   "root_cause_key": "mac-onboarding--permission-drag-guide",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open draft; maintainer requested keeping system prompt fallback and timer stop",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No PermissionGuide in app/Sources locally",
+   "related": []
+  },
+  {
+   "id": "pr-1175",
+   "category": "feature",
+   "finding": "Opt-in config.toml planner choice in the app so the managed brain reads provider/gateway from config.toml.",
+   "root_cause_key": "mac-settings--config-toml-planner",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No ConfigPlanner locally",
+   "related": [
+    "issue-800"
+   ]
+  },
+  {
+   "id": "pr-1058",
+   "category": "feature",
+   "finding": "Skips onboarding at launch when permissions, model, consent and speech are already set up, showing a ready note instead.",
+   "root_cause_key": "mac-onboarding--skip-setup-when-ready",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No SetupReadiness locally",
+   "related": []
+  },
+  {
+   "id": "pr-1505",
+   "category": "feature",
+   "finding": "Adaptive reasoning effort for local planner models plus a loopback HTTP decider.",
+   "root_cause_key": "brain--adaptive-reasoning-and-http-decider",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No adaptive_reasoning in src locally; includes stray HANDOFF md",
+   "related": [
+    "issue-1461"
+   ]
+  },
+  {
+   "id": "pr-189",
+   "category": "feature",
+   "finding": "Point at a low-confidence target and ask the user before acting (act_min_confidence).",
+   "root_cause_key": "brain--low-confidence-point-and-ask",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open draft; maintainer requested changes after offline testing",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No act_min_confidence in src locally",
+   "related": [
+    "issue-132",
+    "pr-1172"
+   ]
+  },
+  {
+   "id": "pr-1172",
+   "category": "feature",
+   "finding": "Duplicate implementation of point-and-ask on low-confidence targets.",
+   "root_cause_key": "brain--low-confidence-point-and-ask",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "closed by author as duplicate of #189",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No act_min_confidence locally",
+   "related": [
+    "issue-132",
+    "pr-189"
+   ]
+  },
+  {
+   "id": "pr-259",
+   "category": "feature",
+   "finding": "Optional Set-of-Mark numbered tags drawn on outgoing frames for grounding, plus a bench.",
+   "root_cause_key": "grounding--set-of-mark-frame-tags",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open draft; maintainer requested changes",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No marks_table/FrameAnnotator locally",
+   "related": [
+    "issue-125"
+   ]
+  },
+  {
+   "id": "pr-2594",
+   "category": "feature",
+   "finding": "Multilingual UI for macOS, Windows and Linux (13 locales).",
+   "root_cause_key": "mac-app--ui-localization",
+   "severity": "none",
+   "platform": "all",
+   "upstream_outcome": "open, no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No locale resources locally; +8097 lines touching most app views",
+   "related": [
+    "issue-159",
+    "pr-553",
+    "pr-288"
+   ]
+  },
+  {
+   "id": "pr-2637",
+   "category": "feature",
+   "finding": "Opt-in ChatGPT-plan Live voice backend over Codex realtime v3 via a hidden WKWebView helper.",
+   "root_cause_key": "live--chatgpt-plan-realtime-v3-backend",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open (moved from #2447), no maintainer response",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No chatgpt-live backend in src/freefall/live; touches live/agent.py which the fork modified (confirmation/decline behaviour)",
+   "related": [
+    "issue-932",
+    "pr-2447"
+   ]
+  },
+  {
+   "id": "pr-2447",
+   "category": "feature",
+   "finding": "Same ChatGPT-plan Live voice backend as #2637.",
+   "root_cause_key": "live--chatgpt-plan-realtime-v3-backend",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "closed by author, moved to #2637",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "Superseded by pr-2637; not present locally",
+   "related": [
+    "pr-2637",
+    "issue-932"
+   ]
+  },
+  {
+   "id": "pr-585",
+   "category": "feature",
+   "finding": "Hands-free Live via a wake phrase using separate transcription and vision/chat servers (speech-planner provider).",
+   "root_cause_key": "live--hands-free-speech-planner",
+   "severity": "none",
+   "platform": "macos",
+   "upstream_outcome": "open; maintainer: in scope but requires privacy changes before landing",
+   "finding_valid": "n/a-feature",
+   "local_status": "n/a",
+   "evidence": "No speech-planner in src locally; always-listening is a privacy product decision",
+   "related": [
+    "pr-581",
+    "issue-145",
+    "pr-265"
+   ]
+  }
+ ]
+}

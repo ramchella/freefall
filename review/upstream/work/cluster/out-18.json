@@ -1,0 +1,464 @@
+{
+ "clusters": [
+  {
+   "title": "Session task-event handlers int()-truncate fractional task IDs and pass oversized IDs to SQLite (wrong task finished / OverflowError)",
+   "members": [
+    "pr-2407",
+    "issue-2406"
+   ],
+   "note": "Issue and its fix PR describe the same task_id validation defect"
+  },
+  {
+   "title": "Empty or contentless junk issues with no report",
+   "members": [
+    "issue-2585",
+    "issue-2387",
+    "issue-984",
+    "issue-2611",
+    "issue-2361",
+    "issue-2516",
+    "issue-2165",
+    "issue-1851",
+    "issue-1620"
+   ],
+   "note": "Same triage key: empty/nonsense issues, nothing to fix"
+  },
+  {
+   "title": "Volunteer offers to turn bug reports into reproducible regression tests",
+   "members": [
+    "issue-1449",
+    "issue-1456"
+   ],
+   "note": "Duplicate volunteer offers from the same idea"
+  },
+  {
+   "title": "test_gate_backtracking uses a fixed 10 ms absolute time cap that flakes on slow or loaded hosts",
+   "members": [
+    "issue-2253",
+    "pr-2316"
+   ],
+   "note": "Issue plus the PR that calibrates the cap; same test defect"
+  },
+  {
+   "title": "macOS release DMG is not notarized, so Gatekeeper shows 'Apple cannot verify' on first open",
+   "members": [
+    "issue-883",
+    "issue-2331"
+   ],
+   "note": "Both reports are the same Gatekeeper dialog caused by the ad-hoc-signed, un-notarized release"
+  },
+  {
+   "title": "agent--off-task-action-unreproduced: User says Freefall started drawing a boat in Paint while asked to download a file from handelsregister.de.",
+   "members": [
+    "issue-2210"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "background-mode--terminal-input-restriction: Proposal to refuse Background-mode input to terminal apps unless the terminal is frontmost and visible.",
+   "members": [
+    "issue-2234"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "bench--calculator-score-ignores-pending-input: Everyday-requests bench scores open-calculator-and-add as passing when the display shows 4 from a pending (2+4) or failed (-4=) expression.",
+   "members": [
+    "issue-2315"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain--screen-watch-triggers: Roadmap feature: watch the screen for a condition and notify or act when it happens.",
+   "members": [
+    "issue-141"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain-act--cdp-browser-lane: Opt-in browser lane that reads and acts on page elements through the Chrome DevTools protocol.",
+   "members": [
+    "issue-135"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain-loop--refused-stuck-message-ignores-prior-actions: The refused-turns stop message says 'nothing ran' even when an earlier action was acknowledged, and a wait between refusals does not reset the refusal streak.",
+   "members": [
+    "issue-1981"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "capture--multi-display-frames: Roadmap feature: capture every display per turn with the pointer display marked main.",
+   "members": [
+    "issue-126"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "docs--official-download-source-warning: Report that a fake GitHub repo freefall-desktop/freefall distributed malware under the Freefall name; suggests a README pointer to official releases.",
+   "members": [
+    "issue-2629"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "executor--release-all-swallows-failed-release: Python Executor.release_all clears HeldState before posting releases and swallows backend.post exceptions, so a failed release leaves a key/button held with no report and no retry.",
+   "members": [
+    "issue-1796"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "history--run-receipts: Roadmap feature: per-task run receipt with before/after frames and redacted export.",
+   "members": [
+    "issue-144"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "i18n--italian-language-support: Request to add Italian (UI and/or speech).",
+   "members": [
+    "issue-1994"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "installer--quarantine-strip-without-provenance: docs/install.sh verifies the DMG only against a SHA256SUMS fetched from the same release, then unconditionally strips com.apple.quarantine, so a compromised release bypasses Gatekeeper.",
+   "members": [
+    "issue-1776"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "junk--abusive-non-report: Abusive Turkish message with no technical content.",
+   "members": [
+    "issue-2180"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "junk--accidental-pr: Streaming-intent experiment directory (12k lines of data/results) opened by mistake and closed two minutes later.",
+   "members": [
+    "pr-411"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "junk--external-project-promo: Promotion of a separate Rust project, not a defect.",
+   "members": [
+    "issue-1688"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "junk--generic-llm-limitations: Generic list of LLM chat limitations (web search, media generation) unrelated to Freefall.",
+   "members": [
+    "issue-2599"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "junk--mass-solutions-dump: 'Solved all issues' PR adding 484 files, mostly solutions/ISSUE-*.md write-ups plus scattered unrelated edits, empty template body.",
+   "members": [
+    "pr-2501"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux-app--x11-desktop-app-and-claude-code-provider: Large Linux X11 GTK desktop app + claude-code: provider; also bundles small fixes (draw lines not treated as stale, Codex trust check accepting user-private group-writable dirs on Debian).",
+   "members": [
+    "pr-1294"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux-client--dmabuf-maxsize-rejects-frames: On niri (CachyOS) the Linux client times out waiting for the first PipeWire frame after the portal shares; likely the DMA-BUF read rejects frames because niri reports spa_data.maxsize=1.",
+   "members": [
+    "issue-2371"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live--forward-silent-audio: Proposal to gate silent PCM in LiveAgent._audio() with EnergyVAD instead of forwarding all audio to the Live backend.",
+   "members": [
+    "issue-2513"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app--launch-hangs-at-dyld-start-from-applications: macOS reports 'Freefall is not responding' on launch; one reporter sampled the process stuck at _dyld_start (no Freefall code ran) from /Applications, fixed by moving the app to ~/Applications.",
+   "members": [
+    "issue-1079"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app--screen-recording-permission-not-detected: User reports macOS app keeps asking for Screen Recording permission although it is enabled in System Settings.",
+   "members": [
+    "issue-2593"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app--ui-display-unspecified: Empty Chinese report of Mac desktop UI display problem; likely popover offset fixed in v0.3.0 (#853) or settings overlap (#2100).",
+   "members": [
+    "issue-1617"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app--ui-localization-zh-hans: Request for a Simplified Chinese UI localization.",
+   "members": [
+    "issue-2106"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app--vague-accuracy-latency-report: Vague user report: Safari URL typed twice and needs Enter, 'focused element is unknown' message, wrong app opened, ~7 s latency.",
+   "members": [
+    "issue-2648"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-permissions--app-protection-override-naming: macOS 27 Accessibility button lands on 'System & App Protection Override'; user asks if it is required.",
+   "members": [
+    "issue-1508"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "open-command--web-and-mailto-links: Roadmap: `open` should accept http/https/mailto links, with instant 'open example.com'.",
+   "members": [
+    "issue-134"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "packaging--no-intel-mac-build: User asks for an Intel-compatible macOS build; release DMG is arm64 only.",
+   "members": [
+    "issue-1876"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "platforms--windows-android-request: Request for Windows and Android versions.",
+   "members": [
+    "issue-1117"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "product--general-feedback: General feedback comparing Freefall speed/intelligence to OpenAI's product and asking for a bundled local model.",
+   "members": [
+    "issue-1528"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "product--ios-port-question: Asks whether an iOS version is planned.",
+   "members": [
+    "issue-762"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "protocol--undocumented-error-codes: Protocol spec x-client-errors omits codes the clients/brain actually return (off_target_app, open_not_found, etc.); adds list and guard test.",
+   "members": [
+    "pr-1421"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "providers--ark-doubao-provider: Coordination/feature request for Doubao Seed (Volcengine Ark) provider for planning and push-to-talk transcription.",
+   "members": [
+    "issue-825"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "providers--custom-openai-compatible-endpoint-ui: Request to support custom API endpoint/key/format for non-standard model providers.",
+   "members": [
+    "issue-2067"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "providers--grok-subscription-signin: Request a 'Use my Grok plan' subscription sign-in like the ChatGPT plan path, or document that none exists.",
+   "members": [
+    "issue-2365"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "release--homebrew-tap-missing: README's brew install command fails because the walidboulanouar/homebrew-freefall tap does not exist.",
+   "members": [
+    "issue-776"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "repo--missing-gitattributes-crlf-on-windows: Without .gitattributes, Git for Windows autocrlf checks out CRLF and ruff format --check fails on nearly every file; adds `* text=auto eol=lf` with CRLF for .cmd/.bat.",
+   "members": [
+    "pr-1106"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "repo--third-party-license-attribution: Reports a third-party fork (open-skydive) that removed Freefall attribution from LICENSE.",
+   "members": [
+    "issue-1029"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "repo-process--pr-template-and-triage-labels: Contributor proposes a PR template, triage labels and expanded CI checks to ease review.",
+   "members": [
+    "issue-309"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "roadmap--tracking-issue: Maintainer roadmap tracking issue listing contributor-buildable features.",
+   "members": [
+    "issue-165"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "routines--resume-interrupted-run: Proposal for an opt-in Resume path for interrupted saved routines that does not repeat acknowledged steps.",
+   "members": [
+    "issue-774"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "routines--teach-by-demonstration-recording: Roadmap feature: record user's own clicks and keys and convert them to a replayable routine.",
+   "members": [
+    "issue-139"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "rust--alternate-port-proposal: Claims a full Rust port but only adds 7 provider stub files under a new rust/ tree.",
+   "members": [
+    "pr-1472"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "rust-clients--duplicate-command-parser: clients/core keeps its own copy of the command-line parser instead of using freefall-lines, so client and brain grammars can drift.",
+   "members": [
+    "issue-1884"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "speech--tinyasr-local-model: Optional TinyASR local speech helper (GPL Rust binary) for macOS source builds.",
+   "members": [
+    "pr-2634"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "support--vague-latency-report: Vague report that the model is laggy/unresponsive, no environment or timings.",
+   "members": [
+    "issue-1679"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "tasks--request-queue: Roadmap: queue several requests and run them in order.",
+   "members": [
+    "issue-142"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "typing--configurable-delay-and-pre-type-pause: Request for configurable (slower) per-character typing delay / pre-typing pause so a user can stop a rogue agent.",
+   "members": [
+    "issue-2231"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "upstream-process--duplicate-prs: Upstream contributor-coordination proposal to reduce duplicate PRs (CONTRIBUTING rules, claim labels, bots).",
+   "members": [
+    "issue-1565"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "upstream-process--review-capacity: Suggestion to add more collaborators/community reviewers upstream.",
+   "members": [
+    "issue-2279"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "voice--hands-free-mode-feature: Roadmap feature: opt-in hands-free mode with VAD, wake word, addressed-to-agent check and auto-off.",
+   "members": [
+    "issue-145"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "voice--slow-response-after-transcription: User says response after speech recognition is extremely slow; no details.",
+   "members": [
+    "issue-2552"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "voice-ptt--invalid-event-busy-session: Push-to-talk reports 'Invalid event or busy session' (short tap / overlapping talk / no STT key).",
+   "members": [
+    "issue-264"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows--alternate-client-port: Large draft Windows port + 'model workbench' (26k lines) touching core, protocol, brain and adding review artifacts.",
+   "members": [
+    "pr-2011"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows--notch-companion-contrib: Imports an unintegrated standalone Windows WPF 'Notch' companion under contrib/.",
+   "members": [
+    "pr-2434"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows--voice-input-support-question: User asks how to control Windows by voice; Windows client has no push-to-talk.",
+   "members": [
+    "issue-2398"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows-client--task-stopped-hides-brain-error: Windows user got 'error: task stopped' because OpenRouter key was missing; the Rust client hides the brain's preceding error message when a task stops.",
+   "members": [
+    "issue-1654"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows-client--terminal-only-preview: Windows install opens a terminal instead of a GUI.",
+   "members": [
+    "issue-1712"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows-desktop--electron-app-and-client-safety-floor: Adds a Windows Electron desktop app ('Tiller'), a host mode for freefall-windows and a second client-side safety floor before input; author says first Windows CI run failed and it is not ready to merge.",
+   "members": [
+    "pr-1321"
+   ],
+   "note": "single"
+  }
+ ]
+}

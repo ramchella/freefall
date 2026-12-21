@@ -1,0 +1,186 @@
+[
+ {
+  "cid": "C02-007",
+  "title": "bench live --json pointing at the out-dir results.json raises shutil.SameFileError",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-230",
+    "category": "bug",
+    "finding": "bench live --json pointing at the results.json it already wrote raises shutil.SameFileError at the end of the run.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:718-719 shutil.copy(out, args.json) with no SameFileError handling"
+   },
+   {
+    "id": "pr-2441",
+    "category": "bug",
+    "finding": "bench live --json pointing at the out-dir results.json (or an alias) raises shutil.SameFileError after writing results, losing the benchmark exit status.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community repro on macOS/Windows)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:718-719 plain shutil.copy(out, args.json) with no SameFileError handling"
+   }
+  ]
+ },
+ {
+  "cid": "C02-009",
+  "title": "bench live lacks CLI argument validation (runs<=0, empty/unknown modes, bad timeout/pause), running no trials and exiting 0",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-237",
+    "category": "bug",
+    "finding": "bench live accepts --runs<=0, empty/unknown/duplicate --modes, non-finite or non-positive --timeout/--pause and runs on Linux, starting the brain and possibly exiting 0 with no trials.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:645-678 no validation of runs/modes/timeout/pause; cli.py:1356 only rejects win32"
+   },
+   {
+    "id": "pr-962",
+    "category": "bug",
+    "finding": "bench live with zero runs, empty clients/modes list or a mode typo runs no trials and exits 0 (all([]) is True).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer suggested merging with #237",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:653-678 only unknown clients rejected; modes/runs unchecked; :723 all(r.ok for r in []) returns 0"
+   }
+  ]
+ },
+ {
+  "cid": "C02-010",
+  "title": "Bench.run_one does not restore patched session factories and cfg.provider when fixture/client startup fails",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-492",
+    "category": "bug",
+    "finding": "If fixture_up/client_up fail or are cancelled in Bench.run_one, the patched session_mod.get_decider/get_provider and cfg.provider are never restored.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:348-357 patches factories then awaits fixture_up/client_up before the try at :361; restore only in finally :462"
+   }
+  ]
+ },
+ {
+  "cid": "C02-015",
+  "title": "LiveAgent trace and refs grow without bound over a long Live session",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1018",
+    "category": "perf",
+    "finding": "LiveAgent.trace and refs grow without bound over a long Live session (every transcript/tool event retained).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer asked for duplex rebase; author rebased; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:309 self.trace: list (appended at 524,538,589,610,643,668,686,757), :311 self.refs dict never pruned"
+   }
+  ]
+ },
+ {
+  "cid": "C05-070",
+  "title": "first_model: zero cost treated as unknown",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1746",
+    "category": "bug",
+    "finding": "first_model.measured_safe_order uses 'cost or inf', so a known zero price sorts as unknown, and ties break alphabetically rather than Settings order (Swift parity).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/first_model.py:119 rows.append((best.get('cost_usd_per_task') or float('inf'), vendor)); sorted(rows) on tuple; current checked-in prices are positive/distinct so no user-visible change today"
+   }
+  ]
+ },
+ {
+  "cid": "C07-029",
+  "title": "brain/privacy: Privacy mask draws padded window rect through x+w+pad inclusive, blanking one extra column/row so a lit pixel just past the pad boundary passes the guard.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1866",
+    "category": "bug",
+    "finding": "Privacy mask draws padded window rect through x+w+pad inclusive, blanking one extra column/row so a lit pixel just past the pad boundary passes the guard.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/privacy.py:59 draw.rectangle((x - pad, y - pad, x + w + pad, y + h + pad)) with Pillow inclusive endpoints"
+   }
+  ]
+ },
+ {
+  "cid": "C08-002",
+  "title": "brain/redact: error_text/_url_origin drops the brackets of an IPv6 host, so http://[::1]:11434/v1 is shown as http://::1:11434/\u2026 (host indistinguishable from port).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2429",
+    "category": "bug",
+    "finding": "error_text/_url_origin drops the brackets of an IPv6 host, so http://[::1]:11434/v1 is shown as http://::1:11434/\u2026 (host indistinguishable from port).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran error_text(ValueError('bad http://[::1]:11434/v1/chat')) in worktree venv -> 'ValueError: bad http://::1:11434/\u2026'; src/freefall/redact.py _url_origin uses parts.hostname without re-bracketing. Patch applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C08-006",
+  "title": "brain/redact: _scrub_url_credentials cuts at the last '@' of a URL token, so https://example.org/users/@alice/profile becomes https://[redacted]@alice/... and error_text reports 'alice' as the host.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1976",
+    "category": "bug",
+    "finding": "_scrub_url_credentials cuts at the last '@' of a URL token, so https://example.org/users/@alice/profile becomes https://[redacted]@alice/... and error_text reports 'alice' as the host.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "error_text(ValueError('x https://example.org/users/@alice/profile')) -> 'ValueError: x https://alice/\u2026' locally (redact.py:36-47 rfind('@')). Caution: PR's ':'-required rule would stop scrubbing token-only userinfo like https://TOKEN@github.com; adapt by bounding search to the authority instead."
+   }
+  ]
+ },
+ {
+  "cid": "C08-007",
+  "title": "brain/redact: error_text's _URL regex starts with Unicode-aware \\b, so a URL glued to CJK text (\u8bbf\u95eehttps://...) is never matched and its full path/query is logged.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1652",
+    "category": "bug",
+    "finding": "error_text's _URL regex starts with Unicode-aware \\b, so a URL glued to CJK text (\u8bbf\u95eehttps://...) is never matched and its full path/query is logged.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local error_text(ValueError('\u8bbf\u95eehttps://service.example/v1/teams/alpha?region=cn timeout')) kept full path and query; redact.py _URL = r'\\b[A-Za-z]...'. Applies cleanly."
+   }
+  ]
+ }
+]

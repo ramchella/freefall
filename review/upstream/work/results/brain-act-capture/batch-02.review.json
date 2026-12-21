@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {"original_sha": "a84d2a22", "decision": "accept", "final_sha": "a84d2a22",
+     "reason": "Real defect: LineParser ran every streamed line, including lines a reasoning model drafts inside an inline <think> block (LM Studio/vLLM without a reasoning parser, which the fork's LM Studio provider can hit). Fix is at the right stage (the line parser, shared by parse_all and brain/loop.py), only triggers on a line starting with the exact lowercase tag, rejects an unclosed block with feedback, no dependency. Upstream patch as is. Sanity: tests/test_reply_thinking.py passes. Pending: Rust brain line parser not covered; no live reasoning-model run."},
+    {"original_sha": "1fb94f7b", "decision": "accept", "final_sha": "1fb94f7b",
+     "reason": "Real defect, documented (Qwen Model Studio vision guide: Qwen3.5-3.8 return 0-999 normalized) plus author probe (2/16 hits as pixels vs 13/16 on grid). One-term regex extension of the existing exact model-id rule, Omni excluded, explicit coordinate_space=pixels still wins. Sanity: tests/test_coordinates.py passes."},
+    {"original_sha": "6e51d0e6", "decision": "accept", "final_sha": "6e51d0e6",
+     "reason": "Real defect: is_browser('C:\\\\Apps\\\\chrome.exe') was False and 'Firefox Installer'/'Firefox Helper.exe' were True, sending Ctrl+R/Alt+Left to non-browsers. instant.py change is identical to upstream #1256; session passes private_capture (which implies target_app is set, so the flag only applies to the bound target). macOS/Linux display-name matching unchanged (fullmatch == old match with $); Live agent and browser_voice_key callers keep defaults. Sanity: tests/test_instant_browser_only.py passes. Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "6e51d0e6"
+}

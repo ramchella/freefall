@@ -1,0 +1,23 @@
+{
+  "items": [
+    {"id": "pr-891", "cid": "C13-003", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Fork's winlist::window_infos kept Shell_TrayWnd/Progman/WorkerW, so find_target bound the shell explorer.exe via the always-on-top taskbar; paint_order (capture) and input.rs used them; ax_windows (winlist.rs:102) only filtered the UIA read when a folder window existed. Took upstream's window_infos filter plus a no-match report line. New test winlist::tests::the_taskbar_and_desktop_never_belong_to_an_app failed without the filter (all 5 windows listed, shell bound) and passes with it; freefall-windows lib 109 pass; make check-windows ok. Windows runtime verification pending.",
+     "fix_commit": "b2b17f02"},
+    {"id": "pr-1845", "cid": "C13-010", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "clients/windows/src/win/ax.rs:93 SetTreeScope(TreeScope_Subtree) with ElementFromHandleBuildCache (ax.rs:220) fetches the whole control-view subtree in one cross-process call before MAX_NODES/MAX_DEPTH (ax.rs:143) apply. Not fixed: upstream patch (+391/-70, still open) replaces the bulk cache with one cross-process walker call per element under a 250 ms budget and drops offscreen siblings, which can truncate ordinary large trees and changes what the element table contains; it needs Windows runtime timing on real apps before it can be accepted. Patch applies cleanly to the lane.",
+     "fix_commit": ""},
+    {"id": "pr-835", "cid": "C12-043", "finding_valid": "valid", "disposition": "already-fixed-locally",
+     "evidence": "Valid for windows 0.101.0 (BSTR lost Display). The fork's main had that bump, but review-branch commit 1e7e209c restores windows =0.62.2 (clients/Cargo.lock windows 0.62.2), so the six BSTR .to_string() calls in clients/windows/src/win/ax.rs compile; make check-windows passes on this lane. The UTF-16 helper is only needed when the crate is raised again.",
+     "fix_commit": "1e7e209c"},
+    {"id": "pr-1457", "cid": "C12-068", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "No password-field masking on Windows: clients/core/src/backend.rs, privacy.rs (CapturePlan has no mask), clients/windows/src/win/capture.rs and frame.rs have none; uia/privacy only keep secure fields out of the element table, not the pixels (macOS masks via SecureFieldMask). Not fixed: upstream patch is a large cross-crate change (core Accessibility trait, CapturePlan, session, fakes, Windows capture/ax, 11 files, +406) that does not apply to the fork, has an open policy question (hold the frame when focus is unreadable outside the bound app) and needs Windows runtime pixel verification.",
+     "fix_commit": ""}
+  ],
+  "commits": [
+    {"sha": "b2b17f02", "cids": ["C13-003"], "upstream_refs": ["#891"],
+     "user_symptom": "With --private explorer, Windows shared the whole desktop (wallpaper, icon file names) and the taskbar naming every other running app, instead of the File Explorer window.",
+     "tests_run": "cargo test -p freefall-windows --lib (109 pass); make check-windows; rustfmt --check winlist.rs",
+     "fail_before_pass_after": true,
+     "pending_verification": "Windows runtime verification pending (no Windows host)."}
+  ]
+}

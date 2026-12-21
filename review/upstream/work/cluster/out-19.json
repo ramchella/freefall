@@ -1,0 +1,743 @@
+{
+ "clusters": [
+  {
+   "title": "Tests: Windows Path.home() reads USERPROFILE but home-folder tests set only HOME, so they fail or are skip-listed on Windows",
+   "members": [
+    "pr-2003",
+    "pr-1628",
+    "pr-205",
+    "pr-249",
+    "issue-1136",
+    "pr-637",
+    "pr-1138",
+    "pr-1317"
+   ],
+   "note": "All set only HOME for config expands_home or the fresh-home data_dir test. The fix is the same everywhere: also set USERPROFILE. pr-1317 is moved here from the pr-450 skip-list group because it is the same defect."
+  },
+  {
+   "title": "Tests: safety-gate and confirmation tests pick up the pytest host OS instead of the simulated macOS client, so cmd chords mean the Win key on Windows",
+   "members": [
+    "pr-498",
+    "pr-103",
+    "pr-412",
+    "pr-243"
+   ],
+   "note": "These were already linked. Each test assumes a Mac client, but the gate or key parser reads the Windows host platform."
+  },
+  {
+   "title": "Tests: test_sending_the_draft_still_asks builds SafetyGate from the runner OS, so Mail send shortcuts are not recognised on Windows",
+   "members": [
+    "pr-750",
+    "pr-755"
+   ],
+   "note": "Two competing fixes for the same test and the same host-platform assumption."
+  },
+  {
+   "title": "Tests: lines parity test compares OSEvent.describe() against macOS keycodes, but describe() emits Windows VK codes on win32 (#1703)",
+   "members": [
+    "pr-1704",
+    "pr-1823",
+    "pr-1725"
+   ],
+   "note": "These were already linked. They are competing fixes for #1703."
+  },
+  {
+   "title": "Tests: doctor data-folder test leaves its Telemetry timing log open, causing a ResourceWarning under -W error (#2311)",
+   "members": [
+    "issue-2311",
+    "pr-2370",
+    "pr-2372"
+   ],
+   "note": "The issue plus two competing fix PRs for the same unclosed Telemetry handle. I split this out of the broad -W error group."
+  },
+  {
+   "title": "Tests: in-memory SQLite TaskStore connections are left open because tests skip Session.close() or store close, causing a ResourceWarning under -W error",
+   "members": [
+    "issue-2419",
+    "pr-2435",
+    "pr-2622",
+    "pr-2568"
+   ],
+   "note": "The same mechanism every time: a TaskStore connection is never closed in the tests. issue-2419 and pr-2435 fix the counter test; pr-2622 (live tests) and pr-2568 (speech fallback helper) fix other tests that miss Session.close."
+  },
+  {
+   "title": "Tests: the httpx loop-reuse test leaves the displaced pooled client transport unclosed, causing a ResourceWarning under -W error",
+   "members": [
+    "issue-2528",
+    "pr-2542"
+   ],
+   "note": "The issue plus its fix PR. pr-2542 was in its own group but describes the same defect."
+  },
+  {
+   "title": "Everyday-requests bench: the WebSocket receiver exits on a short recv timeout once the job is done and drops the final task.updated, so cases score as still active (flaky, seen mostly on Windows)",
+   "members": [
+    "pr-2424",
+    "pr-2319",
+    "pr-2203"
+   ],
+   "note": "All three come from the same receiver race that #2085 fixes. pr-2424 fixes the receiver, pr-2319 adds delayed-event tests, and pr-2203 skips the bench on Windows because of this race."
+  },
+  {
+   "title": "Tests: the Windows control-channel e2e test monkeypatches server.listen with a wrapper that calls itself, so the server never binds and the test times out",
+   "members": [
+    "pr-284",
+    "pr-627",
+    "pr-215"
+   ],
+   "note": "Competing fixes for the same recursive capture_port/listen patch."
+  },
+  {
+   "title": "Tests: bench-client tests write a #!/bin/sh fake client that Windows cannot execute (WinError 193)",
+   "members": [
+    "pr-310",
+    "pr-278",
+    "pr-617"
+   ],
+   "note": "The same shebang stub defect in the bench_client tests. All three fix it or remove its skip."
+  },
+  {
+   "title": "Tests: acting-lock test re-acquires the lock right after killing the holder, but Windows releases msvcrt locks asynchronously",
+   "members": [
+    "pr-1078",
+    "pr-1311"
+   ],
+   "note": "Duplicate fixes for the same async-release flake."
+  },
+  {
+   "title": "Tests: Codex trust tests assume POSIX ownership and write codex_bin paths into TOML unescaped, so they fail on Windows",
+   "members": [
+    "pr-185",
+    "pr-168"
+   ],
+   "note": "These were already linked. pr-168 is the same change as pr-185."
+  },
+  {
+   "title": "Tests: test_elements.py has stale TMP_PATH entries in the Windows known-failures list now that socket_dir avoids /tmp",
+   "members": [
+    "pr-638",
+    "pr-1951",
+    "pr-1288"
+   ],
+   "note": "All three remove the same six stale test_elements skip entries. pr-1288 is moved here from the pr-450 group."
+  },
+  {
+   "title": "Tests: test_instant.py has stale LOOPBACK entries in the Windows known-failures list after #191",
+   "members": [
+    "pr-450",
+    "pr-621"
+   ],
+   "note": "Both remove the same four stale loopback skips in test_instant."
+  },
+  {
+   "title": "Tests: test_unmatched_text_still_goes_to_the_model is skipped on Windows under a stale TMP_PATH entry",
+   "members": [
+    "pr-639",
+    "pr-426"
+   ],
+   "note": "These were already linked. Both remove the same single stale skip."
+  },
+  {
+   "title": "Tests: two chatgpt provider tests are stale entries in the Windows skip list",
+   "members": [
+    "pr-505",
+    "pr-712"
+   ],
+   "note": "These were already linked. They remove the same stale entries."
+  },
+  {
+   "title": "Pin the JSON the macOS app decodes against the Swift models",
+   "members": [
+    "pr-1542"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check final transcript timing at WAV EOF and the silence threshold (depends on #2396)",
+   "members": [
+    "pr-2428"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "The everyday requests bench checks where keys go and what Calculator added",
+   "members": [
+    "pr-2330"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Recognize mixed-case open commands in the everyday Mac fixture",
+   "members": [
+    "pr-2521"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check tab separators and aliases when scoring a declined reload",
+   "members": [
+    "pr-2154"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Bench: reject extra apps and folders in the Safari and Mail case",
+   "members": [
+    "pr-2518"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check Background click feedback on an unchanged frame (depends on #2109)",
+   "members": [
+    "pr-2238"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the Windows prompt path test out of the leak scan",
+   "members": [
+    "pr-1716"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check real log and SQLite handles on CLI voice exits",
+   "members": [
+    "pr-2046"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Cover blank WAV paths before live confirmation and session setup",
+   "members": [
+    "pr-1200"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add tests for the offline decider",
+   "members": [
+    "pr-192"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check that doctor reads an existing task store from a relative data directory",
+   "members": [
+    "pr-2307"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test that Guide delivers the written answer before done",
+   "members": [
+    "pr-1936"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check the pixels and order of inspect crops in Responses requests",
+   "members": [
+    "pr-2197"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add offline multilingual command fixtures",
+   "members": [
+    "pr-2025"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(instant): verify open refusals stay instant and never call planner (#832)",
+   "members": [
+    "pr-943"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: re-enable the instant open gate test",
+   "members": [
+    "pr-221"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test explicit mcp with piped input in an AppImage environment (depends on #2349)",
+   "members": [
+    "pr-2426"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test Linux Background element commands for instant requests",
+   "members": [
+    "pr-2017"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check full Linux Background refusals in the next planner turn",
+   "members": [
+    "pr-2520"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Distinguish a pending Live click result from the next question on redelivery",
+   "members": [
+    "pr-2545"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add tests for the Qwen realtime backend",
+   "members": [
+    "pr-258"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check speech model cleanup and retry after a mid-stream timeout",
+   "members": [
+    "pr-2442"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test: cover oversized speech model downloads",
+   "members": [
+    "pr-1946"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test local MCP observation after backend and first-grab failures",
+   "members": [
+    "pr-2002"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check MCP observations with a reused element table",
+   "members": [
+    "pr-2201"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check MCP results when a planner finishes one of two same-title tasks",
+   "members": [
+    "pr-2519"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check MCP task outcomes when a parsed question overlaps early completion",
+   "members": [
+    "pr-2492"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test SDK cancellation before a waiting MCP start gets a task ID",
+   "members": [
+    "pr-2078"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check both MCP reads for earlier actions on a stopped task",
+   "members": [
+    "pr-2103"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check resuming and overlapping waits on one MCP connection",
+   "members": [
+    "pr-2386"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test MCP transport selection for omitted, valid and empty --http values (depends on #1415)",
+   "members": [
+    "pr-2318"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check the resized file frame returned by freefall_observe (depends on #2420)",
+   "members": [
+    "pr-2432"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test: reject quoted values in observed MSI RUSTFLAGS",
+   "members": [
+    "pr-1093"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test Mac Delete and Backspace aliases across Windows, macOS and Linux hosts",
+   "members": [
+    "pr-344"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add tests for provider and decider registry errors",
+   "members": [
+    "pr-256"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Compare the planner's shortcut with the ChatGPT tool on the same thread",
+   "members": [
+    "pr-2554"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Preserve Responses text after an empty keepalive (depends on #2241 and #2167)",
+   "members": [
+    "pr-2317"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Tests: exercise the Windows branch of the acting lock with a fake msvcrt",
+   "members": [
+    "pr-1423"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test confirmation decisions for inflected tasks offline and after a timeout",
+   "members": [
+    "pr-308"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "gate: read Latin-block lookalike letters as the ASCII ones they copy",
+   "members": [
+    "pr-2278"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test retries after a speech model upgrade stops partway through (#1720)",
+   "members": [
+    "pr-2423"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(stt): verify language forwarding on keyless OpenAI-compatible servers",
+   "members": [
+    "pr-263"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test MCP outcomes when the final task log write fails",
+   "members": [
+    "pr-2163"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check task notes and outcomes by ID when a planner activates a queued task",
+   "members": [
+    "pr-2214"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test timing reports for an automatic mouse release",
+   "members": [
+    "pr-2055"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(notes): exercise Latin-1 stdout without a host locale",
+   "members": [
+    "pr-522"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(check_msi): check that a non-ASCII exe name survives the command line on Windows",
+   "members": [
+    "pr-2665"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the CLI capture-loss test on frame 1 during slow startup",
+   "members": [
+    "pr-796"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Queue the CLI prompt test key before the event loop closes",
+   "members": [
+    "pr-840"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Isolate CLI voice argument tests from the configured speech model",
+   "members": [
+    "pr-1907"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test Codex discovery with an isolated PATH on Linux",
+   "members": [
+    "pr-1984"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Tests: check the Codex sign-in status separately from its known stub path",
+   "members": [
+    "pr-2543"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(windows): run the draw server tests over ws_test_server and as a macOS client",
+   "members": [
+    "pr-361"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: keep gate backtracking labels ASCII for cp1252 consoles",
+   "members": [
+    "pr-1076"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Tests: time the deny-pattern sweep in CPU time so a loaded machine cannot fake growth",
+   "members": [
+    "pr-1405"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(install): skip sh-dependent installer tests when sh is unavailable",
+   "members": [
+    "pr-636"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the element table parity test strict on Python 3.14",
+   "members": [
+    "pr-2122"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Wait for the resolver retry instead of a fixed 10 ms in test_live_burst",
+   "members": [
+    "pr-1717"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Run the MSI script tests under a process-only execution policy bypass",
+   "members": [
+    "pr-888"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Tests: pass when run as root or on a machine without IPv6",
+   "members": [
+    "pr-1900"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(windows): unskip test_deny_sees_through_shell_obfuscation_and_multiline_asks",
+   "members": [
+    "pr-464"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Read Python sources as UTF-8 in the local speech installer test",
+   "members": [
+    "pr-407"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(guide): enable 5 guide tests on Windows",
+   "members": [
+    "pr-620"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(elements): enable acknowledged actions test on Windows",
+   "members": [
+    "pr-630"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(windows): write temp-folder paths into TOML configs with forward slashes",
+   "members": [
+    "pr-356"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Write voice and provider test configs as UTF-8 on Windows",
+   "members": [
+    "pr-342"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Verify the updater requests a private download folder on every platform",
+   "members": [
+    "pr-366"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(voice): make the later-utterance STT test independent of timing",
+   "members": [
+    "pr-1610"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test Windows display selection without using the live cursor",
+   "members": [
+    "pr-373"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(windows): stub check_msi in MSI tests and guard POSIX mode checks",
+   "members": [
+    "pr-1702"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(cli): enable live no-terminal abort test on Windows",
+   "members": [
+    "pr-619"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Restore eight Windows element cases and wait for accessibility tables",
+   "members": [
+    "pr-377"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Run the three server confirmation tests on Windows again",
+   "members": [
+    "pr-355"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: run the element, guide and instant tests over ws_test_server",
+   "members": [
+    "pr-191"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the ChatGPT provider tests independent of this machine's Codex install",
+   "members": [
+    "pr-194"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check Guide prompts for Windows and Linux clients without drawing",
+   "members": [
+    "pr-339"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix acting-lock test in a Windows venv by killing the real lock holder",
+   "members": [
+    "pr-1157"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Kill switch test: stop on the first click, not after a fixed delay, so it holds on Windows",
+   "members": [
+    "pr-513"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the refused-retry tests on the same keyboard as their macOS client",
+   "members": [
+    "pr-570"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check both task IDs after a second Windows field refuses text (depends on #2400)",
+   "members": [
+    "pr-2416"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(serve): report a listening address the user typed wrong",
+   "members": [
+    "pr-1541"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Update BENCHMARKS.md",
+   "members": [
+    "pr-1917"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "point: accumulate sub-threshold moves instead of losing them",
+   "members": [
+    "pr-298"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "providers/http: do not reuse a pooled client across event loops",
+   "members": [
+    "pr-55"
+   ],
+   "note": "single"
+  }
+ ]
+}

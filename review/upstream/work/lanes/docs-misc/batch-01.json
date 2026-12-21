@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C18-000",
+  "title": "Session task-event handlers int()-truncate fractional task IDs and pass oversized IDs to SQLite (wrong task finished / OverflowError)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2407",
+    "category": "bug",
+    "finding": "Session task.activate/dismiss/finish call int() on task_id so a fractional ID (12345.75) acts on task 12345, and task_status with id >= 2**63 raises SQLite OverflowError; PR adds strict _lookup_task validation.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:898 still `key = int(d[\"task_id\"])`; no _lookup_task; diff applies_cleanly=True, not already present"
+   },
+   {
+    "id": "issue-2406",
+    "category": "bug",
+    "finding": "task.finish/dismiss with fractional task_id acts on the truncated integer task, and task_status with id>=2**63 raises OverflowError from SQLite.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; fix PR #2407 (and #2458) open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:898 `key = int(d[\"task_id\"])` before lookup; task_status passes args['id'] directly to tasks.get"
+   }
+  ]
+ },
+ {
+  "cid": "C09-103",
+  "title": "Linux: stop the run when Wayland removes the global shortcut",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1684",
+    "category": "bug",
+    "finding": "Wayland stop shortcut monitor only listens for Activated; if the GlobalShortcuts binding is removed/cleared or the portal session closes, the run keeps going without a working stop key.",
+    "severity": "failed-stop",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/portal_dbus.rs:523 only receive_signal(\"Activated\"); no ShortcutsChanged/Closed/NameOwnerChanged handling"
+   }
+  ]
+ },
+ {
+  "cid": "C14-125",
+  "title": "voice-stop: Voice stop detection misses repeated CJK stop words written without separators (e.g. \u505c\u505c\u505c, \u3084\u3081\u3066\u3084\u3081\u3066), so the running task keeps going.",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1034",
+    "category": "bug",
+    "finding": "Voice stop detection misses repeated CJK stop words written without separators (e.g. \u505c\u505c\u505c, \u3084\u3081\u3066\u3084\u3081\u3066), so the running task keeps going.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran is_stop in worktree venv: '\u505c\uff0c\u505c\uff0c\u505c\uff01'=True, '\u505c\u505c\u505c\uff01'=False, '\u3084\u3081\u3066\u3084\u3081\u3066'=False (src/freefall/audio/utterance.py:135-142 only splits on whitespace)"
+   }
+  ]
+ },
+ {
+  "cid": "C14-038",
+  "title": "cli-doctor: doctor --ping has no overall deadline; an SSE peer sending heartbeat comments keeps the per-read httpx timeout alive so doctor can wait indefinitely.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1272",
+    "category": "bug",
+    "finding": "doctor --ping has no overall deadline; an SSE peer sending heartbeat comments keeps the per-read httpx timeout alive so doctor can wait indefinitely.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer requested fixture isolation, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:289-307 _ping has no asyncio.timeout; cli.py:837 asyncio.run(_ping(...)); providers/_http.py:15 read=60s per read only"
+   }
+  ]
+ }
+]

@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C19-065",
+  "title": "Queue the CLI prompt test key before the event loop closes",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-840",
+    "category": "tests-only",
+    "finding": "CLI stop-on-refusal test schedules the takeover key on a threading.Timer that can fire after typing finishes or after asyncio.run closes the loop, so all 45 characters post (45<45 failure / Event loop is closed).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reproduced by a reviewer on macOS, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_cli_stops_on_refusal.py:112 still starts the Timer at prompt close, not during the first chunk"
+   }
+  ]
+ },
+ {
+  "cid": "C19-066",
+  "title": "Isolate CLI voice argument tests from the configured speech model",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1907",
+    "category": "tests-only",
+    "finding": "test_text_and_voice_requests_reach_session_setup_unchanged inherits the developer's configured speech model, so on a Mac set to Parakeet/Whisper the --voice cases exit 2 at the model-cache check.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, reproduced by a reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_cli_task_input.py:38 calls cli.main(['run','--provider','fake:demo',*args]) without --stt fake:test; conftest does not isolate user config"
+   }
+  ]
+ },
+ {
+  "cid": "C19-067",
+  "title": "Test Codex discovery with an isolated PATH on Linux",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1984",
+    "category": "tests-only",
+    "finding": "test_find_codex_uses_trusted_folders_and_never_installs puts the host /usr/bin on PATH, so on Linux machines with codex installed there the missing-CLI assertion fails.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_chatgpt_provider.py:108-109 still uses env PATH /usr/bin:/bin; harmless on macOS without /usr/bin/codex; Linux run pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-068",
+  "title": "Tests: check the Codex sign-in status separately from its known stub path",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2543",
+    "category": "tests-only",
+    "finding": "Codex doctor test asserts 'sk-' and '1234' are absent from the whole diagnostic line, which includes the stub executable path, so it falsely fails when the temp dir path contains those strings (e.g. ask-recovery, build-1234).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_chatgpt_provider.py:261 asserts 'sk-' not in line and '1234' not in line while :258 confirms codex.exe is in line"
+   }
+  ]
+ },
+ {
+  "cid": "C19-071",
+  "title": "Tests: time the deny-pattern sweep in CPU time so a loaded machine cannot fake growth",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1405",
+    "category": "tests-only",
+    "finding": "Gate backtracking linear-growth test times regex search with wall-clock perf_counter, so a loaded CI machine can make pairs look superlinear and fail the test.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, long review discussion, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_gate_backtracking.py:44,91,109 still use time.perf_counter(); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C19-073",
+  "title": "Keep the element table parity test strict on Python 3.14",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2122",
+    "category": "tests-only",
+    "finding": "Element-table parity test fails on Python 3.14 (Unicode 16) for input AX\\u1c89\\u1c8aB because the cached fixture was generated with Unicode 15.1.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reproduced on macOS by a reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_lines_parity_fixture.py has no unidata-version handling (grep 1c89/unidata: none); only affects Python 3.14 (fork venv is 3.13, requires-python >=3.11)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-075",
+  "title": "Run the MSI script tests under a process-only execution policy bypass",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-888",
+    "category": "tests-only",
+    "finding": "MSI script tests launch build-msi.ps1 via powershell.exe without -ExecutionPolicy Bypass, so on stock Windows 11 (Restricted policy, no pwsh) all eight cases fail.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_msi_paths.py:55 and tests/test_msi_rustflags.py:62 lack -ExecutionPolicy; Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-082",
+  "title": "Write voice and provider test configs as UTF-8 on Windows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-342",
+    "category": "tests-only",
+    "finding": "Voice/provider test TOML configs are written with the system code page on Windows (no encoding=utf-8), so non-ASCII temp paths produce invalid UTF-8 or fail to write.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_providers_plus.py:230,375, tests/test_voice_file_stt_errors.py:48, tests/test_voice_local.py:248,532 write_text without encoding; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C19-084",
+  "title": "test(voice): make the later-utterance STT test independent of timing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1610",
+    "category": "tests-only",
+    "finding": "test_a_later_utterance_that_works_still_runs_the_task uses a fixed two-answer iterator for the STT mock; extra partial-transcription requests on a slow run exhaust it (StopIteration) and the test flakes.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_voice_file_stt_errors.py:185-186 still iter([503, 200]) with next(answers)"
+   }
+  ]
+ }
+]

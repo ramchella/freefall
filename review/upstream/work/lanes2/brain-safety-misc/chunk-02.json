@@ -1,0 +1,287 @@
+[
+ {
+  "cid": "C08-002",
+  "title": "brain/redact: error_text/_url_origin drops the brackets of an IPv6 host, so http://[::1]:11434/v1 is shown as http://::1:11434/\u2026 (host indistinguishable from port).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2429",
+    "category": "bug",
+    "finding": "error_text/_url_origin drops the brackets of an IPv6 host, so http://[::1]:11434/v1 is shown as http://::1:11434/\u2026 (host indistinguishable from port).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran error_text(ValueError('bad http://[::1]:11434/v1/chat')) in worktree venv -> 'ValueError: bad http://::1:11434/\u2026'; src/freefall/redact.py _url_origin uses parts.hostname without re-bracketing. Patch applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C08-006",
+  "title": "brain/redact: _scrub_url_credentials cuts at the last '@' of a URL token, so https://example.org/users/@alice/profile becomes https://[redacted]@alice/... and error_text reports 'alice' as the host.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1976",
+    "category": "bug",
+    "finding": "_scrub_url_credentials cuts at the last '@' of a URL token, so https://example.org/users/@alice/profile becomes https://[redacted]@alice/... and error_text reports 'alice' as the host.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "error_text(ValueError('x https://example.org/users/@alice/profile')) -> 'ValueError: x https://alice/\u2026' locally (redact.py:36-47 rfind('@')). Caution: PR's ':'-required rule would stop scrubbing token-only userinfo like https://TOKEN@github.com; adapt by bounding search to the authority instead."
+   }
+  ]
+ },
+ {
+  "cid": "C08-007",
+  "title": "brain/redact: error_text's _URL regex starts with Unicode-aware \\b, so a URL glued to CJK text (\u8bbf\u95eehttps://...) is never matched and its full path/query is logged.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1652",
+    "category": "bug",
+    "finding": "error_text's _URL regex starts with Unicode-aware \\b, so a URL glued to CJK text (\u8bbf\u95eehttps://...) is never matched and its full path/query is logged.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local error_text(ValueError('\u8bbf\u95eehttps://service.example/v1/teams/alpha?region=cn timeout')) kept full path and query; redact.py _URL = r'\\b[A-Za-z]...'. Applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C08-009",
+  "title": "brain/safety: acting lock: non-contention flock errors (ENOLCK on network home) escape as raw OSError and Windows treats every msvcrt OSError as 'another agent is acting'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1410",
+    "category": "bug",
+    "finding": "acting lock: non-contention flock errors (ENOLCK on network home) escape as raw OSError and Windows treats every msvcrt OSError as 'another agent is acting'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer Theskr142 approved test split, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "safety/acting.py:64-77 catches only BlockingIOError for flock; msvcrt branch `except OSError: return False` -> AgentActing"
+   }
+  ]
+ },
+ {
+  "cid": "C08-010",
+  "title": "brain/safety: When ~/.freefall/acting.lock exists but cannot be opened (read-only file), LockUnavailable tells the user to check their home folder instead of naming the lock file.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1939",
+    "category": "bug",
+    "finding": "When ~/.freefall/acting.lock exists but cannot be opened (read-only file), LockUnavailable tells the user to check their home folder instead of naming the lock file.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/acting.py:47-56 LockUnavailable always says 'Check that your home folder is writable'; acting() raises it for any os.open OSError without the path."
+   }
+  ]
+ },
+ {
+  "cid": "C08-019",
+  "title": "brain/safety: terminal_confirm accepts only 'y'/'yes', so a dictated 'Yes.' (trailing punctuation) counts as no.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2680",
+    "category": "bug",
+    "finding": "terminal_confirm accepts only 'y'/'yes', so a dictated 'Yes.' (trailing punctuation) counts as no.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gate.py:2357 return answer.strip().lower() in {'y','yes'}. Fails safe (no), so minor; accepting more is a product choice for a safety prompt."
+   }
+  ]
+ },
+ {
+  "cid": "C08-124",
+  "title": "brain/tasks: TaskStore opens any tasks.sqlite and only runs CREATE TABLE IF NOT EXISTS, so a foreign/incompatible schema crashes on first read with 'no such column' and no path named; PR validates schema and user_vers...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1434",
+    "category": "bug",
+    "finding": "TaskStore opens any tasks.sqlite and only runs CREATE TABLE IF NOT EXISTS, so a foreign/incompatible schema crashes on first read with 'no such column' and no path named; PR validates schema and user_version.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, contributor review, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py __init__: sqlite3.connect + executescript(SCHEMA), no column/user_version check"
+   }
+  ]
+ },
+ {
+  "cid": "C08-125",
+  "title": "brain/tasks: TaskStore.log appends to the history table forever and nothing reads it, so tasks.sqlite grows unbounded; PR caps it at 5000 rows pruned in the same transaction.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1397",
+    "category": "bug",
+    "finding": "TaskStore.log appends to the history table forever and nothing reads it, so tasks.sqlite grows unbounded; PR caps it at 5000 rows pruned in the same transaction.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed by contributors, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py log(): plain INSERT + commit, no prune; no SELECT on history in src"
+   }
+  ]
+ },
+ {
+  "cid": "C08-126",
+  "title": "brain/tasks: Session task list scanned the whole notes table per task and planner summary read done tasks; PR indexes notes(task_id) for the in-memory store and filters done rows in SQL.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-652",
+    "category": "perf",
+    "finding": "Session task list scanned the whole notes table per task and planner summary read done tasks; PR indexes notes(task_id) for the in-memory store and filters done rows in SQL.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; content taken into upstream main (027b9aa6 cites #652)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/tasks/__init__.py:58-60 creates notes_by_task for :memory:; summary() uses WHERE status!='done' (line ~158)"
+   },
+   {
+    "id": "pr-2272",
+    "category": "perf",
+    "finding": "notes_by_task index is created only for the in-memory store, so the on-disk tasks.sqlite used by the local CLI run does a full notes scan on every turn's notes() read.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py:58-60 `if in_memory: CREATE INDEX notes_by_task` (not in SCHEMA with IF NOT EXISTS)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-127",
+  "title": "brain/tasks: Every turn's prompt task list carries every open task's full title (e.g. pasted documents), inflating prompts; PR limits to 5 newest open tasks, first line cut to 80 chars.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1952",
+    "category": "perf",
+    "finding": "Every turn's prompt task list carries every open task's full title (e.g. pasted documents), inflating prompts; PR limits to 5 newest open tasks, first line cut to 80 chars.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py summary(): all non-done rows, full title; product decision on how much task context the planner sees"
+   }
+  ]
+ },
+ {
+  "cid": "C08-128",
+  "title": "brain/tasks: TaskStore commits task add/activate/done and their history row in separate transactions and checks active() without a write lock, so a failed history write or concurrent CLI runs can leave inconsistent st...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-241",
+    "category": "bug",
+    "finding": "TaskStore commits task add/activate/done and their history row in separate transactions and checks active() without a write lock, so a failed history write or concurrent CLI runs can leave inconsistent state (two active).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer tested positively; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tasks/__init__.py:77-86 add() transaction then separate self.log() commit (152-157); activate()/done() commit then log separately; no BEGIN IMMEDIATE"
+   }
+  ]
+ },
+ {
+  "cid": "C09-019",
+  "title": "Report malformed replay events with line numbers",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-218",
+    "category": "bug",
+    "finding": "freefall replay indexes event fields directly (ev['t'], ev['turn'], ev['frame_seq'], ev['status']) so a record with missing/wrong-typed fields crashes with a KeyError/TypeError traceback instead of a line-numbered error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py cmd_replay ~1334-1348 uses ev['t'], ev['turn'], ev['status']; iter_run only checks type is str"
+   }
+  ]
+ },
+ {
+  "cid": "C11-025",
+  "title": "Rust protocol serde accepts JSON arrays as structs for envelopes/event data",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2464",
+    "category": "bug",
+    "finding": "Rust protocol decoders accept a positional JSON array as the outer envelope (e.g. [\"live.stop\",null,null,0,{}]) though the v1 schema requires an object.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:450-451 BrainEvent::parse uses serde_json::from_str::<Envelope> with no object check; no is_object checks in clients/protocol/src"
+   },
+   {
+    "id": "pr-2455",
+    "category": "bug",
+    "finding": "Rust brain accepts array data for client events (live.stop with data [], media.frame.meta with [seq]) because serde reads structs from arrays.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers confirmed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src (brain.rs, lib.rs) contain no is_object/as_object validation of event data"
+   },
+   {
+    "id": "pr-2619",
+    "category": "bug",
+    "finding": "Rust clients accept array data for known brain-to-client events (e.g. computer.label.updated data [\"Working\"]).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:452-457 data<T>() = serde_json::from_value(env.data.clone()) with no object check"
+   }
+  ]
+ },
+ {
+  "cid": "C08-129",
+  "title": "brain/tasks: Fixes 9 mypy diagnostics in update.py and tasks modules (lastrowid narrowing, list shadowing, TypeGuard) without runtime change.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1752",
+    "category": "refactor",
+    "finding": "Fixes 9 mypy diagnostics in update.py and tasks modules (lastrowid narrowing, list shadowing, TypeGuard) without runtime change.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tasks/__init__.py:86 Task(cur.lastrowid,...) unnarrowed; :125/:145 list[...] annotations under TaskStore.list; tasks/routines.py:25 _public_line -> bool"
+   }
+  ]
+ }
+]

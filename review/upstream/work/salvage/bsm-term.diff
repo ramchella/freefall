@@ -1,0 +1,55 @@
+diff --git a/src/freefall/safety/terminal.py b/src/freefall/safety/terminal.py
+index c4b3db3c..3df79a96 100644
+--- a/src/freefall/safety/terminal.py
++++ b/src/freefall/safety/terminal.py
+@@ -61,8 +61,28 @@ def discard_typeahead(stream=None) -> None:
+     termios.tcflush(stream.fileno(), termios.TCIFLUSH)
+ 
+ 
+-def _write(text: str) -> None:
++def _is_tty(stream) -> bool:
++    try:
++        return bool(stream.isatty())
++    except (AttributeError, OSError, ValueError):
++        return False
++
++
++def prompt_stream():
++    """Where a prompt is drawn: the terminal the person is looking at.
++    A prompt written to a redirected stdout (`freefall run --live > log`)
++    lands in the log, so the person who has to answer never sees it."""
+     out = sys.stdout
++    if out is not None and _is_tty(out):
++        return out
++    err = sys.stderr
++    if err is not None and _is_tty(err):
++        return err
++    return out
++
++
++def _write(text: str) -> None:
++    out = prompt_stream()
+     if out is None:  # pythonw: nowhere to draw a prompt
+         return
+     out.write(text)
+@@ -183,14 +203,17 @@ def _can_wait(stream) -> bool:
+ 
+ 
+ def ask_line(prompt: str, timeout: float | None = None) -> str:
+-    """`input(prompt)` that never reads keys typed before the prompt opened.
+-    A failed flush raises, never returns an answer. With `timeout`, the
++    """`input(prompt)` that never reads keys typed before the prompt opened,
++    drawn on the terminal even when stdout is redirected. A failed flush raises, never returns an answer. With `timeout`, the
+     prompt gives up after that many seconds and raises `TimeoutError`, and no
+     read is left on the terminal or on a pipe."""
+     discard_typeahead()
+     stream = sys.stdin
+     if timeout is None or not _can_wait(stream):
+-        return input(prompt)
++        if prompt_stream() is sys.stdout:
++            return input(prompt)
++        _write(prompt)  # stdout is redirected: draw it on the terminal
++        return input()
+     _write(prompt)
+     deadline = time.monotonic() + timeout
+     if sys.platform == "win32" and stream.isatty():

@@ -1,0 +1,20 @@
+[
+ {
+  "cid": "C06-072",
+  "title": "Report a reusable Qwen provider name in Live sessions",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2486",
+    "category": "bug",
+    "finding": "Qwen Live reports provider name 'qwen-realtime:<model>', which the Live provider factory does not accept when copied back into settings.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai.py __init__ name=f'{self.vendor}-realtime:{model}' with vendor='qwen'; live/__init__.py LIVE_VENDORS has no 'qwen-realtime'"
+   }
+  ]
+ }
+]

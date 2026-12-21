@@ -1,0 +1,69 @@
+diff --git a/src/freefall/live/resolve.py b/src/freefall/live/resolve.py
+index b220083a..96ef9753 100644
+--- a/src/freefall/live/resolve.py
++++ b/src/freefall/live/resolve.py
+@@ -15,6 +15,7 @@ from __future__ import annotations
+ import asyncio
+ import re
+ import time
++import unicodedata
+ from dataclasses import dataclass, replace
+ from typing import Any, Awaitable, Callable
+ 
+@@ -104,9 +105,20 @@ INTERACTIVE = (
+ 
+ 
+ def words(text: str) -> list[str]:
++    # NFC so a decomposed accent ("Cafe" + U+0301) is one letter, and a
++    # combining mark (a Hindi vowel sign) continues a word instead of
++    # splitting it: otherwise "दीन" and "दिन" both read as "द", "न".
++    text = unicodedata.normalize("NFC", text.casefold())
+     out = []
+-    for w in re.findall(r"[^\W_]+", text.casefold()):
+-        out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
++    start = 0
++    for i, c in enumerate(text + " "):  # Flush the last word at the trailing space.
++        # A mark can continue a word but cannot start one.
++        if c.isalnum() or (not c.isascii() and i > start and unicodedata.category(c).startswith("M")):
++            continue
++        if i > start:
++            w = text[start:i]
++            out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
++        start = i + 1
+     return out
+ 
+ 
+diff --git a/tests/test_live.py b/tests/test_live.py
+index 87d4db80..b1705dab 100644
+--- a/tests/test_live.py
++++ b/tests/test_live.py
+@@ -52,6 +52,29 @@ def jpeg(w=1280, h=831):
+     return b.getvalue()
+ 
+ 
++@pytest.mark.parametrize(
++    "target, other, label",
++    [
++        ("保存 button", "取消", "保存"),
++        ("СОХРАНИТЬ", "Отмена", "Сохранить"),
++        ("Cafe\u0301", "Cafe", "Café"),
++        ("दीन", "दिन", "दीन"),  # The vowel signs distinguish the two labels.
++        ("Plan保存", "Plan取消", "Plan保存"),
++    ],
++)
++def test_match_ax_preserves_unicode_labels(target, other, label):
++    first = dict(role="AXButton", title=other, x=20, y=10, w=60, h=20)
++    second = dict(first, title=label, y=40)
++    match = match_ax(target, [first, second])
++    assert match and match[0] is second
++    assert match_ax(target, [first]) is None
++
++
++def test_match_ax_ignores_a_shared_emoji_variation_selector():
++    warning = dict(role="AXButton", title="\u26a0\ufe0f", x=20, y=10, w=60, h=20)
++    assert match_ax("\u2764\ufe0f", [warning]) is None
++
++
+ def test_match_ax_targets_and_ordinals():
+     get = lambda t: (match_ax(t, FIXTURE) or ({},))[0].get("id")  # noqa: E731
+     assert get("search field") == "search-field"

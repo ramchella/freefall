@@ -1,0 +1,10 @@
+{
+  "verdicts": [
+    {"original_sha": "cbe5c793", "decision": "accept", "final_sha": "cbe5c793",
+     "reason": "Real wrong-target defect: exe_matches dropped the directory, so --private with a full path could bind another installed copy. Fix is in the binding stage (exe_matches), bare names unchanged, Windows Terminal refusal still matches (tested with .Exe path), only the file name goes to the brain via session_args while local binding/disclosure keep the full path. No deps, small, matches upstream #1671. freefall-windows lib tests 103 passed. Windows runtime verification pending."},
+    {"original_sha": "06e30fbb", "decision": "accept", "final_sha": "06e30fbb",
+     "reason": "Real failed-stop defects: a stray WM_QUIT ended the hook loop without flagging loss (Esc twice/takeover silently disarmed), and drain() cleared LOST so user_input_count stopped returning u64::MAX. HookHealth makes loss sticky, reported once, reset on start; Drop marks its own quit as clean; PeekMessageW creates the queue before ready. Join-on-Drop rightly omitted. One Monitor per process, so the reset/old-thread race is not reachable. No deps. Lib tests 103 passed. Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "06e30fbb949541dafda87d972306772b1474c1b0"
+}

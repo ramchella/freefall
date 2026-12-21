@@ -1,0 +1,92 @@
+[
+ {
+  "cid": "C12-051",
+  "title": "Stage the Windows MSI client from the executable Cargo reports",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-455",
+    "category": "build-ci",
+    "finding": "MSI script copies freefall-windows.exe from fixed clients\\target\\release, ignoring CARGO_TARGET_DIR, so it can fail or package a stale client.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/build-msi.ps1:67 Copy-Item from clients\\target\\release\\freefall-windows.exe"
+   }
+  ]
+ },
+ {
+  "cid": "C12-093",
+  "title": "Windows: resolve Store app frame ownership in input checks and keyboard layout",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-413",
+    "category": "bug",
+    "finding": "Windows owned_by() compares the raw HWND pid, so Store (UWP) apps hosted in ApplicationFrameHost fail Private+Drive input with off_target_window, and keyboard layout is read from the frame host thread.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community live-verified on Windows 11, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/input.rs:45-46 owned_by uses probe::pid_of(h) directly; L199 GetKeyboardLayout on GetForegroundWindow thread without owner_of resolution"
+   }
+  ]
+ },
+ {
+  "cid": "C12-100",
+  "title": "Let another batch file run freefall-brain.cmd by its quoted name",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1265",
+    "category": "bug",
+    "finding": "bin\\freefall-brain.cmd shim uses %~dp0 at top level; when another batch file calls it by quoted bare name, cmd expands %~dp0 to the caller's folder and the brain fails to start.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/bin/freefall-brain.cmd: \"%~dp0..\\freefall-brain.cmd\" %* at top level (no called label)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-106",
+  "title": "Give Start menu tasks a 180-second client timeout on Windows",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1386",
+    "category": "bug",
+    "finding": "Start-menu launcher runs tasks with the client's 30 s default while the brain allows 120 s, so the client disconnects while the brain is still working.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community tested",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "freefall.cmd:109 \"!CLIENT!\" --text \"!TASK!\" (no --seconds); clients/core/src/runner.rs:45 seconds: 30; config.py:208 max_seconds 120.0"
+   }
+  ]
+ },
+ {
+  "cid": "C13-009",
+  "title": "Windows Background mode: hard UIA error or stale element aborts the task instead of re-observing or falling back",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2399",
+    "category": "bug",
+    "finding": "Windows Background mode: a UIA action failing with a hard UIA error (e.g. 'uia: act: 0x80131509') or repeatedly stale element aborts the whole task instead of re-observing / falling back to coordinates (Firefox heavily affected).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; linked PRs #2400, #2609, #1313 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:571-580: stale_target waits for new frame, any other non-RECOVERY_HINTS error (uia:, bad_command) triggers killswitch 'command failed or denied'; RECOVERY_HINTS (dispatch.py:381) has no uia/stale entry"
+   }
+  ]
+ }
+]

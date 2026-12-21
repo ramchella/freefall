@@ -1,0 +1,16 @@
+{
+ "verdicts": [
+  {"original_sha": "13311754", "decision": "accept", "final_sha": "13311754",
+   "reason": "Real deny gap: & (gcm X) / & (Get-Command -Name 'X') and backtick-escaped double-quoted built names reached the risk check only. Fix is at the right stage (expanded Windows reading in normalize_windows_for_deny), mirrored in Rust (join_lookup_calls, PS_LOOKUP_CALL) in the same order as Python; only adds denies (raw text still checked); negatives (Get-Command X, Write-Output (gcm X), & (gcm notepad)) stay allowed. Rejecting #1303's $var heuristic and #1694's 'Rem''ove' case is correct. No deps, no pin change. Sanity: test_safety_tasks_capture.py, test_gate_parity_fixture.py, cargo test -p freefall-gate pass. Windows runtime verification pending."},
+  {"original_sha": "0c4daf17", "decision": "accept", "final_sha": "0c4daf17",
+   "reason": "Real gap: mshta, regsvr32 /i:URL, msiexec/rundll32/certutil/bitsadmin with URL, certutil -urlcache, bitsadmin /transfer, firewall-off, wevtutil cl, Clear-EventLog, wbadmin delete, wmic /node shadowcopy delete were not hard-denied on Windows clients. Arms are use-specific (msiexec /i local.msi, certutil -hashfile, netsh ... on, wevtutil qe pass), same arms in gate.py and pypatterns.rs, parity fixture covers the new texts (incl. the [ \\t] wmic arm) and Rust agrees; type-cap timing test included. No deps. Sanity: test_gate_windows_remote_exec.py, parity fixture, cargo test -p freefall-gate pass. Windows runtime verification pending."}
+ ],
+ "item_updates": [
+  {"id": "pr-1303", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 13311754; & (gcm Remove-Item) / & (Get-Command -Name 'Remove-Item') now denied in Python and Rust gates; $c data-flow variant remains a known gap. Windows runtime verification pending.", "fix_commit": "13311754"},
+  {"id": "pr-1694", "disposition": "confirmed-fixed", "evidence": "Plain concatenation already denied (_PS_BUILT_CALL); backtick-escaped double-quoted piece now denied (13311754, accepted). PR's 'Rem''ove' case is not Remove-Item in PowerShell. Windows runtime verification pending.", "fix_commit": "13311754"},
+  {"id": "pr-997", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 0c4daf17; upstream arms added to WINDOWS_DENY_TEXT and pypatterns.rs; tests pass. Windows runtime verification pending.", "fix_commit": "0c4daf17"},
+  {"id": "pr-402", "disposition": "confirmed-unfixed", "evidence": "Confirmed: SafetyGate(platform='linux') has no Linux text rules (pkexec, su -, systemctl poweroff, kill -9 -1, wipefs ...). Not fixed in this batch; needs a Python+Rust change and a deny-vs-ask policy decision for power-off.", "fix_commit": ""},
+  {"id": "pr-2289", "disposition": "inapplicable-to-fork", "evidence": "Fork clients refuse a non-loopback brain (clients/core/src/transport.rs:54 'the brain must be on this machine (loopback)'), so a Windows client on a non-Windows brain host is unsupported here.", "fix_commit": ""}
+ ],
+ "lane_head": "0c4daf17"
+}

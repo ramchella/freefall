@@ -1,0 +1,56 @@
+[
+ {
+  "cid": "C17-062",
+  "title": "macOS: use the on-device voice when a cloud reply has no playable audio",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2093",
+    "category": "bug",
+    "finding": "A cloud TTS stream that ends successfully with no complete PCM16 sample (empty or 1 byte) silently drops the spoken line with no fallback or diagnostic.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Speech.swift:211-212 only plays when even>0; no fallback when nothing played on normal end"
+   }
+  ]
+ },
+ {
+  "cid": "C17-072",
+  "title": "Drawing layer: stop re-rendering settled drawings 60 times a second",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1873",
+    "category": "perf",
+    "finding": "DrawingStore.tick publishes now and board every frame (60 Hz) while any drawing is shown, re-rendering the answer card and using 40-100% CPU.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/UI/DrawOverlay.swift:123-134 tick sets now = t and board.expire unconditionally every frame"
+   }
+  ]
+ },
+ {
+  "cid": "C17-105",
+  "title": "perf(runtime): bound Live diagnostics and avoid redundant task, frame and history work",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-924",
+    "category": "perf",
+    "finding": "Umbrella perf PR: bound Live diagnostics, reuse frames, coalesce history writes, share provider/Rust client code.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author after maintainer asked to split into #1018, #1020, #1021, #1022",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Superseded by split PRs; history-write part is pr-1022 (still synchronous locally at AppState.swift:1612). Evaluate per split PR."
+   }
+  ]
+ }
+]

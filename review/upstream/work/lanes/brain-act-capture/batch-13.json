@@ -1,0 +1,20 @@
+[
+ {
+  "cid": "C05-065",
+  "title": "draw: mypy Optional narrowing cleanup",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1687",
+    "category": "refactor",
+    "finding": "mypy cannot narrow _SEP.match(...) (Optional) in draw.tokens; adds an assert; no runtime behavior change.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open (draft), refs tracking issue #1673",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/draw.py:195 still '_SEP.match(rest, i).end()'; type-checker-only, regex always matches (empty allowed)"
+   }
+  ]
+ }
+]

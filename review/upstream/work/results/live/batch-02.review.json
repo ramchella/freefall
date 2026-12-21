@@ -1,0 +1,15 @@
+{
+  "verdicts": [
+    {"original_sha": "3faa5501beb2c9366d9921c6896c89241bd2367a", "decision": "accept", "final_sha": "3faa5501beb2c9366d9921c6896c89241bd2367a",
+     "reason": "Real crash: _error_text called .get on a str error and _map base64-decoded unguarded, both escaping events() with no error/closed. Minimal guard at the right stage; text errors still redacted. tests/test_live_duplex.py passes."},
+    {"original_sha": "e997d3dff64ee9cd9dab8cd9c57088de8ecdce35", "decision": "accept", "final_sha": "e997d3dff64ee9cd9dab8cd9c57088de8ecdce35",
+     "reason": "Real hang/defect: events() only reattached on ConnectionClosed, and step.start passed JSON-string args to handler(**args). Fix reuses existing _reconnect (locked, bounded attach), flushes envelope siblings first, reports error+closed when reattach fails; shared _tool_args always yields a dict. Compatible with the fork's handshake-envelope pending (1341d5e2). No deps. Tests pass."},
+    {"original_sha": "4926fc91c5784b5c0c6a68007037d5362df04981", "decision": "accept", "final_sha": "4926fc91c5784b5c0c6a68007037d5362df04981",
+     "reason": "Real: session.live_start never forwarded speak to make_backend, so OpenAI Realtime/Qwen were text-only despite the app's liveVoice setting. One-line forward; gemini/fake create() drop the kwarg as interactions already did; all LIVE_VENDORS modules covered. Client still gates voice on speakLive. Tests pass."},
+    {"original_sha": "30185913295a2ead3c1be7948cb2aa17277f96c1", "decision": "accept", "final_sha": "30185913295a2ead3c1be7948cb2aa17277f96c1",
+     "reason": "Real: tool_draw judged by substring over the whole line (drawn text 'error'/'denied' read as failure; 'held:' read as ok) and sampled denials after target resolution. Now uses the existing act_failed helper (fails closed, brain appends '(ok)' via dispatch.raw confirmed list) and samples denials first, matching act. Minimal. tests/test_live.py passes."}
+  ],
+  "item_updates": [],
+  "lane_head": "30185913295a2ead3c1be7948cb2aa17277f96c1",
+  "notes": "Sanity check: pytest tests/test_live_duplex.py tests/test_live.py all pass on the lane head. pr-1556 stays unconfirmed (agree: no real backend shown to ignore cancellation; bounded-wait patch would be speculative). Worktree clean; nothing pushed."
+}

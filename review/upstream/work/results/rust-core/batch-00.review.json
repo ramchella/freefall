@@ -1,0 +1,16 @@
+{
+  "verdicts": [
+    {"original_sha": "5e3adad76e16be7fec170cde7abcfef7eeef8bda", "decision": "accept", "final_sha": "5e3adad76e16be7fec170cde7abcfef7eeef8bda",
+     "reason": "Real defect: Rust run_element re-check ignored AxElement.dialog and enclosing row, so a same-looking OK/Remove control could be acted on after its context changed. Fix is at the right stage (client re-validation before posting input), returns existing stale_target, keeps row ID local (no wire/protocol change), folds last_table into SavedTable without behaviour change, and refreshes the table when only a row ID changed so retries cannot loop. dialog_text only collects static 'text' nodes, so typing into a dialog field does not make it stale. No deps. Sanity: session_fake 29/29 pass."},
+    {"original_sha": "ef53b896387531b3936e7d134bcbdd6609bcc28f", "decision": "accept", "final_sha": "ef53b896387531b3936e7d134bcbdd6609bcc28f",
+     "reason": "Real defect on a Windows brain: instant plan wrote internal 'delete' (Backspace) which re-parses as forward Delete (shift+backspace became gated Shift+Delete), and '+'->space mangling turned ctrl++ / ctrl+ into a bare Ctrl press. Fix reuses the Gemini adapter's existing win32 spelling via a shared act/keys.command_key and keeps written '+' separators so parse_combo rejects incomplete chords (falls through to the model). Minimal, no deps, no pin changes; macOS output unchanged. Sanity: tests/test_instant.py + tests/test_windows_policy.py pass."}
+  ],
+  "item_updates": [
+    {"id": "pr-2609", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 5e3adad7: run_element now refuses when the re-read element's dialog text differs; session_fake tests pass.", "fix_commit": "5e3adad76e16be7fec170cde7abcfef7eeef8bda"},
+    {"id": "pr-2635", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 5e3adad7: nearest row ID kept locally per table entry and rechecked; effective only where the backend reports row IDs (Windows UIA; Linux AT-SPI has none).", "fix_commit": "5e3adad76e16be7fec170cde7abcfef7eeef8bda"},
+    {"id": "pr-280", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted ef53b896: instant press keeps Backspace vs Delete apart on a win32 brain and preserves '+' chords; tests pass. Windows runtime verification pending.", "fix_commit": "ef53b896387531b3936e7d134bcbdd6609bcc28f"},
+    {"id": "pr-1381", "disposition": "unconfirmed", "evidence": "Reviewer agrees: commands get fresh serial ids and are sent once over a single non-resuming WebSocket; no redelivery path found, so a seen-id guard would be speculative hardening.", "fix_commit": ""},
+    {"id": "pr-2621", "disposition": "feature-or-intentional", "evidence": "Reviewer agrees: element identity deliberately excludes value (app/Sources/FreefallCore/ElementTable.swift:8-10); adding it would stale sequential inserts. Needs a product decision across clients.", "fix_commit": ""}
+  ],
+  "lane_head": "ef53b896387531b3936e7d134bcbdd6609bcc28f"
+}

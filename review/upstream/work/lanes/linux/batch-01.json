@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C11-017",
+  "title": "Linux portal Response waiter thread holds D-Bus connection after rejection/timeout",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1988",
+    "category": "bug",
+    "finding": "Linux startup can hang/leak: AT-SPI launcher GetAddress on the session bus has no call timeout, and a portal Request waiter thread is spawned before the method call so a rejected call leaves a thread holding the D-Bus connection.",
+    "severity": "hang",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "atspi_dbus.rs:43 Connection::session() without method_timeout for GetAddress; portal_dbus.rs:90-100 thread spawned before call_method, error returns via ? leaving waiter"
+   },
+   {
+    "id": "pr-2282",
+    "category": "bug",
+    "finding": "After a 120 s portal Response timeout the waiter thread keeps the D-Bus connection (and portal session) alive.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, reviewed positively by contributor, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "portal_dbus.rs:101-108 recv_timeout Err returns without closing conn; waiter thread blocked on responses.next()"
+   }
+  ]
+ },
+ {
+  "cid": "C11-022",
+  "title": "Linux Wayland Private mode trusts the portal window pick without ownership verification",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-991",
+    "category": "security",
+    "finding": "Proposes refusing --private on Wayland because the portal cannot prove which process owns the picked window.",
+    "severity": "none",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response; upstream instead documents the user's portal pick as the binding",
+    "finding_valid": "likely-invalid",
+    "local_status": "n/a",
+    "evidence": "clients/README.md:95-96 documents Wayland Private binding = user's pick; portal_dbus.rs:388-392 requires SOURCE_WINDOW stream; product decision, not a defect"
+   },
+   {
+    "id": "pr-431",
+    "category": "security",
+    "finding": "Wayland Private mode trusts the portal window pick, so picking the wrong window sends another app's pixels as the target's; PR adds AT-SPI size verification.",
+    "severity": "security",
+    "platform": "linux",
+    "upstream_outcome": "open; review found the union-of-children check can accept another app's window; not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/portal.rs:77-89 private_window: 'the binding is the user's pick' (no verification beyond source_type). Product decision whether user pick is trusted; Linux verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C11-068",
+  "title": "List X11 windows and verify their owning processes on Linux",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-84",
+    "category": "security",
+    "finding": "Linux X11 window listing trusts the self-declared _NET_WM_PID, so another process can label its window with the Private-mode target's PID and have it treated as the target's window; PR verifies ownership with XRes.",
+    "severity": "security",
+    "platform": "linux",
+    "upstream_outcome": "open, early Linux PR superseded by maintainer's Linux client; does not apply cleanly",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/x11.rs:118-121 pid from _NET_WM_PID prop only; windows.rs:39-43 binds owner by pid+/proc start_time; x11rb features lack 'res' (linux/Cargo.toml:28)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-070",
+  "title": "Linux client: Private mode shows a window only once its app drew all of it",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1120",
+    "category": "security",
+    "finding": "X11 Private mode treats Damage.Create's initial whole-window report and a union bounding box of damage as a full repaint, so frames can contain pixels of other windows stacked over the target.",
+    "severity": "security",
+    "platform": "linux",
+    "upstream_outcome": "open, community testing; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/windows.rs:195-203 on_damage unions areas into a bounding box and marks painted when it contains client; x11.rs:389 uses BOUNDING_BOX level. Xvfb verification pending (no Linux here)."
+   }
+  ]
+ }
+]

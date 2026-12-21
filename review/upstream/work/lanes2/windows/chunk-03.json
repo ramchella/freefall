@@ -1,0 +1,335 @@
+[
+ {
+  "cid": "C12-077",
+  "title": "fix(windows): balance COM apartment initialization",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2339",
+    "category": "bug",
+    "finding": "Windows client calls CoInitializeEx(MTA) in win::init without ever calling CoUninitialize, so COM apartment init is unbalanced (mainly affects tests/multiple sessions in one process).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/mod.rs:25 CoInitializeEx(None, COINIT_MULTITHREADED) with no guard/CoUninitialize in clients/windows/src"
+   }
+  ]
+ },
+ {
+  "cid": "C12-082",
+  "title": "Windows client tests on Unix can mistake another test\u2019s listener for the early-exit fixture",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2549",
+    "category": "tests-only",
+    "finding": "Windows client brain.rs Unix tests (early-exit, silent brain) pick a port via a dropped TcpListener, so another test's listener on that port makes StartedBrain::start return Ok and .err().unwrap() panics (flaky test).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; proposed test-only fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/brain.rs:269-271 free_addr() binds 127.0.0.1:0 then drops; used at :371 and :388 with .err().unwrap()"
+   }
+  ]
+ },
+ {
+  "cid": "C12-090",
+  "title": "Keep the clicked pixel in downscaled Windows captures",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2561",
+    "category": "bug",
+    "finding": "Windows frame downscale floors both box edges, so at fractional scales the desktop pixel a click maps to can be excluded from the sampled frame pixel.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community verified",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/frame.rs:157-161 resize() still uses y*src/h floor edges; no box_edge helper"
+   }
+  ]
+ },
+ {
+  "cid": "C12-095",
+  "title": "fix(windows): support rightctrl, rightalt, and rightwin modifier aliases",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-640",
+    "category": "bug",
+    "finding": "Windows Rust client key table lacks rightwin/rightctrl/rightalt aliases that the brain accepts; the brain forwards the raw line, so 'press rightctrl' is rejected by the client.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/keys.rs:70 only rightcmd/rightoption/rightcontrol; src/freefall/act/keys.py:112-114 aliases; dispatch.py:305 sends line=cmd.raw"
+   }
+  ]
+ },
+ {
+  "cid": "C12-098",
+  "title": "Windows: freefall.cmd ignores run options, so the offline demo can't run",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2555",
+    "category": "bug",
+    "finding": "Start menu freefall.cmd silently ignores run/doctor arguments (prompts for a task with default provider), and screen sharing starts before a missing-key check.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; fix proposed in #2559",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:100-110 always reads TASK via set /p, no %* handling. README.md:108 documents `freefall run` for the Python CLI, not freefall.cmd."
+   }
+  ]
+ },
+ {
+  "cid": "C12-102",
+  "title": "Windows Installation Process Is Slow and Lacks Clear System Requirements",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2393",
+    "category": "docs",
+    "finding": "Windows install lacks documented system requirements, guidance for security warnings, and is slow.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; community asked for timings, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "clients/windows/README.md mentions Smart App Control (:214,:250) but no explicit system requirements section; slowness unquantified"
+   }
+  ]
+ },
+ {
+  "cid": "C12-104",
+  "title": "Give back the caller's pip settings after a Windows MSI build",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1319",
+    "category": "build-ci",
+    "finding": "build-msi.ps1 removes all PIP_* variables and sets PIP_CONFIG_FILE=nul/PIP_NO_INPUT=1 in the caller's PowerShell session without restoring them.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community tested",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/build-msi.ps1:160-162 removes PIP_* and sets vars with no try/finally restore"
+   }
+  ]
+ },
+ {
+  "cid": "C13-000",
+  "title": "Windows --private: app name not trimmed of surrounding whitespace, so padded names match nothing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2652",
+    "category": "bug",
+    "finding": "Windows --private does not trim whitespace around the app name, so `--private \"  notepad  \"` finds nothing (Linux client trims).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/winlist.rs:182-195 exe_matches/find_target have no trim (grep trim: no match); fails closed (no wrong target)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-002",
+  "title": "hyy829119 Windows mega integration/consolidation branches (no single defect)",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2152",
+    "category": "refactor",
+    "finding": "Mega integration branch (+76k lines, 321 files) bundling 14 hardening/bugfix commits plus Windows app work; individual fixes are tracked under their own items.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, community tests of parts; not mergeable as one unit",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "diffs/2152.diff 89992 lines across clients/windows, gate, providers, live; constituent items (#2071, #2070, #1966, #2059, etc.) must be triaged individually"
+   },
+   {
+    "id": "pr-1145",
+    "category": "refactor",
+    "finding": "Mega 'Fix/windows' branch (+26k lines, 86 files) bundling Windows desktop app UI, installer and review fixes; no single defect.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "diffs/1145.diff 29937 lines, 44 files in clients/windows/src incl. new ui/ module; constituent fixes must be triaged individually"
+   },
+   {
+    "id": "pr-1644",
+    "category": "refactor",
+    "finding": "Mega 'windows-bleeding-edge' branch (+35k lines, 163 files) bundling gate rules, monitor-loss reason, Windows app and more.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "diffs/1644.diff 41241 lines across clients/windows, brain/gate, core; carries part of #1357 (lost-monitor reason); triage constituents individually"
+   },
+   {
+    "id": "pr-1707",
+    "category": "feature",
+    "finding": "Mega integration branch (228 files, +43.7k) consolidating 23 Windows client/gate/brain PRs onto a contributor's bleeding-edge branch.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "Does not apply cleanly; bundles other PRs reviewed individually; fork has no freefall-app (clients/windows/src/bin has only fixture.rs)"
+   },
+   {
+    "id": "pr-1212",
+    "category": "feature",
+    "finding": "Integration branch combining #1145 with Windows PRs #1193/#1194/#1197/#1198 on top of freefall-app.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "Bundle of other PRs (reviewed individually) plus freefall-app; does not apply cleanly"
+   },
+   {
+    "id": "pr-1208",
+    "category": "feature",
+    "finding": "Integration branch combining #1145 with Windows PRs #1194/#1197/#1198 on top of freefall-app (superseded by #1212).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "Bundle of other PRs plus freefall-app; does not apply cleanly; subset of pr-1212"
+   },
+   {
+    "id": "pr-2081",
+    "category": "feature",
+    "finding": "Mega-consolidation of a third-party Windows 0.4.0 fork (35+ changes, 266 files, +51k lines).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "closed without merge",
+    "finding_valid": "unclear",
+    "local_status": "n/a",
+    "evidence": "61k-line diff, does not apply; unreviewable as a unit. Individual findings tracked by their own PRs (e.g. #1262 UTF-16 chunking)."
+   },
+   {
+    "id": "pr-1802",
+    "category": "feature",
+    "finding": "Broad Windows compatibility bundle: audio capture/voice mode, companion panel, MSI packaging, decision-model speech filtering, protocol/session changes (41 files).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "Does not apply cleanly; touches protocol, live/agent.py, gate.py and pyproject in ways that would conflict with fork Live-confirmation behaviour; unscoped bundle"
+   },
+   {
+    "id": "pr-2669",
+    "category": "feature",
+    "finding": "Light/Dark/Follow-system theme setting for the Windows freefall-app, built on the contributor's mega integration branch (262 files).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "freefall-app / clients/windows/src/ui does not exist in fork; does not apply cleanly"
+   },
+   {
+    "id": "pr-1601",
+    "category": "feature",
+    "finding": "Hardens SAPI5 TTS playback in the Windows freefall-app (from #242), on top of the freefall-app integration branch (94 files).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "Fork has no freefall-app / SAPI TTS code in clients/windows/src; does not apply cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C12-073",
+  "title": "Check that the installed Windows brain and client connect",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-2021",
+    "category": "build-ci",
+    "finding": "MSI check does not verify the installed brain and client can actually connect; adds a fake-model loopback handshake check and always uninstalls.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open; ported to a contributor's fork, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "scripts/ci/check_installed_brain.py absent; clients/windows/packaging/check-msi.ps1 only checks files/PATH (lines 68-89), no loopback run (already has finally for uninstall)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-083",
+  "title": "Windows e2e: moving the mouse while the agent holds a key takes over",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-489",
+    "category": "tests-only",
+    "finding": "Adds a real-desktop Windows e2e test that mouse movement while the agent holds a key triggers takeover and releases the key.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no moving_the_mouse/takeover test in clients/windows/tests/e2e_windows.rs; test-only, Windows desktop needed to run"
+   }
+  ]
+ },
+ {
+  "cid": "C12-091",
+  "title": "Average exact 2\u00d72 blocks directly in the Windows frame scaler",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-689",
+    "category": "perf",
+    "finding": "Windows frame scaler: fast path averaging exact 2x2 blocks when a 4K frame halves to the 1920 cap (about 2x faster resize).",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/frame.rs:20-28 fit()/downscale have no exact-half shortcut; patch applies cleanly; perf only, Windows runtime unverifiable here"
+   }
+  ]
+ },
+ {
+  "cid": "C13-007",
+  "title": "Windows uia::locate clones candidate subtrees into owned AxNodes, O(tree size) allocations per lookup",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-707",
+    "category": "perf",
+    "finding": "Windows uia::locate clones each candidate element subtree and builds an owned AxNode per node, making lookup O(tree size) allocations.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/uia.rs:218-224 still to_ax(&UiaElement{children: Vec::new(), ..e.clone()}); patch applies cleanly; perf only"
+   }
+  ]
+ }
+]

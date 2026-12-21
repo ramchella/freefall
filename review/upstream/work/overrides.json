@@ -1,0 +1,42 @@
+{
+ "pr-1862": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) main's AppState.closingInterrupted settles tasks a disconnect left open; the lane's TaskBook.settleStale was removed in merge 424d95262.",
+  "fix_commit": ""
+ },
+ "pr-2675": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) same as #1862: main's closingInterrupted (merge 424d95262).",
+  "fix_commit": ""
+ },
+ "issue-1855": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) main's closingInterrupted plus the #1032 'current' gate; the lane's TaskBook.stopStale was removed in merge 01317f1f3.",
+  "fix_commit": ""
+ },
+ "pr-206": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) main's #2517 already keeps the ChatGPT tool description platform-neutral (tests/test_chatgpt_provider.py::test_tool_description_names_no_platform); lane change dropped in merge 2ae7f08d1.",
+  "fix_commit": ""
+ },
+ "pr-655": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) main's mcp check_http() refuses a bad --http address/token; lane test adapted to it in merge 9d89d94c3.",
+  "fix_commit": ""
+ },
+ "pr-2257": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) same as #655 (merge 9d89d94c3).",
+  "fix_commit": ""
+ },
+ "issue-2371": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) main's pw.rs/sources.py already had the fix; lane copy dropped in merge a5d913f2f.",
+  "fix_commit": ""
+ },
+ "pr-904": {
+  "disposition": "already-fixed-locally",
+  "evidence": "(dropped at integration: main already covers it) main already had the fix; lane copy dropped in merge a5d913f2f.",
+  "fix_commit": ""
+ }
+}

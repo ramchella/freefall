@@ -1,0 +1,618 @@
+{
+ "clusters": [
+  {
+   "title": "Linux AT-SPI element table empty for GTK4 on X11: screen extents reported at (0,0) drop every element (plus diagnostic)",
+   "members": [
+    "issue-2418",
+    "pr-2364",
+    "pr-2439"
+   ],
+   "note": "Issue, GTK4 position fix and the empty-table diagnostic PR that cites it"
+  },
+  {
+   "title": "Linux AppImage AppRun starts the bundled brain before handling bare launch or --help, so no usage is shown",
+   "members": [
+    "issue-833",
+    "pr-887",
+    "pr-530"
+   ],
+   "note": "Same AppRun path: unconditional brain start before argument handling"
+  },
+  {
+   "title": "Linux build-appimage.sh path-leak check matches HOME=/root against AT-SPI root object path",
+   "members": [
+    "issue-2114",
+    "pr-2118",
+    "pr-1122"
+   ],
+   "note": "Issue plus two competing fixes"
+  },
+  {
+   "title": "Linux AT-SPI PRESS_ACTIONS lacks Chromium action names (doDefault, check/uncheck), so press refuses Chromium elements",
+   "members": [
+    "pr-2287",
+    "pr-2606"
+   ],
+   "note": "Same press-action allowlist gap"
+  },
+  {
+   "title": "Linux AT-SPI press-action matching uses localized GetActions names, failing on non-English desktops",
+   "members": [
+    "issue-1142",
+    "pr-1143",
+    "pr-1334"
+   ],
+   "note": "Issue plus competing fixes using GetName"
+  },
+  {
+   "title": "Linux AT-SPI role map maps GTK4 'text box' to group, hiding multiline editors",
+   "members": [
+    "pr-1258",
+    "pr-1261"
+   ],
+   "note": "Same missing role mapping"
+  },
+  {
+   "title": "Linux AT-SPI InsertText length passed as char count instead of UTF-8 bytes/UTF-16 units, truncating non-ASCII text",
+   "members": [
+    "pr-2004",
+    "pr-953"
+   ],
+   "note": "Competing fixes for the same length-unit bug"
+  },
+  {
+   "title": "Linux fit_width floor division yields zero-height canvas for shallow frames",
+   "members": [
+    "pr-1525",
+    "pr-990"
+   ],
+   "note": "Same fit_width rounding defect"
+  },
+  {
+   "title": "Linux fit_width caps only width, exceeding brain's 16M pixel limit",
+   "members": [
+    "issue-1729",
+    "pr-1736"
+   ],
+   "note": "Issue plus fix"
+  },
+  {
+   "title": "Linux Wayland PipeWire capture grabs before first frame arrives / buffer types not negotiated, giving 'no frame from the compositor yet'",
+   "members": [
+    "issue-967",
+    "pr-1153",
+    "pr-1024",
+    "pr-398",
+    "pr-1080",
+    "pr-801",
+    "issue-2179",
+    "issue-848",
+    "pr-1705"
+   ],
+   "note": "Same first-frame readiness and SPA_PARAM_Buffers negotiation defect across GNOME/KDE/Hyprland; competing fixes"
+  },
+  {
+   "title": "Linux PipeWire EnumFormat framerate capped at 30/1, rejecting COSMIC's fixed 60/1",
+   "members": [
+    "pr-1999",
+    "issue-1977",
+    "pr-2181",
+    "pr-1003"
+   ],
+   "note": "Issue plus competing fixes"
+  },
+  {
+   "title": "Linux PipeWire client offers no DRM modifier and cannot read DMA-BUF frames (niri/Hyprland)",
+   "members": [
+    "pr-1496",
+    "issue-1259"
+   ],
+   "note": "DMA-BUF modifier negotiation; split from maxsize bug as distinct mechanism"
+  },
+  {
+   "title": "Linux PipeWire read_dmabuf treats spa_data.maxsize (1 on niri) as buffer bound and drops every frame",
+   "members": [
+    "pr-2005",
+    "pr-1857",
+    "issue-1853",
+    "issue-1495"
+   ],
+   "note": "Issues plus competing fixes for the maxsize bound"
+  },
+  {
+   "title": "Linux PipeWire stream linked by portal node id in a fresh connection, can attach wrong node",
+   "members": [
+    "issue-1185",
+    "pr-1222"
+   ],
+   "note": "Issue plus fix"
+  },
+  {
+   "title": "Linux portal app id ai.freefall.app has no installed .desktop file, so GNOME GlobalShortcuts fails 'An app id is required'",
+   "members": [
+    "issue-820",
+    "pr-1666",
+    "pr-1640",
+    "pr-906",
+    "issue-2297",
+    "issue-2417"
+   ],
+   "note": "Duplicate issues and competing fixes for the same unregistered app id"
+  },
+  {
+   "title": "Linux Hyprland portal ignores preferred_trigger so stop shortcut binds no keys",
+   "members": [
+    "issue-2392",
+    "pr-1358"
+   ],
+   "note": "Issue plus fallback PR"
+  },
+  {
+   "title": "Linux ScreenCast portal grants not persisted (no persist_mode/restore_token), dialog every run",
+   "members": [
+    "pr-432",
+    "issue-2608"
+   ],
+   "note": "Same requested change"
+  },
+  {
+   "title": "Linux portal Response waiter thread holds D-Bus connection after rejection/timeout",
+   "members": [
+    "pr-1988",
+    "pr-2282"
+   ],
+   "note": "Same leak"
+  },
+  {
+   "title": "Linux portal SelectSources retries on any error including user cancel, masking real error",
+   "members": [
+    "pr-1486",
+    "pr-2381"
+   ],
+   "note": "Same retry defect; pr-2381 bundles it with other Linux fixes"
+  },
+  {
+   "title": "Linux Xvfb e2e leaks WAYLAND_DISPLAY from host desktop into the test session",
+   "members": [
+    "pr-542",
+    "pr-2226"
+   ],
+   "note": "Same env leak"
+  },
+  {
+   "title": "Linux XTestInput/RemoteInput do not track held keys/buttons, so release_all leaves input stuck",
+   "members": [
+    "pr-992",
+    "pr-1579",
+    "pr-635",
+    "pr-608"
+   ],
+   "note": "Same held-input tracking gap across X11 and Wayland input backends; competing fixes"
+  },
+  {
+   "title": "Linux keysyms table missing shared key-grammar aliases (del, pgup, rightctrl, ...)",
+   "members": [
+    "pr-2160",
+    "pr-642",
+    "pr-1416"
+   ],
+   "note": "Same alias gap"
+  },
+  {
+   "title": "Linux Wayland Private mode trusts the portal window pick without ownership verification",
+   "members": [
+    "pr-991",
+    "pr-431"
+   ],
+   "note": "Competing responses (refuse vs verify) to the same defect"
+  },
+  {
+   "title": "Linux X11 Private clip uses first contained keep-rect, clipping/dropping same-app windows",
+   "members": [
+    "pr-1422",
+    "pr-1986"
+   ],
+   "note": "Same clip defect"
+  },
+  {
+   "title": "Linux native desktop GUI client (tray/panel/overlay) requests",
+   "members": [
+    "pr-1916",
+    "pr-2603",
+    "pr-2405",
+    "pr-2120",
+    "pr-799",
+    "pr-1762",
+    "pr-1204"
+   ],
+   "note": "Competing PRs for the same requested Linux desktop GUI"
+  },
+  {
+   "title": "Rust protocol serde accepts JSON arrays as structs for envelopes/event data",
+   "members": [
+    "pr-2464",
+    "pr-2455",
+    "pr-2619"
+   ],
+   "note": "Same serde behavior on both sides"
+  },
+  {
+   "title": "Escape what redirected Windows output cannot encode, for every command",
+   "members": [
+    "pr-1144"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Let Windows and Linux clients select a display before full-screen capture",
+   "members": [
+    "pr-977"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Correct typo in e2e.sh comment",
+   "members": [
+    "pr-1572"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: held-input safety, Wayland Private fail-closed, shallow frame fix, AppImage Exec",
+   "members": [
+    "pr-916"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: run `open` for sites and apps; fix pt-BR risky words, \"+\"/\".\" key chords and repeated dry-run plans",
+   "members": [
+    "pr-1396"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(appimage): reject unknown and extra build arguments",
+   "members": [
+    "pr-587"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the AppImage launcher working with closed stdin",
+   "members": [
+    "pr-1494"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(appimage): preserve spaces in Cargo path remaps",
+   "members": [
+    "pr-525"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop owned AppImage processes on launcher signals",
+   "members": [
+    "pr-1211"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: refuse an AT-SPI action when two objects match the same control",
+   "members": [
+    "pr-1985"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "[Linux] Background mode cannot type into Chrome web pages: `EditableText.InsertText` is UnknownMethod",
+   "members": [
+    "issue-2112"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: type #N into an element without EditableText is refused, not reported as typed",
+   "members": [
+    "pr-1980"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux(private): wait for the target app to register on the AT-SPI bus",
+   "members": [
+    "pr-1214"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: list AT-SPI switches and document roles",
+   "members": [
+    "pr-2597"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(linux): replace selected text when typing into an AT-SPI field",
+   "members": [
+    "pr-2036"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Speed up 2\u00d72 averaging for Linux screen frames",
+   "members": [
+    "pr-694"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: allow smaller screenshots for local vision models",
+   "members": [
+    "pr-1677"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Speed up BGRX and RGBX conversion in Linux capture frames",
+   "members": [
+    "pr-671"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ci(linux): run Wayland capture end to end on headless Sway",
+   "members": [
+    "pr-415"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux: say how to start a brain when the client cannot reach one",
+   "members": [
+    "pr-1489"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux preview: local model (Ollama) times out on non-instant commands; no GUI/app visible",
+   "members": [
+    "issue-2353"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(linux): add Drive mode, opt-in wlroots Wayland backend, evdev monitor, and opener",
+   "members": [
+    "pr-2506"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(linux): Live mode for the Linux client (freefall-linux --live)",
+   "members": [
+    "pr-1958"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux: add a --version flag to the Linux client",
+   "members": [
+    "pr-2641"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep Linux drive input on the bound window and let go of held keys",
+   "members": [
+    "pr-1347"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(linux): start private AT-SPI registry in Xvfb E2E",
+   "members": [
+    "pr-1169"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Isolate concurrent Xvfb integration test runs",
+   "members": [
+    "pr-504"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux client: add Hyprland IPC for displays, windows and target resolution",
+   "members": [
+    "pr-207"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux: type CRLF and lone CR as Return",
+   "members": [
+    "pr-1466"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: test Background stop and monitor loss during a queued wait",
+   "members": [
+    "pr-2182"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report a stop followed by monitor disconnect once",
+   "members": [
+    "pr-2452"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: honor PipeWire DMA-BUF mapping offsets",
+   "members": [
+    "pr-2277"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: test the PipeWire reader with a real kernel DMA-BUF on request",
+   "members": [
+    "pr-2175"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: report PipeWire first-frame timing and buffer type on request",
+   "members": [
+    "pr-2170"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux(pw): crop GNOME window streams to the VideoCrop region",
+   "members": [
+    "pr-400"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux(pw): read memfd buffers with a read-only mmap (fixes SIGSEGV on wlroots)",
+   "members": [
+    "pr-399"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: keep PipeWire captures consistent across resize and disconnect",
+   "members": [
+    "pr-1676"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux: keep X11 Private mode working without AT-SPI",
+   "members": [
+    "pr-1478"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: keep Private mode working when a process name ends mid-character",
+   "members": [
+    "pr-2063"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: fail before the portal when built without the pipewire feature",
+   "members": [
+    "pr-2403"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: resolve Wayland --private pid:N from /proc when there is no AT-SPI candidate",
+   "members": [
+    "pr-2222"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(linux): add X11 window discovery and process identity",
+   "members": [
+    "pr-318"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "List X11 windows and verify their owning processes on Linux",
+   "members": [
+    "pr-84"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: treat AltGr (ISO_Level3_Shift / Mode_switch) as a held modifier in X11 drive mode",
+   "members": [
+    "pr-2224"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux client: Private mode shows a window only once its app drew all of it",
+   "members": [
+    "pr-1120"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "linux: restore temporary XTest keycodes after typing non-keyboard characters",
+   "members": [
+    "pr-1428"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Release for Linux",
+   "members": [
+    "issue-1147"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Clients: reject port 0 before connecting or starting the bundled brain",
+   "members": [
+    "pr-1793"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Convert scroll pixels to signed wheel lines in the Rust clients",
+   "members": [
+    "pr-322"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Rust clients: report invalid Unicode arguments without panicking",
+   "members": [
+    "pr-2569"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report the current Windows and Linux release in session.create",
+   "members": [
+    "pr-626"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux client: X11 and Wayland backends, AT-SPI, tray app, and Linux in the brain",
+   "members": [
+    "pr-246"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Freefall Round 1 QA Fixes (P1-P5 + dark3 conditions)",
+   "members": [
+    "pr-2149"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux desk: a GNOME window whose agent works on a desktop of its own",
+   "members": [
+    "pr-2102"
+   ],
+   "note": "single"
+  }
+ ]
+}

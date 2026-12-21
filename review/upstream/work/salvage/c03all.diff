@@ -1,0 +1,81 @@
+diff --git a/src/freefall/update.py b/src/freefall/update.py
+index 36143c8c..20b49a57 100644
+--- a/src/freefall/update.py
++++ b/src/freefall/update.py
+@@ -106,5 +106,8 @@ class Feed:
+     def check_url(self, url: str) -> None:
+-        parts = urlsplit(url)
+-        host = (parts.hostname or "").lower()
+-        netloc = host if parts.port is None else f"{host}:{parts.port}"
++        try:
++            parts = urlsplit(url)
++            host = (parts.hostname or "").lower()
++            netloc = host if parts.port is None else f"{host}:{parts.port}"
++        except ValueError:
++            raise UpdateError("Refused a download from a malformed address.") from None
+         if parts.scheme != self.scheme or netloc not in self.allowed or parts.username or parts.password:
+@@ -117,4 +120,8 @@ class Feed:
+         """A fake GitHub on this machine (tests). Refuses any other address."""
+-        parts = urlsplit(base.rstrip("/"))
+-        host = (parts.hostname or "").lower()
++        try:
++            parts = urlsplit(base.rstrip("/"))
++            host = (parts.hostname or "").lower()
++            port = parts.port
++        except ValueError:
++            raise UpdateError(f"{TEST_FEED_ENV} must be http://127.0.0.1:PORT, got {base!r}") from None
+         try:
+@@ -123,5 +130,5 @@ class Feed:
+             loop = False
+-        if parts.scheme != "http" or not loop or parts.port is None:
++        if parts.scheme != "http" or not loop or port is None:
+             raise UpdateError(f"{TEST_FEED_ENV} must be http://127.0.0.1:PORT, got {base!r}")
+-        netloc = f"{host}:{parts.port}"
++        netloc = f"{host}:{port}"
+         root = f"http://{netloc}"
+@@ -269,3 +276,3 @@ def load_keys(path: Path | None = None) -> list[bytes]:
+         try:
+-            key = base64.b64decode(raw or "", validate=True)
++            key = base64.b64decode(raw if isinstance(raw, str) else "", validate=True)
+         except (binascii.Error, ValueError):
+@@ -406,3 +413,4 @@ def pick_release(releases: list, current: tuple[int, int, int]) -> dict | None:
+             continue
+-        names = {a.get("name") for a in r.get("assets") or [] if isinstance(a, dict)}
++        assets = r.get("assets")
++        names = {a.get("name") for a in assets if isinstance(a, dict) and isinstance(a.get("name"), str)} if isinstance(assets, list) else set()
+         if MANIFEST_NAME in names and SIGNATURE_NAME in names:
+diff --git a/tests/test_update.py b/tests/test_update.py
+index 740f7090..287c40b1 100644
+--- a/tests/test_update.py
++++ b/tests/test_update.py
+@@ -95,2 +95,10 @@ def test_a_releases_answer_that_is_not_a_list_is_an_error_not_up_to_date(gh, fee
+ 
++@pytest.mark.parametrize("assets", [7, "x", [{"name": ["a"]}, {"name": {}}]])
++def test_a_release_with_malformed_assets_is_skipped(assets):
++    good = {"tag_name": "v9.0.0", "draft": False, "prerelease": False,
++            "assets": [{"name": update.MANIFEST_NAME}, {"name": update.SIGNATURE_NAME}]}
++    bad = {"tag_name": "v10.0.0", "draft": False, "prerelease": False, "assets": assets}
++    assert update.pick_release([bad, good], (0, 1, 0)) is good
++
++
+ def test_newest_of_several_picked_and_bad_tags_skipped(gh, feed_dir, key):
+@@ -184,5 +192,6 @@ def test_shipped_key_file_is_valid():
+ 
+-def test_damaged_key_file_refused(tmp_path):
++@pytest.mark.parametrize("value", ["AAAA", 7, ["AAAA"], {"k": 1}])
++def test_damaged_key_file_refused(tmp_path, value):
+     bad = tmp_path / "bad.json"
+-    bad.write_text(json.dumps({"schema": 1, "keys": [{"id": "x", "ed25519": "AAAA"}]}))
++    bad.write_text(json.dumps({"schema": 1, "keys": [{"id": "x", "ed25519": value}]}))
+     with pytest.raises(UpdateError, match="not an Ed25519"):
+@@ -388,2 +397,4 @@ def test_requests_carry_no_cookies_auth_or_body(gh, feed_dir, key, tmp_path, mon
+         "https://raw.githubusercontent.com/x",
++        "https://github.com:99999/x",  # port out of range
++        "https://[::1/x",  # unclosed IPv6
+     ],
+@@ -409,3 +420,4 @@ def test_real_feed_github_hosts_ok(url):
+ @pytest.mark.parametrize(
+-    "base", ["http://10.0.0.1:80", "https://127.0.0.1:443", "http://127.0.0.1", "http://evil.com:80"]
++    "base",
++    ["http://10.0.0.1:80", "https://127.0.0.1:443", "http://127.0.0.1", "http://evil.com:80", "http://127.0.0.1:x"],
+ )

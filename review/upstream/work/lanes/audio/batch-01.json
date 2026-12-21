@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C01-091",
+  "title": "brain/audio: is_stop accepts a stop phrase repeated only 2-3 times of a single word, so 'Stop! Stop! Stop! Stop!' or 'Stop it! Stop it!' does not stop a running ta",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1023",
+    "category": "bug",
+    "finding": "is_stop accepts a stop phrase repeated only 2-3 times of a single word, so 'Stop! Stop! Stop! Stop!' or 'Stop it! Stop it!' does not stop a running task and may start a new task.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:141-142 len(parts) in (2,3); local run: is_stop('Stop! Stop! Stop! Stop!')=False, is_stop('Stop it! Stop it!')=False, is_stop('Stop! Stop it!')=False"
+   }
+  ]
+ },
+ {
+  "cid": "C01-052",
+  "title": "brain/audio: Freefall.app crashed (SIGSEGV in CoreAudio IO thread) inside MicStreamer.stop() on talk-key release; stop removes the tap then stops the engine.",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "issue-2285",
+    "category": "bug",
+    "finding": "Freefall.app crashed (SIGSEGV in CoreAudio IO thread) inside MicStreamer.stop() on talk-key release; stop removes the tap then stops the engine.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open; #2367/#2522 proposed, not merged",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "app/Sources/FreefallClient/Audio.swift:212-218 identical (removeTap then engine.stop); seen once by reporter, no repro; root cause in CoreAudio not proven"
+   }
+  ]
+ },
+ {
+  "cid": "C01-022",
+  "title": "brain/audio: CLI mic_chunks ignores stream completion and input-overflow status, so `run --voice` can wait forever if the microphone stops and can merge speech acr",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-315",
+    "category": "bug",
+    "finding": "CLI mic_chunks ignores stream completion and input-overflow status, so `run --voice` can wait forever if the microphone stops and can merge speech across a dropped-sample gap into one request.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:98-113 callback ignores status, no finished_callback, reader loops on q.get() forever"
+   }
+  ]
+ },
+ {
+  "cid": "C01-057",
+  "title": "brain/audio: SpokenReplyTests.render waits for an empty closing buffer from AVSpeechSynthesizer.write that macOS 27.3 never delivers, so swift test hangs forever.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "issue-2576",
+    "category": "tests-only",
+    "finding": "SpokenReplyTests.render waits for an empty closing buffer from AVSpeechSynthesizer.write that macOS 27.3 never delivers, so swift test hangs forever.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Tests/FreefallClientTests/SpokenReplyTests.swift:19-26 resumes only on frameLength==0 with no timeout; reproduction depends on macOS 27.3 (this host is Darwin 25.6, unverified here)"
+   }
+  ]
+ }
+]

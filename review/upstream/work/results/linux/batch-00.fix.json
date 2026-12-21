@@ -1,0 +1,65 @@
+{
+  "items": [
+    {
+      "id": "pr-1985",
+      "cid": "C11-035",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "clients/linux/src/atspi.rs find() returned the first Listed matching role/title/label/rect. New test ax::tests::identical_buttons_on_different_paths_are_ambiguous got Ok(\"ax-press\") on the first object on HEAD 1e7e209; after the fix find() returns None for two distinct objects, so act() returns stale_target and dispatches nothing, while the same object reached twice still resolves. freefall-linux tests pass on the macOS host and in Docker Linux (57 tests, 60 with --features pipewire); clippy -D warnings is clean.",
+      "fix_commit": "12b3451b"
+    },
+    {
+      "id": "pr-1144",
+      "cid": "C11-026",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "tests/test_cli_output_encoding.py runs python -m freefall / -m freefall.cli with PYTHONIOENCODING=cp1252 and CJK in the home folder and a note. On HEAD it fails with UnicodeEncodeError. With cli.entry() (errors=backslashreplace on real TextIOWrapper stdout/stderr), used by __main__.py, the cli __main__ block, the pyproject freefall script and the AppImage AppRun brain, it passes. The MSI's freefall-brain.cmd and clients/windows/src/brain.rs launch '-m freefall.cli serve', so they are covered too. CLI, replay, app_notes, python -m and AppImage tests pass. Windows runtime verification pending.",
+      "fix_commit": "b6f02413"
+    },
+    {
+      "id": "pr-399",
+      "cid": "C11-061",
+      "finding_valid": "unclear",
+      "disposition": "unconfirmed",
+      "evidence": "clients/linux/src/pw.rs:358 still uses MAP_BUFFERS. However, git diff 2a563a4..HEAD shows clients/linux/src/pw.rs and pixels.rs are identical to the revision on which the PR author retested and found that headless Sway + xdg-desktop-portal-wlr no longer crashes (a 1280x800 frame reached the brain). The per-buffer bound the reviewer asked for already holds in the current code: the d.data() slice is clamped to the mapped buffer's length (pw.rs:314-318), and read_dmabuf checks offset+len against maxsize. Missing evidence: a wlroots/xdpw session that reproduces the SIGSEGV on this code. This host has no Wayland compositor or portal. What remains of the PR is speculative hardening with new unsafe mmap code, so it was not taken.",
+      "fix_commit": ""
+    },
+    {
+      "id": "pr-2569",
+      "cid": "C11-075",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "clients/core/src/runner.rs, clients/linux/src/lib.rs and clients/windows/src/lib.rs used std::env::args(), which panics. New tests clients/linux/tests/bare_launch.rs::non_unicode_text_returns_a_usage_error and clients/windows/tests/cli_arguments.rs exited 101 with a std env.rs panic on HEAD. With runner::args_from_env (args_os plus a fixed diagnostic) they exit 2 with no argument echo and empty stdout. Core, linux and windows crate tests and workspace clippy pass on the host; make check-windows, make check-linux and the Docker Linux tests pass. Windows runtime (unpaired surrogate) verification pending.",
+      "fix_commit": "fb7825a7"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "12b3451b",
+      "cids": ["C11-035"],
+      "upstream_refs": ["#1985"],
+      "user_symptom": "On Linux, asking Freefall to press one of two identical controls (same name and bounds) pressed the other one.",
+      "tests_run": "cargo test -p freefall-linux (macOS host 55 lib tests; Docker Linux 57, and 60 with --features pipewire); cargo clippy -p freefall-linux --all-targets -D warnings; cargo fmt --check",
+      "fail_before_pass_after": true,
+      "pending_verification": "Live AT-SPI desktop run not done (scripted fake bus only)"
+    },
+    {
+      "sha": "fb7825a7",
+      "cids": ["C11-075"],
+      "upstream_refs": ["#2569"],
+      "user_symptom": "The Linux and Windows clients panicked with exit 101, echoing the argument, when an argument was not valid Unicode.",
+      "tests_run": "cargo test -p freefall-client-core -p freefall-linux -p freefall-windows (host); Docker Linux cargo test -p freefall-linux; cargo clippy --workspace --all-targets -D warnings; make check-windows; make check-linux",
+      "fail_before_pass_after": true,
+      "pending_verification": "Windows runtime verification pending (unpaired UTF-16 surrogate on native Windows)"
+    },
+    {
+      "sha": "b6f02413",
+      "cids": ["C11-026"],
+      "upstream_refs": ["#1144"],
+      "user_symptom": "On Windows, freefall commands and the brain crashed with UnicodeEncodeError when redirected output contained characters outside the ANSI code page (non-Latin home folder, notes, model names).",
+      "tests_run": "pytest tests/test_cli_output_encoding.py tests/test_app_notes.py tests/test_python_dash_m.py tests/test_linux_appimage_pipewire.py tests/test_linux_appimage_signals.py tests/test_hosted_services_disclosed_1250.py tests/test_gate_backtracking.py tests/test_cli_*.py tests/test_replay*.py (all pass)",
+      "fail_before_pass_after": true,
+      "pending_verification": "Windows runtime verification pending"
+    }
+  ]
+}

@@ -1,0 +1,378 @@
+[
+ {
+  "cid": "C00-008",
+  "title": "App notes: equivalent-name alias entries in hand-edited file not coalesced, so alias notes are hidden or survive remove",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1388",
+    "category": "bug",
+    "finding": "AppNotes._read keeps equivalent-name entries (Mail / mail.app) from a hand-edited file as separate apps, so for_app/add only see the first and the alias's notes are hidden and resurface after remove.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:139-157 _read stores each key separately; for_app/add/remove pick first app_key match only"
+   },
+   {
+    "id": "pr-465",
+    "category": "bug",
+    "finding": "notes remove deletes only the first matching entry; a hand-edited file with Notepad and NOTEPAD.EXE keeps the alias, which is still used.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:252-256 remove: next(...) single match then del notes[stored]"
+   }
+  ]
+ },
+ {
+  "cid": "C00-009",
+  "title": "App notes: storage OSError (folder creation, lock, replace, unlink) escapes AppNotesError, crashing the CLI and --json",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-457",
+    "category": "bug",
+    "finding": "OSError from notes folder creation, lock-file open, os.replace or unlink escapes AppNotesError handling, so the CLI traces back and --json prints no object for Freefall.app.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer asked for rebase onto 0.2.0, narrowed to _edit() wrapper",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app_notes.py:187-188 mkdir/os.open, :217 os.replace, :223 unlink raise raw OSError; cli.py:1663 and :1687 catch only AppNotesError"
+   },
+   {
+    "id": "pr-1874",
+    "category": "bug",
+    "finding": "'freefall notes add/remove/clear' crash with a FileExistsError traceback when the data folder path is a file, instead of a clean AppNotesError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:187 self.path.parent.mkdir(...) in _locked() not wrapped; OSError propagates"
+   }
+  ]
+ },
+ {
+  "cid": "C00-013",
+  "title": "Speed up CLI help, version and update checks by deferring imports -- CLI imports asyncio and the updater HTTP client at module load, slowing --help/--version/update checks by about 70 ms.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-691",
+    "category": "perf",
+    "finding": "CLI imports asyncio and the updater HTTP client at module load, slowing --help/--version/update checks by about 70 ms.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:6 top-level `import asyncio`; no src/freefall/_update_cli.py"
+   }
+  ]
+ },
+ {
+  "cid": "C00-044",
+  "title": "fix(app-notes): strip .app/.exe before lowercasing so a final sigma matches -- app_key lowercases before stripping .app/.exe, so names ending in capital sigma get different keys with and without a suffix (\u03a6\u03a9\u03a3 vs \u03a6\u03a9\u03a3.app).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1842",
+    "category": "bug",
+    "finding": "app_key lowercases before stripping .app/.exe, so names ending in capital sigma get different keys with and without a suffix (\u03a6\u03a9\u03a3 vs \u03a6\u03a9\u03a3.app).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app_notes.py:79-81 lower() then removesuffix; verified '\u03a6\u03a9\u03a3'.lower()=='\u03c6\u03c9\u03c2' vs '\u03a6\u03a9\u03a3.app'.lower()=='\u03c6\u03c9\u03c3.app'"
+   }
+  ]
+ },
+ {
+  "cid": "C00-045",
+  "title": "Keep per-app notes separate when a name ends in two executable suffixes -- app_key strips both .app and .exe in a loop, so 'Mail.exe.app' collapses to 'mail' and shares/deletes Mail's notes.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1987",
+    "category": "bug",
+    "finding": "app_key strips both .app and .exe in a loop, so 'Mail.exe.app' collapses to 'mail' and shares/deletes Mail's notes.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:75-80 for suffix in ('.app','.exe'): key = key.removesuffix(suffix)"
+   }
+  ]
+ },
+ {
+  "cid": "C00-048",
+  "title": "Read app notes saved as UTF-8 by Windows PowerShell -- app-notes.json saved by PowerShell 5.1 with a UTF-8 BOM is unreadable (json error), so notes silently stop applying and add/list fail.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-443",
+    "category": "bug",
+    "finding": "app-notes.json saved by PowerShell 5.1 with a UTF-8 BOM is unreadable (json error), so notes silently stop applying and add/list fail.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:131 read_text(encoding='utf-8') (config.py:565 already uses utf-8-sig for TOML)"
+   }
+  ]
+ },
+ {
+  "cid": "C00-049",
+  "title": "Find Windows app notes when Private mode receives an executable path -- Windows Private mode target sent as a full executable path (C:\\...\\notepad.exe) does not match app notes saved under 'Notepad'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-459",
+    "category": "bug",
+    "finding": "Windows Private mode target sent as a full executable path (C:\\...\\notepad.exe) does not match app notes saved under 'Notepad'.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/app_notes.py:75-82 app_key only lowercases and strips .app/.exe; no basename extraction for paths"
+   }
+  ]
+ },
+ {
+  "cid": "C02-000",
+  "title": "Async code (bench_live client_up log I/O, fixture subprocess/pkill/make_wav, Windows control endpoint write) does blocking file I/O and subprocess calls on the event loop",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1955",
+    "category": "perf",
+    "finding": "Async functions do blocking file I/O (Windows control endpoint JSON write) and subprocess.run (bench_live) on the event loop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #1957, #2382, #2664 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/__init__.py:253-255 fdopen/write/os.replace inside _start_windows_control; src/freefall/bench_live.py:248,250,709 subprocess.run in async bench code. Impact small (tiny file, dev bench)."
+   },
+   {
+    "id": "pr-1957",
+    "category": "perf",
+    "finding": "Windows control endpoint file write/unlink and bench fixture pkill/open/make_wav run synchronously on the event loop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer requested test changes; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/__init__.py:245-256 sync mkstemp/write/os.replace and :239 unlink in async; bench_live.py:248,250,709 subprocess.run in async code"
+   },
+   {
+    "id": "pr-1960",
+    "category": "perf",
+    "finding": "Blocking subprocess.run and file I/O inside async functions in bench_live and the Windows control endpoint write.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:248-250 subprocess.run in async fixture_up; server/__init__.py:245-254 endpoint write synchronous; one-shot tiny writes, low impact"
+   },
+   {
+    "id": "pr-2664",
+    "category": "bug",
+    "finding": "bench live Bench.client_up opens, reads and closes the client log on the event loop; cancellation during open can leak the file.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (split from #2382)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:284 log_path.open and :306 read_text run synchronously in async client_up; bench-only, low impact"
+   }
+  ]
+ },
+ {
+  "cid": "C02-002",
+  "title": "Everyday bench TextEdit decline case scores as correct even when the planner opens apps/folders, clicks or scrolls",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2088",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench TextEdit decline case scores as correct even when the model opened another app or folder or clicked.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; linked PRs #2116/#2154 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:104-110 reload_declined checks only pressed/typed/state, not m.opens/folder/m.lines"
+   },
+   {
+    "id": "pr-2116",
+    "category": "tests-only",
+    "finding": "Everyday benchmark 'reload-in-text-editor' decline case only checks keys/typing/state, so a planner that opens apps, clicks or scrolls is still scored as correctly declining.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, community-verified, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:104 reload_declined checks only m.pressed, m.typed, o.state; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C02-006",
+  "title": "bench live frame-guard trip during fixture label read leaves run marked ok/verified in results.json",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2512",
+    "category": "bug",
+    "finding": "bench live: if the frame guard trips while fixture labels are being read, the run keeps ok=True/verified and results.json counts it as success though the bench exits 3.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:386-393 sets r.ok/r.verified then raises GuardTripped; handler at :455-457 does not clear r.ok or r.verified"
+   }
+  ]
+ },
+ {
+  "cid": "C02-007",
+  "title": "bench live --json pointing at the out-dir results.json raises shutil.SameFileError",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-230",
+    "category": "bug",
+    "finding": "bench live --json pointing at the results.json it already wrote raises shutil.SameFileError at the end of the run.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:718-719 shutil.copy(out, args.json) with no SameFileError handling"
+   },
+   {
+    "id": "pr-2441",
+    "category": "bug",
+    "finding": "bench live --json pointing at the out-dir results.json (or an alias) raises shutil.SameFileError after writing results, losing the benchmark exit status.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community repro on macOS/Windows)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:718-719 plain shutil.copy(out, args.json) with no SameFileError handling"
+   }
+  ]
+ },
+ {
+  "cid": "C02-009",
+  "title": "bench live lacks CLI argument validation (runs<=0, empty/unknown modes, bad timeout/pause), running no trials and exiting 0",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-237",
+    "category": "bug",
+    "finding": "bench live accepts --runs<=0, empty/unknown/duplicate --modes, non-finite or non-positive --timeout/--pause and runs on Linux, starting the brain and possibly exiting 0 with no trials.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:645-678 no validation of runs/modes/timeout/pause; cli.py:1356 only rejects win32"
+   },
+   {
+    "id": "pr-962",
+    "category": "bug",
+    "finding": "bench live with zero runs, empty clients/modes list or a mode typo runs no trials and exits 0 (all([]) is True).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer suggested merging with #237",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:653-678 only unknown clients rejected; modes/runs unchecked; :723 all(r.ok for r in []) returns 0"
+   }
+  ]
+ },
+ {
+  "cid": "C02-010",
+  "title": "Bench.run_one does not restore patched session factories and cfg.provider when fixture/client startup fails",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-492",
+    "category": "bug",
+    "finding": "If fixture_up/client_up fail or are cancelled in Bench.run_one, the patched session_mod.get_decider/get_provider and cfg.provider are never restored.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:348-357 patches factories then awaits fixture_up/client_up before the try at :361; restore only in finally :462"
+   }
+  ]
+ },
+ {
+  "cid": "C02-015",
+  "title": "LiveAgent trace and refs grow without bound over a long Live session",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1018",
+    "category": "perf",
+    "finding": "LiveAgent.trace and refs grow without bound over a long Live session (every transcript/tool event retained).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer asked for duplex rebase; author rebased; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:309 self.trace: list (appended at 524,538,589,610,643,668,686,757), :311 self.refs dict never pruned"
+   }
+  ]
+ },
+ {
+  "cid": "C05-070",
+  "title": "first_model: zero cost treated as unknown",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1746",
+    "category": "bug",
+    "finding": "first_model.measured_safe_order uses 'cost or inf', so a known zero price sorts as unknown, and ties break alphabetically rather than Settings order (Swift parity).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/first_model.py:119 rows.append((best.get('cost_usd_per_task') or float('inf'), vendor)); sorted(rows) on tuple; current checked-in prices are positive/distinct so no user-visible change today"
+   }
+  ]
+ },
+ {
+  "cid": "C07-029",
+  "title": "brain/privacy: Privacy mask draws padded window rect through x+w+pad inclusive, blanking one extra column/row so a lit pixel just past the pad boundary passes the guard.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1866",
+    "category": "bug",
+    "finding": "Privacy mask draws padded window rect through x+w+pad inclusive, blanking one extra column/row so a lit pixel just past the pad boundary passes the guard.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/privacy.py:59 draw.rectangle((x - pad, y - pad, x + w + pad, y + h + pad)) with Pillow inclusive endpoints"
+   }
+  ]
+ }
+]

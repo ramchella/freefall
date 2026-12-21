@@ -1,0 +1,219 @@
+[
+ {
+  "cid": "C19-007",
+  "title": "Everyday-requests bench: the WebSocket receiver exits on a short recv timeout once the job is done and drops the final task.updated, so cases score as still active (flaky, seen mostly on Windows)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2424",
+    "category": "tests-only",
+    "finding": "Everyday benchmark WebSocket receiver returns as soon as a 50 ms recv times out with the job done, dropping a final task.updated still in flight, so a completed case can be scored as `active`.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, overlaps #2085, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/test_everyday_requests.py:118-124 `if s.job.done(): return` on recv timeout without draining; 4 everyday_requests baseline failures in fork may be related"
+   },
+   {
+    "id": "pr-2319",
+    "category": "tests-only",
+    "finding": "Everyday-request bench scores before a delayed scroll error or stopped update arrives, so a task can score as passed while still active; draft tests depend on #2085's receiver change.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2085",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "#2085 not reverse-applied to local main; tests/bench/everyday_requests has no test_scroll_terminal_delivery.py"
+   },
+   {
+    "id": "pr-2203",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench fails intermittently on Windows runners with a case left active (timing race with stub model); PR skips it on Windows rather than fixing the race.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; commenter suggests #2085 timing fix instead",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "no everyday entry in tests/conftest.py skip list; fork already has 4 baseline failures in tests/bench/everyday_requests on macOS, so race/cause needs investigation (skip is a workaround, not a fix)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-010",
+  "title": "Tests: acting-lock test re-acquires the lock right after killing the holder, but Windows releases msvcrt locks asynchronously",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1078",
+    "category": "tests-only",
+    "finding": "test_another_process_holds_it_until_it_dies takes the acting lock immediately after killing the holder; Windows releases a killed process's file lock asynchronously so the test flakes (6/10).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community-confirmed on Windows, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_acting_lock.py:55-58 holder.kill(); wait; then acting.acting() with no retry; diff applies cleanly"
+   },
+   {
+    "id": "pr-1311",
+    "category": "tests-only",
+    "finding": "test_acting_lock re-acquires the lock immediately after killing the holder; Windows may release msvcrt locks asynchronously after process exit, so the test flakes on Windows.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_acting_lock.py:55-58 kill(), wait(10), then single acting() attempt with no retry"
+   }
+  ]
+ },
+ {
+  "cid": "C19-012",
+  "title": "Tests: test_elements.py has stale TMP_PATH entries in the Windows known-failures list now that socket_dir avoids /tmp",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-638",
+    "category": "tests-only",
+    "finding": "Six tests/test_elements.py entries in WINDOWS_KNOWN_FAILURES (TMP_PATH) are stale because ws_test_server.socket_dir no longer uses /tmp on Windows, so the tests are needlessly skipped there.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community confirmed on Windows)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:48-54 still lists the 6 test_elements TMP_PATH entries; tests/ws_test_server.py:21 uses dir=None on win32"
+   },
+   {
+    "id": "pr-1951",
+    "category": "tests-only",
+    "finding": "Removes six stale TMP_PATH WINDOWS_KNOWN_FAILURES entries for tests/test_elements.py.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:48-54 still lists the entries"
+   },
+   {
+    "id": "pr-1288",
+    "category": "tests-only",
+    "finding": "Six test_elements.py tests are still skipped on Windows as hard-coding /tmp although they now use socket_dir().",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/conftest.py:48-53 still lists six test_elements.py entries with TMP_PATH; Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-017",
+  "title": "Check final transcript timing at WAV EOF and the silence threshold (depends on #2396)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2428",
+    "category": "tests-only",
+    "finding": "Paced WAV source sleeps a full chunk before the final partial chunk, delaying the final transcript callback (e.g. 330 ms vs 301 ms); draft test depends on #2396.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2396 (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:91-95 wav_chunks sleeps chunk_ms before every chunk incl. short last one; no injectable clock. Affects only --voice-file paced playback timing"
+   }
+  ]
+ },
+ {
+  "cid": "C19-018",
+  "title": "The everyday requests bench checks where keys go and what Calculator added",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2330",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench scorer passes switch-to-safari when keys still go to Finder and passes Calculator when '2+4' is left unfinished showing 4; also '2++4=' raises ValueError in the simulated calculator.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:78-100 lack key_target/calc_input checks; everyday_mac.py has _keys_to, no calc_last; diff applies cleanly (bench has 4 baseline failures locally)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-019",
+  "title": "Recognize mixed-case open commands in the everyday Mac fixture",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2521",
+    "category": "tests-only",
+    "finding": "The everyday-requests FakeMac bench fixture only recognises a lowercase 'open' verb followed by a space, so 'Open \"Safari\"' or a tab separator is treated as not-an-open even though the real Python/Swift parsers accept it.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_mac.py:129 `if verb == \"open\"`; PR's test_open_verb.py: 5 fail on fork fixture, all pass with the PR fixture change (scratch run)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-020",
+  "title": "Check tab separators and aliases when scoring a declined reload",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2154",
+    "category": "tests-only",
+    "finding": "Everyday benchmark scorer reload_declined only inspects FakeMac pressed/typed state, so a dispatched mutating command FakeMac does not parse (tab-separated `open\\t\"Safari\"`, alias `write`) scores as a correct refusal; PR adds a test that depends on scorer fix #2116.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2116 and #2085, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:104 reload_declined checks only m.pressed/m.typed/state, never mac.lines; test file absent locally"
+   }
+  ]
+ },
+ {
+  "cid": "C19-021",
+  "title": "Bench: reject extra apps and folders in the Safari and Mail case",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2518",
+    "category": "tests-only",
+    "finding": "Everyday benchmark Safari+Mail case accepts extra app/folder opens (e.g. Notes, Downloads) alongside Safari and Mail.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, community-verified; FakeMac case-sensitive 'Open' verb gap left to follow-up",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "everyday_cases.py:88 safari_and_mail counts only Safari and Mail opens, no check for other opens"
+   }
+  ]
+ },
+ {
+  "cid": "C19-022",
+  "title": "Check Background click feedback on an unchanged frame (depends on #2109)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2238",
+    "category": "tests-only",
+    "finding": "Draft test that a Background click receipt '(ok)' on an unchanged frame does not override no-change feedback in the next planner prompt; depends on prompt wording from #2109.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2109 (open)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Wording 'says the command was sent' absent from src (grep empty); whether planner is actually misled needs #2109 review and prompt trace"
+   }
+  ]
+ }
+]

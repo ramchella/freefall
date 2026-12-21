@@ -1,0 +1,13 @@
+{
+  "verdicts": [
+    {"original_sha": "368f7762", "decision": "accept", "final_sha": "368f7762", "reason": "Real defect: scroll branch fell back to denormalize_point(500,500) on a bad/missing target. Fix is in the adapter stage that maps the action, keeps the untargeted scroll/scroll_document centre default, turns bad targets into say lines, catches OverflowError. Minimal, no deps; tests pass."},
+    {"original_sha": "ad2371d6", "decision": "accept", "final_sha": "ad2371d6", "reason": "Real defect: finally block needed turn_id, so a cancel during turn/start sent no interrupt. Fix only fires when that await is cancelled, on a fresh single-turn ephemeral thread; interrupt is fire-and-forget with exceptions swallowed, so an older CLI rejecting an empty turnId is harmless. Upstream patch as is; tests pass. Real Codex CLI not run."},
+    {"original_sha": "c48f4d60", "decision": "accept", "final_sha": "c48f4d60", "reason": "Real defect: executor slept the whole wait ignoring the kill switch while keys were held. 50 ms sliced sleep stops on trip and execute() releases held keys; stays cancellable, no thread. Minimal; test passes."},
+    {"original_sha": "9a35bf41", "decision": "accept", "final_sha": "9a35bf41", "reason": "Real defect: openai_responses and jev AsyncClients used trust_env=True for loopback, unlike the shared client. Extracts the existing loopback rule into trusts_env() and reuses it; behaviour for non-loopback unchanged. Minimal; tests pass."},
+    {"original_sha": "e11d4e7d", "decision": "accept", "final_sha": "e11d4e7d", "reason": "Real defect: AX-focus fallback re-finalized a line whose first finalize had already recorded typed_line. Restores the pre-finalize gate bookkeeping (same pattern the stop path uses for held keys) before the re-check. Minimal; test passes."},
+    {"original_sha": "2499712b", "decision": "accept", "final_sha": "2499712b", "reason": "Real defect: probe_local returned 'answers' for any HTTP status. Now only all-5xx is 'not answering'; 404 stays healthy per PR comment. codes is always non-empty at that point (every loop path appends or returns). Minimal; test passes."}
+  ],
+  "item_updates": [],
+  "lane_head": "2499712b",
+  "sanity_tests": "pytest tests/test_gemini_providers.py tests/test_chatgpt_provider.py tests/test_act.py tests/test_openai_adapters.py tests/test_http_client_loops.py tests/test_gate_fast_path.py tests/test_voice_local.py: all passed (some skipped). Worktree clean."
+}

@@ -1,0 +1,10 @@
+{
+  "verdicts": [
+    {"original_sha": "e7ec2255", "decision": "accept", "final_sha": "e7ec2255",
+     "reason": "Real defect: SessionCreate omitted the optional platform field, so session.py leaves platform None and a non-Mac brain plans ctrl shortcuts. Sending 'macos' matches the protocol enum (freefall-protocol.v1.json:151) and session.py validation. It is additive and optional on decode, and the only construction site is ClientSession.swift:350. Local brain behaviour is unchanged. Sanity run: ProtocolTests, ProtocolSpecTests, DisclosureTests, LiveProtocolTests and ElementTableTests passed (48 tests)."},
+    {"original_sha": "9842fab6", "decision": "accept", "final_sha": "9842fab6",
+     "reason": "Real defect at the right stage: publishTable reused the old entries when only crop-relative info matched, keeping stale global snapshots that ElementCheck.changed later rejects as stale_target. sameTable now applies that same action-time check (same 1 pt tolerance) to old against new snapshots, so a table is reused only when every later press would pass. The change is minimal, adds no dependency, and its test covers 1 pt reuse and 2 pt republish. ElementTableTests passed."}
+  ],
+  "item_updates": [],
+  "lane_head": "9842fab6937741b12d63c12139bb61a655bccad1"
+}

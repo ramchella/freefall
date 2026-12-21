@@ -1,0 +1,21 @@
+diff --git a/src/freefall/live/agent.py b/src/freefall/live/agent.py
+index 71d4a23f..756e219f 100644
+--- a/src/freefall/live/agent.py
++++ b/src/freefall/live/agent.py
+@@ -1087,8 +1087,14 @@ class LiveAgent:
+ 
+     async def tool_check(self, question: str = "") -> dict:
+         frame = self.s.ring.newest()
+-        if self.last_act_t is not None:
+-            frame = await self.s.ring.wait_for(lambda f: f.t > self.last_act_t, timeout=2)
++        if self.act_lock.locked() or self.last_act_t is not None:
++            # A backend can send act and check together: wait for the running
++            # action to finish (without taking its lock), then for a frame
++            # taken after it, never one from before the action.
++            def ready(f: Frame) -> bool:
++                return not self.act_lock.locked() and (self.last_act_t is None or f.t > self.last_act_t)
++
++            frame = await self.s.ring.wait_for(ready, timeout=2)
+         if (held := self._held_error(frame)) is not None:
+             return held
+         if frame is None:

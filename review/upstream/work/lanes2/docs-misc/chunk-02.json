@@ -1,0 +1,290 @@
+[
+ {
+  "cid": "C14-059",
+  "title": "docs: SECURITY.md says 'once it is public' though repo is public and lacks a Linux preview security section.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2227",
+    "category": "docs",
+    "finding": "SECURITY.md says 'once it is public' though repo is public and lacks a Linux preview security section.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, Copilot reviews addressed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SECURITY.md:7 still reads 'once it is public'; no Linux preview section (grep -i linux SECURITY.md empty)."
+   }
+  ]
+ },
+ {
+  "cid": "C14-062",
+  "title": "docs: Windows client README lacks an install/download-check/first-launch section for the v0.3.0 MSI preview.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2395",
+    "category": "docs",
+    "finding": "Windows client README lacks an install/download-check/first-launch section for the v0.3.0 MSI preview.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/README.md has no 'Install the Windows preview' section; only build/CI MSI notes (lines 110-206)."
+   }
+  ]
+ },
+ {
+  "cid": "C14-065",
+  "title": "docs-privacy: README and privacy page say pasted keys go 'never over the network' / only to the provider, while keys are actually sent as auth to whatever endpoint is configured for that provider.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-229",
+    "category": "docs",
+    "finding": "README and privacy page say pasted keys go 'never over the network' / only to the provider, while keys are actually sent as auth to whatever endpoint is configured for that provider.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:272 'handed only to that brain process ... never over the network'; docs/what-leaves-your-computer/index.html still has 'to the provider they belong to' wording"
+   }
+  ]
+ },
+ {
+  "cid": "C14-066",
+  "title": "docs-skydive-comparison: Skydive comparison page marks Skydive emergency stop / sensitive-action review as 'Not checked' and (on its base) described Freefall as source-only.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1624",
+    "category": "docs",
+    "finding": "Skydive comparison page marks Skydive emergency stop / sensitive-action review as 'Not checked' and (on its base) described Freefall as source-only.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "docs/freefall-vs-openai-skydive/index.html already updated to v0.3.0 with DMG links (lines 77,126) but rows 97,100 still 'Not checked'; diff does not apply cleanly; external Skydive claims unverified"
+   }
+  ]
+ },
+ {
+  "cid": "C14-067",
+  "title": "doctor: `freefall doctor` crashes on invalid UTF-8 in app-notes.json and reports empty/unsupported-version notes files as healthy.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1911",
+    "category": "bug",
+    "finding": "`freefall doctor` crashes on invalid UTF-8 in app-notes.json and reports empty/unsupported-version notes files as healthy.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/datadir.py:98-113 _notes_problem catches only OSError on read_text (UnicodeDecodeError escapes), returns '' for empty file, never checks version unlike app_notes.py:138-140"
+   }
+  ]
+ },
+ {
+  "cid": "C14-068",
+  "title": "doctor: Doctor reports Screen Recording MISSING when preflight is false despite app having received frames, and says All good for a policy-restricted microphone.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1745",
+    "category": "bug",
+    "finding": "Doctor reports Screen Recording MISSING when preflight is false despite app having received frames, and says All good for a policy-restricted microphone.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, community testing, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app writes screenFramesSeen (app/Sources/FreefallApp/AppState.swift:720) but src/freefall/app_status.py never reads screen_frames_seen; only 'denied' mic gets a fix (app_status.py:107)"
+   }
+  ]
+ },
+ {
+  "cid": "C14-069",
+  "title": "doctor: freefall doctor treats an LM Studio/local server answering 401/403 on /v1/models as not running and advises starting the server / says the model needs no key.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1631",
+    "category": "bug",
+    "finding": "freefall doctor treats an LM Studio/local server answering 401/403 on /v1/models as not running and advises starting the server / says the model needs no key.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers requested passing denial through doctor_fixes/_model_fixes",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:323 _local_server_status returns 'HTTP 401 (url)'; _local_up (cli.py ~374) only counts 'reachable', so _model_fixes (~595) says '<name> is not serving any model... Start it'; selected_key_report cli.py:444 prints 'needs no key' for lmstudio."
+   }
+  ]
+ },
+ {
+  "cid": "C14-071",
+  "title": "doctor: On Windows `freefall doctor` reports All good for --capture-backend sck / exclude_bundle_ids / --exclude-app even though run and bench reject those settings.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-340",
+    "category": "bug",
+    "finding": "On Windows `freefall doctor` reports All good for --capture-backend sck / exclude_bundle_ids / --exclude-app even though run and bench reject those settings.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:174 always appends ('Screen capture','ok',...) on Windows; cmd_doctor (cli.py:764) never consults make_backend/exclude settings"
+   }
+  ]
+ },
+ {
+  "cid": "C14-075",
+  "title": "installer: install.sh downloads the full DMG/AppImage before checking SHA256SUMS has a valid entry, and accepts a zero-byte curl output.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1888",
+    "category": "bug",
+    "finding": "install.sh downloads the full DMG/AppImage before checking SHA256SUMS has a valid entry, and accepts a zero-byte curl output.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:88-93 download_checked fetches SUMS then package, verify() validates entry only afterwards; no non-empty check on fetched files"
+   }
+  ]
+ },
+ {
+  "cid": "C14-076",
+  "title": "installer: Linux installer mv's the AppImage from TMPDIR to the destination; across volumes this is copy+delete, not an atomic rename, so an interruption can leave a partial executable.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-604",
+    "category": "bug",
+    "finding": "Linux installer mv's the AppImage from TMPDIR to the destination; across volumes this is copy+delete, not an atomic rename, so an interruption can leave a partial executable.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asked to include #534 dir check and simulate failed replacement",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:89 TMP in ${TMPDIR:-/tmp}; :155-156 chmod and mv straight to $DEST/freefall, no same-volume staging."
+   }
+  ]
+ },
+ {
+  "cid": "C14-078",
+  "title": "installer: macOS installer uses a fixed staging path $DEST/.Freefall.app.installing and rm -rf's it, so concurrent installs can delete each other's staging.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-596",
+    "category": "bug",
+    "finding": "macOS installer uses a fixed staging path $DEST/.Freefall.app.installing and rm -rf's it, so concurrent installs can delete each other's staging.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:120-122 STAGE=\"$DEST/.Freefall.app.installing\"; rm -rf \"$STAGE\" before ditto."
+   }
+  ]
+ },
+ {
+  "cid": "C14-084",
+  "title": "live: When Live's 500-chunk mic queue overflows, audio is dropped silently with no user warning, so part of a spoken request can be lost.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-568",
+    "category": "bug",
+    "finding": "When Live's 500-chunk mic queue overflows, audio is dropped silently with no user warning, so part of a spoken request can be lost.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/agent.py:404-409 feed_audio counts audio_drops (fork-specific) and :429 reports dropped_chunks in a provider_audio diagnostic only; no user-facing warning."
+   }
+  ]
+ },
+ {
+  "cid": "C14-086",
+  "title": "live-draw: Live draw tool reports ok:true when more than 12 lines are requested and only the first 12 run.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-346",
+    "category": "bug",
+    "finding": "Live draw tool reports ok:true when more than 12 lines are requested and only the first 12 run.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1033 'for line in lines[:12]' and 1057-1058 ok computed only from outcomes, no len(out)<len(lines) check"
+   }
+  ]
+ },
+ {
+  "cid": "C14-087",
+  "title": "live-openai-realtime: Live OpenAI Realtime treats response.done with status failed/incomplete as a normal turn end with no error.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-372",
+    "category": "bug",
+    "finding": "Live OpenAI Realtime treats response.done with status failed/incomplete as a normal turn end with no error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/openai.py:223-229 only handles 'cancelled', otherwise yields turn_complete; single-turn providers/openai_realtime.py:113-117 already raises on non-completed"
+   }
+  ]
+ },
+ {
+  "cid": "C14-088",
+  "title": "live-prompt: Live voice request to type a Windows path can turn \\n/\\t into newline/tab because backslashes are decoded twice (JSON args, then type quoting); PR adds a prompt example.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1937",
+    "category": "bug",
+    "finding": "Live voice request to type a Windows path can turn \\n/\\t into newline/tab because backslashes are decoded twice (JSON args, then type quoting); PR adds a prompt example.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no backslash/Windows-path example in src/freefall/live/agent.py LIVE_PROMPT (grep); fix is prompt guidance only, model-dependent"
+   }
+  ]
+ },
+ {
+  "cid": "C14-090",
+  "title": "local-speech: Selected speech language is ignored by downloaded Whisper Small/Turbo models; they always auto-detect because LocalModel.languages is empty for whisper.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1972",
+    "category": "bug",
+    "finding": "Selected speech language is ignored by downloaded Whisper Small/Turbo models; they always auto-detect because LocalModel.languages is empty for whisper.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:365 uses hint only if in MODELS[spec].languages; whisper entries (117-166) define no languages and added_tokens.json is never read"
+   }
+  ]
+ }
+]

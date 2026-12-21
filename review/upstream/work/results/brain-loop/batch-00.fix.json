@@ -1,0 +1,43 @@
+{
+  "items": [
+    {"id": "pr-1766", "cid": "C03-029", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/brain/prompt.py shared `type \"text\"` line documented only \\n; only _WINDOWS_SHORTCUTS had the doubled-backslash rule, macOS/Linux prompts and ELEMENT_PROMPT `type #N` did not. Fixed as in #1766 (example path changed to C:\\\\work\\\\new.txt so scripts/ci/gate.py leaks stays clean). tests/test_commands.py::test_every_prompt_says_how_to_type_a_backslash fails on 8352242a, passes on 32d27cff. Live prompt (#1937) not in scope.",
+     "fix_commit": "32d27cff"},
+    {"id": "pr-2445", "cid": "C03-029", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same root cause as #1766 (shared type line lacked \\\\ guidance); covered by 32d27cff, test_every_prompt_says_how_to_type_a_backslash parses the prompt's example back to one backslash per separator.",
+     "fix_commit": "32d27cff"},
+    {"id": "issue-1765", "cid": "C03-029", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "parse_line(r'type \"C:\\new\"') yields a real newline (asserted in the new test). Planner prompt part fixed in 32d27cff for every platform and the element type line; parser left unchanged by design (brain, Swift and Rust parsers must keep identical escapes). The Live-prompt part (#1937, src/freefall/live) is not covered here.",
+     "fix_commit": "32d27cff"},
+    {"id": "pr-1537", "cid": "C03-029", "finding_valid": "valid", "disposition": "already-fixed-locally",
+     "evidence": "Windows-only rule already present: src/freefall/brain/prompt.py _WINDOWS_SHORTCUTS 'In type \"...\", write each backslash of a path twice: type \"C:\\\\Temp\\\\new.txt\"' (upstream 0.3.0, 8fc22dd). 32d27cff additionally extends it to all platforms.",
+     "fix_commit": ""},
+    {"id": "pr-1885", "cid": "C03-030", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/brain/loop.py stream handler `if rejected:` skipped every later line incl. release (refused path has the _lets_go exemption). Repro: 'hold shift / click 99999 10 / release shift' then 'type \"abc\"' typed with shift held. Fix lets a release through (key always; mouse when held or a hold mouse was planned, via _planned_held). tests/test_brain.py::test_a_release_after_a_rejected_line_still_runs and ::test_a_mouse_release_after_a_rejected_line_still_runs fail on 1e7e209c, pass on 8352242a; ::test_an_idle_mouse_release_after_a_rejected_line_is_still_skipped guards the idle case.",
+     "fix_commit": "8352242a"},
+    {"id": "pr-1126", "cid": "C03-034", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "loop.py _already_changing recorded every first changed rect before the needs_replan answer, so a rect that forced a replan (or a failed/missing answer) later hid a pixel-only dialog with an unchanged AX table. Upstream patch applied: area recorded only after a conclusive p<0.6 answer. tests/test_replan_ax.py::test_a_change_that_forced_a_replan_does_not_hide_a_canvas_dialog and ::test_a_banner_retries_until_the_decider_rules_out_a_replan[timeout|missing] fail on 32d27cff, pass on 0b2f2feb.",
+     "fix_commit": "0b2f2feb"},
+    {"id": "pr-781", "cid": "C03-055", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "ElementStore.wait_for returns the newest table, possibly read for a newer frame than the one shown; _replan_watch used ring.newest() as base and skipped frames with t <= request_t, so a change during the table wait was never checked. Focused fix (not the +365 upstream rework): plan on the newer frame when the table is its read and capture is not held; watcher starts from the shown frame and checks every changed frame after it. tests/test_planner_frames.py (pairing and change-during-wait cases) fail on 0b2f2feb, pass on fb2ed2d2 (5/5 runs). Not taken from upstream: dropping older tables, None-turn retry after a capture pause, scanning all frames between polls (residual pre-existing limitation).",
+     "fix_commit": "fb2ed2d2"}
+  ],
+  "commits": [
+    {"sha": "8352242a", "cids": ["C03-030"], "upstream_refs": ["#1885"],
+     "user_symptom": "After a rejected line, a 'release shift' in the same reply was skipped, so shift stayed down and the next turn typed in capitals (or a held mouse button stayed down until the run ended).",
+     "tests_run": "tests/test_brain.py tests/test_mouse_hold.py tests/test_let_go_where_pressed.py tests/test_live.py plus gate/hold/drive/guide test files; ruff 0.17.6 check clean",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "32d27cff", "cids": ["C03-029"], "upstream_refs": ["#1765", "#1766", "#2445", "#1537"],
+     "user_symptom": "type \"C:\\new\\temp\" (or LaTeX \\textbf) typed a Return/Tab mid-text on macOS/Linux and via type #N, because only the Windows prompt said to double backslashes.",
+     "tests_run": "tests/test_commands.py and 11 prompt-using test files (elements, draw, guide, platform, windows_policy, voice_local...); scripts/ci/gate.py leaks ok; ruff check/format clean",
+     "fail_before_pass_after": true, "pending_verification": "Whether real models follow the documented escape is untested (prompt-only change)."},
+    {"sha": "0b2f2feb", "cids": ["C03-034"], "upstream_refs": ["#1126"],
+     "user_symptom": "A change that forced a replan was remembered as an animating area, so a later canvas-only dialog inside it went unchecked and the planned click landed on the dialog.",
+     "tests_run": "tests/test_replan_ax.py tests/test_brain.py and replan-related test files; ruff check clean",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "fb2ed2d2", "cids": ["C03-055"], "upstream_refs": ["#781"],
+     "user_symptom": "When the screen changed during the planner's table wait, the model saw one screenshot with element places from another frame, and a dialog appearing in that gap was never checked by the stale-plan watch.",
+     "tests_run": "tests/test_planner_frames.py (5 runs), tests/test_replan_ax.py, all 34 test files touching element tables, frame holds or replans; ruff check clean",
+     "fail_before_pass_after": true, "pending_verification": "Live desktop timing of the race not reproduced; offline synthetic frames only."}
+  ]
+}

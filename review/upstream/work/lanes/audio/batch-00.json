@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C01-002",
+  "title": "write_wav opens/truncates destination before validating input, so invalid PCM or sample rate destroys an existing file",
+  "severity": "data-loss",
+  "members": [
+   {
+    "id": "pr-595",
+    "category": "bug",
+    "finding": "write_wav opened (truncated) the destination before validating PCM/sample rate, so invalid input could clobber a working recording.",
+    "severity": "data-loss",
+    "platform": "all",
+    "upstream_outcome": "open, but incorporated into upstream main 736c8378 per reviewer",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "digest reverse_applies(already present)=True; src/freefall/audio/sources.py:38-42 validates rate and even length before wave.open; tests/test_wav_write_validation.py present."
+   },
+   {
+    "id": "pr-1794",
+    "category": "bug",
+    "finding": "write_wav opens (truncates) the destination before the WAV header byte-rate is validated, so a huge sample rate raises struct.error and destroys an existing file.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/sources.py:38-47 checks rate>0 and even length only, then wave.open(path,'wb'); no upper bound on rate*2"
+   },
+   {
+    "id": "issue-1791",
+    "category": "bug",
+    "finding": "audio.sources.write_wav accepts a sample rate whose PCM16 byte rate overflows the 32-bit WAV header, raising struct.error after the destination file was already truncated (existing recording destroyed).",
+    "severity": "data-loss",
+    "platform": "all",
+    "upstream_outcome": "open; fix proposed in #1794 (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Reproduced in worktree venv: write_wav(p, bytes(2), 2**31) -> struct.error \"'L' format requires 0 <= number <= 4294967295\", original 46-byte file left as b'RIFFRIFF'. src/freefall/audio/sources.py write_wav only checks rate<=0 and odd length before wave.open(..., 'wb'). Low real-world reach (needs absurd rate) but real truncation."
+   }
+  ]
+ },
+ {
+  "cid": "C01-072",
+  "title": "brain/audio: 500 ms VAD hangover splits a Mandarin request across a pause before a negation ('\u8bfb\u51fa\u6807\u9898\uff0c\u4e0d\u8981\u70b9\u51fb'), so the first half can start a task alone.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1047",
+    "category": "bug",
+    "finding": "500 ms VAD hangover splits a Mandarin request across a pause before a negation ('\u8bfb\u51fa\u6807\u9898\uff0c\u4e0d\u8981\u70b9\u51fb'), so the first half can start a task alone.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; listed by maintainer on #1017, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "voice.py:168 EnergyVAD(rate=rate) uses fixed hangover_ms=500, no language-specific endpoint; impact depends on partial-intent firing and fork's action confirmations"
+   },
+   {
+    "id": "issue-1017",
+    "category": "bug",
+    "finding": "Continuous (hands-free) voice endpointing splits a single Mandarin request at a comma pause, so the trailing negation ('do not click') arrives as a separate utterance.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1047 proposes fix (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/audio/vad.py and voice.py have no language-aware pause allowance (grep lang/language: none); segmentation-only repro on synthetic audio, needs offline waveform test to confirm"
+   }
+  ]
+ },
+ {
+  "cid": "C01-083",
+  "title": "brain/audio: Stop-word matching uses NFD only, so fullwidth/halfwidth forms (STOP fullwidth, halfwidth katakana) and BOM/bidi format marks prevent a spoken stop fr",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-2041",
+    "category": "bug",
+    "finding": "Stop-word matching uses NFD only, so fullwidth/halfwidth forms (STOP fullwidth, halfwidth katakana) and BOM/bidi format marks prevent a spoken stop from matching.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewer cross-check passed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:46-55 _norm uses unicodedata.normalize('NFD') and strips only Mn; Cf chars and width variants survive. Applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C01-090",
+  "title": "brain/audio: Push-to-talk stop matcher misses common Mandarin stop phrases with attached \u8bf7/\u8acb or \u4e00\u4e0b/\u4e0b\u6765 (e.g. '\u8bf7\u505c\u4e00\u4e0b'), so the spoken stop is sent to the planner inst",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-838",
+    "category": "bug",
+    "finding": "Push-to-talk stop matcher misses common Mandarin stop phrases with attached \u8bf7/\u8acb or \u4e00\u4e0b/\u4e0b\u6765 (e.g. '\u8bf7\u505c\u4e00\u4e0b'), so the spoken stop is sent to the planner instead of stopping.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/utterance.py:112-116 has only \u505c/\u505c\u6b62/\u505c\u4e0b/\u522b\u52a8/\u53d6\u6d88; _POLITE (line 130) has no Chinese and requires whitespace"
+   }
+  ]
+ }
+]

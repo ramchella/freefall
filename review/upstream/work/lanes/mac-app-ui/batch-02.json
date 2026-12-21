@@ -1,0 +1,154 @@
+[
+ {
+  "cid": "C15-100",
+  "title": "mac-app: SpeechRecognitionSection owns its SpeechModels via @StateObject, so switching Settings panes recreates it and loses download progress/Cancel, allowing a second ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2570",
+    "category": "bug",
+    "finding": "SpeechRecognitionSection owns its SpeechModels via @StateObject, so switching Settings panes recreates it and loses download progress/Cancel, allowing a second installer for the same model.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:119 @StateObject private var models = SpeechModels(); SettingsView.swift:400 SpeechRecognitionSection(state: state)"
+   }
+  ]
+ },
+ {
+  "cid": "C15-101",
+  "title": "mac-app: Speech-model download completion callback unconditionally sets state.speechModel, overwriting a newer user choice (Cloud/other model) and can stop the Live mic.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1938",
+    "category": "bug",
+    "finding": "Speech-model download completion callback unconditionally sets state.speechModel, overwriting a newer user choice (Cloud/other model) and can stop the Live mic.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:155 models.install(m.id) { state.speechModel = m.id }; OnboardingVoiceStep.swift:148 same; no pendingSpeechChoice guard"
+   }
+  ]
+ },
+ {
+  "cid": "C16-002",
+  "title": "Mac executor Background: sidebar/outline rows lack AXPress, pid-posted click reported ok, refusal reason dropped",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1499",
+    "category": "bug",
+    "finding": "Background clicks on outline/table rows (e.g. System Settings sidebar) fail because rows lack AXPress and no AXSelected/AXSelectedRows path exists; failed step reasons are not kept in History.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer Theskr142 approved after nested-button and single-fallback cases were added",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no AXSelected/AXSelectedRows/selectByAX in Executor.swift or AX.swift; AppState.swift:9-20 Step has no error and commandDone (:1616) drops out.error"
+   },
+   {
+    "id": "issue-1297",
+    "category": "bug",
+    "finding": "Background click on a System Settings sidebar row falls back to pid-posted mouse events that SwiftUI ignores, yet is reported ok and the task ends 'done'; in Drive the refusal stops the task with no reason shown.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response; several candidate PRs linked",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Executor.swift:446-449 axClick only for press roles, :468-480 postAll(.process(pid)) then unconditional ExecOutcome(ok:true, via:\"pid-events\"); Drive part shares dispatch.py:580 generic killswitch (issue-928)"
+   },
+   {
+    "id": "pr-1849",
+    "category": "bug",
+    "finding": "A client Drive refusal that exhausts recovery ends the task with a generic 'command failed or denied' note, and the app drops ExecOutcome.error so History/popover never show which line was refused or why.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open (fixes #1297 partially), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:580,619 killswitch.trigger(\"command failed or denied\") without line/code; AppState.swift:9-20 Step has no error field. AX row-select half not checked"
+   }
+  ]
+ },
+ {
+  "cid": "C16-024",
+  "title": "Mac onboarding: stale key check leaves form stuck on Checking; failed Keychain save reported as saved",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-846",
+    "category": "bug",
+    "finding": "Onboarding key check: editing the key during validation leaves the form stuck on Checking, and a verified key shows success even if the Keychain write fails.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked to keep Save-without-checking on write failure",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "OnboardingAgentStep.swift:325 `guard ... keyDraft.value == key else { return }` leaves keyCheck == .checking (button disabled at :268); :326-327 sets .done(verdict) before saveKey() result is known"
+   },
+   {
+    "id": "issue-845",
+    "category": "bug",
+    "finding": "Onboarding manual key form: editing the key while a check is in flight leaves the button stuck on Checking (stale completion returns without resetting phase), and a failed Keychain write is shown alongside a 'saved' message.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, waiting on #846/#912",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/OnboardingAgentStep.swift:326 `guard ... keyDraft.value == key else { return }` leaves keyCheck == .checking; :327-328 sets .done(verdict) then saveKey() independent of save result (:288 saveFailed label also shown)"
+   },
+   {
+    "id": "pr-912",
+    "category": "bug",
+    "finding": "Onboarding key check: editing the key while a check is in flight leaves the button stuck on 'Checking'; 'Save without checking' can report saved based on a previously stored key after a failed Keychain write.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, reviewer asked to ignore stale completions entirely (see #846)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "OnboardingAgentStep.swift:328 `guard state.provider == provider, keyDraft.value == key else { return }` returns without resetting keyCheck from .checking, and 316 guard blocks new checks; line 280-281 `saveKey(); if hasKey { keyCheck = .done(.notVerified) }` uses hasKey not the save result. KeychainDraft has no revision."
+   }
+  ]
+ },
+ {
+  "cid": "C16-026",
+  "title": "macOS: return an unsent Ask to the field after a failed connection",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2541",
+    "category": "bug",
+    "finding": "A typed Ask submitted while disconnected is cleared from the field and lost if the connection/brain start fails before the session opens.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:332 plain @Published draft, :1134 draft = \"\" with no unsentDraft restore"
+   }
+  ]
+ },
+ {
+  "cid": "C16-028",
+  "title": "macOS: let the main queue run while an update prompt is open",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2556",
+    "category": "bug",
+    "finding": "UpdateController runs NSAlert.runModal() inside DispatchQueue.main.async blocks, so other main-queue work (menu/state updates) is starved until the update prompt is dismissed.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "UpdateController.swift:135,187,193,205,266 DispatchQueue.main.async around prompt paths; runModal at :320"
+   }
+  ]
+ }
+]

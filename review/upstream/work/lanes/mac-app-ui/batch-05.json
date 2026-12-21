@@ -1,0 +1,219 @@
+[
+ {
+  "cid": "C16-022",
+  "title": "Mac History: fixed-width step label/timing bars overflow fixed-width window and clip sidebar",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2567",
+    "category": "bug",
+    "finding": "History window sidebar is clipped on the left (section headers, row icons, selection) once the selected task has actions, because a fixed 170 pt action label widens the split view past the window.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PRs #2579, #2583 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:153 .frame(width: 170, alignment: .leading) unchanged from upstream main; reporter confirmed overflow on 15.7.9; search field was present (scrolled)."
+   },
+   {
+    "id": "pr-2579",
+    "category": "bug",
+    "finding": "Fixed 170 pt step description width pushes the History split view past its 780 pt window when the selected task has actions; PR lets it shrink (maxWidth 170).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (refs #2567; alternative #2583)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:153 .frame(width: 170, alignment: .leading); diff applies cleanly to local main."
+   },
+   {
+    "id": "pr-2583",
+    "category": "bug",
+    "finding": "History window is fixed 780pt wide while action rows use fixed 230pt timing bar + 170pt label + 230pt sidebar, so the NavigationSplitView overflows and clips the sidebar and detail edges.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (competing #2579, #880)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:48 navigationSplitViewColumnWidth(230), :146 width 230, :153 frame(width:170); main.swift history window not resizable"
+   }
+  ]
+ },
+ {
+  "cid": "C16-104",
+  "title": "macOS: copy a task summary when History has no actions to log",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2094",
+    "category": "bug",
+    "finding": "History 'Copy log' copies an empty string for tasks with zero actions; PR offers a 'Copy summary' instead.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open/draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:103-106 joins t.steps lines; empty steps -> empty clipboard. Fix is partly UX choice."
+   }
+  ]
+ },
+ {
+  "cid": "C16-110",
+  "title": "fix(app): mark unfinished tasks interrupted when loading history",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-235",
+    "category": "bug",
+    "finding": "After relaunch, active/queued tasks from an earlier session load as still in progress (spinner glyph and ever-growing duration in History).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (cap part handled in 736c8378)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryStore.load (AppState.swift:1670-1673) decodes as-is; HistoryView.swift:65 shows .active for any state==active; duration uses (ended ?? Date()); Recent hides active so only History affected"
+   }
+  ]
+ },
+ {
+  "cid": "C16-111",
+  "title": "perf(mac): coalesce history clock writes and flush on exit",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1022",
+    "category": "perf",
+    "finding": "Each clock report re-encodes and atomically writes the whole history.json on the main thread; PR coalesces writes (250 ms) on a serial writer and flushes on exit.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (perf PRs on hold)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:1612,1630 call HistoryStore.save synchronously; HistoryStore.save (1673-1676) encodes and writes the full file each time. Perf only, no reported user bug; coalescing risks losing updates on forced quit."
+   }
+  ]
+ },
+ {
+  "cid": "C16-112",
+  "title": "fix(app): identify queued and stopped tasks in History",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-599",
+    "category": "bug",
+    "finding": "History and Recent show queued tasks with the failed glyph (anything not active/landed = failed) and VoiceOver gets no task status.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:65 `t.state == \"active\" ? .active : t.landed ? .done : .failed`; PopoverView.swift:336 `t.landed ? .done : .failed`; brain emits 'queued' (src/freefall/tasks/__init__.py:76); no historyStatus/accessibilityValue"
+   }
+  ]
+ },
+ {
+  "cid": "C16-114",
+  "title": "Show why Live turns straight back off",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2060",
+    "category": "bug",
+    "finding": "A failed Live start reports the reason via live.state but endLive clears liveDetail, so the popover Live row snaps back to the idle text with no reason.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "closed by author: opened by mistake",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "AppState.swift:1059-1061 sets liveDetail=error then endLive (:1446 liveDetail=nil) but notify(.error) still shows reason on overlay/answer; fork routes Live via user's models (09b5b9d) so the Gemini-key scenario may differ"
+   }
+  ]
+ },
+ {
+  "cid": "C16-115",
+  "title": "Show missing microphone audio in the Mac menu and accessibility label",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1928",
+    "category": "bug",
+    "finding": "With the companion hidden the Mac menu bar and accessibility label keep saying 'Listening' after the mic watchdog detects missing audio.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AppState.swift:444 audioWarningShowing is private non-@Published; main.swift:342-348 accessibility label built from activity only"
+   }
+  ]
+ },
+ {
+  "cid": "C17-005",
+  "title": "macOS Settings: pane heading attached as transparent safeAreaInset over the Form, so rows scroll under/overlap the heading",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1127",
+    "category": "bug",
+    "finding": "Settings form rows (and History detail) scroll under the transparent title bar and pane heading because the heading is a safeAreaInset over the form.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SettingsView.swift:61 heading still in .safeAreaInset(edge: .top) over the Form; no SettingsChromeTests; visual, not run here"
+   },
+   {
+    "id": "pr-1649",
+    "category": "bug",
+    "finding": "On macOS 26 with fullSizeContentView, Settings pane heading attached via safeAreaInset floats over the grouped Form so the first section header is overlapped.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; independent tester confirmed before/after on macOS 26.6.2",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SettingsView.swift:61 .safeAreaInset(edge: .top, spacing: 0) still used"
+   },
+   {
+    "id": "issue-2100",
+    "category": "bug",
+    "finding": "Settings pane heading is a transparent safeAreaInset overlay, so scrolled form rows pass behind it and the heading text becomes unreadable.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; fixes proposed in #2098 (draft) and #1649, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SettingsView.swift:61-69 .safeAreaInset(edge:.top) HStack heading with no background over a grouped Form"
+   },
+   {
+    "id": "pr-2098",
+    "category": "bug",
+    "finding": "Settings pane heading is pinned in a transparent top safe-area inset and overlaps form rows while scrolling (#2100).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; external tester confirmed repro but found grouped-card rendering issues in the patch",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SettingsView.swift:61 still uses .safeAreaInset(edge: .top) with the pane title"
+   }
+  ]
+ },
+ {
+  "cid": "C17-034",
+  "title": "Show a recent capture separately from macOS Screen Recording access",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2679",
+    "category": "bug",
+    "finding": "Settings shows Screen Recording green based on a recent frame while onboarding says the permission is missing, and the row can re-prompt for access; PR shows 'Frame received' separately.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "InputReadiness.swift:43 screenRecordingWorks = screenRecording || screenFramesSeen; AppState.swift:718-721 feeds frames-seen into Settings row"
+   }
+  ]
+ }
+]

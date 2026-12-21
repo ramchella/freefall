@@ -1,0 +1,17 @@
+{
+  "verdicts": [
+    {"original_sha": "08a7f725", "decision": "accept", "final_sha": "08a7f725",
+     "reason": "Real defect: stale() returned False within 1.5 s or for an identical JPEG before comparing geometry, and ignored scale/region, while clients map through the frame_seq's mapping; instant lines also dispatched against ring.newest() rather than their planning frame. Geometry is now checked first; the 50 ms metadata wait relies on media.frame.meta which both the Swift (ClientSession.sendFrame) and Rust (core/session.rs) clients send for every frame, and clients with no metadata compare as before. Stop/hold precedence preserved. No deps/pins touched. tests/test_server.py passes."},
+    {"original_sha": "ed7a32ac", "decision": "accept", "final_sha": "ed7a32ac",
+     "reason": "Real defect: last_scroll had no app, so 'again'/'keep going' replayed into whatever app was now in front. Fix records the input app at send time, drops the repeat if the app changed by the ack, and matches repeats only in the same app; clients naming no app keep the 15 s window. All last_scroll readers updated. Minimal, tests/test_instant.py passes."},
+    {"original_sha": "05789ac6", "decision": "accept", "final_sha": "05789ac6",
+     "reason": "Real defect: the shared Session.request_pointer was overwritten by a later typed request (even one refused as busy) before run_instant mapped it. Pointer now passed explicitly through listen/start/start_instant/run_instant; request_pointer kept only for heard(); all call sites updated (grep), MCP run_task cannot inject a pointer. Typed requests clearing request_pointer is conservative (no wrong-target). tests/test_instant.py and tests/test_speech_fallback.py pass."}
+  ],
+  "item_updates": [
+    {"id": "pr-324", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 08a7f725; tests/test_server.py passes on lane head.", "fix_commit": "08a7f725"},
+    {"id": "pr-1378", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted ed7a32ac; tests/test_instant.py passes on lane head.", "fix_commit": "ed7a32ac"},
+    {"id": "pr-283", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 05789ac6; tests/test_instant.py and tests/test_speech_fallback.py pass on lane head.", "fix_commit": "05789ac6"},
+    {"id": "pr-1057", "disposition": "unconfirmed", "evidence": "Agree with author: server ignores field identity in the el_type ack, but a mismatch is only plausible on the Mac client (axType writes into the focused element after a successful AXFocused set); no real-app reproduction. If confirmed, fix belongs in the Mac client, not a server heuristic.", "fix_commit": ""}
+  ],
+  "lane_head": "05789ac6"
+}

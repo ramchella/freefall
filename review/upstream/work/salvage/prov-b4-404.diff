@@ -1,0 +1,116 @@
+diff --git a/src/freefall/bench_live.py b/src/freefall/bench_live.py
+index 05656a84..0adbf65b 100644
+--- a/src/freefall/bench_live.py
++++ b/src/freefall/bench_live.py
+@@ -351,7 +351,10 @@ class Bench:
+         if planner.startswith("fake:fixture"):
+             from .providers.fake import FakeProvider
+ 
+-            session_mod.get_provider = lambda spec, cfg: FakeProvider("fixture", script=self.planner_scripts)
++            def fixture_provider(spec, config=None, platform=None):
++                return FakeProvider("fixture", script=self.planner_scripts)
++
++            session_mod.get_provider = fixture_provider
+         self.cfg.provider = planner
+         await self.fixture_up()
+         tag = mode if client == "headless" else f"{mode}-{client}"
+diff --git a/src/freefall/providers/__init__.py b/src/freefall/providers/__init__.py
+index ec019273..1ef5c501 100644
+--- a/src/freefall/providers/__init__.py
++++ b/src/freefall/providers/__init__.py
+@@ -54,7 +54,8 @@ def instantiate(module: Any, suffix: str, rest: str, config: Config, **extra: An
+     raise ValueError(f"{module.__name__} has no create() or *{suffix} class")
+ 
+ 
+-def get_provider(spec: str, config: Config | None = None) -> Provider:
++def get_provider(spec: str, config: Config | None = None, platform: str | None = None) -> Provider:
++    """platform: the client's OS (platforms.py), for providers that write OS shortcuts."""
+     config = config or Config()
+     vendor, model = split_spec(spec)
+     mod_name = VENDORS.get(vendor)
+@@ -67,4 +68,6 @@ def get_provider(spec: str, config: Config | None = None) -> Provider:
+     except ModuleNotFoundError as exc:
+         raise ConfigError(f"provider {vendor!r} is not available in this build ({exc.name})") from exc
+     extra = {"vendor": vendor} if mod_name == "openai_compatible" else {}
++    if mod_name == "gemini_computer_use" and platform is not None:
++        extra["platform"] = platform
+     return instantiate(module, "Provider", model, config, **extra)
+diff --git a/src/freefall/providers/gemini_computer_use.py b/src/freefall/providers/gemini_computer_use.py
+index 4055e7ec..a88df851 100644
+--- a/src/freefall/providers/gemini_computer_use.py
++++ b/src/freefall/providers/gemini_computer_use.py
+@@ -17,6 +17,7 @@ from typing import Any, AsyncIterator, Mapping, Sequence
+ 
+ from ..act.keys import normalize_key
+ from ..commands import MAX_TYPE_CHARS, MAX_WAIT_MS
++from ..platforms import resolve_platform
+ from ._http import sse_json
+ from .gemini import output_budget
+ from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
+@@ -179,6 +180,7 @@ def action_to_lines(
+     *,
+     width: int,
+     height: int,
++    platform: str | None = None,
+     require_confirmation_blocks: bool = True,
+ ) -> list[str]:
+     """Convert one Gemini Computer Use function call into Freefall command lines.
+@@ -291,7 +293,8 @@ def action_to_lines(
+                 return [_unsupported_say(action, data, "invalid x/y for type")]
+             lines.append(f"click {pt[0]} {pt[1]}")
+         if data.get("clear_before_typing"):
+-            lines.append("press ctrl+a" if sys.platform == "win32" else "press cmd+a")
++            # The client's keyboard: on Windows and Linux `cmd` is the Windows/Super key.
++            lines.append("press cmd+a" if resolve_platform(platform) == "macos" else "press ctrl+a")
+             lines.append("press delete")
+         text = data.get("text")
+         if isinstance(text, str) and text:
+@@ -458,6 +461,7 @@ class GeminiComputerUseProvider:
+         base_url: str = DEFAULT_BASE_URL,
+         *,
+         environment: str = DEFAULT_ENVIRONMENT,
++        platform: str | None = None,
+         default_width: int = 1280,
+         default_height: int = 800,
+         excluded_predefined_functions: Sequence[str] = (),
+@@ -470,6 +474,7 @@ class GeminiComputerUseProvider:
+         self._key = api_key
+         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
+         self.environment = environment
++        self.platform = platform
+         self.default_width = default_width
+         self.default_height = default_height
+         self.excluded_predefined_functions = tuple(excluded_predefined_functions)
+@@ -561,6 +566,7 @@ class GeminiComputerUseProvider:
+                                     fc.get("args"),
+                                     width=width,
+                                     height=height,
++                                    platform=self.platform,
+                                     require_confirmation_blocks=self.require_confirmation_blocks,
+                                 )
+                                 for line in lines:
+@@ -595,9 +601,10 @@ class GeminiComputerUseProvider:
+             return
+ 
+ 
+-def create(model: str, config: Any) -> GeminiComputerUseProvider:
++def create(model: str, config: Any, *, platform: str | None = None) -> GeminiComputerUseProvider:
+     return GeminiComputerUseProvider(
+         model=model or DEFAULT_MODEL,
++        platform=platform,
+         api_key=config.api_key("gemini"),
+         base_url=config.base_url("gemini") or DEFAULT_BASE_URL,
+     )
+diff --git a/src/freefall/server/session.py b/src/freefall/server/session.py
+index a4c598da..79da3f7f 100644
+--- a/src/freefall/server/session.py
++++ b/src/freefall/server/session.py
+@@ -1014,7 +1014,7 @@ class Session:
+         sink.held.keys = list(self.state.get("held", []))
+         guide = self.mode == "guide"
+         b = SessionBrain(
+-            provider=model or get_provider(provider or cfg.provider, cfg),
++            provider=model or get_provider(provider or cfg.provider, cfg, self.platform),
+             decider=decision,
+             ring=self.ring,
+             executor=sink,

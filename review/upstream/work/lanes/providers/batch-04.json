@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C07-042",
+  "title": "brain/providers: ChatGPT/Codex adapter truncates every output line to 2000 chars, so a type command of 1994-2000 chars loses its closing quote and nothing (or a prefix) is typed.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-946",
+    "category": "bug",
+    "finding": "ChatGPT/Codex adapter truncates every output line to 2000 chars, so a type command of 1994-2000 chars loses its closing quote and nothing (or a prefix) is typed.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:54 MAX_LINE_CHARS=2000 and :722 out.append(line[:MAX_LINE_CHARS]) applied to type lines including verb/quotes/escapes."
+   }
+  ]
+ },
+ {
+  "cid": "C07-054",
+  "title": "brain/providers: Gemini Computer Use emits 'press cmd+a' to clear a field on Linux (chosen from brain sys.platform, only win32 gets ctrl+a), which Linux client maps to Super, so old text remains.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-404",
+    "category": "bug",
+    "finding": "Gemini Computer Use emits 'press cmd+a' to clear a field on Linux (chosen from brain sys.platform, only win32 gets ctrl+a), which Linux client maps to Super, so old text remains.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/gemini_computer_use.py:263 'press ctrl+a' if sys.platform == 'win32' else 'press cmd+a'; no client platform passed. macOS unaffected; Linux verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C07-057",
+  "title": "brain/providers: Cancelling GeminiLiveSession.receive_turn leaves orphan recv/cancel tasks (asyncio.wait does not cancel them on outer cancellation) that can consume the next turn's message, and cancel is not check...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-738",
+    "category": "bug",
+    "finding": "Cancelling GeminiLiveSession.receive_turn leaves orphan recv/cancel tasks (asyncio.wait does not cancel them on outer cancellation) that can consume the next turn's message, and cancel is not checked between parts of one message.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini_live.py:532-547 still create_task(ws.recv())/create_task(cancel.wait()) + asyncio.wait; except only catches ConnectionClosed so CancelledError leaks recv_task; diff applies cleanly. Needs a repro to confirm impact on fork Live path."
+   }
+  ]
+ },
+ {
+  "cid": "C07-058",
+  "title": "brain/providers: Gemini Live keeps an old resumption handle after a resumable=false update, so a dropped socket reconnects from a stale checkpoint.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-484",
+    "category": "bug",
+    "finding": "Gemini Live keeps an old resumption handle after a resumable=false update, so a dropped socket reconnects from a stale checkpoint.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/gemini_live.py:499-505 sets resumable=False but keeps resumption_handle; ConnectionClosed path :551 reconnect() only checks valid_handle (:330), not resumable"
+   }
+  ]
+ },
+ {
+  "cid": "C07-060",
+  "title": "brain/providers: Gemini Live writers poll for a reconnect (100 ms x50, unordered) and can send on the replacement socket before setupComplete, or let a later message overtake a queued tool reply during goAway/drop ...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-783",
+    "category": "bug",
+    "finding": "Gemini Live writers poll for a reconnect (100 ms x50, unordered) and can send on the replacement socket before setupComplete, or let a later message overtake a queued tool reply during goAway/drop rotation.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/gemini_live.py:338-349 _send_json polls self._ws with sleep(0.1) outside the send lock; connect() assigns self._ws (line ~263) before setupComplete (~310); _rotate awaits old cm.__aexit__ inline. Diff applies cleanly, not reverse-applied."
+   }
+  ]
+ },
+ {
+  "cid": "C07-063",
+  "title": "brain/providers: macOS app: switching provider to one not covered by stored disclosure consent stops the brain and returns without showing the disclosure or restarting, leaving no brain until relaunch.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2050",
+    "category": "bug",
+    "finding": "macOS app: switching provider to one not covered by stored disclosure consent stops the brain and returns without showing the disclosure or restarting, leaving no brain until relaunch.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; #2049 proposes fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:843-846 'if !disclosureAccepted && !firstLook { if brainIsRunning() { stopOwnBrain() }; return }'; disclosureAccepted = consent.covers(shownRecipients) (line 226), no needsDisclosure/showDisclosure call."
+   }
+  ]
+ }
+]

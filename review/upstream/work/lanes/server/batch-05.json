@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C08-083",
+  "title": "brain/server: A spoken request refused because the planner is scripted (DryRunOnly) is reported as a generic audio error instead of dry_run_only with the reason.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-406",
+    "category": "bug",
+    "finding": "A spoken request refused because the planner is scripted (DryRunOnly) is reported as a generic audio error instead of dry_run_only with the reason.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:725-735 listen() catches MissingKey only; DryRunOnly falls to except Exception -> audio_error code 'audio' ('Speech recognized. Task did not start.')"
+   }
+  ]
+ },
+ {
+  "cid": "C08-084",
+  "title": "brain/server: A user-started instant command whose single line the client rejects with stale_target waits up to 5 s for a newer frame before reporting the refusal, even though no planner turn will retry.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2624",
+    "category": "bug",
+    "finding": "A user-started instant command whose single line the client rejects with stale_target waits up to 5 s for a newer frame before reporting the refusal, even though no planner turn will retry.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:571-573 always awaits ring.wait_for(seq>frame.seq, 5) on stale_target; no user_instant flag in src/"
+   }
+  ]
+ },
+ {
+  "cid": "C08-085",
+  "title": "brain/server: stop() only gathers unfinished jobs, so a speech/planner job that already finished with an exception (e.g. send on closed socket) logs 'Task exception was never retrieved'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1550",
+    "category": "bug",
+    "finding": "stop() only gathers unfinished jobs, so a speech/planner job that already finished with an exception (e.g. send on closed socket) logs 'Task exception was never retrieved'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1736-1739 iterates (transcription, job) only if not job.done(); finished jobs never awaited"
+   }
+  ]
+ },
+ {
+  "cid": "C08-088",
+  "title": "brain/server: Gate denials, confirmation timeouts/declines and client errors all stop the task with the generic 'command failed or denied' reason.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1650",
+    "category": "bug",
+    "finding": "Gate denials, confirmation timeouts/declines and client errors all stop the task with the generic 'command failed or denied' reason.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers asked for extra cases",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:580 and :619 still killswitch.trigger('command failed or denied'); no stop_reason helper"
+   }
+  ]
+ },
+ {
+  "cid": "C08-092",
+  "title": "brain/server: A coordinate command whose target is already stale still prompts a confirmation before being dropped as stale_target.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1844",
+    "category": "bug",
+    "finding": "A coordinate command whose target is already stale still prompts a confirmation before being dropped as stale_target.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stale() only called in WireSink.execute (dispatch.py:299), after the gate/confirm in SessionBrain._dispatch; no pre-gate stale check"
+   }
+  ]
+ },
+ {
+  "cid": "C08-094",
+  "title": "brain/server: live_start races: a stop during agent.start() or two concurrent live.start calls can publish/leak a Live agent.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1228",
+    "category": "bug",
+    "finding": "live_start races: a stop during agent.start() or two concurrent live.start calls can publish/leak a Live agent.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer comments, no maintainer decision",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "live_start (session.py:1504-1587) has no starting guard, but Hub awaits s.receive(msg) serially per socket (server/__init__.py:154-156), so live.stop/live.start/frames cannot interleave from the client; race reachable only via direct concurrent calls or cancellation"
+   }
+  ]
+ },
+ {
+  "cid": "C08-098",
+  "title": "brain/server: With stt_early=on and cloud STT, an over-cap push-to-talk logs/last_error 'Nothing was sent' though early transcription already uploaded part of it.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1965",
+    "category": "bug",
+    "finding": "With stt_early=on and cloud STT, an over-cap push-to-talk logs/last_error 'Nothing was sent' though early transcription already uploaded part of it.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:786-794 still says 'Nothing was sent' unconditionally; early_enabled() returns True for stt_early=on (audio/early.py:55-61)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-101",
+  "title": "brain/server: On Stop/cancel the Hub sends the idle label before publishing the stopped task, so a client waiting for its run can finish as success instead of 'task stopped'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1346",
+    "category": "bug",
+    "finding": "On Stop/cancel the Hub sends the idle label before publishing the stopped task, so a client waiting for its run can finish as success instead of 'task stopped'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1759-1760 stop(): label('Paused') then publish_tasks(); 1242-1243 _cancelled_job: label('Listening') then publish_tasks()"
+   }
+  ]
+ },
+ {
+  "cid": "C08-102",
+  "title": "brain/server: An MCP decide that started at Listening restores Listening when it ends even though a planner task (or a second overlapping decide) is still Thinking, so the menu bar/observe read idle.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1291",
+    "category": "bug",
+    "finding": "An MCP decide that started at Listening restores Listening when it ends even though a planner task (or a second overlapping decide) is still Thinking, so the menu bar/observe read idle.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1861-1877: thinking=before=='Listening'; finally restores label(before) if status=='Thinking' with no owner/overlap count"
+   }
+  ]
+ }
+]

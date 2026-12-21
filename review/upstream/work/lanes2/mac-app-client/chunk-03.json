@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C16-096",
+  "title": "Stop publishing identical frames for settled Mac drawings",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-683",
+    "category": "perf",
+    "finding": "A settled drawing overlay republishes DrawingStore.now and the board on every 60 Hz tick, causing needless Combine notifications/redraws.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/UI/DrawOverlay.swift:123-134 tick() calls board.expire(at:) and sets now = t unconditionally whenever items exist"
+   }
+  ]
+ },
+ {
+  "cid": "C16-103",
+  "title": "Start a headless preview when its first state report is ready",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2633",
+    "category": "perf",
+    "finding": "Headless `freefall-client connect --text` always waits a fixed 1.5 s before sending the text even when the first state report (focus + frame + table) is already ready.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/freefall-client/Connect.swift:70 DispatchQueue.main.asyncAfter(.now()+1.5) { s.sendText(text) }"
+   }
+  ]
+ },
+ {
+  "cid": "C17-022",
+  "title": "Mac: expose Stop task separately from the floating status for VoiceOver",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2503",
+    "category": "bug",
+    "finding": "During a task without a confirmation prompt the overlay hides its whole accessibility tree, so VoiceOver users cannot reach the Stop task button.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/UI/Overlay.swift:126 .accessibilityHidden(model.confirm == nil); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C17-027",
+  "title": "macOS: continue Live reply bubble type-on instead of replaying from char 0",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1904",
+    "category": "bug",
+    "finding": "Live agent transcript snapshots call BuddyModel.say on every chunk, resetting the type-on start so the bubble replays from char 0 each update.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:1008 overlay?.model.say(t.text) per live.transcript; BuddyModel.swift:160 say() sets start: Self.now; brain emits cumulative agent_text[-400:] (live/agent.py:601,644)."
+   }
+  ]
+ },
+ {
+  "cid": "C17-029",
+  "title": "macOS: dismiss the last Live input caption when the session ends",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2565",
+    "category": "bug",
+    "finding": "Ending Live right after a user transcript leaves the last user caption (transcript-style bubble, never expires) on the companion; late captions can overwrite newer content.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:996-1003 live.state off does not clear bubble; BuddyModel.swift:39-40 expired() returns false for non-.say styles so transcript bubble persists."
+   }
+  ]
+ },
+ {
+  "cid": "C17-033",
+  "title": "Show the correct macOS privacy pane when password masking pauses screen sharing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1595",
+    "category": "bug",
+    "finding": "Runtime capture warning for password masking tells users to open Privacy & Security > Accessibility, which is renamed on newer macOS (27.3 System & App Protection Override), leading to a dead end.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, reviewer noted overlay truncation; no maintainer action",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:487 needsAccessibility hardcodes 'Privacy & Security > Accessibility' though ControlPermission.name() (FreefallCore/ControlPermission.swift:16) already knows the version-specific name"
+   }
+  ]
+ },
+ {
+  "cid": "C17-062",
+  "title": "macOS: use the on-device voice when a cloud reply has no playable audio",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2093",
+    "category": "bug",
+    "finding": "A cloud TTS stream that ends successfully with no complete PCM16 sample (empty or 1 byte) silently drops the spoken line with no fallback or diagnostic.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Speech.swift:211-212 only plays when even>0; no fallback when nothing played on normal end"
+   }
+  ]
+ },
+ {
+  "cid": "C17-072",
+  "title": "Drawing layer: stop re-rendering settled drawings 60 times a second",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1873",
+    "category": "perf",
+    "finding": "DrawingStore.tick publishes now and board every frame (60 Hz) while any drawing is shown, re-rendering the answer card and using 40-100% CPU.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/UI/DrawOverlay.swift:123-134 tick sets now = t and board.expire unconditionally every frame"
+   }
+  ]
+ },
+ {
+  "cid": "C17-105",
+  "title": "perf(runtime): bound Live diagnostics and avoid redundant task, frame and history work",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-924",
+    "category": "perf",
+    "finding": "Umbrella perf PR: bound Live diagnostics, reuse frames, coalesce history writes, share provider/Rust client code.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author after maintainer asked to split into #1018, #1020, #1021, #1022",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Superseded by split PRs; history-write part is pr-1022 (still synchronous locally at AppState.swift:1612). Evaluate per split PR."
+   }
+  ]
+ }
+]

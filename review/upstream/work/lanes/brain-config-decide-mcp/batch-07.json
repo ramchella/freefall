@@ -1,0 +1,175 @@
+[
+ {
+  "cid": "C05-031",
+  "title": "doctor: LOG_NAME regex ignores app session log names",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2271",
+    "category": "bug",
+    "finding": "doctor's LOG_NAME regex only matches CLI timestamp log names, so app session logs named s_<32hex>.jsonl are never counted ('0 timing logs').",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:29 LOG_NAME only \\d{8}-\\d{6}-[0-9a-f]{6}; server/session.py:265,394 session_id='s_'+uuid hex used by telemetry.py:25,34"
+   }
+  ]
+ },
+ {
+  "cid": "C05-033",
+  "title": "doctor: SQLite URI built from raw path, special chars open wrong file",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2270",
+    "category": "bug",
+    "finding": "doctor opens tasks.sqlite via f'file:{path}?mode=ro' URI, so '#', '?' or '%' in the data folder path opens the wrong file, reports a false problem, and can create an empty DB read-write.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:120 sqlite3.connect(f\"file:{path}?mode=ro\", uri=True)"
+   },
+   {
+    "id": "pr-1817",
+    "category": "bug",
+    "finding": "doctor builds the task-store SQLite URI by pasting the raw path, so special characters open/create the wrong file instead of read-only checking the real store.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:120 unencoded file: URI; duplicate of pr-2270"
+   }
+  ]
+ },
+ {
+  "cid": "C05-035",
+  "title": "doctor (Windows): data folder privacy ACL never checked",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1803",
+    "category": "bug",
+    "finding": "On Windows doctor always reports the data folder as private without checking its ACL, though a FREEFALL_DATA_DIR under C:\\ is readable by Users/Authenticated Users.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:72-73 if sys.platform=='win32': return 'private' unconditionally"
+   }
+  ]
+ },
+ {
+  "cid": "C05-046",
+  "title": "decide FakeDecider: stale scripted choice not validated, KeyError in ground_target",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2482",
+    "category": "bug",
+    "finding": "FakeDecider returns a scripted choice even when it is no longer among the turn's options, causing KeyError in Brain.ground_target.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "decide/fake.py:33-34 a.choice = v without options check; reproduced FakeDecider({'pick':'zzz'}) returns 'zzz' for options [a,b]. Test-harness only"
+   }
+  ]
+ },
+ {
+  "cid": "C05-051",
+  "title": "decide/local imperative(): no Unicode normalization (NFD)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1975",
+    "category": "bug",
+    "finding": "local.imperative() matches raw text only, so NFD-decomposed transcripts ('\u00d6ffne Safari') miss accented imperative words and the addressed-to-agent check scores 0.3 instead of 0.85.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer feedback addressed by author, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local.py:213-214 imperative() searches raw text; reproduced imperative(NFD('\u00d6ffne Safari'))=False vs NFC True. Whether real STT emits NFD is unproven"
+   }
+  ]
+ },
+ {
+  "cid": "C05-055",
+  "title": "decide/local risky(): duplicate regex scans (perf)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1327",
+    "category": "perf",
+    "finding": "local.risky() runs the same regexes up to four times on identical readings for plain ASCII text; dedup would cut scan time ~3.5x.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local.py:206-209 loops over (n, strip_marks(...)) each with _match(t) and _match(t.translate(_LOOKALIKES)) without dedup"
+   }
+  ]
+ },
+ {
+  "cid": "C05-056",
+  "title": "decide Nemotron: 3xx responses parsed as answers",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2472",
+    "category": "bug",
+    "finding": "Nemotron decider parses 3xx responses as decisions (pooled httpx client does not follow redirects), so a 308 carrying answers is accepted and a 307 loses its status in the error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "nemotron.py:50 only checks status_code >= 400; providers/_http.py:54 AsyncClient without follow_redirects (httpx default False)"
+   }
+  ]
+ },
+ {
+  "cid": "C05-058",
+  "title": "decide structured.answers(): duplicate choice option overwrites probability",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2466",
+    "category": "bug",
+    "finding": "structured.answers() turns a choice probabilities list into a dict where a duplicated option silently overwrites the earlier entry, so entry order changes the reported probability.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "structured.py:79-87; reproduced [a:0.1,b:0.2,a:0.8] accepted as {'a':0.8,'b':0.2}"
+   }
+  ]
+ },
+ {
+  "cid": "C05-060",
+  "title": "providers Anthropic: default thinking delays first command",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1639",
+    "category": "perf",
+    "finding": "Claude planners think by default, delaying the first command; PR sends the lowest accepted thinking setting per known Claude model.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; author untested against real API",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep 'thinking' in providers/anthropic.py: none; unmeasured latency/quality tradeoff, needs real-API check"
+   }
+  ]
+ }
+]

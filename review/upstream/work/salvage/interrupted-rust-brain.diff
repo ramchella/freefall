@@ -1,0 +1,102 @@
+diff --git a/clients/brain/gate/src/deny.rs b/clients/brain/gate/src/deny.rs
+index f5cbf351..424e8a1d 100644
+--- a/clients/brain/gate/src/deny.rs
++++ b/clients/brain/gate/src/deny.rs
+@@ -528,6 +528,8 @@ struct Normalizer {
+     caret_line: Regex,
+     backtick_line: Regex,
+     escape_line: Regex,
++    brace_group: Regex,
++    brace_item: Regex,
+ }
+ 
+ fn normalizer() -> &'static Normalizer {
+@@ -560,6 +562,9 @@ fn normalizer() -> &'static Normalizer {
+         backtick_line: Regex::new(r"`\r?\n").unwrap(),
+         // Python: [\^`]\r?\n in _windows_caret_reading.
+         escape_line: Regex::new(r"[\^`]\r?\n").unwrap(),
++        // Python _BRACE_GROUP and _BRACE_ITEM (fullmatch).
++        brace_group: Regex::new(r"\{([^{}\r\n,]+(?:,[^{}\r\n,]+)+)\}").unwrap(),
++        brace_item: Regex::new(&format!(r"\A[{WORD}./=\-]+\z")).unwrap(),
+     })
+ }
+ 
+@@ -1269,13 +1274,35 @@ pub fn normalize_for_deny(text: &str) -> String {
+         // The shell drops a backslash before a letter, digit, - . or /: s\udo
+         // runs sudo and rm \-rf / runs rm -rf /.
+         let r = n.escape.replace_all(&r, "${1}").into_owned();
+-        if !done.contains(&r) {
+-            done.push(r);
++        // The expanded reading is added, never in place of the one above, so
++        // expanding can only add a deny.
++        let expanded = shell_expansions(&r);
++        for r in [r, expanded] {
++            if !done.contains(&r) {
++                done.push(r);
++            }
+         }
+     }
+     done.join(READINGS_SEP)
+ }
+ 
++/// Python `shell_expansions`: the reading of `text` after the shell's own
++/// expansions that hide a command word: brace groups (`{rm,-rf}` is
++/// `rm -rf`), only of plain words, options and assignments.
++pub fn shell_expansions(text: &str) -> String {
++    let n = normalizer();
++    n.brace_group
++        .replace_all(text, |c: &Captures| {
++            let inner = &c[1];
++            if inner.split(',').all(|part| n.brace_item.is_match(part)) {
++                inner.replace(',', " ")
++            } else {
++                c[0].to_string()
++            }
++        })
++        .into_owned()
++}
++
+ /// Python `normalize_for_deny_v1`: [`normalize_for_deny`] as main had it
+ /// before #340, with only main's `$'...'` reading; a test checks the gate
+ /// never denies less than this.
+diff --git a/src/freefall/safety/gate.py b/src/freefall/safety/gate.py
+index d4dd9606..c8acba8c 100644
+--- a/src/freefall/safety/gate.py
++++ b/src/freefall/safety/gate.py
+@@ -1450,6 +1450,24 @@ def join_continuations(text: str) -> str:
+     return _CONTINUATION.sub("", re.sub(r"\\\r\n", "", text))
+ 
+ 
++# Bash brace expansion: {rm,-rf} runs as the two words rm -rf. Only a group
++# of plain words, options and assignments is expanded; JSON and other braces
++# are left as they are.
++_BRACE_GROUP = re.compile(r"\{([^{}\r\n,]+(?:,[^{}\r\n,]+)+)\}")
++_BRACE_ITEM = re.compile(r"[\w./=-]+")
++
++
++def _brace_words(m: re.Match) -> str:
++    parts = m.group(1).split(",")
++    return " ".join(parts) if all(_BRACE_ITEM.fullmatch(p) for p in parts) else m.group(0)
++
++
++def shell_expansions(text: str) -> str:
++    """The reading of `text` after the shell's own expansions that hide a
++    command word: brace groups ({rm,-rf} is rm -rf)."""
++    return _BRACE_GROUP.sub(_brace_words, text)
++
++
+ def normalize_for_deny(text: str) -> str:
+     """Undo shell obfuscation for the deny check only; the typed text is unchanged."""
+     out = re.sub(r"\$\{IFS\}|\$IFS", " ", text)
+@@ -1488,7 +1506,10 @@ def normalize_for_deny(text: str) -> str:
+         # The shell drops a backslash before a letter, digit, - . or /: s\udo
+         # runs sudo and rm \-rf / runs rm -rf /. Not before _: sudo\_ is the
+         # word sudo_, and keeping the backslash still reads it as sudo.
+-        done.append(re.sub(r"\\(?=[A-Za-z0-9./-])", "", r))
++        r = re.sub(r"\\(?=[A-Za-z0-9./-])", "", r)
++        # The expanded reading is added, never in place of the one above, so
++        # expanding can only add a deny.
++        done += [r, shell_expansions(r)]
+     return READINGS_SEP.join(dict.fromkeys(done))
+ 
+ 

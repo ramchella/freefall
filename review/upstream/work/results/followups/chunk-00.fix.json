@@ -1,0 +1,17 @@
+{
+ "items": [
+  {"id": "pr-2689", "cid": "N-pr-2689", "finding_valid": "n/a-feature", "disposition": "feature-or-intentional",
+   "evidence": "New planner provider (Kilo Code OpenAI-compatible gateway, kilo-auto/efficient default): adds a new hosted network endpoint and touches the provider registry, catalog, first-model defaults, app key check and onboarding, plus disclosure docs (Swift and Rust). It reports no defect; the fork has no 'kilo' anywhere in src/, app/Sources or clients. Product decision needed: whether to support and disclose another hosted gateway. Not taken.",
+   "fix_commit": ""},
+  {"id": "pr-2690", "cid": "N-pr-2690", "finding_valid": "valid", "disposition": "already-fixed-locally",
+   "evidence": "Same root cause as issue #2630 (C06-077). The bug exists at src/freefall/mcp/__init__.py Bridge.call on this lane's base (1e7e209): any app 'value' reply calls self.close() and cancels the local dry run. It is fixed in review commit 12379a38 on lane codex/upstream-review-lane-brain-config-decide-mcp, which will be merged into codex/upstream-review. That commit closes the local session only when its turn is idle and answers task_status locally for ids the local session knows. It is not duplicated here, to avoid a merge conflict. Two narrow extras in #2690 were not taken. (1) freefall_tasks lists the local session while it is busy; today the app's list is shown and the local task stays pollable by id. (2) A local job that completes while an app reply is in flight is not protected.",
+   "fix_commit": "12379a38"},
+  {"id": "issue-2691", "cid": "N-issue-2691", "finding_valid": "n/a-feature", "disposition": "feature-or-intentional",
+   "evidence": "Request for Intel Mac support, already closed upstream. The fork does not support Intel Macs by design: README.md:29 and README.md:560 explain that the DMG is Apple-silicon only and that a source install stops at cryptography>=49, which has no Intel wheel. Supporting Intel Macs is a product and release decision; there is no code defect to fix.",
+   "fix_commit": ""},
+  {"id": "pr-2692", "cid": "N-pr-2692", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+   "evidence": "Same root cause as issue #2511 (cluster C06-014). The bug is still present at src/freefall/bench_live.py:381-390: the deadline is checked only before each read, so a read_label that returns after the window still sets r.verified/ok. A second read can also start after a slow first read has used up the window. Neither 6b04a6cb nor 045a2ec1 is on any local branch. Benchmark-only; no effect on user desktop actions. Not fixed in this lane because the live lane (codex/upstream-review-lane-live, chunk-01, C06-014) is processing issue #2511 now. Fixing the same lines here would make a conflicting duplicate fix. That fix should check the clock after each read and before the next one (PR #2692's approach fits the fork as-is). If the live lane does not fix it, take #2692's bench_live.py hunk and test.",
+   "fix_commit": ""}
+ ],
+ "commits": []
+}

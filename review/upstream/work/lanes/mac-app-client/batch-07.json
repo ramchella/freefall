@@ -1,0 +1,161 @@
+[
+ {
+  "cid": "C17-024",
+  "title": "Keep full-display overlays aligned when the Mac safe area changes",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2677",
+    "category": "bug",
+    "finding": "Full-display overlay NSHostingViews adopt safe-area insets and size themselves, so SwiftUI controls and their AppKit hit areas are offset when the top safe area changes.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Overlay.swift:280 plain NSHostingView; DrawOverlay.swift:238 FirstClickHostingView subclasses NSHostingView with no sizingOptions=[]/safeAreaRegions=[]"
+   }
+  ]
+ },
+ {
+  "cid": "C17-040",
+  "title": "Private Drive on macOS: clicks and keys reach the shared app",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1583",
+    "category": "bug",
+    "finding": "Private Drive on macOS: clicks on a non-front shared app are lost but reported done, keys are refused because nothing brings the app forward, the macOS 27 pointer window and Freefall's own pill block clicks.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; included in batch PR #2195; external reviewer verified tests and noted fail-open edge cases",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:305-343 Drive path: no activation of the target before press, keys only waitFrontmost(target.pid) then fail with keysOffTarget; no pointer-row skip in offTarget stack check; no OwnWindows pill yield. Pointer-window part is macOS 27 only."
+   }
+  ]
+ },
+ {
+  "cid": "C17-044",
+  "title": "macOS: identify non-focus system owners by executable path across locales",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1771",
+    "category": "bug",
+    "finding": "SecureFieldMask.frontIsOnTop matches system non-focus window owners by English kCGWindowOwnerName; on localized macOS (e.g. zh_CN Dock) the fallback never passes and frames are held indefinitely.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SecureFieldMask.swift:449-451 isSystemNonFocusOwner requires nonFocusOwners[name] (English keys) before checking path. Only hits the kAXErrorCannotComplete fallback path; localization claim not verified here."
+   }
+  ]
+ },
+ {
+  "cid": "C15-034",
+  "title": "Four Swift compiler warnings on main (Draw, DrawLayer, BuddyModel, FixtureApp)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1996",
+    "category": "build-ci",
+    "finding": "swift build emits four warnings: Draw.swift where-clause applies only to last pattern, deprecated onChange(of:perform:), non-Sendable self capture in BuddyModel, deprecated NSAppearance.current in FixtureApp.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; PR #1997 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Draw.swift:343 `case .box, .highlight, .ellipse, .erase where n == 4`; DrawLayer.swift:211 .onChange(of: g.size) { _ in }; FixtureApp/main.swift:273 NSAppearance.current = ..."
+   },
+   {
+    "id": "pr-2040",
+    "category": "build-ci",
+    "finding": "Four Swift compiler warnings on main (Draw.swift where-clause only on last pattern, deprecated onChange in DrawLayer, non-Sendable self capture in BuddyModel.flyAndLand, deprecated NSAppearance.current in FixtureApp).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "closed by author as duplicate of #1997 (its FixtureApp hunk failed to type-check)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Draw.swift:343 'case .box, .highlight, .ellipse, .erase where n == 4'; DrawLayer.swift:211 onChange { _ in }; FixtureApp/main.swift:273 NSAppearance.current = appearance; BuddyModel.swift:321 flyAndLand not @MainActor"
+   },
+   {
+    "id": "pr-1997",
+    "category": "build-ci",
+    "finding": "Same four Swift compiler warnings as #2040 (Draw where-clause, DrawLayer onChange, BuddyModel Sendable capture, FixtureApp NSAppearance.current), with a correct performAsCurrentDrawingAppearance fix.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Draw.swift:343, DrawLayer.swift:211, FixtureApp/main.swift:273, BuddyModel.swift:321 unchanged; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C15-045",
+  "title": "cli-live: Headless Live with --no-capture: CLI notice wrongly says Live sees the screen, and the overlay shows Listening on user activity even though no microphone is cap",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1513",
+    "category": "bug",
+    "finding": "Headless Live with --no-capture: CLI notice wrongly says Live sees the screen, and the overlay shows Listening on user activity even though no microphone is captured.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer requested this follow-up to #1182",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:1014 sets .listening without checking microphoneCapturing; Connect.swift:74 logs 'Live sees the screen' regardless of captureEnabled"
+   }
+  ]
+ },
+ {
+  "cid": "C15-068",
+  "title": "mac-app: After restarting its own brain on a key/model change, the app may see the old port still listening and report a foreign program on the port.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1336",
+    "category": "bug",
+    "finding": "After restarting its own brain on a key/model change, the app may see the old port still listening and report a foreign program on the port.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, reviewer noted the helper waits on the wrong listener",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "BrainProcess.swift:292-299 stopNow waits up to 3 s for exit then SIGKILLs (socket closes on exit); foreign listener now falls back to next free port (lines 170-183, #1048) rather than failing; race after SIGKILL not reproduced"
+   }
+  ]
+ },
+ {
+  "cid": "C16-004",
+  "title": "Mac capture: AXManualAccessibility left on in Electron apps for whole session",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2575",
+    "category": "perf",
+    "finding": "Capture turns on AXManualAccessibility in any frontmost Electron/Chromium app and only restores it when the session closes or Freefall quits, possibly slowing large Electron apps for the whole session.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; contributor claimed it, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/SecureFieldMask.swift:690 enables for front app each probe; :915 restoreManualAccessibility only called at ClientSession.swift:341 (close) and main.swift:326 (quit). Lifetime confirmed; causal link to IDE stall unproven, and a short TTL risks enable/disable churn"
+   },
+   {
+    "id": "pr-2632",
+    "category": "perf",
+    "finding": "Capture turns AXManualAccessibility on in Electron/Chromium apps and leaves it on until session close, costing those apps CPU/memory after capture left them.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer reports the new test does not compile",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SecureFieldMask.swift:908-915 restoreManualAccessibility only on session close/app quit; no idle restore. Patch's test reportedly fails to compile"
+   }
+  ]
+ }
+]

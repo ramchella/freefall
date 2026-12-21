@@ -1,0 +1,37 @@
+{
+  "items": [
+    {"id": "issue-1776", "cid": "C18-016", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "docs/install.sh verified the asset only against SHA256SUMS from the same release, then ran xattr -dr com.apple.quarantine. release.yml already publishes build-provenance attestations. Adapted PR #1867: gh attestation verify, fail closed on a bad attestation (now printing gh's reason); warn when gh is missing or unauthenticated; FREEFALL_ATTESTATION=strict|off. Residual: without gh the default still installs on the checksum, so full closure needs notarization (#883) or a signed SUMS. tests/test_install_script.py passes.",
+     "fix_commit": "ca7d30e3"},
+    {"id": "pr-1264", "cid": "C09-096", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/core/src/runner.rs parse_args took any next argv as a value, so `--text --fake` gave text='--fake' and fake=false (real backends). Blank values were accepted too. Applied PR #1264 as-is (also linux take_max_width). cargo test -p freefall-client-core: 64 passed. -p freefall-linux passes. Windows runtime pending.",
+     "fix_commit": "aebb067d"},
+    {"id": "pr-609", "cid": "C09-100", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/linux/packaging/AppRun ignored --brain: it probed 8765 and started the bundled brain even for an explicit other URL. PR #609's diff no longer applied. Fixed by PR #2228's --brain scan, which subsumes it (tests test_explicit_other_brain_skips_the_bundle_*). 36 AppRun fixture tests passed in a Debian bookworm container. Real AppImage run pending.",
+     "fix_commit": "5b5d7c4c"},
+    {"id": "pr-2228", "cid": "C09-101", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "The AppRun `listening` check was a bare TCP connect on 8765, so a foreign listener got the client. Applied PR #2228 as-is: a WebSocket probe (src/freefall/server/__init__.py:131 closes a non-/v1/session path with 1008) and a fallback to 8766..8775 with a matching owner token, FREEFALL_OWNER_BRAIN and --brain. tests/test_linux_appimage_{busy_port,signals,pipewire}.py: 36 passed in a bookworm container (dash). Real AppImage run pending.",
+     "fix_commit": "5b5d7c4c"},
+    {"id": "pr-2062", "cid": "C09-104", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/linux/src/portal_dbus.rs Portal::start always sent cursor_mode=EMBEDDED and retried SelectSources on the same session after any error. That masked a cancel as 'Invalid session' and failed on hidden-cursor-only portals (Hyprland repro in the PR comment). Applied PR #2062 with a 3-way merge: read AvailableCursorModes, call SelectSources once. cargo check --tests for x86_64-unknown-linux-gnu is clean. Unit test and runtime need Linux: pending.",
+     "fix_commit": "087a7ca4"}
+  ],
+  "commits": [
+    {"sha": "ca7d30e3", "cids": ["C18-016"], "upstream_refs": ["#1776", "#1867"],
+     "user_symptom": "curl|sh installer stripped Gatekeeper quarantine after checking the DMG only against a checksum from the same (possibly compromised) release",
+     "tests_run": "pytest tests/test_install_script.py (pass)", "fail_before_pass_after": false,
+     "pending_verification": "Before/after not demonstrated (speed rules). A real gh attestation verify against a live release has not been run."},
+    {"sha": "aebb067d", "cids": ["C09-096"], "upstream_refs": ["#1264"],
+     "user_symptom": "`--text --fake` with an empty PowerShell variable ran the real desktop backends instead of the fakes",
+     "tests_run": "cargo test -p freefall-client-core (64 pass); cargo test -p freefall-linux (pass)", "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime verification pending"},
+    {"sha": "5b5d7c4c", "cids": ["C09-100", "C09-101"], "upstream_refs": ["#609", "#2228"],
+     "user_symptom": "The Linux AppImage started or waited on its bundled brain despite an explicit --brain, and failed when another program held port 8765",
+     "tests_run": "sh -n AppRun; pytest tests/test_linux_appimage_busy_port.py, test_linux_appimage_signals.py and test_linux_appimage_pipewire.py in a rust:1.98.1-bookworm container (36 pass)", "fail_before_pass_after": false,
+     "pending_verification": "Built AppImage run on a real Linux desktop pending"},
+    {"sha": "087a7ca4", "cids": ["C09-104"], "upstream_refs": ["#2062"],
+     "user_symptom": "On Wayland, cancelling the screen picker reported 'Invalid session', and portals without an embedded cursor could not capture",
+     "tests_run": "cargo check --tests --target x86_64-unknown-linux-gnu -p freefall-linux -p freefall-client-core (clean)", "fail_before_pass_after": false,
+     "pending_verification": "The source_options unit test and real portal behaviour need a Linux run (module is cfg(target_os=linux))"}
+  ]
+}

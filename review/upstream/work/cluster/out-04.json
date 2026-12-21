@@ -1,0 +1,789 @@
+{
+ "clusters": [
+  {
+   "title": "Catalog cache: non-finite/out-of-range fetched_at accepted, Catalog.date then raises",
+   "members": [
+    "pr-538",
+    "pr-2296"
+   ],
+   "note": "Both PRs fix _read_cache accepting NaN/inf/huge fetched_at that makes Catalog.date raise."
+  },
+  {
+   "title": "CLI output: strict writes to cp1252/redirected Windows streams raise UnicodeEncodeError",
+   "members": [
+    "pr-1087",
+    "pr-1468",
+    "pr-931",
+    "pr-466",
+    "pr-389",
+    "pr-303"
+   ],
+   "note": "All are CLI print paths (models, doctor, replay, bench, stderr errors) crashing on unencodable text in narrow Windows code pages; one shared stream-encoding fix."
+  },
+  {
+   "title": "cli.interpreter_line labels the Windows MSI bundled Python as 'not bundled'",
+   "members": [
+    "pr-1121",
+    "pr-2598",
+    "issue-2590"
+   ],
+   "note": "Issue plus two competing PRs for the same layout check."
+  },
+  {
+   "title": "bench capture: non-positive -n accepted, crashes with unbound img / empty median",
+   "members": [
+    "pr-1875",
+    "pr-227",
+    "pr-1395"
+   ],
+   "note": "Competing fixes for bench sample-count validation (pr-227 also fixes even-n median)."
+  },
+  {
+   "title": "doctor on Linux runs macOS permission checks (Quartz error, Accessibility MISSING)",
+   "members": [
+    "pr-1045",
+    "pr-405"
+   ],
+   "note": "Competing fixes for the same symptom: Linux falls through to macOS checks (pr-405 via local_platform, pr-1045 via _perm_checks dispatch)."
+  },
+  {
+   "title": "doctor says All good when the selected local provider server is down or has no models",
+   "members": [
+    "pr-269",
+    "pr-120",
+    "pr-121"
+   ],
+   "note": "Three PRs for issue-113, same defect."
+  },
+  {
+   "title": "run --voice startup hangs when the mic/audio source fails",
+   "members": [
+    "pr-59",
+    "pr-10"
+   ],
+   "note": "Both fix voice startup waiting forever for a first transcript after input failure."
+  },
+  {
+   "title": "doctor does not check on-device speech model/runtime readiness",
+   "members": [
+    "pr-439",
+    "pr-724"
+   ],
+   "note": "Both make doctor verify local STT models (whisper/parakeet) instead of reporting All good."
+  },
+  {
+   "title": "serve binds non-loopback --host without explicit opt-in",
+   "members": [
+    "pr-1037",
+    "pr-615"
+   ],
+   "note": "Competing PRs requiring an opt-in flag for non-loopback serve binds."
+  },
+  {
+   "title": "Make capture shutdown safe inside callbacks and across restarts",
+   "members": [
+    "pr-987"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "capture/gate: detect control-sized changes and preserve change baseline across heartbeats",
+   "members": [
+    "pr-2505",
+    "pr-786",
+    "pr-2375",
+    "issue-2298"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(capture): treat an explicitly empty display snapshot as real",
+   "members": [
+    "pr-2151"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "capture: one contract for backend selection, refusals and frame shape",
+   "members": [
+    "pr-1491",
+    "pr-1623",
+    "pr-316"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "capture: fit_size never returns a zero edge",
+   "members": [
+    "pr-1406",
+    "pr-662"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(capture): reject non-positive FrameRing buffer size",
+   "members": [
+    "pr-663"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Retry a changed screen after JPEG encoding fails",
+   "members": [
+    "pr-317"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add a headless capture backend (simulated / file-fed screen) for CLI and MCP",
+   "members": [
+    "pr-2420"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix macOS ScreenCaptureKit memory leak and stop idle local MCP capture",
+   "members": [
+    "pr-2080"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reject local MCP screen questions when capture fails",
+   "members": [
+    "pr-771"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Avoid a full-screen buffer copy on every MSS capture",
+   "members": [
+    "pr-669"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reuse one MSS capture instance per capture thread",
+   "members": [
+    "pr-1569"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "displays: refuse a display that does not exist and name every failure",
+   "members": [
+    "pr-1563"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Decode ScreenCaptureKit frames directly into RGB",
+   "members": [
+    "pr-1910"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report a stalled screen grab as capture loss so the CLI stops and releases held input",
+   "members": [
+    "pr-1429"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Wake frame readers when a capture arrives",
+   "members": [
+    "pr-672"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix: bound frame polling by the remaining wait time",
+   "members": [
+    "pr-3"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(win): display enumeration, mss capture and Windows doctor output",
+   "members": [
+    "pr-36"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop Windows capture when the picked display moved or was disconnected",
+   "members": [
+    "pr-1431"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop Windows capture when the monitor list is incomplete",
+   "members": [
+    "pr-306"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep Windows display IDs distinct when device names lack a number",
+   "members": [
+    "pr-2461"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Refresh damaged model lists before filtering by capability",
+   "members": [
+    "pr-557"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(catalog): only lists of names can turn a model capability on",
+   "members": [
+    "pr-1895"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "catalog: an empty answer is not a catalog, and the size cap holds while reading",
+   "members": [
+    "pr-1387"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "catalog: refuse a model list past the cap while it arrives",
+   "members": [
+    "pr-1376",
+    "pr-2302",
+    "pr-2185",
+    "pr-524",
+    "pr-2138"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(catalog): keep the last good cache when a refresh parses to nothing",
+   "members": [
+    "pr-2172",
+    "pr-508"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(catalog): drop blank model ids where the cache reader does",
+   "members": [
+    "pr-1152"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(catalog): tolerate invalid tested-model metadata",
+   "members": [
+    "pr-603"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(fs): the data folder and its stores stay private (0700/0600)",
+   "members": [
+    "pr-2205",
+    "pr-1761",
+    "issue-1760"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "state files: flush the bytes, then the name, wherever a file is replaced",
+   "members": [
+    "pr-1433"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Config early_done: let the planner write its answer before step_done ends a task",
+   "members": [
+    "pr-1719"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Explain why doctor skips the Codex CLI lookup on Windows",
+   "members": [
+    "pr-291",
+    "pr-633",
+    "issue-282"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "cli: decode argv as UTF-8 regardless of locale",
+   "members": [
+    "pr-562"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Make double Esc stop the CLI even when the planner stops streaming",
+   "members": [
+    "pr-320"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(cli): warn on unset keychain service, TERM_PROGRAM and invalid ex\u2026",
+   "members": [
+    "pr-1095"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(cli): a --json command answers a failure in JSON, not empty stdout",
+   "members": [
+    "pr-1692"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "cli: let subcommands report the version with --version",
+   "members": [
+    "pr-2654"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Explain the Live benchmark\u2019s macOS requirement on Linux",
+   "members": [
+    "pr-1393"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report failure when every benchmark provider probe fails",
+   "members": [
+    "pr-1273"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor: show what is in the data folder and which store cannot be read",
+   "members": [
+    "pr-1531"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show the --display argument beside each device ID in doctor",
+   "members": [
+    "pr-2467"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(doctor): count only local model rows with a nonblank ID",
+   "members": [
+    "pr-1001",
+    "pr-1501",
+    "pr-1149",
+    "issue-1000"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "doctor: report a local-server client that cannot be built",
+   "members": [
+    "pr-1401"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(doctor): allow 5s read timeout when probing local model servers",
+   "members": [
+    "pr-1839",
+    "issue-1838"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(cli): retry _ping with 512-token budget for reasoning models",
+   "members": [
+    "pr-1239",
+    "issue-1235"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "doctor: wrap permission and key rows under their own text",
+   "members": [
+    "pr-1881"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(cli): doctor's report fits the terminal it is printed to",
+   "members": [
+    "pr-1534"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor: say \"this computer\" instead of \"this Mac\" on Windows and Linux",
+   "members": [
+    "pr-993",
+    "pr-2196"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "doctor: report an unusable STT URL instead of tracebacking",
+   "members": [
+    "pr-861"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "cli: notes takes --json and --config after the subcommand too",
+   "members": [
+    "pr-1413"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Return a notes JSON error for an invalid speech language setting",
+   "members": [
+    "pr-573"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Return a usable error when notes cannot be changed",
+   "members": [
+    "pr-1391"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Scrub doctor ping failures before they are printed",
+   "members": [
+    "pr-1340"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Release keep-alive connections between doctor and bench provider probes",
+   "members": [
+    "pr-2586"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Use the configured run history when replay has no path",
+   "members": [
+    "pr-567"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reject empty CLI tasks before starting capture",
+   "members": [
+    "pr-385"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Return exit code 1 when a live CLI run runs out of turns",
+   "members": [
+    "pr-1592"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reject an empty turn budget before a CLI run starts",
+   "members": [
+    "pr-572"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "cli: report a bad run configuration as an error, and answer a config error in JSON when --json was asked for",
+   "members": [
+    "pr-1444",
+    "pr-348"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "run: a request stopped or never started is not left active for the next run",
+   "members": [
+    "pr-2037"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check task storage before starting CLI capture",
+   "members": [
+    "pr-390"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Honor double Esc and preserve the first request during CLI voice startup",
+   "members": [
+    "pr-286"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Voice off: name the real reason instead of always blaming a local model",
+   "members": [
+    "pr-1877"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(cli): add freefall config check validation command",
+   "members": [
+    "pr-1046"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: dry_run is a floor, so --live cannot ignore it",
+   "members": [
+    "pr-1411"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(cli): fail clearly for invalid explicit config files",
+   "members": [
+    "pr-5"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: one name and one range per setting, across flag, environment and file",
+   "members": [
+    "pr-1475"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor: answer the capture flags it accepts",
+   "members": [
+    "pr-1414"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Have doctor flag missing model names and unknown providers",
+   "members": [
+    "pr-486"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(doctor): require 200 OpenAI models JSON and skip proxy on loopback",
+   "members": [
+    "pr-52"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Doctor: check local model servers concurrently and keep report order",
+   "members": [
+    "pr-2232"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "freefall doctor: probe a configured keyless openai-compatible server",
+   "members": [
+    "pr-2462"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the configured OpenAI Responses decider when its key is available",
+   "members": [
+    "pr-429"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Make doctor say its permission results are for the terminal, not Freefall.app",
+   "members": [
+    "pr-195"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check that Windows screen capture can load mss in doctor",
+   "members": [
+    "pr-564"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep doctor working on Windows when Codex ownership checks are unavailable",
+   "members": [
+    "pr-92"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Qualify the doctor summary when the Windows microphone check fails or times out",
+   "members": [
+    "pr-1199"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mcp: report a bad --http address or a missing token as an error",
+   "members": [
+    "pr-1415",
+    "pr-240"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "Fix three small bugs: server risk_check config, serve pointer off/none, lit_outside share",
+   "members": [
+    "pr-30"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Ollama: support optional OLLAMA_API_KEY for Bearer auth",
+   "members": [
+    "pr-1283",
+    "issue-1276"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(local): loopback read timeout and .env autoload for local multimodal servers",
+   "members": [
+    "pr-1329"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(replay): select the latest session by modification time",
+   "members": [
+    "pr-9"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Handle missing and inaccessible logs when replaying a directory",
+   "members": [
+    "pr-493"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(replay): skip malformed run-log records instead of crashing",
+   "members": [
+    "pr-1856"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(replay): refuse a run log path that is not a regular file",
+   "members": [
+    "pr-1554"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(replay): show run_done error when summary is empty",
+   "members": [
+    "pr-1810",
+    "issue-1808"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "fix(replay): retain timings before an interrupted log write",
+   "members": [
+    "pr-47"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "serve: report a busy port only for a busy port (Linux/macOS)",
+   "members": [
+    "pr-1751"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "serve: report empty or overlong host labels before starting the listener",
+   "members": [
+    "pr-1890"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report Windows bind failures before announcing that the brain is listening",
+   "members": [
+    "pr-563"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show PowerShell setup guidance for missing model keys in freefall serve",
+   "members": [
+    "pr-312"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "serve: refuse a port outside 0-65535 instead of reaching bind()",
+   "members": [
+    "pr-1412"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Shut the brain down cleanly on SIGTERM and remove its control socket (#1931)",
+   "members": [
+    "pr-1934",
+    "issue-1931"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "Use Gemini for voice when it's the only key",
+   "members": [
+    "pr-354"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(win): loopback token control channel for serve and MCP",
+   "members": [
+    "pr-39"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(telemetry): name a run-log folder that cannot be used instead of a traceback",
+   "members": [
+    "pr-1490",
+    "pr-1151"
+   ],
+   "note": "Pre-linked group: same defect (issue and/or competing PRs)."
+  },
+  {
+   "title": "Windows client: capture only the target app's windows, in dry-run",
+   "members": [
+    "pr-67"
+   ],
+   "note": "single"
+  }
+ ]
+}

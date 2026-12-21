@@ -1,0 +1,36 @@
+{
+  "items": [
+    {"id": "pr-1667", "cid": "C10-062", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Confirmed: Linux background refusal is 'bad_command: ...' (clients/linux/src/input.rs:81, atspi_dbus.rs:172-211) and Windows 'bad_command: shortcuts with modifiers need drive mode' (clients/windows/src/background.rs:111); dispatch.recoverable() only maps RECOVERY_HINTS codes (server/dispatch.py:381-409), so these end the task; the only Background hint is the macOS-worded BACKGROUND_HINT (brain/prompt.py:141, used at server/session.py:1052). Not fixed: the upstream draft (16 files, does not apply) adds new protocol error codes to the v1 schema, per-OS prompt text and a ctrl+a replace-text behaviour across brain, Linux and Windows clients; it needs a coordinated protocol/prompt decision and Linux/Windows runtime verification, not a lane patch.",
+     "fix_commit": ""},
+    {"id": "pr-1295", "cid": "C10-063", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Confirmed: Client::send_state (clients/core/src/session.rs:919) has no non-test caller, so s.state never gets ax_focus and gate.py:2200-2201 asks on every Space/Return ('the focused element is unknown'). Not fixed: the upstream maintainer made the brain-side Windows Return policy a precondition (a reported focus would stop Return asking in terminals); the fork's gate has no such policy, the PR feeds a safety-gate input, and the Windows UIA focus implementation needs Windows runtime verification. Current behaviour fails safe (asks).",
+     "fix_commit": ""},
+    {"id": "pr-684", "cid": "C10-067", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/core/src/privacy.rs table_entries walk only checked the centre; brain drops w/h<=0 on receipt (src/freefall/elements.py:172). Fixed with positive-size check before cap; 2 new unit tests pass (cargo test -p freefall-client-core --lib privacy). Windows/Linux runtime verification pending.",
+     "fix_commit": "796eeb14"},
+    {"id": "pr-879", "cid": "C10-071", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Brain sends draw.LEGACY_KEYS ink (circle/arrow/highlight/clear) to clients without `draw` (brain/loop.py _draw_refusal, draw.py:76); Rust lines.rs parse had no such verbs -> 'unknown verb'. Adapted upstream patch (runner.rs diverged): Ink line is a no-input no-op with a CLI text hint. Tests: core --lib (new runner + lines tests), session_fake guide tests pass. Windows/Linux runtime verification pending.",
+     "fix_commit": "5b6d2d64"},
+    {"id": "pr-2471", "cid": "C10-072", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Held kept one pressed_at reset only when no button held (clients/core/src/plan.rs). Upstream patch applied unchanged; per-button press points; plan tests pass (cargo test -p freefall-client-core --lib plan). Windows/Linux runtime verification pending.",
+     "fix_commit": "9edfaec5"},
+    {"id": "pr-1575", "cid": "C10-073", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "act/keys.py ALIASES (pgdn, del, command, arrowdown, glyphs) were unknown to clients/linux keysyms.rs and clients/windows keys.rs. Upstream KEY_ALIASES in core lines.rs applied, plus session_fake expectation updated (enter->return). Tests: core all tests, freefall-linux tests, tests/test_rust_key_aliases.py, Windows-target cargo check --all-targets. Windows/Linux runtime verification pending.",
+     "fix_commit": "e8a1f7d6"},
+    {"id": "pr-395", "cid": "C10-078", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "AxResult (clients/protocol/src/lib.rs) had no windows; brain reads reply['windows'] for frame_guard (server/session.py:1612-1616) and Live private scroll (live/agent.py:852-866). Adapted fix: keep newest frame's plan.keep, map to frame px with macOS rounding; new plan/session_fake/spec tests pass. Windows/Linux runtime verification pending.",
+     "fix_commit": "b2c7e6d7"},
+    {"id": "pr-1739", "cid": "C10-085", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "server/__init__.py always closed the probe with 'expected /v1/session' and owner.rs mapped it to Listener::Freefall -> Place::Use, though an owner-only brain refuses sessions without its token. Upstream patch applied (OwnerOnly listener, 'owner-only' close reason). Tests: tests/test_owner_token.py, core --lib owner, brain_e2e owner-token test with FREEFALL_PYTHON. macOS app probe now also treats such a brain as not usable and starts its own. Windows runtime verification pending.",
+     "fix_commit": "cc8a95d3"}
+  ],
+  "commits": [
+    {"sha": "796eeb14", "cids": ["C10-067"], "upstream_refs": ["#684"], "user_symptom": "On Windows/Linux, empty zero-size controls filled the 150-element table so visible controls like Save were missing from what the model saw.", "tests_run": "cargo test -p freefall-client-core --lib privacy (11 pass)", "fail_before_pass_after": false, "pending_verification": "Windows/Linux runtime"},
+    {"sha": "9edfaec5", "cids": ["C10-072"], "upstream_refs": ["#2471"], "user_symptom": "A stopped overlapping-button drag moved the pointer back to the released left button's origin before releasing the right button.", "tests_run": "cargo test -p freefall-client-core --lib plan", "fail_before_pass_after": false, "pending_verification": "Windows/Linux runtime"},
+    {"sha": "cc8a95d3", "cids": ["C10-085"], "upstream_refs": ["#1739"], "user_symptom": "On a multi-user Windows install a second user's client used another user's owner-only brain on 8765 and failed instead of starting its own on 8766+.", "tests_run": "pytest tests/test_owner_token.py; cargo test -p freefall-client-core --lib owner; brain_e2e owner token test with FREEFALL_PYTHON", "fail_before_pass_after": false, "pending_verification": "Windows runtime (multi-user MSI)"},
+    {"sha": "5b6d2d64", "cids": ["C10-071"], "upstream_refs": ["#879"], "user_symptom": "Guide mode on Windows/Linux failed with 'bad_command: unknown verb circle' when the brain sent v1 ink lines.", "tests_run": "cargo test -p freefall-client-core --lib; --test session_fake guide; cargo fmt --check", "fail_before_pass_after": false, "pending_verification": "Windows/Linux runtime"},
+    {"sha": "e8a1f7d6", "cids": ["C10-073"], "upstream_refs": ["#1575"], "user_symptom": "Brain-accepted key names (pgdn, del, command+c, arrowdown) were refused by the Rust clients, ending the task; ⌘+a was typed as a character.", "tests_run": "cargo test -p freefall-client-core -p freefall-linux; pytest tests/test_rust_key_aliases.py; Windows-target cargo check --all-targets -p freefall-windows", "fail_before_pass_after": false, "pending_verification": "Windows/Linux runtime"},
+    {"sha": "b2c7e6d7", "cids": ["C10-078"], "upstream_refs": ["#395"], "user_symptom": "Rust clients' ax.result lacked Private-mode window rects, so the brain's frame guard and Live private-window scrolling had no target windows.", "tests_run": "cargo test -p freefall-client-core (lib, session_fake, spec); Windows-target cargo check", "fail_before_pass_after": false, "pending_verification": "Windows/Linux runtime"}
+  ]
+}

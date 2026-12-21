@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C12-036",
+  "title": "Windows Background: replan when an element cannot accept text",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2400",
+    "category": "bug",
+    "finding": "In Windows Background mode, 'type #N' on an element that takes no text gives 'bad_command: element takes no text' and stops the task. It should give the planner another turn to find an editable field.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/uia.rs:308 returns that error. src/freefall/server/dispatch.py has no replan path for it (grep finds no match)."
+   }
+  ]
+ },
+ {
+  "cid": "C12-042",
+  "title": "Stop reusing stale Windows frames after capture failures",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2548",
+    "category": "bug",
+    "finding": "Windows capture Stream::latest keeps the cached last frame after a failed readback or closed frame pool, so a later empty poll returns stale pixels as current.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/capture.rs:156-196 errors return via ? without clearing self.last; TryGetNextFrame errors treated as no new frame"
+   }
+  ]
+ },
+ {
+  "cid": "C12-051",
+  "title": "Stage the Windows MSI client from the executable Cargo reports",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-455",
+    "category": "build-ci",
+    "finding": "MSI script copies freefall-windows.exe from fixed clients\\target\\release, ignoring CARGO_TARGET_DIR, so it can fail or package a stale client.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/build-msi.ps1:67 Copy-Item from clients\\target\\release\\freefall-windows.exe"
+   }
+  ]
+ },
+ {
+  "cid": "C12-093",
+  "title": "Windows: resolve Store app frame ownership in input checks and keyboard layout",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-413",
+    "category": "bug",
+    "finding": "Windows owned_by() compares the raw HWND pid, so Store (UWP) apps hosted in ApplicationFrameHost fail Private+Drive input with off_target_window, and keyboard layout is read from the frame host thread.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community live-verified on Windows 11, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/input.rs:45-46 owned_by uses probe::pid_of(h) directly; L199 GetKeyboardLayout on GetForegroundWindow thread without owner_of resolution"
+   }
+  ]
+ },
+ {
+  "cid": "C12-100",
+  "title": "Let another batch file run freefall-brain.cmd by its quoted name",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1265",
+    "category": "bug",
+    "finding": "bin\\freefall-brain.cmd shim uses %~dp0 at top level; when another batch file calls it by quoted bare name, cmd expands %~dp0 to the caller's folder and the brain fails to start.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/bin/freefall-brain.cmd: \"%~dp0..\\freefall-brain.cmd\" %* at top level (no called label)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-106",
+  "title": "Give Start menu tasks a 180-second client timeout on Windows",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1386",
+    "category": "bug",
+    "finding": "Start-menu launcher runs tasks with the client's 30 s default while the brain allows 120 s, so the client disconnects while the brain is still working.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community tested",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "freefall.cmd:109 \"!CLIENT!\" --text \"!TASK!\" (no --seconds); clients/core/src/runner.rs:45 seconds: 30; config.py:208 max_seconds 120.0"
+   }
+  ]
+ }
+]

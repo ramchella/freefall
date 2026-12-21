@@ -1,0 +1,143 @@
+[
+ {
+  "cid": "C11-021",
+  "title": "Linux keysyms table missing shared key-grammar aliases (del, pgup, rightctrl, ...)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2160",
+    "category": "bug",
+    "finding": "Linux keysyms table lacks shared key-grammar aliases (pgup, ret, bksp, del, minus, arrowup, opt, ctl, command, rightwin, punctuation names), so `press` with them fails 'unsupported Linux key'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/keysyms.rs:10-49 NAMED has no pgup/ret/bksp/rightwin etc.; clients/core/src/lines.rs does not canonicalise key aliases (Python act/keys.py:106 ALIASES has 43)"
+   },
+   {
+    "id": "pr-642",
+    "category": "bug",
+    "finding": "Linux keysyms lack rightctrl/rightalt/rightwin aliases that Python key grammar accepts.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/keysyms.rs NAMED has rightcmd/rightoption/rightcontrol only; subsumed by #2160"
+   },
+   {
+    "id": "pr-1416",
+    "category": "bug",
+    "finding": "Linux keysyms has no 'del' alias, so a model line 'press del' (which the prompt recommends) fails with unsupported Linux key before any input.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/keysyms.rs:10-40 NAMED has delete/forwarddelete but no del; brain prompt.py:37 says 'press del'; dispatch sends cmd.raw and clients/core/src/lines.rs does not canonicalize aliases."
+   }
+  ]
+ },
+ {
+  "cid": "C11-023",
+  "title": "Linux X11 Private clip uses first contained keep-rect, clipping/dropping same-app windows",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1422",
+    "category": "bug",
+    "finding": "X11 Private mode pastes each target window using the first keep-rect contained in it, so a larger window above a smaller same-app window is clipped to the small rect and mostly black.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/x11.rs:488-495 clip = keep.iter().find(first rect contained in window)"
+   },
+   {
+    "id": "pr-1986",
+    "category": "bug",
+    "finding": "X11 Private capture drops the top of two identically-sized same-app windows and lets a larger window inherit a smaller window's clip.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "x11.rs:488-495 first-contained keep rect reused per window; no one-to-one matching"
+   }
+  ]
+ },
+ {
+  "cid": "C11-030",
+  "title": "Linux: run `open` for sites and apps; fix pt-BR risky words, \"+\"/\".\" key chords and repeated dry-run plans",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1396",
+    "category": "bug",
+    "finding": "Bundle: missing pt-BR risky words, 'press cmd++'/'cmd+.' instant chords pressing only the modifier, repeated dry-run plans, and Linux 'open' unsupported.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "instant.py:382 chord.replace('+',' ') drops '+' key (cmd++ -> cmd); decide/local.py:72 already has some pt-BR words; core/session.rs:645 'cannot open apps' still present"
+   }
+  ]
+ },
+ {
+  "cid": "C11-036",
+  "title": "[Linux] Background mode cannot type into Chrome web pages: `EditableText.InsertText` is UnknownMethod",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2112",
+    "category": "bug",
+    "finding": "Linux Background mode 'type #N' into Chrome web text fields fails because the client only uses AT-SPI EditableText.InsertText, which Chrome does not implement, and the failure stops the task.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi_dbus.rs:207 InsertText only, no SetTextContents fallback or interface check"
+   }
+  ]
+ },
+ {
+  "cid": "C11-037",
+  "title": "Linux: type #N into an element without EditableText is refused, not reported as typed",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1980",
+    "category": "bug",
+    "finding": "Linux Background 'type #N' calls InsertText on elements without EditableText; Qt returns true, so the client reports ok/ax-insert though nothing was typed.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/ax.rs:56 AxAction::Insert calls src.insert_text directly with no EditableText interface check"
+   }
+  ]
+ },
+ {
+  "cid": "C11-040",
+  "title": "fix(linux): replace selected text when typing into an AT-SPI field",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2036",
+    "category": "bug",
+    "finding": "Linux AT-SPI `type #N` inserts at the caret instead of replacing a selected span (selected text survives), unlike the macOS executor.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi_dbus.rs:199-212 insert_text uses CaretOffset + InsertText only, no GetSelection/DeleteText"
+   }
+  ]
+ }
+]

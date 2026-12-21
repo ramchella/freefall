@@ -1,0 +1,36 @@
+{
+  "items": [
+    {"id": "pr-1530", "cid": "C07-030", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/privacy.py _rects evaluated r[2] > 0 before type checks; Session.ax_query (server/session.py:1613-1616) passes client JSON window lists to FrameGuard.learn, so a string/null size raised TypeError out of ax_query and the guard kept old rects. Upstream patch applied as-is: rects with non-numeric/bool/short values are dropped (guard holds frames, fails closed), lit_outside/check refuse inverted or non-numeric boxes by name, box_around([]) refused by name. tests/test_privacy_inputs.py fails 2 cases without the src change, all pass with it; test_privacy, test_frame_receive, test_pointer pass.",
+     "fix_commit": "705393f1"},
+    {"id": "pr-1382", "cid": "C08-027", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "safety/gate.py terminal_confirm wrapped asyncio.to_thread(ask_line) in asyncio.timeout(60); safety/terminal.py ask_line was plain input(), so the abandoned read survived the timeout. Reproduced with the upstream test: before the gate change, test_the_process_exits_after_a_prompt_expires hung (subprocess TimeoutExpired at 30 s) and the next-prompt answer was eaten. Upstream terminal.py change applied; gate change adapted to keep the fork's visible_controls() escaping. tests/test_confirm_deadline.py and tests/test_confirm_typeahead.py pass. Windows console/pipe paths tested only with fakes: Windows runtime verification pending.",
+     "fix_commit": "1435404b"},
+    {"id": "pr-575", "cid": "C00-011", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "server/__init__.py:31-33 win32 branch only mkdirs ~/.freefall (control-<port>.json token) with no DACL; datadir.py:72-73 reports 'private' on win32 relying on the user profile's ACLs; tests/conftest.py:45-56 still skips POSIX_MODES tests on Windows. Not fixed: three competing 120-530 line ctypes Win32 security implementations (575/632/634) that cannot be run or verified on this macOS host, and a wrong DACL can lock the user out of their own data. Default %USERPROFILE% ACLs already limit access to owner/SYSTEM/Administrators, so impact is low. Needs one chosen implementation plus Windows runtime testing.",
+     "fix_commit": ""},
+    {"id": "pr-632", "cid": "C00-011", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Same root cause as pr-575: no src/freefall/private_fs.py or any DACL code in the fork; runs/ and run logs rely on POSIX chmod (no-op for ACLs on Windows). Not fixed for the same reason (large unverifiable Win32 ctypes change, competing implementations; Windows runtime verification required).",
+     "fix_commit": ""},
+    {"id": "pr-634", "cid": "C00-011", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+     "evidence": "Same root cause as pr-575: app_notes.py mkdir(mode=0o700)/mkstemp 0600 set no Windows ACL; app-notes.json inherits the profile ACL. Not fixed: should share one private-fs helper chosen with pr-575/632; Windows runtime verification required. Low impact under default profile ACLs.",
+     "fix_commit": ""},
+    {"id": "pr-667", "cid": "C07-028", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "privacy.py FrameGuard.learn stored rects only 'if r', so an AX answer with windows=[] left by_size[size] stale and frames of that size kept passing against the gone window's rects (guard fails open). Upstream patch applied: an empty answer replaces the kept rects (size held and refreshed, trips after max_held_s), learned empty overrides any_size. Two new tests in tests/test_privacy.py fail before and pass after; test_privacy_inputs and test_frame_receive pass.",
+     "fix_commit": "9f00db99"}
+  ],
+  "commits": [
+    {"sha": "705393f1", "cids": ["C07-030"], "upstream_refs": ["#1530"],
+     "user_symptom": "In Private mode a malformed window rect in the app's AX answer crashed the guard refresh with TypeError instead of holding frames; bad boxes gave unnamed Pillow/min() errors.",
+     "tests_run": "pytest tests/test_privacy_inputs.py tests/test_privacy.py tests/test_frame_receive.py tests/test_pointer.py (all pass; test_privacy_inputs has 2 failures without the src change)",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "9f00db99", "cids": ["C07-028"], "upstream_refs": ["#667"],
+     "user_symptom": "After the target app's windows closed, the privacy frame guard kept checking against the old window rects and could pass frames showing other content in that area.",
+     "tests_run": "pytest tests/test_privacy.py tests/test_privacy_inputs.py tests/test_frame_receive.py (all pass; 2 new test_privacy cases fail without the change)",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "1435404b", "cids": ["C08-027"], "upstream_refs": ["#1382"],
+     "user_symptom": "After a terminal confirmation expired, the next typed 'y' vanished (the next confirmation expired too) and the CLI could not exit after a refused confirmation.",
+     "tests_run": "pytest tests/test_confirm_deadline.py tests/test_confirm_typeahead.py (pass; before the gate change 4 cases failed, the process-exit case hung 30 s)",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending (console kbhit/getwch and PeekNamedPipe paths tested only with fakes)."}
+  ]
+}

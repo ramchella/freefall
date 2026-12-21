@@ -1,0 +1,795 @@
+{
+ "clusters": [
+  {
+   "title": "Screen data export: copy on-screen table/list as CSV/JSON/Markdown (feature)",
+   "members": [
+    "pr-442",
+    "issue-129"
+   ],
+   "note": "Issue and its implementing PR"
+  },
+  {
+   "title": "Brain loop: point and ask instead of acting on low-confidence targets (feature)",
+   "members": [
+    "pr-189",
+    "pr-1172",
+    "issue-132"
+   ],
+   "note": "Issue plus two competing implementations"
+  },
+  {
+   "title": "Planner spend meter and daily budget cap (feature #152)",
+   "members": [
+    "pr-942",
+    "pr-220",
+    "issue-152"
+   ],
+   "note": "Roadmap issue plus two competing implementations"
+  },
+  {
+   "title": "Brain dispatch: refused line stop reason replaced by generic 'command failed or denied'",
+   "members": [
+    "issue-928",
+    "pr-949"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Stale-target exact pixel compare refuses clicks on animated screens; menu-bar popover/command box placed off screen (clipped at top, too tall)",
+   "members": [
+    "pr-1031",
+    "pr-854",
+    "issue-853",
+    "pr-1025"
+   ],
+   "note": "pr-1031 closes #853 (popover overflow) alongside the stale-target fix; pr-854 is the earlier fix for #853; pr-1025 fixes the same command-field-clipped-at-top symptom (#1007)"
+  },
+  {
+   "title": "Managed brain/Codex CLI: loopback HTTP proxy setting (feature)",
+   "members": [
+    "issue-1600",
+    "pr-1602"
+   ],
+   "note": "Request and its implementing PR"
+  },
+  {
+   "title": "Codex discovery picks a broken codex binary first and never considers ChatGPT.app's Codex",
+   "members": [
+    "issue-2124",
+    "pr-2130"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Command parser accepts trailing text after a quoted open name",
+   "members": [
+    "issue-865",
+    "pr-878"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Redacted diagnostics bundle (doctor --bundle / Help > Save Diagnostics)",
+   "members": [
+    "pr-394",
+    "issue-153"
+   ],
+   "note": "Roadmap issue and its implementing PR"
+  },
+  {
+   "title": "Disclosure vendor maps omit gemini-decision/gemini-duplex as Google (Rust and Swift)",
+   "members": [
+    "issue-1778",
+    "pr-2211",
+    "pr-1779"
+   ],
+   "note": "Issue plus two competing fix PRs"
+  },
+  {
+   "title": "Mac Settings: LAN phone pairing and remote control (feature #154)",
+   "members": [
+    "pr-666",
+    "issue-154",
+    "pr-673",
+    "pr-670"
+   ],
+   "note": "Roadmap issue plus stacked PR series implementing it"
+  },
+  {
+   "title": "First-launch model pick treats text-only gemma3 sizes as vision models",
+   "members": [
+    "pr-2044",
+    "issue-1806",
+    "pr-1814"
+   ],
+   "note": "Issue plus two competing fix PRs"
+  },
+  {
+   "title": "Guide/tutor step-by-step walkthrough mode (feature)",
+   "members": [
+    "pr-554",
+    "issue-160"
+   ],
+   "note": "Roadmap issue and its implementing PR"
+  },
+  {
+   "title": "Unrelated Yo-Chat fork PRs opened against the repo by mistake (junk mass diffs)",
+   "members": [
+    "pr-1653",
+    "pr-1773",
+    "pr-1753",
+    "pr-1767",
+    "pr-1657",
+    "pr-1749",
+    "pr-1781"
+   ],
+   "note": "All are mis-targeted dumps from the same unrelated fork; nothing actionable"
+  },
+  {
+   "title": "Live: ChatGPT-plan voice backend over Codex realtime v3 (feature #932)",
+   "members": [
+    "pr-2637",
+    "pr-2447"
+   ],
+   "note": "Duplicate PRs for the same backend"
+  },
+  {
+   "title": "Ask about a selected screen region with markup (feature)",
+   "members": [
+    "pr-631",
+    "issue-122"
+   ],
+   "note": "Issue and its implementing PR"
+  },
+  {
+   "title": "Mac app: brain.log truncated/lost when the brain restarts (#119)",
+   "members": [
+    "pr-392",
+    "pr-910"
+   ],
+   "note": "Both address #119 log preservation across restart; pr-910 fixes rotate truncating after a failed move"
+  },
+  {
+   "title": "Mac app: let the managed brain use the planner from config.toml (#800)",
+   "members": [
+    "pr-913",
+    "pr-1175",
+    "issue-800"
+   ],
+   "note": "Issue plus two competing PRs"
+  },
+  {
+   "title": "Mac app: command UI unreachable when the status item is hidden by the notch/crowded menu bar",
+   "members": [
+    "pr-77",
+    "pr-176"
+   ],
+   "note": "Competing fixes (reopen+hotkey+floating fallback vs Dock icon+standalone panel) for the same hidden-status-item problem"
+  },
+  {
+   "title": "macOS app: custom OpenAI-compatible provider/endpoints in Settings and onboarding",
+   "members": [
+    "pr-581",
+    "pr-1648",
+    "pr-586",
+    "pr-2104",
+    "pr-2220",
+    "pr-1871",
+    "pr-1738",
+    "pr-2096",
+    "issue-2101"
+   ],
+   "note": "Competing/stacked PRs for the same custom OpenAI-compatible endpoint UI; issue-2101 (PTT shortcut in Voice settings) kept here because pr-2096 bundles its fix"
+  },
+  {
+   "title": "Mac app crashes on macOS 27.2 when built with 27.3 SDK: weak-imported Date >=/<= operators",
+   "members": [
+    "pr-1206",
+    "issue-1167"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Drive mode: Freefall stays frontmost after submitting, so typed keys/shortcuts go to its own prompt",
+   "members": [
+    "pr-1832",
+    "issue-2328"
+   ],
+   "note": "Same focus-not-yielded defect; pr-1832 is the fix"
+  },
+  {
+   "title": "freefall:// URL scheme to prefill the ask field (feature)",
+   "members": [
+    "pr-393",
+    "issue-156"
+   ],
+   "note": "Issue and its implementing PR"
+  },
+  {
+   "title": "macOS app localization: i18n string tables and translations (Korean, Simplified Chinese)",
+   "members": [
+    "pr-763",
+    "pr-892",
+    "pr-2065",
+    "pr-1148"
+   ],
+   "note": "Competing i18n frameworks/translations; pr-892 and pr-2065 both add zh-CN, pr-1148 is the string-table groundwork"
+  },
+  {
+   "title": "Opt-in icon-only menu bar while idle (avoid label pushing icon behind notch)",
+   "members": [
+    "pr-877",
+    "issue-875"
+   ],
+   "note": "Request and its implementing PR"
+  },
+  {
+   "title": "Mode change closes the session and nothing reconnects (Not connected until next request)",
+   "members": [
+    "pr-901",
+    "issue-1359",
+    "pr-435",
+    "pr-1837"
+   ],
+   "note": "Issue plus three competing fix PRs for the same no-reconnect defect"
+  },
+  {
+   "title": "Large macOS UX/speed bundle (Dock steering bar, input modes, OpenRouter catalogue)",
+   "members": [
+    "pr-899",
+    "pr-172"
+   ],
+   "note": "Earlier and later version of the same bundle"
+  },
+  {
+   "title": "Onboarding 'Configure manually' provider list omits DeepSeek",
+   "members": [
+    "pr-780",
+    "pr-768",
+    "issue-759"
+   ],
+   "note": "Issue plus two competing fix PRs"
+  },
+  {
+   "title": "OpenTarget refuses explicit app-bundle paths with open_not_found",
+   "members": [
+    "issue-2051",
+    "pr-2337"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Requests submitted while connecting are flushed together on connect; second is rejected and lost",
+   "members": [
+    "pr-1756",
+    "issue-1732"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Optional system output ducking during push-to-talk (feature)",
+   "members": [
+    "issue-1973",
+    "pr-2075"
+   ],
+   "note": "Request and its implementing PR"
+  },
+  {
+   "title": "Orphaned 'active' task record from an earlier session stays pinned under Now and cannot be stopped (AppState.current ignores session)",
+   "members": [
+    "pr-1032",
+    "pr-1862",
+    "pr-2675"
+   ],
+   "note": "Three competing fixes for the same AppState.current session-scoping defect"
+  },
+  {
+   "title": "Attach selected text to a request as untrusted context (feature)",
+   "members": [
+    "pr-456",
+    "issue-128"
+   ],
+   "note": "Roadmap issue and its implementing PR"
+  },
+  {
+   "title": "macOS Shortcuts App Intents: Ask/Stop Freefall (feature)",
+   "members": [
+    "pr-678",
+    "issue-155"
+   ],
+   "note": "Roadmap issue and its implementing PR"
+  },
+  {
+   "title": "Four Swift compiler warnings on main (Draw, DrawLayer, BuddyModel, FixtureApp)",
+   "members": [
+    "issue-1996",
+    "pr-2040",
+    "pr-1997"
+   ],
+   "note": "Issue plus two competing fix PRs"
+  },
+  {
+   "title": "ax: Password field (AXSecureTextField) values are read or printed in debug/CLI paths: Python act/ax.py reads AXValue unconditionally, Swift AXNode.description print",
+   "members": [
+    "pr-1915"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "bench: Adds an opt-in FixtureApp --latency-bench click-latency benchmark mode emitting JSONL.",
+   "members": [
+    "pr-167"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: Adaptive reasoning effort for local planner models plus a loopback HTTP decider.",
+   "members": [
+    "pr-1505"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: ~/.freefall created 0755 by TaskStore made socket_path refuse it (killing serve and MCP); Swift tests lacked lib_TestingInterop rpath on CLT 6.3; --live without",
+   "members": [
+    "pr-60"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: Adds decider-driven control mode (--control decider) with streaming voice partials, plus OpenCode Zen/Go providers.",
+   "members": [
+    "pr-1030"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: model_space() maps only qwen3-vl/qwen3.5/holo3 to the 0-1000 grid, so Qwen3.6/3.7/3.8/Qwen4 outputs are treated as raw pixels (clicks land at wrong coordinates)",
+   "members": [
+    "pr-2340"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: Per-app notes: user instructions sent to the planner only when that app is the target/frontmost.",
+   "members": [
+    "issue-143"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: Opt-in screen watch on changed frames with a rolling rate limit (brain side).",
+   "members": [
+    "pr-548"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain-safety: macOS Background mode clicks the YouTube search field in Brave (and cmd+a) but stops with 'command failed or denied' before typing.",
+   "members": [
+    "issue-2018"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "capture: Ultrawide displays are downscaled to a 1280 px long edge (e.g. 1280x360), making text unreadable; proposes keeping a 900 px short edge up to 3840.",
+   "members": [
+    "pr-2108"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "cli-live: Headless Live with --no-capture: CLI notice wrongly says Live sees the screen, and the overlay shows Listening on user activity even though no microphone is cap",
+   "members": [
+    "pr-1513"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "command-parser: Command parser strips every trailing backtick, so `press cmd+`` and press/hold/release of the backtick key are rejected.",
+   "members": [
+    "pr-1511"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "draw-parser: answer/card text consisting only of a markdown link with empty label passes the blank check, strips to empty and serializes as bare 'answer' that does not round",
+   "members": [
+    "pr-1299"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "drawing: Freehand drawing (hold mouse + moves) fails: the stale-target pixel check refuses moves made with the button down because the stroke's own ink changes the pixel",
+   "members": [
+    "pr-1740"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "elements: Accessibility element table is only accepted when Private mode scopes one app, so Background mode silently gets elements: 0 and pixel-guesses clicks with no UI ",
+   "members": [
+    "issue-1726"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "elements: Lists the front app's accessibility elements and Dock icons on whole-screen capture (no target app) so the model can use numbered element refs.",
+   "members": [
+    "pr-222"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "first-model: Local first-model auto-pick ignores pulled Gemma 4 vision models because VISION_HINTS/visionHints list only gemma3.",
+   "members": [
+    "pr-2451"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "input: Synthesized mouseMoved/mouseDragged events carry zero delta fields, so pointer-lock/3D-look apps ignore movement; PR populates deltas and adds hidden-cursor rel",
+   "members": [
+    "pr-2422"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Live act shared one cmd_id with concurrent actions (ack dropped, model retried already-run clicks), outcome parsed from typed text, and Settings countdown ignor",
+   "members": [
+    "pr-117"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Bundle without description: Live echo cancellation via voice-processing mic, allowing open \"...\" without a screen frame (NO_SCREEN message), plus chatgpt provid",
+   "members": [
+    "pr-110"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Live mode: speaker echo can self-interrupt, streaming reply bubble restarts per chunk, and Gemini Live yields both modelTurn text and outputTranscription text s",
+   "members": [
+    "pr-821"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Hands-free Live via a wake phrase using separate transcription and vision/chat servers (speech-planner provider).",
+   "members": [
+    "pr-585"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Adds Mistral Live via a Voxtral STT + chat cascade (stacked on the Mistral provider PR #649).",
+   "members": [
+    "pr-650"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Implements a working DashScope Qwen-Omni Realtime Live backend (the existing qwen backend is an untested stub).",
+   "members": [
+    "pr-2571"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: Adds self-hosted Live backends (local-realtime OpenAI-Realtime-shaped and local-omni chat-completions) and allows Live with Voice-stays-on-this-Mac on loopback.",
+   "members": [
+    "pr-1241"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live-audio: Adds Live audio diagnostics (brain live_audio log rows and Mac 'Last Live playback' report counters) to investigate short voice replies being cut off; does not ",
+   "members": [
+    "pr-2176"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "local-models: Bundle: Ollama thinking off, whisper.cpp STT with silence guard, mean-pixel-diff stale check instead of exact crop compare, macOS CLI open and short-name app ma",
+   "members": [
+    "pr-186"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "local-speech: Adds Cohere Transcribe 2 and Transcribe 2 Nano as on-device push-to-talk speech models.",
+   "members": [
+    "pr-1134"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-a11y: VoiceOver shortcut labels read punctuation/arrow keys as symbols ('Option and .'), which VoiceOver may skip.",
+   "members": [
+    "pr-2015"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds up/down-arrow recall of previously typed requests in the Mac ask field.",
+   "members": [
+    "pr-1700"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: The app-started brain inherits cwd '/' when Freefall is opened from Finder, so with log_sessions on the relative runs_dir='runs' resolves to the read-only syste",
+   "members": [
+    "pr-353"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Copy-a-report and startup failure explanation read whole brain log files into memory on the main actor before taking a 64 KiB / 4000 B suffix.",
+   "members": [
+    "pr-2031"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: The Mac app connects to whatever program listens on the brain port, so a squatting local process could receive frames and send commands; proposes a per-launch s",
+   "members": [
+    "pr-882"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: After restarting its own brain on a key/model change, the app may see the old port still listening and report a foreign program on the port.",
+   "members": [
+    "pr-1336"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Invalid brain WebSocket address was not validated, and a stale connection attempt's completion could override a newer one.",
+   "members": [
+    "pr-14"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: The floating command box opens at the top middle of the screen when a task starts instead of where the popover was or where the user last dragged it.",
+   "members": [
+    "pr-1741"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Command panel is a floating, non-miniaturizable NSPanel; PR makes it minimizable and normal window level.",
+   "members": [
+    "pr-2199"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Makes the floating macOS mic a compact icon-only panel (70x38) with a Stop button while a task is active.",
+   "members": [
+    "pr-1282"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds configurable push-to-talk shortcut presets in Settings > Shortcuts.",
+   "members": [
+    "pr-174"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds named OpenAI-compatible planner profiles (URL, model, key) to Settings > Models.",
+   "members": [
+    "pr-1188"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Bundle of custom shortcuts, live model picker and UI polish (including a Live hotkey and shorter confirm countdown).",
+   "members": [
+    "pr-19"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds a local 'daily tasks' demo view to the Mac app.",
+   "members": [
+    "pr-2066"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Insert answer's 350 ms delayed callback still sends answer.insert (and resumes input) after the user pressed Stop / Esc twice in the meantime.",
+   "members": [
+    "pr-868"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Draft: adds hold-to-dictate typing into the focused Mac field.",
+   "members": [
+    "pr-545"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Dimmed Drive segment in the popover mode selector gave no clear reason; PR adds tooltip/hint and opens Settings > Safety.",
+   "members": [
+    "pr-1293"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: When Drive mode cannot install the takeover input tap, the session is refused with 'Drive requires Input Monitoring' (wrong: Accessibility also works, and no hi",
+   "members": [
+    "pr-2427"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Automatic first-model selection waits for the Ollama list (up to the 1 s timeout) even after Codex confirms a ChatGPT plan that Ollama cannot beat.",
+   "members": [
+    "pr-2544"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds a floating hands-free microphone panel on macOS with brain-side VAD phrase submission (audio.handsfree capability).",
+   "members": [
+    "pr-766"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds optional eye-gaze hints for hands-free voice control (camera-based Gaze module).",
+   "members": [
+    "pr-380"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Replay in Dry-run from History clears the user's unsent Ask draft because ask() always sets draft = \"\".",
+   "members": [
+    "pr-815"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Mac history.json is encoded and atomically written synchronously on the main queue for every task/clock event (~44 ms for three events).",
+   "members": [
+    "pr-701"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Redesigns macOS History: action-first rows, wider timing bars with phase breakdown, resizable window, sticky footer.",
+   "members": [
+    "pr-880"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Live always used Gemini on macOS even with OpenAI Realtime key; adds a Live provider picker independent of the planner.",
+   "members": [
+    "pr-933"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Replaces the template menu-bar icon with a colored non-template drop and a gold running badge.",
+   "members": [
+    "pr-175"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Menu bar showed an active/listening state while idle; unify activity state for icon, label, popover and capture indicator (#98).",
+   "members": [
+    "pr-108"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Cmd+V did nothing in the API-key field because the accessory app had no main menu with Edit key equivalents.",
+   "members": [
+    "pr-28"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Swift 6.4 build failed: Shots.swift called OnboardingView(state:page:replied:) but @State props are not in the memberwise init.",
+   "members": [
+    "pr-31"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds a 'parallel screen' mode using the third-party Agent Screen virtual display via its local MCP server.",
+   "members": [
+    "pr-1158"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: When the planner ends a turn with a question, the Mac app shows a success checkmark/animation instead of 'Needs input'.",
+   "members": [
+    "pr-2509"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: On macOS 26.6.2 M5 with v0.2.0 the menu-bar popover drifts, permissions are re-requested after granting, and commands never execute.",
+   "members": [
+    "issue-831"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Pressing Talk while the brain is still connecting opens the mic before a session can receive audio (double connect on two presses), and a held recording is not ",
+   "members": [
+    "pr-802"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds a one-click Replay button in Recent/History and starts ScreenCaptureKit capture on demand (stop 3 s after idle) to remove the persistent sharing indicator.",
+   "members": [
+    "pr-203"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Mac UI to save routines from History and run/rename/delete them from History and the popover.",
+   "members": [
+    "pr-551"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds Keychain-backed saved logins with a Settings management UI (part 1 of #151, fill login flow to follow).",
+   "members": [
+    "pr-646"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: macOS 14: (1) main-thread deadlock in SecureFieldMask scanning own AX tree from a utility thread, (2) a stale task from an earlier session cannot be stopped, (3",
+   "members": [
+    "issue-1855"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: SpeechRecognitionSection owns its SpeechModels via @StateObject, so switching Settings panes recreates it and loses download progress/Cancel, allowing a second ",
+   "members": [
+    "pr-2570"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Speech-model download completion callback unconditionally sets state.speechModel, overwriting a newer user choice (Cloud/other model) and can stop the Live mic.",
+   "members": [
+    "pr-1938"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Adds a 'Stop & edit' action that stops the running request and puts its text in the popover field for correction.",
+   "members": [
+    "pr-2174"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mac-app: Task history (memory and history.json) grows without bound; PR caps finished records at 200 while keeping active/queued ones.",
+   "members": [
+    "pr-533"
+   ],
+   "note": "single"
+  }
+ ]
+}

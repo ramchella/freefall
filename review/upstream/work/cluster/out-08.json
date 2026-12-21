@@ -1,0 +1,944 @@
+{
+ "clusters": [
+  {
+   "title": "brain/redact: redact() misses Bearer/Basic tokens containing ':' and single-quoted Python-dict headers ({'x-api-key': ...}, {'Authorization': 'Token ...'}), and #key= fragments.",
+   "members": [
+    "pr-213"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/redact: redact() kept the token after non-Bearer Authorization schemes (ApiKey/Token), passed JWTs through, and left a tail of a longer extra secret when a shorter prefix was replaced first.",
+   "members": [
+    "pr-64",
+    "pr-93"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/redact: error_text/_url_origin drops the brackets of an IPv6 host, so http://[::1]:11434/v1 is shown as http://::1:11434/\u2026 (host indistinguishable from port).",
+   "members": [
+    "pr-2429"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/redact: redact() does not scrub credentials under labels outside its short list (password=, client_secret, refresh_token, X-Auth-Token, Cookie/Set-Cookie, AWS_SECRET_ACCESS_KEY) when the value is not random-look...",
+   "members": [
+    "pr-1447",
+    "pr-1711"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/redact: redact() does not scrub multi-line PEM private key blocks (PRIVATE KEY, RSA, EC, OPENSSH, PGP) echoed in errors.",
+   "members": [
+    "pr-1384"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/redact: redact() applies the 8-character floor to proxy passwords and extra values, so a short proxy password quoted outside a URL is left visible (#2074).",
+   "members": [
+    "pr-2150",
+    "pr-2115"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/redact: _scrub_url_credentials cuts at the last '@' of a URL token, so https://example.org/users/@alice/profile becomes https://[redacted]@alice/... and error_text reports 'alice' as the host.",
+   "members": [
+    "pr-1976"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/redact: error_text's _URL regex starts with Unicode-aware \\b, so a URL glued to CJK text (\u8bbf\u95eehttps://...) is never matched and its full path/query is logged.",
+   "members": [
+    "pr-1652"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/redact: redact() lacks patterns for distinctive vendor token shapes (GitHub ghp_/github_pat_, GOCSPX-, AKIA/ASIA, GitLab glpat-, npm_, pypi-, Docker Hub).",
+   "members": [
+    "pr-261"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: acting lock: non-contention flock errors (ENOLCK on network home) escape as raw OSError and Windows treats every msvcrt OSError as 'another agent is acting'.",
+   "members": [
+    "pr-1410"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: When ~/.freefall/acting.lock exists but cannot be opened (read-only file), LockUnavailable tells the user to check their home folder instead of naming the lock file.",
+   "members": [
+    "pr-1939"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows acting lock: msvcrt lock released late after a killed holder exits, so the next run is refused as AgentActing",
+   "members": [
+    "pr-2374",
+    "pr-2312",
+    "pr-1014",
+    "issue-2280"
+   ],
+   "note": "Issue #2280 and competing retry PRs #2374, #2312, #1014"
+  },
+  {
+   "title": "brain/safety: LineParser.feed splits planner output only on '\\n', so a CR/U+2028/VT etc. stays in cmd.raw and can overwrite the terminal confirmation prompt and the decider prompt.",
+   "members": [
+    "issue-2301",
+    "pr-2304"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/safety: egress._same() treats a bare vendor allowlist entry as allowing any suffix, so allowed 'jev'/'typesafe' permits 'jev:openrouter:<model>' (diverting screenshots/key to OpenRouter) and allowed 'structured'...",
+   "members": [
+    "pr-1906"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: SafetyGate treated a decider answer with no score (or empty list) as no risk and allowed the action.",
+   "members": [
+    "pr-118",
+    "pr-245"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/safety: hold cmd then press delete (or hold delete) posted Cmd+Delete without the delete confirmation, and non-modifier holds skipped the risk check.",
+   "members": [
+    "pr-332"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: DENY_TEXT missed downloaded scripts run via sh -c \"$(curl ...)\", bash <(curl ...), eval/source, | /bin/sh, | env bash, later pipes, and falsely denied | shasum.",
+   "members": [
+    "pr-430",
+    "pr-1040"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/safety: DENY_TEXT only matches clustered rm -rf/-fr, so rm -r -f ~, rm --recursive --force /, rm ~ -rf, \"rm\" -r -f are not hard-denied.",
+   "members": [
+    "pr-417"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: Adds a deterministic prompt-injection tripwire: screen/element text that reads like an order to the assistant makes the next effectful step ask first.",
+   "members": [
+    "pr-2494"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: terminal_confirm accepts only 'y'/'yes', so a dictated 'Yes.' (trailing punctuation) counts as no.",
+   "members": [
+    "pr-2680"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: The gate's typed-line reconstruction only appends, so typing a command's tail, pressing Home/arrow, then typing the head (e.g. 'do ls', Home, 'su') lets Return run sudo ls / rm -rf / unchecked.",
+   "members": [
+    "pr-2229"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: Windows deny rules could be bypassed with cmd caret escapes, PowerShell backticks, line continuations and inline quote splitting (#460).",
+   "members": [
+    "pr-607"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: User reports 'Press Return' is always blocked by the safety gate in Drive/Background modes in v0.3.0 even after approving the confirmation.",
+   "members": [
+    "issue-2291"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: RFC: opt-in setting risk_confirm_on_failure to require confirmation when the configured risk decider fails/times out instead of the offline fallback.",
+   "members": [
+    "issue-2323"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: at_command_position does not treat process substitution <(...)/>(...) as a command start, so a typed 'cat <(freefall run --live --yes-live)' is only confirmed (runs when confirmations off) instead of den...",
+   "members": [
+    "pr-954"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: Proposed lexical fast path before the remote-script deny regex in safety/gate.py to avoid backtracking cost.",
+   "members": [
+    "pr-1203"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: With the brain on Windows and a macOS client, normalize_key maps 'delete' to 'forwarddelete' by brain platform, so the gate's macOS {cmd,delete} confirm combos never match and cmd+delete runs without ask...",
+   "members": [
+    "pr-511"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: terminal_confirm runs input() in a worker thread and only cancels the wait at 60s, so the abandoned read eats the next answer and asyncio.run cannot exit after a refused/expired confirmation.",
+   "members": [
+    "pr-1382"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/safety: ask_line draws the confirmation prompt via input(prompt) to stdout, so with stdout redirected (freefall run --live | tee log) the user never sees the [y/N] or 'Type live' prompt.",
+   "members": [
+    "pr-1435"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: bench live: median/p95/success rate, first-action latency breakdown and overlay client.",
+   "members": [
+    "pr-171"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A bare vendor provider spec (e.g. FREEFALL_PROVIDER=gemini, no model) passes the connection check but the first typed/spoken request fails with ConfigError before any task starts, so the Windows/Linux CL...",
+   "members": [
+    "pr-2489",
+    "issue-2487"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: Time spent waiting for the user's confirmation answer counts toward the task's max_seconds, so slow answers end tasks as 'exceeded its time limit' and blame the model.",
+   "members": [
+    "pr-2089"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: In Background mode a client refusal that posted no input (e.g. off-target open) still triggers the ~1.5 s settle wait and can credit an unrelated screen change to the refused action.",
+   "members": [
+    "pr-696"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Browser lane slice 2: act on page rows via Chrome DevTools with settle wait.",
+   "members": [
+    "pr-742"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Lines sent without a model request (instant, MCP/Live act, routines, pointer sub-lines, releases) report net/inf/line as measured 0.0 instead of null.",
+   "members": [
+    "pr-2023"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Adds a read-only `freefall events` observer stream on the control channel for local programs.",
+   "members": [
+    "pr-2345",
+    "issue-2342"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: ~/.freefall created world-readable by a CLI run makes the brain refuse to start with 'must be private (0700)'.",
+   "members": [
+    "pr-26"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Stop pressed while a direct command (Live/MCP act) is in its move-back/release cleanup is swallowed, so Live reports the command succeeded.",
+   "members": [
+    "pr-2540"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Pointer/wait lines with non-ASCII digits are accepted by the brain parser but sent raw (line=cmd.raw), so every client fails to parse them.",
+   "members": [
+    "pr-2162"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A click planned on a frame is not rejected as stale when the captured window moved/resized (same JPEG, region/scale change) or within 1.5 s, so it can land at the old location.",
+   "members": [
+    "pr-324"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: The server ignores the field identity in a native AX type acknowledgement, so a type #N that the client reports writing into a different field is recorded as success and the task can continue/finish.",
+   "members": [
+    "pr-1057"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A command the app never acknowledges (30s timeout or disconnect) is reported as failed rather than 'sent, may have run', inviting the planner to repeat it, and waits the full timeout after disconnect.",
+   "members": [
+    "pr-1539"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Brain HeldState: client-reported held mouse button ('mouse_left') copied into held keys, release_all KeyErrors and kills the task",
+   "members": [
+    "pr-2600",
+    "issue-2582",
+    "pr-1645"
+   ],
+   "note": "Issue #2582 plus two competing fixes (#2600, #1645) for the same KeyError in release_all"
+  },
+  {
+   "title": "brain/server: Adds an 'undo that' instant command with a typing journal (platform undo key, age/newline/ax-value refusals).",
+   "members": [
+    "pr-270",
+    "pr-1171",
+    "issue-133"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: 'again'/'keep going' replays the last scroll into whatever app is now in front, since last_scroll records no target app.",
+   "members": [
+    "pr-1378"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: In Linux Background mode non-open instant commands become pointer/key lines the Linux client always refuses, so the task stops instead of reaching the planner (type #N / press #N).",
+   "members": [
+    "pr-1992",
+    "issue-1982"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "Live: delayed close of an earlier attempt emits a stale disconnect/state after a same-provider retry",
+   "members": [
+    "issue-1374",
+    "pr-1500",
+    "pr-1487",
+    "pr-1681"
+   ],
+   "note": "Issue #1374 and competing fixes #1500, #1487, #1681"
+  },
+  {
+   "title": "brain/server: Turning Live off while a delegated task awaits an ack cancelled the job but left the task active and the label at Working.",
+   "members": [
+    "pr-765"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Starting Live while a command is in flight sent Listening, which makes the Mac client drop the pending command so the server waits forever for an ack.",
+   "members": [
+    "pr-758"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Server Live start: ProviderError (e.g. missing Gemini key) during live.start escapes and closes the WebSocket instead of reporting an error",
+   "members": [
+    "pr-81",
+    "pr-365"
+   ],
+   "note": "#81 and #365 both fix the same live.start provider-error escape that drops the session"
+  },
+  {
+   "title": "brain/server: Lets a local `freefall mcp` session (no app) run in drive mode through the brain's own input backend.",
+   "members": [
+    "pr-2557"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Local MCP session (no app) builds its Capturer without on_capture_lost, so after the screen grab starts failing observe/act/decide keep using the last good frame as current.",
+   "members": [
+    "pr-1962"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: New opt-in MCP tool freefall_confirm to answer a pending confirmation remotely.",
+   "members": [
+    "pr-2198"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Standalone MCP local capture ignored configured fps/max_edge/jpeg_quality/change gate.",
+   "members": [
+    "pr-43"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: When an MCP host cancels freefall_act (closes the control connection), Hub.control never notices and keeps sending the remaining lines to the app; next act is refused as busy.",
+   "members": [
+    "pr-1110"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: MCP freefall_observe returns every task ever run with notes, so each observation grows without bound with session history.",
+   "members": [
+    "pr-2233"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Missing-key error tells Windows/Linux users to use Settings > Models, a Mac-only screen.",
+   "members": [
+    "pr-1618"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A task with a keyed model and no API key failed late with a generic error instead of an early missing_key error.",
+   "members": [
+    "pr-517"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: The planner's 'Client state' hint is built once at task start, so later turns see a stale frontmost app (or none if the first report arrived after start).",
+   "members": [
+    "pr-477"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A planner turn reads frames then awaits the AX table/front app; if capture pauses meanwhile it can still plan on (and a Guide reply can show for) a frame from before the hold.",
+   "members": [
+    "pr-2682"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A speech setting the brain cannot use (e.g. whisper-local at http://localhost) surfaces only as 'Transcription failed. Try typing.' with the reason hidden in brain.log.",
+   "members": [
+    "pr-1459"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A refused routines.set gave anonymous errors ('invalid routine') without naming the entry, step or reason.",
+   "members": [
+    "pr-1548"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Routine names are keyed by casefold+whitespace only, so composed vs decomposed Unicode spellings (Caf\u00e9) do not match and can both register as duplicates.",
+   "members": [
+    "pr-2111"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Saved routines replay as portable steps resolved against current app controls through the normal gate.",
+   "members": [
+    "pr-539"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Routine replay missed stop/interrupt checks after awaits and could fall through to a fresh planner.",
+   "members": [
+    "pr-1218"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Routine replay treated a step skipped before sending (stop/interrupt during gate) as success and ran the next step or reported done.",
+   "members": [
+    "pr-1219"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Brain-side scheduled routine runs (routines.set schedules, check_schedules, protocol changes).",
+   "members": [
+    "pr-723",
+    "issue-140"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: Written plain-English routines saved and run by name.",
+   "members": [
+    "pr-1897",
+    "issue-1896"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: Dangerous shell text split across several type/press lines passes per-line checks and is committed by Return.",
+   "members": [
+    "pr-314"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: When an act batch (MCP freefall_act, Live act, insert) stops on a refused/failed/interrupted line, the returned result list is shorter than the lines sent with no indication which lines were skipped; an ...",
+   "members": [
+    "pr-1452"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: When the client disconnects, pending Session.request waits (30 s ack, 2 s element query, 60 s confirm) are not resolved and sit out their timeouts.",
+   "members": [
+    "pr-1545"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: client.state merges the whole payload into Session.state, so undeclared keys accumulate unbounded and are re-serialized into each planner hint, pushing real fields out of the 1024-char hint.",
+   "members": [
+    "pr-2266"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Direct Live act, MCP act and Insert build the configured planner provider (Codex executable discovery for chatgpt:/codex:) on the event loop although no planner is used.",
+   "members": [
+    "pr-2560"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: drive_consent:false in client-state planner hints made the planner refuse to act in Background mode.",
+   "members": [
+    "pr-91"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Non-owner client asking for Drive on a brain with drive_allowed=false gets a generic 1008 'invalid session.create or missing consent' close reason.",
+   "members": [
+    "pr-1831"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A frame hold mid-batch did not stop remaining Live/MCP commands and clearing it revived the pre-hold frame.",
+   "members": [
+    "pr-1183"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Byte-identical screen heartbeat JPEGs were fully decoded on the event loop each time; cache the last validated JPEG and its dimensions.",
+   "members": [
+    "pr-654"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: MCP freefall_decide before the first screen frame arrives answers a screen question without sending any image to the model.",
+   "members": [
+    "pr-438"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: run_task(mode=...) (e.g. via MCP freefall_run_task) sets Session.mode for the task and never restores it, so one call permanently changes the app's mode for later user tasks.",
+   "members": [
+    "pr-2310",
+    "issue-2268"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: Push-to-talk failures all said 'Cannot transcribe or start task' regardless of whether transcription or task start failed.",
+   "members": [
+    "pr-574"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Session close after client disconnect could stop halfway, leaving capture/task store/telemetry open.",
+   "members": [
+    "pr-2"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Session.create indexed displays[0]['id'] before validating, so malformed displays raised KeyError/TypeError instead of ValueError.",
+   "members": [
+    "pr-576"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Brain shutdown: active local control handlers not cancelled before wait_closed, shutdown waits ~5s on Py3.12",
+   "members": [
+    "issue-974",
+    "pr-1006",
+    "pr-1073"
+   ],
+   "note": "Issue #974 and competing fixes #1006, #1073"
+  },
+  {
+   "title": "brain/server: A spoken request refused because the planner is scripted (DryRunOnly) is reported as a generic audio error instead of dry_run_only with the reason.",
+   "members": [
+    "pr-406"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A user-started instant command whose single line the client rejects with stale_target waits up to 5 s for a newer frame before reporting the refusal, even though no planner turn will retry.",
+   "members": [
+    "pr-2624"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: stop() only gathers unfinished jobs, so a speech/planner job that already finished with an exception (e.g. send on closed socket) logs 'Task exception was never retrieved'.",
+   "members": [
+    "pr-1550"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: freefall serve leaves its Unix control socket file on exit, claimed to cause EADDRINUSE for a later brain on the same port.",
+   "members": [
+    "pr-808"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Background mode no_target_app from the client killed the task instead of letting the planner recover.",
+   "members": [
+    "pr-76"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Gate denials, confirmation timeouts/declines and client errors all stop the task with the generic 'command failed or denied' reason.",
+   "members": [
+    "pr-1650"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Background mode: inspect gets stale_target or a client refusal and interrupts the turn, dropping its done.",
+   "members": [
+    "pr-985",
+    "pr-983"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: SessionBrain.raw() did not set self.table, so pixel clicks from Live/MCP/instant bypassed the element-name safety floor.",
+   "members": [
+    "pr-1075"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: SessionBrain.report raised KeyError 'cmd_id' for lines refused before getting a command id (#1226).",
+   "members": [
+    "pr-1243",
+    "issue-1226"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: A coordinate command whose target is already stale still prompts a confirmation before being dropped as stale_target.",
+   "members": [
+    "pr-1844"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A Live act did not hold the session's single acting turn, so tasks/instant/MCP could run concurrently and a command could run twice.",
+   "members": [
+    "pr-105"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: live_start races: a stop during agent.start() or two concurrent live.start calls can publish/leak a Live agent.",
+   "members": [
+    "pr-1228"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: brain.log names only the exception for a crashed task, not the Freefall module:line where it was raised.",
+   "members": [
+    "pr-1407"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Server push-to-talk: a recording the Mac abandons without input.audio.end is merged into (or submitted by) the next press; PR expires buffers after 12 s without PCM.",
+   "members": [
+    "pr-1983"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Server push-to-talk: empty tap or overlapping release produced generic bad_event and overlapping audio leaked into next request; missing STT key lacked a specific code.",
+   "members": [
+    "pr-367",
+    "pr-200"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: With stt_early=on and cloud STT, an over-cap push-to-talk logs/last_error 'Nothing was sent' though early transcription already uploaded part of it.",
+   "members": [
+    "pr-1965"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Server push-to-talk: after a rejected audio chunk (odd PCM length, non-finite timestamp, short header) later chunks keep appending and input.audio.end still transcribes and acts on the partial recording.",
+   "members": [
+    "pr-292"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Moves frame freshness/capture-hold state from Session into a FrameReadiness module.",
+   "members": [
+    "pr-1950",
+    "issue-1949"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/server: On Stop/cancel the Hub sends the idle label before publishing the stopped task, so a client waiting for its run can finish as success instead of 'task stopped'.",
+   "members": [
+    "pr-1346"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: An MCP decide that started at Listening restores Listening when it ends even though a planner task (or a second overlapping decide) is still Thinking, so the menu bar/observe read idle.",
+   "members": [
+    "pr-1291"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Instant clicks/scrolls read the shared Session.request_pointer, so a later typed request (or one refused as busy) can overwrite the pointer of a pending spoken command during transcription.",
+   "members": [
+    "pr-283"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Session task deadline was reported as a generic task failure instead of a timeout with the time limit.",
+   "members": [
+    "pr-1"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Windows control endpoint file is written/removed with blocking I/O on the event loop, with weak cleanup on cancel.",
+   "members": [
+    "pr-2382"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Port probes from the macOS app wrote websockets 'opening handshake failed' tracebacks into brain.log.",
+   "members": [
+    "pr-100"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: On app disconnect during planner warm-up, Session.close awaits warm-up teardown before stop() cancels queued/in-flight speech, and a cancelled close can skip cleanup.",
+   "members": [
+    "pr-737"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Opt-in session queue so 'then ...' follow-up requests wait for the active task instead of being refused.",
+   "members": [
+    "pr-347"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: After Stop, the first new frame is ignored when it has the same timestamp as the stop cutoff (fresh requires f.t > after), so a retry waits for another frame.",
+   "members": [
+    "pr-496"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: With Memory on, switching mode away and back without a planner run restores the earlier mode's task history into the next prompt.",
+   "members": [
+    "pr-819"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Overlapping stops (Esc + MCP/Live stop) let the later stop close and label 'Paused' a newer request whose job still runs; a stop cancelled mid-wait leaves the task active with no outcome.",
+   "members": [
+    "pr-2056"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: MCP observe/decide control reads are not cancelled when the app WebSocket disconnects; they can block on first frame or emit labels on a closed socket after close.",
+   "members": [
+    "pr-775"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Right after a task completes, the job still sends the final task list/Listening label; while drain() waits on a slow app socket a new MCP run_task or app request is refused 'busy' although status already...",
+   "members": [
+    "pr-2019"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Stop during push-to-talk transcription waited for transcription cleanup before cancelling the task, letting a late planner command go out after Stop.",
+   "members": [
+    "pr-506"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: task.finish/task.dismiss on the running task writes two task_done history rows because stop() already finishes it and the handler calls tasks.done again.",
+   "members": [
+    "pr-690"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: A task the planner activates via 'task activate ID' stays 'active' with no job after the run ends, showing a stale Stop button and active state over MCP.",
+   "members": [
+    "pr-2166"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: With --runs-dir, instant commands (scroll/next tab) logged only task_start, so `freefall replay` showed nothing for them.",
+   "members": [
+    "pr-764"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: An invalid/unwritable runs_dir makes Telemetry() raise an uncaught OSError during CLI run setup or server Session init, giving a traceback (and for server, before the handler's cleanup).",
+   "members": [
+    "pr-473"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: If writing task_start to an open run log fails, the task is already active without a job, so a typed request gets a generic error and the task stays active even after Stop.",
+   "members": [
+    "pr-610"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: Truncated spoken requests like 'Open!' start a planner task with no destination; PR asks 'What would you like to open?' instead.",
+   "members": [
+    "pr-1908"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/server: On Windows, a locked control endpoint file makes unlink raise before the loopback control listener is closed (shutdown) and tmp.unlink can raise before server.close (startup), leaving the listener serving.",
+   "members": [
+    "pr-1253"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: Adds checkpointed resume of an interrupted routine without repeating acknowledged steps (#774).",
+   "members": [
+    "pr-807"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: Adds a brain-side converter from a recorded 'teach by showing' event log into a Routine with secure-field and parameter handling (#139).",
+   "members": [
+    "pr-745"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: TaskStore opens any tasks.sqlite and only runs CREATE TABLE IF NOT EXISTS, so a foreign/incompatible schema crashes on first read with 'no such column' and no path named; PR validates schema and user_vers...",
+   "members": [
+    "pr-1434"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: TaskStore.log appends to the history table forever and nothing reads it, so tasks.sqlite grows unbounded; PR caps it at 5000 rows pruned in the same transaction.",
+   "members": [
+    "pr-1397"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: Session task list scanned the whole notes table per task and planner summary read done tasks; PR indexes notes(task_id) for the in-memory store and filters done rows in SQL.",
+   "members": [
+    "pr-652",
+    "pr-2272"
+   ],
+   "note": "Pre-linked group (same triage key / closing PR); same defect or requested change"
+  },
+  {
+   "title": "brain/tasks: Every turn's prompt task list carries every open task's full title (e.g. pasted documents), inflating prompts; PR limits to 5 newest open tasks, first line cut to 80 chars.",
+   "members": [
+    "pr-1952"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: TaskStore commits task add/activate/done and their history row in separate transactions and checks active() without a write lock, so a failed history write or concurrent CLI runs can leave inconsistent st...",
+   "members": [
+    "pr-241"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/tasks: Fixes 9 mypy diagnostics in update.py and tasks modules (lastrowid narrowing, list shadowing, TypeGuard) without runtime change.",
+   "members": [
+    "pr-1752"
+   ],
+   "note": "single"
+  }
+ ]
+}

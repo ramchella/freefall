@@ -1,0 +1,2317 @@
+[
+{
+"id": "pr-2346",
+"group": "pr-2346",
+"area": "brain/brain",
+"title": "Notes for every app: per-app notes stored under \"*\" reach the model in any app",
+"key": "app-notes--global-wildcard-notes",
+"category": "feature",
+"platform": "all",
+"finding": "Add global per-app notes stored under `*` that reach the planner in every app.",
+"local_status": "n/a",
+"related": [
+"issue-2343",
+"issue-2620",
+"pr-247"
+]
+},
+{
+"id": "issue-2343",
+"group": "pr-2346",
+"area": "mac-app",
+"title": "Notes for every app: per-app notes that apply in any app",
+"key": "app-notes--global-notes-for-every-app",
+"category": "feature",
+"platform": "all",
+"finding": "Request for global per-app notes under '*' that apply in every app.",
+"local_status": "n/a",
+"related": [
+"pr-2346"
+]
+},
+{
+"id": "pr-247",
+"group": "pr-247",
+"area": "brain/brain",
+"title": "Per-app notes: instructions the model follows in one app only (#143)",
+"key": "app-notes--per-app-notes-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Per-app notes: user instructions shown to the planner only while a given app is targeted (#143).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-143",
+"pr-2346"
+]
+},
+{
+"id": "issue-818",
+"group": "issue-818",
+"area": "brain/brain",
+"title": "Compare first-click accuracy and latency on the same synthetic frames across planners",
+"key": "bench--planner-first-click-comparison",
+"category": "feature",
+"platform": "all",
+"finding": "Proposal for an opt-in benchmark comparing first-click accuracy and latency across planners on synthetic frames.",
+"local_status": "n/a",
+"related": [
+"pr-830",
+"pr-839",
+"pr-895",
+"pr-917",
+"pr-1036"
+]
+},
+{
+"id": "pr-1870",
+"group": "pr-1870",
+"area": "brain/brain",
+"title": "Brain: don't re-verify a done that only answered a question (answer card replays)",
+"key": "brain--answer-only-done-reverified-by-step-done",
+"category": "bug",
+"platform": "all",
+"finding": "Brain sends every `done` to step_done; an answer-only turn (answer \"...\" + done, nothing mutated) gets a low verdict, so the run replans and re-sends the same answer card up to max_turns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1584",
+"issue-1855"
+]
+},
+{
+"id": "pr-1584",
+"group": "pr-1584",
+"area": "brain/brain",
+"title": "fix(brain): Skip step_done verification for written answer-only turns",
+"key": "brain--answer-only-done-sent-to-step-done-verifier",
+"category": "bug",
+"platform": "all",
+"finding": "A written answer-only turn (`answer` + `done`, no actions) is still run through _settle/step_done, so a low or missing verdict re-sends the answer card up to max_turns or ends 'no verdict'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2391",
+"pr-106"
+]
+},
+{
+"id": "pr-1772",
+"group": "pr-1772",
+"area": "brain/brain",
+"title": "fix(brain): allocate a fresh cmd_id and restore typed_line on ax_focus_failed retry",
+"key": "brain--ax-focus-fallback-reuses-cmd-id",
+"category": "bug",
+"platform": "macos",
+"finding": "On ax_focus_failed the brain re-sends the line under the same cmd_id, which the macOS client's SeenCommands drops, so WireSink waits 30 s for 'no acknowledgement'; typed_line is also double-counted or left stale.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1381",
+"pr-1057"
+]
+},
+{
+"id": "pr-65",
+"group": "pr-65",
+"area": "brain/brain",
+"title": "feat(brain): add opt-in text-only AX fast path before vision turns",
+"key": "brain--ax-text-only-fast-path",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in text-only AX fast path that tries an element-table-only planner turn before a vision turn.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2267",
+"group": "pr-2267",
+"area": "brain/brain",
+"title": "brain: check every element of changed_rect before using it",
+"key": "brain--changed-rect-element-type-unchecked",
+"category": "bug",
+"platform": "all",
+"finding": "_small_change multiplies changed_rect elements without type checks, so a client sending string/None values crashes the replan watcher task silently for the turn.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1377"
+]
+},
+{
+"id": "pr-1377",
+"group": "pr-1377",
+"area": "brain/brain",
+"title": "Check that changed_rect holds four numbers before multiplying two of them",
+"key": "brain--changed-rect-not-type-checked",
+"category": "bug",
+"platform": "all",
+"finding": "_small_change multiplies changed_rect entries without checking they are numbers, so a malformed client rect raises TypeError inside the replan watch.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1126"
+]
+},
+{
+"id": "pr-1843",
+"group": "pr-1843",
+"area": "brain/brain",
+"title": "fix(prompt): drop wait lines before evicting actions from confirmed history",
+"key": "brain--confirmed-history-evicted-by-waits",
+"category": "bug",
+"platform": "all",
+"finding": "build_context keeps only confirmed[-12:], so wait-heavy runs evict earlier real actions (e.g. press ctrl+c) from the planner's confirmed history.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1173",
+"group": "pr-1173",
+"area": "brain/brain",
+"title": "feat(brain): compact older turns for long tasks (#136)",
+"key": "brain--context-compaction",
+"category": "feature",
+"platform": "all",
+"finding": "Compact older turns into a summary when the prompt nears the model context window (#136).",
+"local_status": "n/a",
+"related": [
+"pr-182",
+"issue-136"
+]
+},
+{
+"id": "pr-182",
+"group": "pr-1173",
+"area": "brain/brain",
+"title": "feat(brain): compact older turns when long tasks near context window",
+"key": "brain--context-compaction",
+"category": "feature",
+"platform": "all",
+"finding": "Context compaction for long tasks with per-provider window/threshold config (#136).",
+"local_status": "n/a",
+"related": [
+"pr-1173",
+"issue-136"
+]
+},
+{
+"id": "issue-136",
+"group": "pr-1173",
+"area": "brain/providers",
+"title": "Keep long tasks inside the model's context window (compaction)",
+"key": "brain--context-window-compaction",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap request: compact older turns into a summary when prompt size nears the model context window, with per-turn token logging.",
+"local_status": "n/a",
+"related": [
+"pr-182",
+"pr-10",
+"pr-165",
+"pr-1661",
+"pr-889",
+"pr-1173"
+]
+},
+{
+"id": "pr-2415",
+"group": "pr-2415",
+"area": "brain/brain",
+"title": "Keep a clipboard write from masking a failed click or running again on retry",
+"key": "brain--copy-masks-failed-click-and-reruns",
+"category": "bug",
+"platform": "all",
+"finding": "A successful clipboard `copy` becomes _last_mutating_cmd and hides a preceding click that changed nothing; a failed done check can re-send copy and click on retry.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1953",
+"group": "pr-1953",
+"area": "brain/brain",
+"title": "Brain: a long typed task is not grounded to the element under the pointer",
+"key": "brain--deictic-grounding-applied-to-typed-tasks",
+"category": "bug",
+"platform": "all",
+"finding": "A long typed task containing 'this/that' (e.g. pasted resume) is grounded to the element under the pointer, steering the planner to click it prematurely.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2638",
+"group": "pr-2638",
+"area": "brain/brain",
+"title": "fix(brain): stop reopening an app that is already in front",
+"key": "brain--drive-open-app-reopen-loop",
+"category": "bug",
+"platform": "macos",
+"finding": "In Drive mode `open \"Safari\"` loops: no feedback that the app is now in front, and re-activation frame changes reset the repeat guard so the run never ends.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2514",
+"pr-1991",
+"pr-1989"
+]
+},
+{
+"id": "pr-2514",
+"group": "pr-2638",
+"area": "brain/brain",
+"title": "fix(brain): stop reopening an app that is already in front",
+"key": "brain--drive-open-app-reopen-loop",
+"category": "bug",
+"platform": "macos",
+"finding": "Same as #2638: Drive-mode reopen loop on `open <app>` because no Drive 'opened' feedback and repeat guard reset by frame changes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2638"
+]
+},
+{
+"id": "pr-2614",
+"group": "pr-2614",
+"area": "brain/brain",
+"title": "Avoid uploading the same inspect crop twice in one planner request",
+"key": "brain--duplicate-inspect-crops-uploaded",
+"category": "perf",
+"platform": "all",
+"finding": "A reply that inspects A, B, A uploads the identical crop A twice in the next planner request.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2230",
+"pr-2197"
+]
+},
+{
+"id": "issue-1637",
+"group": "issue-1637",
+"area": "brain/brain",
+"title": "Brain drops the current turn's command count when the planner stream fails",
+"key": "brain--failed-turn-command-count-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "When the planner stream fails after commands were dispatched, RunResult.commands and run_done.commands omit that turn's command count.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1670",
+"pr-1680",
+"pr-1686"
+]
+},
+{
+"id": "pr-1686",
+"group": "issue-1637",
+"area": "brain/brain",
+"title": "brain: keep the failing turn's command count in the run result (#1637)",
+"key": "brain--failed-turn-command-count-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "When a planner stream fails after dispatching lines, _run's exception branch never adds _turn_commands, so RunResult.commands and run_done undercount executed commands.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1680",
+"issue-1637"
+]
+},
+{
+"id": "pr-1680",
+"group": "issue-1637",
+"area": "brain/brain",
+"title": "Count accepted commands when a planner stream fails",
+"key": "brain--failed-turn-command-count-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #1686: a failed planner stream drops the turn's accepted-command count from the run result and run_done log.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1686",
+"issue-1637",
+"pr-1670"
+]
+},
+{
+"id": "pr-1670",
+"group": "issue-1637",
+"area": "brain/brain",
+"title": "fix(brain): preserve accepted command count when planner stream fails (#1637)",
+"key": "brain--command-count-lost-on-stream-failure",
+"category": "bug",
+"platform": "all",
+"finding": "Brain._run drops the turn's accepted command count from RunResult.commands and run_done when the planner stream raises ProviderError mid-turn after lines were already dispatched.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1637"
+]
+},
+{
+"id": "pr-416",
+"group": "pr-416",
+"area": "brain/brain",
+"title": "Count failed completion retries and skip only the repeated app action",
+"key": "brain--failed-verify-bypasses-repeat-guard",
+"category": "bug",
+"platform": "all",
+"finding": "A done with a failed step_done bypassed repeat tracking, so an unchanged-screen click was repeated every turn; also a skipped repeat left a pending client check.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-95",
+"pr-107",
+"pr-274"
+]
+},
+{
+"id": "pr-2390",
+"group": "pr-2390",
+"area": "brain/brain",
+"title": "fix(gemini): reinforce answer command formatting",
+"key": "brain--gemini-multiline-answer-formatting",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini planner sometimes emits literal newlines inside quoted answer text / multiple commands per line; PR adds a Gemini-only formatting reminder to the system prompt.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2391"
+]
+},
+{
+"id": "pr-2678",
+"group": "pr-2678",
+"area": "brain/brain",
+"title": "Avoid a second screenshot request for clicks that Guide refuses",
+"key": "brain--guide-assesses-disallowed-verbs",
+"category": "perf",
+"platform": "all",
+"finding": "In Guide mode the brain starts a gate risk assessment (sending the full screenshot to the decider) for streamed clicks that dispatch will refuse anyway.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2208",
+"group": "pr-2208",
+"area": "brain/brain",
+"title": "fix(inspect): \u53cd\u9988\u91cc\u5199\u6e05 zoom \u7684\u533a\u57df\u8fb9\u754c\u548c\u4e24\u7aef\u951a\u70b9",
+"key": "brain--inspect-zoom-coordinate-feedback",
+"category": "feature",
+"platform": "all",
+"finding": "inspect feedback only says zooms use pixel bounds; PR spells out each zoom's screen region and corner anchor pixels to help the model map zoom coordinates back to the screen.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2083",
+"pr-2020"
+]
+},
+{
+"id": "pr-2020",
+"group": "pr-2020",
+"area": "brain/brain",
+"title": "fix(inspect): \u628a\u5bbd\u533a\u57df\u7684 zoom \u4e5f\u7f29\u5230\u957f\u8fb9 640\uff08scale \u5b88\u536b\uff09",
+"key": "brain--inspect-zoom-scale-rule",
+"category": "bug",
+"platform": "all",
+"finding": "_inspect never downscales crops whose long side exceeds 640 because of the `if scale > 1` guard.",
+"local_status": "n/a",
+"related": [
+"pr-2083",
+"pr-2208"
+]
+},
+{
+"id": "pr-2083",
+"group": "pr-2020",
+"area": "brain/brain",
+"title": "fix(inspect): \u6309\u77ed\u8fb9\u5b9a zoom \u7684 scale\uff0c\u522b\u628a Dock \u8fd9\u7c7b\u7ec6\u957f\u6761\u7f29\u5c0f",
+"key": "brain--inspect-zoom-scale-rule",
+"category": "bug",
+"platform": "all",
+"finding": "_inspect picks zoom scale from the long side, so thin strips like the Dock are not enlarged; PR scales by short side (min 100px) capped at frame width.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2020",
+"pr-2208"
+]
+},
+{
+"id": "pr-1460",
+"group": "pr-1460",
+"area": "brain/brain",
+"title": "brain: honor a stop or a takeover wherever the run waits",
+"key": "brain--interrupt-recovery-reason-blind-no-deadline",
+"category": "bug",
+"platform": "all",
+"finding": "Interrupt recovery is reason-blind and turn-boundary only: idle wait for user has no deadline, a client-rejected line is reported to the model as 'The user interrupted', a takeover on the last turn is dropped, and _wait_frames ignores interrupts so a stop during a frame hold becomes a capture error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2580",
+"group": "pr-2580",
+"area": "brain/brain",
+"title": "fix: reset the kill switch when a task starts",
+"key": "brain--killswitch-not-reset-between-tasks",
+"category": "bug",
+"platform": "all",
+"finding": "Claims the session-scoped KillSwitch is never reset, so after one stop every later task in the session stops immediately with the old reason.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-1646",
+"group": "pr-1646",
+"area": "brain/brain",
+"title": "fix(planner): skip commands after a rejected line",
+"key": "brain--lines-after-rejected-line-run",
+"category": "bug",
+"platform": "all",
+"finding": "Lines after a planner-rejected line in the same reply still run under possibly invalid assumptions.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1503"
+]
+},
+{
+"id": "pr-1672",
+"group": "pr-1646",
+"area": "brain/brain",
+"title": "Stop a reply at its first rejected line",
+"key": "brain-loop--lines-after-rejected-line-run",
+"category": "bug",
+"platform": "all",
+"finding": "Lines after a parse-rejected line in the same reply still ran (press return after refused type, type after off-screen click).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1504",
+"issue-1503"
+]
+},
+{
+"id": "pr-1504",
+"group": "pr-1646",
+"area": "brain/brain",
+"title": "Stop the rest of a reply after a rejected line",
+"key": "brain-loop--lines-after-rejected-line-run",
+"category": "bug",
+"platform": "all",
+"finding": "Lines after a parse-rejected line in the same reply still ran.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1672",
+"issue-1503"
+]
+},
+{
+"id": "issue-1503",
+"group": "pr-1646",
+"area": "misc",
+"title": "Lines after a rejected line in the same reply still run",
+"key": "brain-loop--lines-after-rejected-line-still-run",
+"category": "bug",
+"platform": "all",
+"finding": "Brain loop keeps dispatching the lines after a parse-rejected line in the same reply (e.g. rejected type then press return submits the field).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1504",
+"pr-1608",
+"pr-1646",
+"pr-1672",
+"pr-1885",
+"pr-2030",
+"pr-1427",
+"issue-289"
+]
+},
+{
+"id": "pr-1608",
+"group": "pr-1646",
+"area": "tests",
+"title": "Skip remaining commands after a parse rejection",
+"key": "brain--lines-after-rejected-line-still-dispatched",
+"category": "tests-only",
+"platform": "all",
+"finding": "After a parse-time Rejected line, later lines in the same planner reply (press return, type, done) were still dispatched; this PR adds regression tests for skipping them.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1503",
+"pr-1504",
+"pr-1646"
+]
+},
+{
+"id": "pr-16",
+"group": "pr-16",
+"area": "brain/brain",
+"title": "fix(brain): keep completion unverified when the final check returns no verdict",
+"key": "brain--missing-done-verdict-reported-done",
+"category": "bug",
+"platform": "all",
+"finding": "A done whose final step_done returned no verdict was reported as done, and a probability of None crashed formatting.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1723",
+"group": "pr-1723",
+"area": "brain/brain",
+"title": "fix(brain): report no screen change after paging keys and scroll",
+"key": "brain--no-change-feedback-missing-for-paging-and-scroll",
+"category": "bug",
+"platform": "all",
+"finding": "_settle gives no 'no visible change' feedback (and accepts same-turn done) after bare pageup/pagedown/home/end or scroll that did not move the screen.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1663"
+]
+},
+{
+"id": "issue-1663",
+"group": "pr-1723",
+"area": "docs",
+"title": "macOS: Page Up reported twice but scoped Chrome README did not move",
+"key": "brain-settle--no-change-feedback-missing-for-paging-keys",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS Private Drive: Page Up reported twice but Chrome page did not move; no feedback that the key had no visible effect.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1723",
+"pr-1297",
+"pr-1583",
+"pr-624",
+"issue-1662"
+]
+},
+{
+"id": "pr-624",
+"group": "pr-624",
+"area": "brain/brain",
+"title": "feat: add actionable feedback when mutating actions cause no visible screen change",
+"key": "brain--noop-action-no-feedback",
+"category": "bug",
+"platform": "all",
+"finding": "A click or Return that changed nothing gave the planner no feedback and a done after it was accepted.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1077",
+"group": "pr-1077",
+"area": "brain/brain",
+"title": "fix(brain): retry an Ollama tool-call parse error once before any command runs",
+"key": "brain--ollama-unreadable-reply-retry",
+"category": "bug",
+"platform": "all",
+"finding": "Ollama Qwen tool-call parser error (XML syntax error) ends the planner task instead of retrying the turn once when nothing ran.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1060"
+]
+},
+{
+"id": "pr-2627",
+"group": "pr-2627",
+"area": "brain/brain",
+"title": "Distinguish an accepted link from a visible page on an unchanged screen",
+"key": "brain--open-url-unchanged-screen-hint",
+"category": "feature",
+"platform": "all",
+"finding": "After an accepted HTTP(S) open on an unchanged shared screen, tell the planner the page may have opened elsewhere so it does not reopen the link.",
+"local_status": "n/a",
+"related": [
+"issue-2620",
+"pr-2612"
+]
+},
+{
+"id": "issue-1661",
+"group": "issue-1661",
+"area": "brain/brain",
+"title": "Action-linked Evidence Selector for planner vision input",
+"key": "brain--planner-evidence-selection",
+"category": "feature",
+"platform": "all",
+"finding": "Proposal for an action-linked EvidenceSelector choosing planner images by role instead of recency.",
+"local_status": "n/a",
+"related": [
+"pr-1864"
+]
+},
+{
+"id": "pr-1864",
+"group": "issue-1661",
+"area": "brain/brain",
+"title": "an EvidenceSelector for planner vision input (#1661)",
+"key": "brain--planner-evidence-selection",
+"category": "feature",
+"platform": "all",
+"finding": "Implements EvidenceSelector (brain/evidence.py) and wires it into planner turns and replan checks.",
+"local_status": "n/a",
+"related": [
+"issue-1661"
+]
+},
+{
+"id": "pr-1044",
+"group": "pr-1044",
+"area": "brain/brain",
+"title": "fix(prompt): strip prompt structure from untrusted context fields",
+"key": "brain--prompt-context-untrusted-fields-unsanitized",
+"category": "security",
+"platform": "all",
+"finding": "build_context inserts task, transcript, notes, feedback and hints raw, so text containing role tags/code fences/chat-template tokens can look like prompt structure; only app notes go through plain_note.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1766",
+"group": "pr-1766",
+"area": "brain/brain",
+"title": "fix(prompt): tell the model to write \\\\ for a backslash in typed text",
+"key": "brain--prompt-missing-backslash-escape-guidance",
+"category": "bug",
+"platform": "all",
+"finding": "macOS/Linux prompts never say how to write a literal backslash in type text, so `type \"C:\\new\"` types a newline; only the Windows prompt has the doubled-backslash rule.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1765"
+]
+},
+{
+"id": "pr-2445",
+"group": "pr-1766",
+"area": "brain/brain",
+"title": "prompt: say that a backslash is written \\\\, with a path example",
+"key": "prompt--type-backslash-escape-undocumented",
+"category": "bug",
+"platform": "windows",
+"finding": "Planner prompt did not say a backslash must be written `\\\\`, so Windows paths in `type` were broken by \\n/\\t escapes.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1765",
+"pr-1766",
+"pr-1937"
+]
+},
+{
+"id": "issue-1765",
+"group": "pr-1766",
+"area": "clients/windows",
+"title": "Typing a Windows path turns `\\n` and `\\t` into Return and Tab",
+"key": "commands--backslash-escape-in-typed-paths",
+"category": "bug",
+"platform": "windows",
+"finding": "type \"C:\\Users\\me\\notes.txt\" turns \\n and \\t into Return and Tab because the command parser unescapes them, so a half path gets submitted. The planner prompt did not document the doubled backslash.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1885",
+"group": "pr-1885",
+"area": "brain/brain",
+"title": "Brain: a release after a rejected line still runs, so a held key is let go",
+"key": "brain--release-skipped-after-rejected-line",
+"category": "bug",
+"platform": "all",
+"finding": "A release line after a rejected line in the same reply is skipped, leaving a held key (e.g. shift) down into the next turn's typing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1503"
+]
+},
+{
+"id": "pr-2306",
+"group": "pr-2306",
+"area": "brain/brain",
+"title": "brain: the repeated-step guard compares actions, not the model's wording",
+"key": "brain--repeat-guard-compares-raw-text",
+"category": "bug",
+"platform": "all",
+"finding": "Repeated-step guard compares cmd.as_written, so a model that rewords the identical action (extra spaces, comma, 'left', case) evades the guard and loops to max_turns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-823",
+"pr-1126",
+"pr-1991"
+]
+},
+{
+"id": "pr-2607",
+"group": "pr-2607",
+"area": "brain/brain",
+"title": "A repeated click stays a repeat when only an unrelated small area of the screen changes",
+"key": "brain--repeat-guard-defeated-by-unrelated-animation",
+"category": "bug",
+"platform": "all",
+"finding": "Repeat guard treats any frame change during a turn as progress, so on a screen with a clock/spinner the same ineffective click repeats until max_turns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-95",
+"pr-1991",
+"pr-2306"
+]
+},
+{
+"id": "pr-274",
+"group": "pr-2607",
+"area": "brain/brain",
+"title": "fix(brain): prevent repeated planner action loops",
+"key": "brain--repeated-action-loop-guard",
+"category": "bug",
+"platform": "all",
+"finding": "Planner repeats the same action sequence in a loop (6 clicks) with no stuck detection; typed text must be redacted in the stuck error.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-95",
+"pr-276"
+]
+},
+{
+"id": "issue-95",
+"group": "pr-2607",
+"area": "brain/brain",
+"title": "Planner repeats the same actions every turn until max_turns: no repeated-step guard",
+"key": "planner--repeat-guard-missing",
+"category": "bug",
+"platform": "all",
+"finding": "Planner had no repeated-step guard and repeated identical actions until max_turns.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-823",
+"pr-936",
+"pr-107",
+"pr-416",
+"pr-2607",
+"pr-274",
+"pr-850"
+]
+},
+{
+"id": "pr-107",
+"group": "pr-2607",
+"area": "brain/brain",
+"title": "Stop the planner from repeating the same actions until max_turns",
+"key": "brain-loop--repeated-actions-until-max-turns",
+"category": "bug",
+"platform": "all",
+"finding": "The planner could repeat identical actions every turn until max_turns with no detection.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-95",
+"pr-1313"
+]
+},
+{
+"id": "pr-1991",
+"group": "pr-1991",
+"area": "brain/brain",
+"title": "fix: avoid repeated actions during screen animation",
+"key": "brain--repeat-guard-reset-by-screen-motion",
+"category": "bug",
+"platform": "all",
+"finding": "Repeat guard treats any frame change (video/animation) as progress, so an identical action (e.g. Play/Pause toggle) is re-planned without any warning and can undo itself.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1989",
+"pr-2638"
+]
+},
+{
+"id": "pr-1989",
+"group": "pr-1991",
+"area": "brain/brain",
+"title": "fix: avoid repeated actions during screen animation",
+"key": "brain--repeat-guard-reset-by-screen-motion",
+"category": "bug",
+"platform": "all",
+"finding": "Draft precursor of #1991: same repeat-guard-reset-by-animation warning, without tests.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1991"
+]
+},
+{
+"id": "pr-2230",
+"group": "pr-2230",
+"area": "brain/brain",
+"title": "Call out an inspect that repeats the last one and shows nothing new",
+"key": "brain--repeated-inspect-loop-unguarded",
+"category": "bug",
+"platform": "all",
+"finding": "A planner can request the same inspect box repeatedly with no new information (repeat guard covers mutating lines only), looping to max_turns; PR adds same-box/same-pixels detection.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2109",
+"pr-1051"
+]
+},
+{
+"id": "pr-1126",
+"group": "pr-1126",
+"area": "brain/brain",
+"title": "Don't treat a screen change that forced a replan as animation",
+"key": "brain--replan-watch-learns-area-before-verdict",
+"category": "bug",
+"platform": "all",
+"finding": "The replan watch records a changed area as 'already animating' even when that change forced a replan, so a later dialog drawn inside that area with an unchanged AX table skips the needs_replan check.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1377",
+"pr-781"
+]
+},
+{
+"id": "pr-2146",
+"group": "pr-2146",
+"area": "brain/brain",
+"title": "fix(brain): preserve verified address/search field focus across plain type in same reply (#2048)",
+"key": "brain--return-after-type-address-bar-focus-unknown",
+"category": "bug",
+"platform": "all",
+"finding": "In Drive/Background, `type \"youtube.com\"` then `press return` in one reply asks for confirmation (focused element unknown) because typing marks the client focus report stale and the address bar focus is not carried.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2048"
+]
+},
+{
+"id": "issue-2048",
+"group": "pr-2146",
+"area": "brain/safety",
+"title": "Return after `type` always asks for confirmation, even in Chrome's address bar",
+"key": "safety-gate--return-after-type-focus-unknown",
+"category": "bug",
+"platform": "all",
+"finding": "A `press return` following a `type` line in the same reply asks for confirmation as 'focused element is unknown' even when the client reports Chrome's address bar, so URL/search tasks stall on confirmation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2146",
+"pr-2152",
+"pr-1368",
+"pr-2049",
+"pr-2539"
+]
+},
+{
+"id": "pr-106",
+"group": "pr-106",
+"area": "brain/brain",
+"title": "Hand over to the user when the planner only asks a question",
+"key": "brain--say-only-question-turn-loops",
+"category": "bug",
+"platform": "all",
+"finding": "A planner turn that only says a question starts another turn immediately and re-asks until max_turns instead of handing over to the user.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-94"
+]
+},
+{
+"id": "pr-111",
+"group": "pr-111",
+"area": "brain/brain",
+"title": "End a say-only turn as asked instead of repeating the question until max_turns",
+"key": "brain--say-only-turn-repeats-question",
+"category": "bug",
+"platform": "all",
+"finding": "A say-only turn repeated the question until max_turns instead of ending as asked.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-94",
+"pr-106"
+]
+},
+{
+"id": "pr-717",
+"group": "pr-717",
+"area": "brain/brain",
+"title": "Avoid restarting the last action timeout on read-only planner turns",
+"key": "brain--settle-wait-repeated-on-read-only-turns",
+"category": "perf",
+"platform": "all",
+"finding": "Read-only planner turns (inspect, wait) re-run _settle on the previous dispatch, so one click can incur the full app_response_timeout several times.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-950",
+"group": "pr-950",
+"area": "brain/brain",
+"title": "Discard completion scores for a partial voice request after the transcript changes",
+"key": "brain--stale-verdict-after-transcript-update",
+"category": "bug",
+"platform": "all",
+"finding": "In CLI voice mode, an early step_done verdict computed for a partial transcript is accepted even after the final transcript extends the request, ending the run before the rest is done.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-495",
+"pr-936"
+]
+},
+{
+"id": "pr-471",
+"group": "pr-471",
+"area": "brain/brain",
+"title": "feat(mcp): support stdio MCP tools through the safety gate",
+"key": "brain--stdio-mcp-tools",
+"category": "feature",
+"platform": "all",
+"finding": "Support stdio MCP tools as a gated `tool` verb in the brain.",
+"local_status": "n/a",
+"related": [
+"issue-158"
+]
+},
+{
+"id": "pr-2261",
+"group": "pr-2261",
+"area": "brain/brain",
+"title": "Improve step_done before/after verification, veto cap, and JSON parsing",
+"key": "brain--step-done-verification-policy",
+"category": "feature",
+"platform": "all",
+"finding": "Undescribed PR changing step_done to compare start vs latest frame, capping verifier vetoes at 2, clearing target hints after mutation, and tolerant JSON parsing in the structured decider.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1367",
+"group": "pr-1367",
+"area": "brain/brain",
+"title": "End a stopped turn instead of waiting for its gate check",
+"key": "brain--stop-waits-for-pending-gate-check",
+"category": "bug",
+"platform": "all",
+"finding": "On a stop, _turn still awaits the dispatcher, which is blocked on an in-flight gate assessment (risk call or confirmation up to 60 s), so the run stays 'working' and the model call outlives the stop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1460",
+"pr-304"
+]
+},
+{
+"id": "pr-2477",
+"group": "pr-2477",
+"area": "brain/brain",
+"title": "fix(stream_guard): ignore empty Delta chunks",
+"key": "brain--stream-guard-empty-delta",
+"category": "bug",
+"platform": "all",
+"finding": "StreamGuard.feed treats an empty Delta as a repeat or stores it as pending at a future offset, so a later real chunk at that offset falsely diverges and stops the stream.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2476"
+]
+},
+{
+"id": "issue-2476",
+"group": "pr-2477",
+"area": "misc",
+"title": "StreamGuard.feed falsely diverges or counts repeats on empty Delta chunks",
+"key": "brain-stream-guard--empty-delta-false-divergence",
+"category": "bug",
+"platform": "all",
+"finding": "StreamGuard.feed treats empty Delta chunks as pending text or repeats, causing false 'different text' divergence ahead of a gap and inflated repeat counters.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-327",
+"group": "pr-327",
+"area": "brain/brain",
+"title": "Discard a pending click or text entry when the user takes over",
+"key": "brain--takeover-pending-action-not-discarded",
+"category": "bug",
+"platform": "all",
+"finding": "A user takeover during a pending gate decision could still prompt for obsolete text, accept a stale done, or raise IndexError in batch timing.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-495",
+"pr-1460",
+"pr-1367"
+]
+},
+{
+"id": "pr-304",
+"group": "pr-304",
+"area": "brain/brain",
+"title": "Enforce the planner time limit during a turn",
+"key": "brain--time-budget-checked-only-between-turns",
+"category": "bug",
+"platform": "all",
+"finding": "max_seconds is only checked between turns, so a slow first token, a long stream, settle or final verify can run and act past the planner time limit.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1367",
+"pr-1460"
+]
+},
+{
+"id": "pr-2030",
+"group": "pr-2030",
+"area": "brain/brain",
+"title": "A run whose every reply has no line that can run stops after three turns instead of using up max_turns",
+"key": "brain--unreadable-turns-not-counted-toward-stuck",
+"category": "bug",
+"platform": "all",
+"finding": "A planner whose replies contain no parseable/runnable line (prose only, all lines rejected) never trips the stuck stop and burns every turn to max_turns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1226",
+"pr-1503"
+]
+},
+{
+"id": "pr-937",
+"group": "pr-937",
+"area": "brain/brain",
+"title": "Stop reporting invisible screen annotations as drawn in the live CLI",
+"key": "brain-draw--live-cli-claims-overlay",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall run --live` has no overlay, but the planner is told it can draw and box/circle/point lines are reported as (ok).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-760",
+"group": "pr-760",
+"area": "brain/brain",
+"title": "Use the latest screenshot when resolving \u201cthis\u201d under the cursor",
+"key": "brain-grounding--target-decider-stale-frame",
+"category": "bug",
+"platform": "all",
+"finding": "The deictic target decider ('this' under the cursor) received the first buffered frame instead of the newest, so it could judge a screen from before a menu opened.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1471",
+"group": "pr-1471",
+"area": "brain/brain",
+"title": "Say action failed, not provider error, when Windows blocks input mid-run",
+"key": "brain-loop--action-failure-labelled-provider-error",
+"category": "bug",
+"platform": "all",
+"finding": "When the dispatcher (input backend, e.g. Windows SendInput refused by UIPI) raises, the CLI prints 'provider error:' and logs provider_error although the model did not fail.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-296",
+"group": "pr-296",
+"area": "brain/brain",
+"title": "Stop the CLI planner when an action fails or the user declines it",
+"key": "brain-loop--cli-continues-after-failed-action",
+"category": "bug",
+"platform": "all",
+"finding": "Standalone CLI continued queued lines (type, return, done) after an action failed or was declined, putting text into the previous app.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-495",
+"group": "pr-495",
+"area": "brain/brain",
+"title": "Respect double Esc and user takeover during completion checks",
+"key": "brain-loop--completion-check-ignores-stop-or-takeover",
+"category": "bug",
+"platform": "all",
+"finding": "A double-Esc stop or user takeover that lands while step_done (early-done or verify_done) is pending is ignored: a late high score declares the run done, or a missing verdict returns unverified, instead of stopped/replan.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1409"
+]
+},
+{
+"id": "pr-1341",
+"group": "pr-1341",
+"area": "brain/brain",
+"title": "Scrub decision failures before they are shown or logged",
+"key": "brain-loop--decision-error-not-redacted",
+"category": "security",
+"platform": "all",
+"finding": "A decider call failure prints and logs str(exc) unredacted (decision_error), so a proxy password or API key in the exception text can reach the terminal and run log.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-409",
+"group": "pr-409",
+"area": "brain/brain",
+"title": "Show Windows guidance when the planner gets no first frame",
+"key": "brain-loop--first-frame-timeout-mac-only-hint",
+"category": "bug",
+"platform": "windows",
+"finding": "When no first frame arrives, the error always suggests the macOS Screen Recording permission, even for Windows/Linux clients.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-685",
+"group": "pr-685",
+"area": "brain/brain",
+"title": "Skip building planner log data when app sessions have no recorder",
+"key": "brain-loop--log-payloads-built-without-recorder",
+"category": "perf",
+"platform": "all",
+"finding": "With no recorder, the planner still builds a second log-only context and serializes timings each turn.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1427",
+"group": "pr-1427",
+"area": "brain/brain",
+"title": "Show the model its first ignored line when no command is valid",
+"key": "brain-loop--no-valid-lines-feedback-lacks-example",
+"category": "feature",
+"platform": "all",
+"finding": "When every reply line is ignored as prose, the 'no valid command lines' feedback does not quote the offending line, so the model cannot learn what was wrong.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-781",
+"group": "pr-781",
+"area": "brain/brain",
+"title": "Track screen changes from the frame shown to the planner",
+"key": "brain-loop--planner-frame-table-mismatch",
+"category": "bug",
+"platform": "all",
+"finding": "The planner can pair a screenshot with an element table/coordinates from a different frame when capture advances or pauses during the table wait, and the replan watcher starts from ring.newest() rather than the frame shown.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1313",
+"group": "pr-1313",
+"area": "brain/brain",
+"title": "Stop the planner retyping the same text when each retype changes the screen",
+"key": "brain-loop--repeat-guard-exempts-changing-retype",
+"category": "bug",
+"platform": "all",
+"finding": "The repeat guard exempts turns that changed the screen, so an identical `type` into an appending field changes the screen every time and is retyped until max_turns.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-107",
+"issue-2399",
+"issue-1260"
+]
+},
+{
+"id": "pr-1821",
+"group": "pr-1821",
+"area": "brain/brain",
+"title": "Settle after Return and open: wait for the result, not its first flicker",
+"key": "brain-loop--settle-ends-on-first-flicker",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds opt-in settle_quiet_s and a browser 'Stop loading' check so the settle wait after Return/open waits for the result rather than the first changed frame, plus prompt lines about type appending at the caret.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1409",
+"group": "pr-1409",
+"area": "brain/brain",
+"title": "Stop the planner at once when Esc twice lands while it waits for the screen",
+"key": "brain-loop--settle-wait-ignores-killswitch",
+"category": "bug",
+"platform": "all",
+"finding": "Double-Esc during the post-action settle wait is not observed until the wait ends (up to app_response_timeout_s), leaving held keys down and possibly reporting max_turns instead of stopped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-495"
+]
+},
+{
+"id": "pr-2450",
+"group": "pr-2450",
+"area": "brain/brain",
+"title": "Restore prior feedback when retrying an unreadable reply",
+"key": "brain-loop--unreadable-reply-retry-drops-prior-feedback",
+"category": "bug",
+"platform": "all",
+"finding": "The unreadable-reply retry in Brain.run does not restore feedback_before (unlike the blip retry), so the retried turn loses the previous turn's feedback.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-485",
+"group": "pr-485",
+"area": "brain/brain",
+"title": "Skip queued typing and Enter when the pointer cannot finish",
+"key": "brain-pointer--failed-point-does-not-skip-turn",
+"category": "bug",
+"platform": "all",
+"finding": "When a `point` line fails (no pointer, error, timeout, impossible), the rest of the turn (type, press return, done) still runs, typing into the previous field and possibly claiming success.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1858",
+"group": "pr-1858",
+"area": "brain/brain",
+"title": "say when no element table can ever arrive (#1726)",
+"key": "brain-prompt--no-element-table-signal",
+"category": "bug",
+"platform": "all",
+"finding": "When a session has no element store (Background mode, no target app), the planner context gives no signal that #N element commands cannot exist, so the model may reference elements that never arrive.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1726"
+]
+},
+{
+"id": "pr-1537",
+"group": "pr-1537",
+"area": "brain/brain",
+"title": "Windows prompt: write each backslash of a path twice, so typed paths do not press Return halfway",
+"key": "brain-prompt--windows-path-backslash-escaping",
+"category": "bug",
+"platform": "windows",
+"finding": "The Windows prompt never told the model to double backslashes in type \"...\", so paths like C:\\new\\temp typed a newline (Return) and tab mid-path.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1718"
+]
+},
+{
+"id": "pr-2496",
+"group": "pr-2496",
+"area": "brain/brain",
+"title": "Skip an unfinished click when a shorter planner retry ends",
+"key": "brain-stream-guard--short-retry-flushes-stale-fragment",
+"category": "bug",
+"platform": "all",
+"finding": "If a provider restarts a stream (new attempt) with a shorter reply, the parser flushes the previous attempt's unfinished buffered line at EOF (e.g. 'click 300 4'), executing a click the model never wrote.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-547",
+"group": "pr-547",
+"area": "brain/brain",
+"title": "Stop queued commands when the selected task does not exist",
+"key": "brain-tasks--missing-task-id-not-stopped",
+"category": "bug",
+"platform": "all",
+"finding": "`task activate N`/`task done N` for a nonexistent task only adds 'not found' feedback; queued lines (note, type, return) still run and a note lands on the previously active task.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-526",
+"group": "pr-526",
+"area": "brain/brain",
+"title": "Save task notes only after the client accepts them",
+"key": "brain-tasks--note-saved-before-client-ack",
+"category": "bug",
+"platform": "all",
+"finding": "A note was saved to task history and published in task.updated before the client accepted the command, so rejected/cancelled notes persisted.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2168",
+"group": "pr-2168",
+"area": "brain/brain",
+"title": "The app-response clock judges a frame by the client's capture time, as the settle wait does",
+"key": "brain-timing--app-response-ignores-client-capture-time",
+"category": "bug",
+"platform": "all",
+"finding": "_watch_app_response calls ring.wait_change_after without the client's post time, so the app/fb timing columns and clock.report can attribute a pre-click frame as the response or miss the real one.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2159",
+"group": "pr-2159",
+"area": "brain/brain",
+"title": "Timing table: every number has a space before it, however wide it is",
+"key": "brain-timing--timing-table-cells-run-together",
+"category": "bug",
+"platform": "all",
+"finding": "timing_table pads each clock to 7 columns with no separator, so values of >=1,000,000 ms run into the adjacent cell or command.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1230",
+"group": "pr-1230",
+"area": "brain/brain",
+"title": "Use MCP servers as tools through the safety gate (#158)",
+"key": "brain-tools--mcp-tool-lane",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an MCP client tool lane (`call server.tool {json}`) to the planner, gated by the safety gate (#158).",
+"local_status": "n/a",
+"related": [
+"issue-158",
+"pr-471"
+]
+},
+{
+"id": "pr-2133",
+"group": "pr-2133",
+"area": "brain/brain",
+"title": "Instant scroll: a frame captured before the input never counts as a m\u2026",
+"key": "capture--frame-before-input-counted-as-change",
+"category": "bug",
+"platform": "all",
+"finding": "An instant scroll can be reported done on a changed frame captured before the scroll was posted when frame metadata lags >50 ms, evicted frames count as moves, and grace is keyed by reusable id(frame).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2082"
+]
+},
+{
+"id": "pr-2135",
+"group": "pr-2133",
+"area": "brain/capture",
+"title": "fix(capture): reject pre-input frames with late metadata in wait_change_after (#2082)",
+"key": "capture-ring--late-frame-meta-accepts-pre-input-frame",
+"category": "bug",
+"platform": "all",
+"finding": "wait_change_after can accept a changed frame captured before the input when its media.frame.meta arrives after the 50 ms grace, so an instant scroll reports done on a pre-input frame (#2082).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2082"
+]
+},
+{
+"id": "issue-2082",
+"group": "pr-2133",
+"area": "brain/instant",
+"title": "An instant scroll can report done on a pre-input frame when its metadata arrives late",
+"key": "capture--late-frame-meta-accepts-pre-input-frame",
+"category": "bug",
+"platform": "all",
+"finding": "Instant scroll verification can accept a changed frame captured before the scroll when its media.frame.meta (captured) arrives after the 50 ms META_GRACE_S, reporting done falsely; the brain fallback _moved_since_mutation has the same gap.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2133",
+"pr-2135",
+"pr-2152"
+]
+},
+{
+"id": "pr-1363",
+"group": "pr-1363",
+"area": "brain/brain",
+"title": "Capture: keep the heartbeat off the frame's shared metadata dict",
+"key": "capture--heartbeat-mutates-shared-frame-meta",
+"category": "bug",
+"platform": "all",
+"finding": "Capture thread writes newest.meta['verified_t'] into a dict shared with the event loop (copied by Live/server), risking 'dictionary changed size during iteration'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1432",
+"group": "pr-1432",
+"area": "brain/brain",
+"title": "frames: stop copying every decoded JPEG to RGB",
+"key": "capture--redundant-rgb-convert-copy",
+"category": "perf",
+"platform": "all",
+"finding": "Decoded RGB JPEGs are copied again by Image.convert('RGB') on pointer-lane, Live, copy-crop and inspect paths, costing ~5 ms per frame on the event loop.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1533",
+"group": "issue-1533",
+"area": "brain/brain",
+"title": "ChatGPT plan: `codex login` is ignored until the brain restarts",
+"key": "chatgpt-provider--signed-out-client-cached",
+"category": "bug",
+"platform": "all",
+"finding": "ChatGPT/Codex provider cached a signed-out app-server, so `codex login` was ignored until the brain restarted.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1757",
+"pr-2152"
+]
+},
+{
+"id": "pr-1757",
+"group": "issue-1533",
+"area": "brain/providers",
+"title": "fix(chatgpt): pick up a codex login made after a signed-out start",
+"key": "chatgpt--signed-out-codex-client-cached",
+"category": "bug",
+"platform": "all",
+"finding": "A signed-out Codex app-server was cached so a later codex login had no effect until brain restart.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1533"
+]
+},
+{
+"id": "pr-1718",
+"group": "pr-1718",
+"area": "brain/brain",
+"title": "tests: a neutral path in the Windows prompt example, so the leak scan passes (#1713)",
+"key": "ci-leak-scan--windows-prompt-user-path",
+"category": "tests-only",
+"platform": "all",
+"finding": "The Windows prompt example path C:\\Users\\me\\new.txt tripped the leak scanner (make ci-leaks failed).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1713",
+"pr-1537"
+]
+},
+{
+"id": "pr-425",
+"group": "pr-425",
+"area": "brain/brain",
+"title": "Keep CLI requests and their notes separate across runs",
+"key": "cli--one-shot-run-reuses-previous-active-task-notes",
+"category": "bug",
+"platform": "all",
+"finding": "Successive one-shot `freefall run --text` commands shared the first request's task, so the second planner read and wrote the first job's notes.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-647",
+"group": "pr-647",
+"area": "brain/brain",
+"title": "Reduce memory use when replaying long session logs",
+"key": "cli--replay-buffers-all-events",
+"category": "perf",
+"platform": "all",
+"finding": "`freefall replay` keeps every decoded event of a long log in memory before printing.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2286",
+"group": "issue-2286",
+"area": "brain/brain",
+"title": "Separate brain can hide a remote self-hosted endpoint from disclosure and consent",
+"key": "client-disclosure--remote-self-hosted-endpoint-unreported",
+"category": "security",
+"platform": "linux",
+"finding": "A separately started brain with a remote self-hosted endpoint (FREEFALL_OLLAMA_BASE_URL or --config) does not report the endpoint in session.created, so the Rust client's disclosure::recipient treats it as local and omits the remote server from consent.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2320",
+"pr-2123"
+]
+},
+{
+"id": "pr-2320",
+"group": "issue-2286",
+"area": "clients/core",
+"title": "fix(protocol,brain,clients): report sanitized self-hosted endpoints for disclosure (#2286)",
+"key": "rust-client-disclosure--self-hosted-endpoint-from-client-env",
+"category": "security",
+"platform": "all",
+"finding": "Rust client disclosure/consent prompt infers self-hosted provider location from the client's own env only, so a brain configured (TOML/env) with a remote ollama/vllm/whisper-http host is shown as local and consent is skipped (#2286).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2286"
+]
+},
+{
+"id": "pr-328",
+"group": "pr-328",
+"area": "brain/brain",
+"title": "Keep refused commands from crashing clock reports in Guide and Background modes",
+"key": "dispatch--refused-command-clock-report-missing-cmd-id",
+"category": "bug",
+"platform": "all",
+"finding": "A refused line (Guide click, Background global shortcut) has no cmd_id but still gets an app-response watcher, and report_updates raised KeyError('cmd_id'), failing the task.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1226"
+]
+},
+{
+"id": "pr-2012",
+"group": "pr-2012",
+"area": "brain/brain",
+"title": "Kept drawings cleared by a pause or skipped past the stroke limit free their slots",
+"key": "draw--budget-slots-leak-on-pause-and-stroke-limit-skip",
+"category": "bug",
+"platform": "macos",
+"finding": "DrawBudget keeps kept-drawing slots after a pause wipes the board (client sends `paused`, not `cleared`) or after kept draw lines are skipped past the stroke limit, so later kept draws are refused on an empty board.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-187",
+"group": "pr-187",
+"area": "brain/brain",
+"title": "feat(elements): rank and trim element list by task relevance",
+"key": "elements--rank-trim-by-relevance",
+"category": "feature",
+"platform": "all",
+"finding": "Rank and trim large accessibility element tables by task relevance under a prompt budget (#127).",
+"local_status": "n/a",
+"related": [
+"issue-127"
+]
+},
+{
+"id": "pr-961",
+"group": "pr-187",
+"area": "docs",
+"title": "Rank and trim accessibility elements to a configurable budget (#127)",
+"key": "planner-elements--budget-trimming",
+"category": "feature",
+"platform": "all",
+"finding": "Rank and trim accessibility element rows to a configurable element_budget before sending them to the planner (#127).",
+"local_status": "n/a",
+"related": [
+"issue-127",
+"pr-187"
+]
+},
+{
+"id": "issue-127",
+"group": "pr-187",
+"area": "misc",
+"title": "Rank and trim the element list by the request",
+"key": "elements--rank-and-trim-by-request",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap: rank and trim the element table by relevance to the request under a budget.",
+"local_status": "n/a",
+"related": [
+"pr-961",
+"pr-1661",
+"pr-187",
+"issue-165"
+]
+},
+{
+"id": "pr-2391",
+"group": "pr-2391",
+"area": "brain/brain",
+"title": "Guide: retry a refused answer instead of reporting an empty turn as done",
+"key": "guide--refused-answer-card-reported-done",
+"category": "bug",
+"platform": "all",
+"finding": "In Guide on a client without draw, a refused `answer` card followed by `done` sets _showed and ends Guide, so the user gets only `done` and no answer.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2390",
+"pr-1584"
+]
+},
+{
+"id": "pr-2117",
+"group": "pr-2117",
+"area": "brain/brain",
+"title": "Linux background mode: tell the planner elements only, refusal becomes feedback",
+"key": "linux-background--planner-not-told-elements-only",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Background mode accepts only element commands, but the planner gets no Linux hint and a single elements-only refusal ends the task instead of becoming recovery feedback.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2113",
+"pr-1667",
+"issue-1982"
+]
+},
+{
+"id": "issue-2113",
+"group": "pr-2117",
+"area": "clients/linux",
+"title": "[Linux] Background-mode prompt asks for clicks and key presses, which the Linux client refuses, and the first refusal en",
+"key": "linux-background--prompt-asks-pointer-keys-refused",
+"category": "bug",
+"platform": "linux",
+"finding": "The background-mode planner hint tells the model to click and press keys, which the Linux client refuses in Background mode, and the first refusal ends the task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2112",
+"pr-1358"
+]
+},
+{
+"id": "pr-2639",
+"group": "pr-2639",
+"area": "brain/brain",
+"title": "fix(live): queue delegations behind a running job and keep the full request",
+"key": "live--delegate-dropped-while-job-running",
+"category": "bug",
+"platform": "all",
+"finding": "Live `task delegate` while a planner job runs returns a bare busy error and drops the request; voice model can also delegate a clipped tail of the sentence.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2515"
+]
+},
+{
+"id": "pr-2515",
+"group": "pr-2639",
+"area": "brain/brain",
+"title": "fix(live): queue delegations behind a running job and keep the full request",
+"key": "live--delegate-dropped-while-job-running",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #2639: Live delegate during running job is refused as busy and clipped delegate text is used.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2639"
+]
+},
+{
+"id": "pr-2265",
+"group": "pr-2265",
+"area": "brain/brain",
+"title": "decision_error: log through error_text, as every other error log here does",
+"key": "logging--exception-text-not-redacted",
+"category": "security",
+"platform": "all",
+"finding": "decision_error log and terminal print use str(exc), so an httpx error whose URL path carries an API key is written to the run log unredacted.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-571"
+]
+},
+{
+"id": "pr-571",
+"group": "pr-2265",
+"area": "brain/brain",
+"title": "Fix key leaks error_text misses, Windows/Linux background hint, and offline decider navigation",
+"key": "logging--exception-text-not-redacted",
+"category": "bug",
+"platform": "all",
+"finding": "Three fixes: keys leak via str(exc) in decision errors/doctor/Live/voice/run log and whitespace-padded keys escape redaction; Windows/Linux background sessions get no background hint; offline decider misses navigation imperatives.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2265"
+]
+},
+{
+"id": "pr-1196",
+"group": "pr-1196",
+"area": "brain/brain",
+"title": "Windows: `open \"C:\\...\"` opens the folder or file instead of being refused as a URL scheme",
+"key": "open-links--windows-drive-letter-parsed-as-url-scheme",
+"category": "bug",
+"platform": "windows",
+"finding": "open_links.SCHEME treats a Windows drive path like C:\\Users\\me as the one-letter scheme 'c:', so 'open \"C:\\...\"' is refused with open_scheme_refused on the instant path and in the planner.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2620",
+"group": "issue-2620",
+"area": "brain/brain",
+"title": "Planner context: multiple displays and user-level instructions (an AGENTS.md for Freefall)",
+"key": "planner--context-multi-display-and-user-instructions",
+"category": "feature",
+"platform": "macos",
+"finding": "Planner sees only the captured display so windows opened on other displays cause repeated opens; request for a user-level instructions file (AGENTS.md-style).",
+"local_status": "n/a",
+"related": [
+"pr-2346",
+"issue-2343"
+]
+},
+{
+"id": "pr-2602",
+"group": "pr-2602",
+"area": "brain/brain",
+"title": "Portuguese pointing words (isso, essa, aqui) ask the target question",
+"key": "planner--deictic-words-english-only",
+"category": "feature",
+"platform": "all",
+"finding": "DEICTIC regex knows only English pointing words, so Portuguese utterances never trigger ground_target.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-936",
+"group": "pr-936",
+"area": "brain/brain",
+"title": "Report a stuck task when the repeat guard skips every action before done",
+"key": "planner--done-accepted-after-repeat-guard-skip",
+"category": "bug",
+"platform": "all",
+"finding": "When the repeat guard skips every action of a turn that ends with `done`, the run can be reported as done although the skipped action never ran.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1297",
+"issue-95",
+"pr-823"
+]
+},
+{
+"id": "pr-2352",
+"group": "pr-2352",
+"area": "brain/brain",
+"title": "Preserve parsed answer or question on early step_done cancel",
+"key": "planner--early-step-done-cancels-parsed-answer",
+"category": "bug",
+"platform": "all",
+"finding": "An overlapped early step_done that passes the threshold cancels a fully parsed answer+done or clarifying `say` turn before it reaches the user.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2033"
+]
+},
+{
+"id": "issue-2033",
+"group": "pr-2352",
+"area": "misc",
+"title": "After a scroll, early completion can discard a fully parsed answer or question",
+"key": "brain-loop--early-done-cancels-parsed-answer",
+"category": "bug",
+"platform": "all",
+"finding": "When the early step_done verdict (>=0.8) arrives after a scroll, the loop cancels the already-parsed next planner turn, discarding a complete answer/done or a clarifying question and reporting completed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2352",
+"pr-2492",
+"pr-495"
+]
+},
+{
+"id": "pr-391",
+"group": "pr-391",
+"area": "brain/brain",
+"title": "Let Background retry a refused action before checking for early completion",
+"key": "planner--early-step-done-skips-retry-after-refusal",
+"category": "bug",
+"platform": "all",
+"finding": "In Background mode an early step_done check could cancel the recovery turn after a client refusal (open_not_found) and report success.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-289"
+]
+},
+{
+"id": "pr-509",
+"group": "pr-509",
+"area": "brain/brain",
+"title": "Match inspect zooms and accessibility hints to the visible region",
+"key": "planner--inspect-zoom-image-numbering-and-ax-point",
+"category": "bug",
+"platform": "all",
+"finding": "With several screenshots, inspect zooms were labeled with wrong image numbers and edge-crossing crops queried the wrong accessibility point.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1606"
+]
+},
+{
+"id": "pr-1606",
+"group": "pr-1606",
+"area": "brain/brain",
+"title": "Keep inspect zooms when retrying an unreadable reply on the same frame",
+"key": "planner--inspect-zooms-dropped-on-turn-retry",
+"category": "bug",
+"platform": "all",
+"finding": "When the planner retries a turn after an unreadable model reply, the inspect zoom crops requested in the previous turn are dropped (and blip retry restores them without checking the frame is unchanged).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1789"
+]
+},
+{
+"id": "pr-289",
+"group": "pr-289",
+"area": "brain/brain",
+"title": "Let the planner correct a rejected command before reporting success",
+"key": "planner--rejected-line-does-not-block-completion",
+"category": "bug",
+"platform": "all",
+"finding": "When a planner reply contains a parser-rejected line, Guide narration or a question before it can end the task as done/asked and the early step_done check can cancel the corrected plan.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-391"
+]
+},
+{
+"id": "pr-823",
+"group": "pr-823",
+"area": "brain/brain",
+"title": "Keep the repeat guard from skipping mouse strokes that start at different points",
+"key": "planner--repeat-guard-ignores-pointer-position-for-mouse-hold",
+"category": "bug",
+"platform": "all",
+"finding": "The repeat guard compares only action lines and `move` is not recorded, so three `hold mouse left` strokes starting at different points look identical and the third stroke is skipped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-95",
+"pr-936"
+]
+},
+{
+"id": "pr-1585",
+"group": "pr-1585",
+"area": "brain/brain",
+"title": "Recheck Esc twice before planning again after a takeover",
+"key": "planner--stop-not-rechecked-after-takeover-idle-wait",
+"category": "bug",
+"platform": "all",
+"finding": "Esc twice during the post-takeover idle wait ends the wait but the loop still starts another planner turn (and early step_done can report success).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1460"
+]
+},
+{
+"id": "pr-1879",
+"group": "pr-1879",
+"area": "brain/brain",
+"title": "One planner retry per turn across unreadable and blip flavours (#1789)",
+"key": "planner--turn-retry-budget-not-shared-unreadable-and-blip",
+"category": "bug",
+"platform": "all",
+"finding": "A parse error returned as HTTP 500 qualifies for both the unreadable-reply retry and the blip retry, so the same turn is planned three times and a third reply's click runs.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1789",
+"pr-1801",
+"pr-1606"
+]
+},
+{
+"id": "pr-1801",
+"group": "pr-1879",
+"area": "brain/brain",
+"title": "One retry per turn across both model failure paths",
+"key": "planner--turn-retry-budget-not-shared-unreadable-and-blip",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #1789: separate reread/blip_retried flags allow two retries (three planner calls) on one turn.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1789",
+"pr-1879"
+]
+},
+{
+"id": "issue-1789",
+"group": "pr-1879",
+"area": "brain/brain",
+"title": "Planner retries the same turn twice when a parse error comes back as HTTP 500",
+"key": "planner--turn-retry-budget-not-shared-unreadable-and-blip",
+"category": "bug",
+"platform": "all",
+"finding": "Planner retries the same turn twice (three calls) when a parse error comes back as HTTP 500, and the third reply's click runs.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1801",
+"pr-1879"
+]
+},
+{
+"id": "pr-1689",
+"group": "pr-1689",
+"area": "brain/brain",
+"title": "brain: a Linux brain reads its own OS as linux, not macos (#1594)",
+"key": "platforms--linux-host-resolved-as-macos",
+"category": "bug",
+"platform": "linux",
+"finding": "platforms.local_platform() returns 'macos' on Linux, so a Linux brain with no client platform uses the macOS prompt and gate rules and labels display coords as pt.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1594"
+]
+},
+{
+"id": "pr-1599",
+"group": "pr-1689",
+"area": "brain/brain",
+"title": "Report Linux as its own platform",
+"key": "platform--linux-host-reported-as-macos",
+"category": "bug",
+"platform": "linux",
+"finding": "local_platform() returns macos on Linux, so a Linux-hosted brain plans with macOS shortcuts and confirm rules.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1594"
+]
+},
+{
+"id": "pr-2300",
+"group": "pr-1689",
+"area": "brain/cli",
+"title": "Use the host OS for local freefall run sessions",
+"key": "platform--local-run-linux-resolves-macos",
+"category": "bug",
+"platform": "linux",
+"finding": "On Linux, local freefall run resolves its session platform to macOS, so the gate allows ctrl+w/ctrl+q without confirmation and the planner uses Mac shortcuts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2269",
+"pr-1594",
+"pr-2289"
+]
+},
+{
+"id": "pr-1596",
+"group": "pr-1689",
+"area": "brain/platforms",
+"title": "fix(platform): treat a Linux brain as Linux",
+"key": "platform--linux-brain-reported-as-macos",
+"category": "bug",
+"platform": "linux",
+"finding": "local_platform() returns 'macos' on a Linux brain, so a client naming no platform gets macOS cmd shortcuts and macOS safety key rules.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-842",
+"issue-1594",
+"pr-2605"
+]
+},
+{
+"id": "pr-842",
+"group": "pr-1689",
+"area": "brain/platforms",
+"title": "Name Linux as the brain's own OS when it runs there",
+"key": "platform--linux-brain-reported-as-macos",
+"category": "bug",
+"platform": "linux",
+"finding": "Same as #1596: a brain running on Linux names macOS as its own OS for clients that omit platform.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1596",
+"issue-1594"
+]
+},
+{
+"id": "issue-2269",
+"group": "pr-1689",
+"area": "clients/linux",
+"title": "A Linux `freefall run` is gated and planned as macOS, so ctrl+w and ctrl+q are allowed without a confirmation",
+"key": "brain--local-platform-defaults-to-macos-on-linux",
+"category": "bug",
+"platform": "linux",
+"finding": "`freefall run` on a Linux host builds SafetyGate and BrainConfig without platform, so local_platform() makes it macOS: ctrl+w / ctrl+q are allowed without confirmation and the planner writes Mac shortcuts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1594"
+]
+},
+{
+"id": "issue-1594",
+"group": "pr-1689",
+"area": "clients/linux",
+"title": "A Linux brain treats itself as macOS unless the client names a platform",
+"key": "brain--local-platform-defaults-to-macos-on-linux",
+"category": "bug",
+"platform": "linux",
+"finding": "local_platform() returns macos on Linux, so `freefall run` plans/gates as macOS and build_context labels display units from the brain OS instead of the session platform (Linux shown as pt).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2269"
+]
+},
+{
+"id": "pr-2109",
+"group": "pr-2109",
+"area": "brain/brain",
+"title": "Background mode: tell the model it cannot inspect a hidden app, and to finish",
+"key": "prompt--background-hidden-app-inspect-loop",
+"category": "bug",
+"platform": "macos",
+"finding": "In Background mode the planner loops on inspect trying to see an app hidden behind the front window until max_turns; BACKGROUND_HINT does not say inspect cannot reveal it.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1051"
+]
+},
+{
+"id": "pr-206",
+"group": "pr-206",
+"area": "brain/brain",
+"title": "brain: add Linux planner prompt with ctrl shortcuts",
+"key": "prompt--linux-uses-mac-shortcuts",
+"category": "bug",
+"platform": "linux",
+"finding": "On Linux the planner prompt used macOS cmd shortcuts and the ChatGPT tool description says 'user's Mac' / 'press cmd+t'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63",
+"pr-1689"
+]
+},
+{
+"id": "pr-1446",
+"group": "pr-1446",
+"area": "brain/brain",
+"title": "prompt: read notes written during a run as data, not as the user",
+"key": "prompt--run-notes-not-marked-untrusted",
+"category": "security",
+"platform": "all",
+"finding": "Notes written by the planner during a run are re-injected every turn as a bare `Notes:` line indistinguishable from the user's words, a persistent prompt-injection channel.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2262",
+"group": "pr-2262",
+"area": "brain/brain",
+"title": "Add Windows Downloads, Photos, and navigation shortcuts to planner an\u2026",
+"key": "prompt--windows-shortcut-hints",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds Windows Downloads/Photos/navigation shortcut hints to planner and Live prompts.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1737",
+"group": "pr-1737",
+"area": "brain/brain",
+"title": "openai-compatible: Thinking off that servers honor, room to think, and why a reply was empty",
+"key": "providers--openai-compatible-thinking-off-ignored-by-server",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI-compatible providers send only reasoning_effort/think to turn thinking off, which llama.cpp and some hosted servers ignore, so a thinking model exhausts the token budget and the turn fails with an unexplained empty reply.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2313",
+"group": "pr-2313",
+"area": "brain/brain",
+"title": "Anthropic: report the stop reason when a planner reply has no text",
+"key": "providers-anthropic--empty-reply-stop-reason-lost",
+"category": "bug",
+"platform": "all",
+"finding": "When an Anthropic planner reply has no text, the error says only 'the planner returned no text' and drops the stream's stop_reason (e.g. max_tokens, refusal).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2294",
+"pr-1737"
+]
+},
+{
+"id": "pr-1146",
+"group": "pr-1146",
+"area": "brain/brain",
+"title": "Private Drive and Background: refuse split held-key and Windows screenshot shortcuts",
+"key": "safety--global-shortcut-refusal-bypass-via-held-keys",
+"category": "security",
+"platform": "all",
+"finding": "Private Drive/Background shortcut refusal checks only a single `press` line, so split hold+press chords and Windows screenshot/system chords (win+shift+s, win+g, win+v) bypass it.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2309",
+"group": "pr-2309",
+"area": "brain/brain",
+"title": "Ask before typing into a credential field, whatever the score",
+"key": "safety-gate--floor-missing-credential-fields",
+"category": "security",
+"platform": "all",
+"finding": "Safety gate floor has no credentials check: typing into fields named Card number, CVV, Recovery phrase, Account number proceeds without confirmation when the decider scores low.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2290"
+]
+},
+{
+"id": "issue-2290",
+"group": "pr-2309",
+"area": "brain/safety",
+"title": "The confirmation floor covers send, delete and pay but not credentials, though its own comment says it does",
+"key": "safety-gate--floor-ignores-credential-fields",
+"category": "security",
+"platform": "all",
+"finding": "SafetyGate.floor only uses risky() so typing into fields named Card number, CVV, IBAN, Recovery/Seed phrase is allowed on a low score; SENSITIVE_FIELD is used only to withhold the fast path.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2309"
+]
+},
+{
+"id": "pr-276",
+"group": "pr-276",
+"area": "brain/brain",
+"title": "fix(server): report redacted planner failures",
+"key": "server--task-failure-message-redaction",
+"category": "bug",
+"platform": "all",
+"finding": "Planner failures are shown to client/history/log without a meaningful reason and without credential redaction; stuck runs must not leak typed text.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-96",
+"pr-274"
+]
+},
+{
+"id": "issue-96",
+"group": "pr-276",
+"area": "brain/providers",
+"title": "Failed tasks always show \"Task ended without verification\"; model errors are never shown or logged",
+"key": "session--failed-task-reason-generic-message",
+"category": "bug",
+"platform": "all",
+"finding": "Failed tasks always reported 'Task ended without verification' and model errors were dropped from overlay, History and log.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-102",
+"pr-119",
+"pr-276",
+"pr-928",
+"pr-935"
+]
+},
+{
+"id": "pr-102",
+"group": "pr-276",
+"area": "brain/server",
+"title": "Say why a task failed instead of \"Task ended without verification\"",
+"key": "server--task-failure-reason-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "Every failed planned task showed 'Task ended without verification', dropping RunResult.error (bad key, max turns, timeout).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-96"
+]
+},
+{
+"id": "issue-2275",
+"group": "issue-2275",
+"area": "brain/brain",
+"title": "The brain's owner token stays readable in its environment block after take_owner_token pops it",
+"key": "server-auth--owner-token-readable-in-process-env",
+"category": "security",
+"platform": "all",
+"finding": "The brain pops FREEFALL_OWNER_TOKEN from os.environ, but the kernel's copy of the exec environment (KERN_PROCARGS2 / /proc/pid/environ) still exposes it to same-uid processes, undermining the owner-token HMAC.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2376"
+]
+},
+{
+"id": "pr-2376",
+"group": "issue-2275",
+"area": "clients/windows",
+"title": "fix(server,windows): support --owner-token-stdin to avoid env block exposure",
+"key": "brain-launch--owner-token-in-process-environment",
+"category": "security",
+"platform": "all",
+"finding": "Brain owner token is passed to the brain via the FREEFALL_OWNER_TOKEN environment variable (readable from the process environ block); PR adds --owner-token-stdin for Python and the Windows launcher.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2275"
+]
+},
+{
+"id": "pr-969",
+"group": "pr-969",
+"area": "brain/brain",
+"title": "perf(brain): verify only newly replayed text in StreamGuard",
+"key": "stream-guard--emit-rechecks-full-prefix",
+"category": "perf",
+"platform": "all",
+"finding": "StreamGuard._emit re-compares the whole emitted prefix on every in-order chunk (quadratic in reply length).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2485"
+]
+},
+{
+"id": "pr-2485",
+"group": "pr-2485",
+"area": "brain/brain",
+"title": "Keep matching stream fragments when a retry ends at a different boundary",
+"key": "stream-guard--pending-fragment-length-mismatch-stops-turn",
+"category": "bug",
+"platform": "all",
+"finding": "StreamGuard stops the turn when two matching out-of-order fragments at the same pending offset have different lengths (a retry ending at another chunk boundary).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-969"
+]
+},
+{
+"id": "pr-461",
+"group": "pr-461",
+"area": "brain/brain",
+"title": "Report the new state when MCP reactivates or finishes a stopped task",
+"key": "tasks--stopped-flag-not-cleared-on-task-activate",
+"category": "bug",
+"platform": "all",
+"finding": "After freefall_stop, a planner `task activate`/`task done` on the stopped task leaves it reported as `stopped`, and the task change happens before the client accepts the command.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-971",
+"group": "pr-971",
+"area": "brain/brain",
+"title": "Prefer UI Automation for unambiguous Windows button clicks",
+"key": "windows--click-to-uia-press-rewrite",
+"category": "feature",
+"platform": "windows",
+"finding": "Rewrite an unambiguous centered click on a lone named Windows button into `press #N` so UI Automation revalidates the target.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2394",
+"group": "pr-2394",
+"area": "brain/brain",
+"title": "fix(windows): answer the live confirmation with F8/F9 instead of stdin",
+"key": "windows-cli--live-confirm-needs-terminal-focus",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows live the y/N confirmation can only be answered when the terminal has focus, which the agent's first command takes away; PR lets the input hook answer with F8/F9.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2551"
+]
+},
+{
+"id": "issue-2551",
+"group": "pr-2394",
+"area": "brain/live",
+"title": "Use F8/F9 hotkeys instead of stdin for live confirmation",
+"key": "cli-confirm--stdin-prompt-needs-terminal-focus",
+"category": "feature",
+"platform": "windows",
+"finding": "CLI live confirmation uses a stdin y/N prompt that needs terminal focus on Windows; request F8/F9 hotkeys.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1105",
+"group": "issue-1105",
+"area": "brain/brain",
+"title": "Cannot able to run freefall brain in CMD",
+"key": "windows-installer--freefall-brain-not-on-path",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows MSI put only bin\\ on PATH, so freefall-brain.cmd was not runnable by name in CMD.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1131",
+"group": "issue-1105",
+"area": "clients/windows",
+"title": "fix(windows): stage freefall and freefall-brain shims on PATH (#1105)",
+"key": "windows-msi--launcher-shims-not-on-path",
+"category": "bug",
+"platform": "windows",
+"finding": "MSI put [INSTALLFOLDER]bin on PATH but freefall-brain.cmd/freefall.cmd were not in bin, so 'freefall-brain.cmd' was not recognized.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1105",
+"pr-1265"
+]
+},
+{
+"id": "issue-810",
+"group": "issue-810",
+"area": "brain/brain",
+"title": "the brain is not working",
+"key": "windows-packaging--unsigned-binaries-blocked-by-smart-app-control",
+"category": "build-ci",
+"platform": "windows",
+"finding": "On Windows with Smart App Control / signed-only policy, the unsigned MSI's Python .pyd files and client exe are blocked so the brain cannot start.",
+"local_status": "present-in-local-main",
+"related": []
+}
+]

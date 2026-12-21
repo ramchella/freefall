@@ -1,0 +1,301 @@
+[
+ {
+  "cid": "C14-091",
+  "title": "mac-install: Installer gives no clear diagnostic when Command Line Tools lack the SwiftUI @State macro plugin; adds a preflight with DEVELOPER_DIR guidance.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-228",
+    "category": "build-ci",
+    "finding": "Installer gives no clear diagnostic when Command Line Tools lack the SwiftUI @State macro plugin; adds a preflight with DEVELOPER_DIR guidance.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft; reviewer requested test timeout increase",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep -i swiftui/macro/DEVELOPER_DIR in scripts/install.sh: no hits"
+   }
+  ]
+ },
+ {
+  "cid": "C14-102",
+  "title": "readme: README says to set live_provider in ./freefall.toml, but load_config drops that key from a discovered working-directory config (CWD_CONFIG_UNTRUSTED).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2246",
+    "category": "docs",
+    "finding": "README says to set live_provider in ./freefall.toml, but load_config drops that key from a discovered working-directory config (CWD_CONFIG_UNTRUSTED).",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:246 '`live_provider` in `freefall.toml`'; src/freefall/config.py:109 lists live_provider in CWD_CONFIG_UNTRUSTED"
+   }
+  ]
+ },
+ {
+  "cid": "C14-105",
+  "title": "replay: freefall replay shows a dispatch time for a repeat-guard-skipped command, implying an extra action was sent (#2404).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2414",
+    "category": "bug",
+    "finding": "freefall replay shows a dispatch time for a repeat-guard-skipped command, implying an extra action was sent (#2404).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:1344-1346 sets dispatched_t and extra.repeat_skipped; timing_table (loop.py:2605) ignores repeat_skipped"
+   }
+  ]
+ },
+ {
+  "cid": "C14-110",
+  "title": "site: Linux website page claims niri works and omits glibc 2.39 and system PipeWire requirements for v0.3.0.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2223",
+    "category": "docs",
+    "finding": "Linux website page claims niri works and omits glibc 2.39 and system PipeWire requirements for v0.3.0.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/openai-skydive-alternative-linux/index.html:43,104,116 still say 'including niri'; no glibc note."
+   }
+  ]
+ },
+ {
+  "cid": "C14-111",
+  "title": "site: GitHub Pages /release-notes/ directory returns 404 because there is no index page.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1141",
+    "category": "docs",
+    "finding": "GitHub Pages /release-notes/ directory returns 404 because there is no index page.",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/release-notes/ holds only v0.2.0.md, v0.3.0.md; no index.html; docs/index.html has no release-notes link."
+   }
+  ]
+ },
+ {
+  "cid": "C14-112",
+  "title": "speech: On Windows, on-device Canary defaults to English instead of the user's Windows UI language when no override/LANG is set.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-500",
+    "category": "bug",
+    "finding": "On Windows, on-device Canary defaults to English instead of the user's Windows UI language when no override/LANG is set.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "audio/local_speech.py:324-332 only consults FREEFALL_SPEECH_LANGUAGE and LANG; no GetUserPreferredUILanguages in _win32.py."
+   }
+  ]
+ },
+ {
+  "cid": "C14-115",
+  "title": "speech: On Windows, on-device speech setup errors tell the user to run `make app` / use the Mac DMG / Mac Settings, which do not exist there.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-487",
+    "category": "bug",
+    "finding": "On Windows, on-device speech setup errors tell the user to run `make app` / use the Mac DMG / Mac Settings, which do not exist there.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "audio/local_speech.py:39,44-45 always say 'delete the .venv ... make app' / 'Freefall.dmg includes it'; :213 'Settings > Voice'; no win32 branch."
+   }
+  ]
+ },
+ {
+  "cid": "C14-116",
+  "title": "speech-model: Reinstalling a speech model re-copies already valid files onto themselves via temp files, failing on Windows when the encoder is open and needing double disk space.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-421",
+    "category": "bug",
+    "finding": "Reinstalling a speech model re-copies already valid files onto themselves via temp files, failing on Windows when the encoder is open and needing double disk space.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:288-289 sources include target and save(read(target)) rewrites it through mkstemp + replace"
+   }
+  ]
+ },
+ {
+  "cid": "C14-120",
+  "title": "tests: Installer tests fail with WinError 2 on Windows when only git.exe (not sh.exe) is on PATH; tests should locate Git for Windows' bundled sh.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-352",
+    "category": "tests-only",
+    "finding": "Installer tests fail with WinError 2 on Windows when only git.exe (not sh.exe) is on PATH; tests should locate Git for Windows' bundled sh.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_install_script.py:49 and :238 still invoke ['sh', SCRIPT] with no Windows fallback. Windows-only, test harness only; verification pending on Windows."
+   }
+  ]
+ },
+ {
+  "cid": "C14-123",
+  "title": "voice-file: --voice-file with a WAV header declaring sample rate 0 crashes with a range() step-zero ValueError instead of a clear malformed-file error.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-904",
+    "category": "bug",
+    "finding": "--voice-file with a WAV header declaring sample rate 0 crashes with a range() step-zero ValueError instead of a clear malformed-file error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "read_wav on a synthetic rate-0 WAV returns rate 0 (verified in venv); src/freefall/audio/sources.py:91-92 step = rate*chunk_ms//1000*2 -> range(...,0)"
+   }
+  ]
+ },
+ {
+  "cid": "C14-127",
+  "title": "windows-msi: Windows MSI freefall.cmd silently discards CLI arguments (e.g. `run --provider fake:demo --text hi`) and starts the interactive launcher instead.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2559",
+    "category": "bug",
+    "finding": "Windows MSI freefall.cmd silently discards CLI arguments (e.g. `run --provider fake:demo --text hi`) and starts the interactive launcher instead.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd has no %1/%* handling (grep empty); proceeds to client check/brain start. Windows runtime verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C18-003",
+  "title": "test_gate_backtracking uses a fixed 10 ms absolute time cap that flakes on slow or loaded hosts",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2253",
+    "category": "tests-only",
+    "finding": "tests/test_gate_backtracking.py absolute 10 ms cap fails on slower hardware or under full-suite load even though linearity checks pass.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; several PRs (#2278/#2283/#2306/#2316) open, #2364 closed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_gate_backtracking.py:36 `CAP_MS = 10.0` still absolute; likely passes on local M-series Mac, fails on slower machines"
+   },
+   {
+    "id": "pr-2316",
+    "category": "tests-only",
+    "finding": "tests/test_gate_backtracking.py linearity sweep uses a fixed 10 ms absolute cap that fails on slower or loaded hosts even when growth is linear; PR calibrates cap to a per-host linear reference.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community timing data, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_gate_backtracking.py:36 CAP_MS = 10.0 used at :107; flake reported on CI macOS reruns too"
+   }
+  ]
+ },
+ {
+  "cid": "C18-007",
+  "title": "bench--calculator-score-ignores-pending-input: Everyday-requests bench scores open-calculator-and-add as passing when the display shows 4 from a pending (2+4) or failed (-4=) expression.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2315",
+    "category": "tests-only",
+    "finding": "Everyday-requests bench scores open-calculator-and-add as passing when the display shows 4 from a pending (2+4) or failed (-4=) expression.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PR #2330 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/bench/everyday_requests/everyday_cases.py:78-82 checks only calc_display == '4'; everyday_mac.py:112-115 shows last operand while pending"
+   }
+  ]
+ },
+ {
+  "cid": "C18-010",
+  "title": "brain-loop--refused-stuck-message-ignores-prior-actions: The refused-turns stop message says 'nothing ran' even when an earlier action was acknowledged, and a wait between refusals does not reset the refusal streak.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1981",
+    "category": "bug",
+    "finding": "The refused-turns stop message says 'nothing ran' even when an earlier action was acknowledged, and a wait between refusals does not reset the refusal streak.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2030, #2103 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:220-224 static text 'Stopped: every planned line was refused for several turns, so nothing ran' for any REFUSED_STUCK result"
+   }
+  ]
+ },
+ {
+  "cid": "C18-036",
+  "title": "protocol--undocumented-error-codes: Protocol spec x-client-errors omits codes the clients/brain actually return (off_target_app, open_not_found, etc.); adds list and guard test.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1421",
+    "category": "docs",
+    "finding": "Protocol spec x-client-errors omits codes the clients/brain actually return (off_target_app, open_not_found, etc.); adds list and guard test.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "protocol/freefall-protocol.v1.json:27 x-client-errors lacks off_target_app/open_not_found while dispatch.py:381-393 RECOVERY_HINTS uses them; PR does not apply cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C18-041",
+  "title": "repo--missing-gitattributes-crlf-on-windows: Without .gitattributes, Git for Windows autocrlf checks out CRLF and ruff format --check fails on nearly every file; adds `* text=auto eol=lf` with CRLF for .cmd/.bat.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1106",
+    "category": "build-ci",
+    "finding": "Without .gitattributes, Git for Windows autocrlf checks out CRLF and ruff format --check fails on nearly every file; adds `* text=auto eol=lf` with CRLF for .cmd/.bat.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No .gitattributes in worktree root; PR applies cleanly to local main (6-line new file). Windows verification pending."
+   }
+  ]
+ }
+]

@@ -1,0 +1,132 @@
+[
+ {
+  "cid": "C01-040",
+  "title": "brain/audio: Local speech readiness/fallback trusts package metadata only, so a model is reported ready and chosen as fallback even when numpy/onnx-asr/onnxruntime",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2533",
+    "category": "bug",
+    "finding": "Local speech readiness/fallback trusts package metadata only, so a model is reported ready and chosen as fallback even when numpy/onnx-asr/onnxruntime fail to import.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer timing issue addressed in 17aafe4b",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:200-208 runtime_available checks INSTALLER metadata only; problem()/downloaded() :211-229 no import probe"
+   }
+  ]
+ },
+ {
+  "cid": "C01-043",
+  "title": "brain/audio: Local speech-model install aborts when an optional copy from another app (Handy) passes the size check but cannot be read, instead of falling back to ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1392",
+    "category": "bug",
+    "finding": "Local speech-model install aborts when an optional copy from another app (Handy) passes the size check but cannot be read, instead of falling back to the download.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response; reviewer added partial-read tests (ADanMan 1d1bf2b)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:290 any(... save(read(p))) - an OSError from read() propagates to the outer except OSError at :304 and raises 'Cannot save the speech model'; no per-source fallback. other_copies() is darwin-only."
+   }
+  ]
+ },
+ {
+  "cid": "C01-044",
+  "title": "brain/audio: local_speech.install() publishes the verified .part with a single replace(); a transient Windows sharing violation (winerror 5/32) fails the install a",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2358",
+    "category": "bug",
+    "finding": "local_speech.install() publishes the verified .part with a single replace(); a transient Windows sharing violation (winerror 5/32) fails the install and deletes the 652 MB download.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local_speech.py:278 `part.replace(target)` with no retry (catalog.py has a sharing-retry helper); Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C01-049",
+  "title": "brain/audio: macOS SystemSpeech with the Default voice sets utterance.voice=nil, so a reply in a language other than the Mac's (e.g. Chinese on an English Mac) ren",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2344",
+    "category": "bug",
+    "finding": "macOS SystemSpeech with the Default voice sets utterance.voice=nil, so a reply in a language other than the Mac's (e.g. Chinese on an English Mac) renders as silence or only its Latin words.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; candidate fix in open PR #2347, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Speech.swift:75-81 utterance() sets u.voice = voice (nil for Default), no NLLanguageRecognizer anywhere in app/Sources"
+   },
+   {
+    "id": "pr-2347",
+    "category": "bug",
+    "finding": "With the Default on-device voice, a reply in another script than the Mac's language (e.g. Chinese on an English Mac) is spoken as silence or only its Latin words, because SystemSpeech always uses the system voice.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (fixes issue #2344)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Speech.swift:79 u.voice = voice (nil = system voice); no NaturalLanguage/NLLanguageRecognizer in Speech.swift or Package.swift"
+   }
+  ]
+ },
+ {
+  "cid": "C01-054",
+  "title": "brain/audio: macOS push-to-talk: when recording B is rejected with audio_busy and A's transcription then asks for on-device fallback, ClientSession hands B (the si",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1731",
+    "category": "bug",
+    "finding": "macOS push-to-talk: when recording B is rejected with audio_busy and A's transcription then asks for on-device fallback, ClientSession hands B (the single overwritten TalkAudio buffer) to Apple's recognizer and sends it as a spoken request.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PR #1788 open, no maintainer fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/ClientSession.swift:594 beginTalk() resets the one TalkAudio buffer; :1021-1027 error handler does talk.take() with no recording id; audio_busy (session.py:800) never clears/tags it"
+   },
+   {
+    "id": "pr-1788",
+    "category": "bug",
+    "finding": "On-device speech fallback transcribes the wrong recording: a push-to-talk refused with audio_busy (or the next in-progress hold) is what TalkAudio.take() hands to the recognizer when an earlier transcription asks for speech_fallback.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:534-548 TalkAudio holds a single buffer replaced by each begin(); :1021-1022 speech_fallback takes it without matching the recording the error refers to"
+   }
+  ]
+ },
+ {
+  "cid": "C01-060",
+  "title": "brain/audio: With the ChatGPT plan and Cloud speech (no OpenAI key) the brain silently switches push-to-talk off; readiness.json reports no problem and the app giv",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2578",
+    "category": "bug",
+    "finding": "With the ChatGPT plan and Cloud speech (no OpenAI key) the brain silently switches push-to-talk off; readiness.json reports no problem and the app gives no warning before the talk key is held.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; contributor investigating, PR #2589 linked",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "cli.py:1712-1722 serve_notes sets cfg.stt='off' with a log note only; InputReadiness.swift:171-172 problems only model-key/talk-shortcut; fork's LM Studio/model routing may change the Cloud path"
+   }
+  ]
+ }
+]

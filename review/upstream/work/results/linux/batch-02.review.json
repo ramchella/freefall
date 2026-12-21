@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha":"d7bff06d","decision":"accept","final_sha":"d7bff06d","reason":"Real defect: PRESS_ACTIONS lacked doDefault/check/uncheck, so Chromium/Electron controls and checkables were refused. doDefault is role-gated to normalized control roles (Listed.role is the normalized role), so paragraphs/containers stay refused; toggle still outranks check. ax.rs is the only press caller. No deps. Sanity: cargo test -p freefall-linux --lib 60 passed."},
+  {"original_sha":"caba917f","decision":"accept","final_sha":"caba917f","reason":"One-line role map: GTK4 'text box' fell to group and was hidden. Mapped to field; password detection is separate (numeric role 40 / 'password text'), terminals keep their own role. Minimal, tested."},
+  {"original_sha":"493d4f72","decision":"accept","final_sha":"493d4f72","reason":"Real defect: InsertText length was a char count; AT-SPI/GTK count UTF-8 bytes, Qt counts UTF-16 units, so non-ASCII text was truncated while reporting success. Toolkit read from Application.ToolkitName on the app's root object, only for non-ASCII text; unknown toolkits default to the spec (bytes). Minimal, no deps. Unit test is Linux-only (compiled by make check-linux); Linux runtime pending."},
+  {"original_sha":"55d17366","decision":"accept","final_sha":"55d17366","reason":"Real defect: fit_width capped only width; brain rejects >16,000,000 px (session.py:570, strict >, matched by the client's > check). Integer factor grows until the frame fits; all callers (x11.rs, portal_dbus.rs) report the fitted canvas size, so coordinate mapping stays consistent. Behaviour unchanged for frames within both limits. Sanity: pixels test passes."}
+ ],
+ "item_updates": [],
+ "lane_head": "55d1736651cd77fcec27cedd151fcfbc65bc1d2d"
+}

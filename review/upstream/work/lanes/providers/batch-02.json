@@ -1,0 +1,136 @@
+[
+ {
+  "cid": "C07-037",
+  "title": "brain/providers: CodexClient.request awaits stdin write/drain outside the RPC deadline and leaves the pending future on cancel, so a stalled Codex child can hang a request indefinitely.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-446",
+    "category": "bug",
+    "finding": "CodexClient.request awaits stdin write/drain outside the RPC deadline and leaves the pending future on cancel, so a stalled Codex child can hang a request indefinitely.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:621 await self.t.send(...) precedes the asyncio.timeout block at :625; _pending only popped on TimeoutError; ProcessTransport.send awaits drain() unbounded (:513)"
+   }
+  ]
+ },
+ {
+  "cid": "C07-079",
+  "title": "brain/providers: lmstudio and vllm providers fall back to OPENAI_COMPATIBLE_API_KEY because they have no key_envs entry, so that key is sent as a Bearer token to LM Studio/vLLM (or any base URL configured for them).",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1903",
+    "category": "security",
+    "finding": "lmstudio and vllm providers fall back to OPENAI_COMPATIBLE_API_KEY because they have no key_envs entry, so that key is sent as a Bearer token to LM Studio/vLLM (or any base URL configured for them).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Reproduced: OPENAI_COMPATIBLE_API_KEY=sk-test openai_compatible.create('m',Config(),vendor='lmstudio'/'vllm') -> key sk-test; ollama -> None. openai_compatible.py:135 key_vendor fallback; DEFAULT_KEY_ENVS lacks lmstudio/vllm. Fork exposes LM Studio in app."
+   }
+  ]
+ },
+ {
+  "cid": "C07-004",
+  "title": "Gemini thinking fallback retry keeps the small maxOutputTokens budget, returning no visible text",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2527",
+    "category": "bug",
+    "finding": "Gemini/Gemini Computer Use retry after HTTP 400 drops thinkingConfig but keeps the smaller maxOutputTokens computed for minimal/zero thinking, so the retry can return no visible text.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; fix proposed in #2537",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini.py:78-84 _drop_thinking_for_retry pops thinkingConfig only; maxOutputTokens from output_budget(:47-53) not recomputed; gemini_computer_use.py:399 same budget"
+   },
+   {
+    "id": "pr-2537",
+    "category": "bug",
+    "finding": "Recompute Gemini output budget with output_budget(max_tokens, None) when the retry drops thinkingConfig (fixes #2527).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gemini.py:78-84 no budget recompute; diff applies cleanly to local main"
+   }
+  ]
+ },
+ {
+  "cid": "C07-007",
+  "title": "openai_compatible: hardcoded temperature 0.2 rejected by some models with HTTP 400",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-872",
+    "category": "bug",
+    "finding": "openai_compatible build_payload always sends temperature 0.2, which newer Claude models behind OpenAI-compatible gateways reject with HTTP 400.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_compatible.py:38 \"temperature\": 0.2 unconditional; no per-model override"
+   },
+   {
+    "id": "pr-708",
+    "category": "bug",
+    "finding": "openai_compatible always sends temperature 0.2; Moonshot Kimi models only accept temperature 1 and return HTTP 400.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_compatible.py:38 \"temperature\": 0.2 unconditional"
+   }
+  ]
+ },
+ {
+  "cid": "C07-008",
+  "title": "OpenAI Responses hand-rolled SSE loop: empty/keep-alive/split/malformed events error or raise raw KeyError instead of ProviderError",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-231",
+    "category": "bug",
+    "finding": "OpenAI Responses SSE parser treats each data: line alone, so empty/split/malformed events error or are misreported instead of being joined as in sse_json().",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for changes, overlaps #656",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_responses.py:73-83 per-line json.loads (invalid JSON now wrapped as ProviderError), no multi-line data join unlike _http.sse_json pending logic"
+   },
+   {
+    "id": "pr-656",
+    "category": "bug",
+    "finding": "OpenAI Responses stream indexes event['delta'] / event['response'] without shape checks, so malformed events raise KeyError/AttributeError instead of ProviderError.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_responses.py:88 event[\"delta\"], :91 event[\"response\"].get(...) unguarded; invalid JSON already wrapped (:80-83). Wrapping httpx.HTTPError would defeat base._network blip retry, so do not take that part"
+   },
+   {
+    "id": "pr-2241",
+    "category": "bug",
+    "finding": "OpenAI Responses hand-rolled SSE loop fails the turn on an empty 'data:' keep-alive line (json.loads('') -> 'not valid JSON') and raises raw KeyError/AttributeError for delta without 'delta' or response.completed with response=null.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai_responses.py:76-91: data=line[5:].strip() then json.loads with no empty check; yield event[\"delta\"] and event[\"response\"].get(...) unguarded. Diff applies cleanly."
+   }
+  ]
+ }
+]

@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {"original_sha": "1341d5e29d4b6ef0e84f8dd06a09f58b9aef2f61", "decision": "accept", "final_sha": "1341d5e29d4b6ef0e84f8dd06a09f58b9aef2f61",
+     "reason": "Real defect: _await_created returned at the created/connected acknowledgement and dropped the rest of that envelope, which could include a 'Stop.' transcript or a tool call. Also, _reconnect published the socket before the ack, and _send could write to it. The fix keeps batch[i+1:] in _pending and attaches under the writer lock, publishing ws only after the ack and cleaning up the cm on failure or cancel. It is in the right stage (the backend handshake) and does not touch agent or confirmation behaviour, pins or dependencies. Minor note: during a reconnect, writers now wait on the lock up to the 30 s ack timeout instead of the 5 s poll. This is acceptable and is the upstream design. Sanity run: test_live_duplex.py passes."},
+    {"original_sha": "e040b4c642e24336763381e185174bb54fef3dc5", "decision": "accept", "final_sha": "e040b4c642e24336763381e185174bb54fef3dc5",
+     "reason": "Real defect: '7th' to '10th' were missing from ORDINALS, so '7th result' resolved to the topmost match. The fix is a minimal 4-key table addition that mirrors the existing 1st to 6th entries. Correctly leaves out the #1784 resolver rework. Test file passes."},
+    {"original_sha": "72776e767ab470b978390ff017be0b7fffe358a4", "decision": "accept", "final_sha": "72776e767ab470b978390ff017be0b7fffe358a4",
+     "reason": "Real wrong-target defect: a numeric word prefix-matched ('12' matched '123'), and shared words alone let 'Report 13' pass for 'Report 12'. The fix is a small change in score_candidate: a decimal target word must match a candidate word exactly, and other words keep prefix matching. Ruling the candidate out falls back to the existing re-query, chooser or vision path. That is safer than acting on the wrong numbered control. Ordinals such as '2nd' are not decimal, so they are unaffected. Test file passes."}
+  ],
+  "item_updates": [],
+  "lane_head": "72776e767ab470b978390ff017be0b7fffe358a4"
+}

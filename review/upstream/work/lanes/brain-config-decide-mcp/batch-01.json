@@ -1,0 +1,195 @@
+[
+ {
+  "cid": "C05-032",
+  "title": "doctor (Windows): mkstemp writability probe hangs on PermissionError; stat-denied folder misreported",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1913",
+    "category": "bug",
+    "finding": "On Windows with Python 3.11-3.13.12, doctor's tempfile.mkstemp writability probe retries ~2^31 times on PermissionError (hang); a stat-denied folder is reported as missing or crashes is_dir().",
+    "severity": "hang",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "datadir.py:81-87 _writable uses tempfile.mkstemp and folder.is_dir(); _privacy:68-71 maps any stat OSError to 'missing'; Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C06-076",
+  "title": "Bound MCP observation and task queries on stalled control connections",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-886",
+    "category": "bug",
+    "finding": "MCP Bridge.call waits on writer.drain()/reader.readline() with no deadline, so observe/tasks/task_status hang forever on a stalled brain control connection; PR adds a 10 s query-only deadline.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (maintainer on #837: not fixed in v0.3.0, fix in review)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:96-99 writer.drain(); json.loads(await reader.readline()) unbounded; only connect bounded (asyncio.timeout(5) at :74, Windows only)"
+   },
+   {
+    "id": "pr-858",
+    "category": "bug",
+    "finding": "Same as #886: MCP observe/tasks/task_status hang without a deadline on a silent brain control connection; adds 10 s query deadline.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; duplicate of #886 for #837",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:96-99 unbounded drain/readline"
+   },
+   {
+    "id": "issue-837",
+    "category": "bug",
+    "finding": "MCP observation and task queries can hang forever because Bridge.call has no deadline on drain/readline after connecting to the brain control channel.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #886/#858 in review",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:96-99 unbounded writer.drain()/reader.readline()"
+   },
+   {
+    "id": "pr-855",
+    "category": "bug",
+    "finding": "MCP Bridge.call for observe/tasks/task_status waits forever if the connected brain stalls on drain or never replies (no query deadline).",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #837)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/mcp/__init__.py:95-99 writer.drain()/reader.readline() with no asyncio.timeout; only connect has timeout(5) on Windows (line 74)"
+   }
+  ]
+ },
+ {
+  "cid": "C04-037",
+  "title": "fix(fs): the data folder and its stores stay private (0700/0600)",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2205",
+    "category": "security",
+    "finding": "tasks.sqlite is created 0644 and the data folder (and catalog dir) can be created 0755 by a catalog refresh/Codex workdir before serve tightens it, exposing typed/spoken task text to other local users.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tasks/__init__.py:54-55 mkdir(mode=0o700) only for a new leaf, sqlite3.connect under default umask, no chmod; catalog.py _write_cache mkdir(parents=True) default mode"
+   },
+   {
+    "id": "pr-1761",
+    "category": "security",
+    "finding": "Same as #2205: task database and data folder not kept owner-only (0600/0700); catalog cache and Codex workdir can create the folder 0755.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no owner_only/private_fs module in src/freefall; tasks/__init__.py:54-55 unchanged"
+   },
+   {
+    "id": "issue-1760",
+    "category": "security",
+    "finding": "tasks.sqlite is created 0644 under default umask and the data dir can be created 0755 by catalog refresh/run before serve tightens it, exposing typed/spoken task text to other local users.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open; PRs #1761/#2205 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py:54-55 mkdir(mode=0o700,exist_ok) then sqlite3.connect with no chmod; src/freefall/catalog.py:209 mkdir(parents=True) without mode; only server/__init__.py:35 tightens"
+   }
+  ]
+ },
+ {
+  "cid": "C05-012",
+  "title": "config _coerce: boolean FREEFALL_* env not stripped, unknown values silently False (can disable confirmations)",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1089",
+    "category": "security",
+    "finding": "_coerce reads any unrecognised FREEFALL_* boolean value (typo, trailing space) as False, so FREEFALL_CONFIRMATIONS='yes ' or 'ture' silently disables confirmations.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:441-442 return raw.lower() in {'1','true','yes','on'} (no strip, no rejection)"
+   },
+   {
+    "id": "pr-2184",
+    "category": "security",
+    "finding": "Mistyped boolean FREEFALL_* env values silently read as False (can turn off confirmations); PR rejects unknown spellings.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, community reviewer asked to coordinate with #2140",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:441-442 lenient bool parse unchanged; diff applies cleanly"
+   },
+   {
+    "id": "pr-2099",
+    "category": "bug",
+    "finding": "Boolean FREEFALL_* env vars are not stripped and any unknown value silently becomes False, so FREEFALL_CONFIRMATIONS=\"1 \" or a typo turns confirmations (or dry_run) off without warning.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (closes #1758)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:441-442 `return raw.lower() in {\"1\",\"true\",\"yes\",\"on\"}` with no strip/strict check; diff applies cleanly"
+   },
+   {
+    "id": "pr-1759",
+    "category": "bug",
+    "finding": "Boolean env vars silently become False for unknown or whitespace-padded values (FREEFALL_CONFIRMATIONS=enabled or \"1 \" disables confirmations).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (closes #1758)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:441-442 non-strict, unstripped bool coercion"
+   },
+   {
+    "id": "pr-1245",
+    "category": "bug",
+    "finding": "A space around FREEFALL_CONFIRMATIONS=true reads as false, skipping send/delete/payment confirmations; unknown boolean words are not rejected.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:441-442 `raw.lower() in {...}` without strip"
+   },
+   {
+    "id": "pr-2140",
+    "category": "bug",
+    "finding": "Boolean env vars are not strictly validated: typos like FREEFALL_DRY_RUN=treu or FREEFALL_CONFIRMATIONS=\"1 \" silently evaluate False.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #2070, #1758)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:441-442 unchanged loose bool coercion"
+   },
+   {
+    "id": "issue-1758",
+    "category": "bug",
+    "finding": "Boolean env vars are parsed leniently: anything other than 1/true/yes/on (including '1 ' with a trailing space or a typo) silently becomes False, e.g. turning FREEFALL_CONFIRMATIONS or FREEFALL_DRY_RUN off.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; competing PRs #1759, #2099, #2140, none merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/config.py:442 `return raw.lower() in {\"1\", \"true\", \"yes\", \"on\"}` with no strip and no error for unknown values"
+   }
+  ]
+ }
+]

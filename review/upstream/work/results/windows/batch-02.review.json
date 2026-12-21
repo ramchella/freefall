@@ -1,0 +1,17 @@
+{
+ "verdicts": [
+  {"original_sha": "7e75066e15bbfef443a2e37b70d0e6216e2d5f1c", "decision": "accept", "final_sha": "7e75066e15bbfef443a2e37b70d0e6216e2d5f1c",
+   "reason": "Real defect: StartedBrain::stop (also run on Drop and on start-up error paths) called child.wait() and joined the reader threads with no limit, and a grandchild that inherits the brain's stdout/stderr keeps the readers alive. The fix is at the right stage: a single 5 s deadline in stop_within, and readers left behind after it are detached. Fork behaviour is unchanged when the brain exits cleanly. No dependency change. A try_wait error is now reported rather than read as 'still running', which is a small, justified behaviour change. Sanity check: cargo test -p freefall-windows --lib brain:: gave 14 passed, including the new inherited-pipe tests. Windows runtime verification pending."},
+  {"original_sha": "849b0d67353684657f7ec1191a7e7aa89de27a02", "decision": "accept", "final_sha": "849b0d67353684657f7ec1191a7e7aa89de27a02",
+   "reason": "Real defect: COM was initialised per thread only, and windows-rs caches WinRT factories process-wide, so the apartment could be torn down under them. One CoIncrementMTAUsage held for the process, behind a OnceLock and called after the existing CoInitializeEx, is the standard and minimal fix (upstream #1279). The e2e test only runs on Windows. The acting-lock retry (#1512) is limited to the msvcrt path: 200 ms, and a live holder is still refused, so POSIX flock behaviour is unchanged. Windows documents that it releases a dead process's locks asynchronously. No dependency or pin changes. Sanity check: tests/test_acting_lock.py passed (12). Windows runtime verification pending."}
+ ],
+ "item_updates": [
+  {"id": "pr-1279", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 849b0d67: process-lifetime CoIncrementMTAUsage in clients/windows/src/win/mod.rs keep_com_alive(). Windows runtime verification pending.", "fix_commit": "849b0d67"},
+  {"id": "pr-1512", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 849b0d67: the held MTA covers the cached-factory crash, and the msvcrt acting-lock retry is covered by tests/test_acting_lock.py (passes). DLL pinning not taken; the client opens one capture backend per process. Windows runtime verification pending.", "fix_commit": "849b0d67"},
+  {"id": "pr-381", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 849b0d67 for the threading cause. Freshness and resize are already handled by Stream::latest in capture.rs. Windows runtime verification pending.", "fix_commit": "849b0d67"},
+  {"id": "pr-1559", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 7e75066e: bounded stop_within(5 s). brain:: host tests gave 14 passed. Windows runtime verification pending.", "fix_commit": "7e75066e"},
+  {"id": "pr-1081", "disposition": "confirmed-unfixed", "evidence": "Reviewer agrees: the gap is real, but the upstream approach (a synthetic takeover whenever an elevated window or no window is in front) changes Background-mode behaviour. It needs a product decision and Windows testing.", "fix_commit": ""},
+  {"id": "pr-1782", "disposition": "confirmed-unfixed", "evidence": "Reviewer agrees: UIA reads in clients/core/src/session.rs run synchronously on the session thread. The upstream off-thread rewrite (~1000 lines, core session loop) is too large and risky for this pass and cannot be runtime-verified here.", "fix_commit": ""}
+ ],
+ "lane_head": "849b0d67353684657f7ec1191a7e7aa89de27a02"
+}

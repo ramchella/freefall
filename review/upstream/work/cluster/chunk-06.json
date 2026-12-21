@@ -1,0 +1,2222 @@
+[
+{
+"id": "issue-2511",
+"group": "issue-2511",
+"area": "brain/live",
+"title": "bench live can count a result first observed after the verification deadline",
+"key": "bench-live--verification-deadline-after-read",
+"category": "bug",
+"platform": "all",
+"finding": "bench live verification loop checks the deadline only before polling, so a label read that finishes after the deadline still counts as success.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1611"
+]
+},
+{
+"id": "issue-1673",
+"group": "issue-1673",
+"area": "brain/brain",
+"title": "brain: resolve mypy type errors in src/freefall/ toward gating make ci-types",
+"key": "ci--mypy-errors-block-type-gate",
+"category": "refactor",
+"platform": "all",
+"finding": "mypy reports ~126 errors in src/freefall so make ci-types is report-only and cannot gate CI.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1683",
+"pr-1687",
+"pr-1690",
+"pr-1691",
+"pr-1701",
+"pr-1748",
+"pr-1752",
+"pr-2110"
+]
+},
+{
+"id": "pr-1683",
+"group": "issue-1673",
+"area": "brain/live",
+"title": "Fix 36 mypy errors in Live sessions and the benchmark",
+"key": "types--mypy-errors-src",
+"category": "refactor",
+"platform": "all",
+"finding": "Type-only fixes for ~36 mypy errors in Live sessions/resolver/benchmark (plus ProviderError instead of None access).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1673",
+"pr-2110"
+]
+},
+{
+"id": "pr-2110",
+"group": "issue-1673",
+"area": "brain/live",
+"title": "fix(types): resolve mypy errors across source",
+"key": "types--mypy-errors-src",
+"category": "refactor",
+"platform": "all",
+"finding": "Annotations/narrowing to bring mypy errors in src/freefall to zero (35 files).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1673",
+"pr-1683"
+]
+},
+{
+"id": "pr-1701",
+"group": "issue-1673",
+"area": "brain/live",
+"title": "Zero mypy errors in src/ and make ci-types a real gate (#1673)",
+"key": "ci--mypy-report-only-not-gate",
+"category": "build-ci",
+"platform": "all",
+"finding": "mypy reports ~126 errors in src/ and `make ci-types` only counts them; PR fixes annotations and makes it a gate (also notes CommandSink protocol lacks .s, Future vs Task mismatch).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-179",
+"group": "pr-179",
+"area": "brain/live",
+"title": "fix(gemini): align thinking defaults, Live API tools/cancellation, and audio rate",
+"key": "gemini--live-api-protocol-and-thinking-defaults",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini adapters: thinking defaults for Gemini 4/3.8, NON_BLOCKING declarations, interactionStatus check, 16k audio resample, toolCallCancellation handling.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1056",
+"group": "pr-1056",
+"area": "brain/live",
+"title": "Disambiguate Live controls without guessing by screen position",
+"key": "live--ax-resolver-ambiguous-target",
+"category": "bug",
+"platform": "all",
+"finding": "Live AX resolver picks a partial/tied match by screen position, e.g. 'Reply button' resolves to Reply All with score 1.0 and two equal Save buttons pick the topmost.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-932",
+"group": "issue-932",
+"area": "brain/live",
+"title": "Explore ChatGPT plan sign-in for Live voice through Codex WebRTC v3",
+"key": "live--chatgpt-plan-realtime-voice",
+"category": "feature",
+"platform": "macos",
+"finding": "Request: Live voice via ChatGPT-plan sign-in using Codex app-server realtime v3 WebRTC instead of a separate OpenAI API key.",
+"local_status": "n/a",
+"related": [
+"issue-933"
+]
+},
+{
+"id": "pr-947",
+"group": "pr-947",
+"area": "brain/live",
+"title": "Cancel delegated work and clear its task state when Live closes",
+"key": "live--close-delegated-job-cleanup",
+"category": "bug",
+"platform": "all",
+"finding": "Closing Live while a delegated job is pre-start or inside an error handler's emit leaves the task marked active and the label on Thinking.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1848",
+"group": "pr-1848",
+"area": "brain/live",
+"title": "fix(live,tests): clamp diff_box edges and fix Windows datadir doctor tests",
+"key": "live--diff-box-edge-overshoot",
+"category": "bug",
+"platform": "all",
+"finding": "diff_box right/bottom edge can exceed frame size by 1px; Windows doctor data-folder tests fail on POSIX mode-bit assertions.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2148",
+"group": "pr-2148",
+"area": "brain/live",
+"title": "fix(live): normalize models/ prefix and default model names in Gemini Live fallbacks (#1734)",
+"key": "live--fallback-lookup-ignores-models-prefix",
+"category": "bug",
+"platform": "all",
+"finding": "live.fallbacks() looks up the raw model string, so 'gemini-live:models/...' or empty-model specs get no fallback model on connection failure.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1734",
+"pr-1747",
+"pr-2152"
+]
+},
+{
+"id": "issue-1734",
+"group": "pr-2148",
+"area": "brain/live",
+"title": "Gemini Live skips the fallback model when the model name starts with models/",
+"key": "live--fallback-lookup-ignores-models-prefix",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Live with a 'models/' prefixed or empty model skips the configured fallback model on connection error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2148",
+"pr-1747",
+"pr-2152"
+]
+},
+{
+"id": "pr-1747",
+"group": "pr-2148",
+"area": "brain/live",
+"title": "Use the backend model name for Gemini Live fallbacks",
+"key": "live-fallbacks--model-name-not-normalized",
+"category": "bug",
+"platform": "all",
+"finding": "Live fallback lookup uses the literal model suffix, so 'models/gemini-live-1' or an omitted model gets no Gemini fallback after a connect failure.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1231",
+"group": "pr-1231",
+"area": "brain/live",
+"title": "fix(privacy): block Live check/find, stale Live frame sends, and answer.insert while frames are held",
+"key": "live--frames-held-not-checked-in-find-check",
+"category": "bug",
+"platform": "all",
+"finding": "While the client reports frames_held, Live check/find still judge the stale pre-hold frame (and answer.insert is not refused).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-556",
+"group": "pr-556",
+"area": "brain/live",
+"title": "Discard unfinished Live transcripts when a reply is interrupted",
+"key": "live--interrupted-reply-buffer-not-cleared",
+"category": "bug",
+"platform": "all",
+"finding": "Interrupted Live reply text was kept and prepended to / re-finalized with the next reply.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-202",
+"group": "pr-202",
+"area": "brain/live",
+"title": "feat(live): add offline LocalLiveAgent with speculative vision KV-cache prefill",
+"key": "live--local-offline-vad-live-mode",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an offline LocalLiveAgent (VAD loop + speculative vision KV-cache prefill) as live_provider=local.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1609",
+"group": "issue-1609",
+"area": "brain/live",
+"title": "feat: optional outbound webhook/callback tool (as MCP client) in Live mode to wake external agents",
+"key": "live--mcp-client-outbound-tools",
+"category": "feature",
+"platform": "all",
+"finding": "Request: Freefall as an MCP client exposing user-configured external MCP tools to Live mode.",
+"local_status": "n/a",
+"related": [
+"pr-2342",
+"pr-2345"
+]
+},
+{
+"id": "issue-2389",
+"group": "issue-2389",
+"area": "brain/live",
+"title": "Support Live mode with text/vision-only models via an on-device voice bridge (e.g. OpenCode Go + DeepSeek)",
+"key": "live--on-device-voice-bridge",
+"category": "feature",
+"platform": "macos",
+"finding": "Request: Live mode for text/vision-only models via on-device VAD+STT bridge, keeping audio local.",
+"local_status": "n/a",
+"related": [
+"pr-453"
+]
+},
+{
+"id": "pr-476",
+"group": "pr-476",
+"area": "brain/live",
+"title": "Add persistent memory and notes, and bound Live history",
+"key": "live--persistent-memory-notes",
+"category": "feature",
+"platform": "all",
+"finding": "Adds persistent memory/notes stores and bounds LiveAgent trace/refs lists.",
+"local_status": "n/a",
+"related": [
+"pr-741"
+]
+},
+{
+"id": "pr-403",
+"group": "pr-403",
+"area": "brain/live",
+"title": "brain(live): build the Live prompt from the session's platform",
+"key": "live--prompt-platform-from-brain-host",
+"category": "bug",
+"platform": "all",
+"finding": "Live prompt was built from the brain's sys.platform, so Windows/Linux clients were told they were on a Mac and to use cmd.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1184",
+"group": "pr-1184",
+"area": "brain/live",
+"title": "Decode Qwen Realtime text and audio events",
+"key": "live--qwen-realtime-event-names",
+"category": "bug",
+"platform": "all",
+"finding": "Qwen Realtime emits response.text.delta / response.audio_transcript.delta / response.audio.delta, which the shared OpenAI decoder ignores, so Qwen Live produces no text or audio; also late deltas from cancelled responses leak into the next reply.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1339"
+]
+},
+{
+"id": "pr-1339",
+"group": "pr-1339",
+"area": "brain/live",
+"title": "Build realtime WebSocket URLs from the real scheme",
+"key": "live--realtime-ws-url-scheme-mapping",
+"category": "bug",
+"platform": "all",
+"finding": "Realtime WebSocket URLs are built with a lowercase 'https://' string replace, so HTTPS:// or loopback http:// base URLs yield invalid ws URLs (and ssl is passed unconditionally).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1184"
+]
+},
+{
+"id": "issue-71",
+"group": "issue-71",
+"area": "brain/live",
+"title": "Live mode: react sooner when a new target appears on screen",
+"key": "live--slow-reaction-to-new-targets",
+"category": "feature",
+"platform": "macos",
+"finding": "Request that Live react sooner when a new target appears (wake pending AX lookup on accessibility change, prioritise newest changed frame) instead of fixed frame pacing and 250 ms/1.5 s resolver retries.",
+"local_status": "n/a",
+"related": [
+"pr-2536",
+"pr-329"
+]
+},
+{
+"id": "pr-1180",
+"group": "pr-1180",
+"area": "brain/live",
+"title": "fix(live): pass speak flag from live.start to Live backends",
+"key": "live--speak-flag-not-passed-to-backend",
+"category": "bug",
+"platform": "all",
+"finding": "Session.live_start passes speak to LiveAgent but not to make_backend, so OpenAI Realtime/Qwen Live always configure text-only output and never talk back.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1664"
+]
+},
+{
+"id": "pr-1664",
+"group": "pr-1180",
+"area": "brain/live",
+"title": "fix(live): pass speak to the Live backend so OpenAI Realtime answers with audio",
+"key": "live--speak-flag-not-passed-to-backend",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #1180: speak flag not passed to the Live backend so OpenAI Realtime answers silently.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1180"
+]
+},
+{
+"id": "pr-741",
+"group": "pr-741",
+"area": "brain/live",
+"title": "Bound the text copied for Live transcripts and traces",
+"key": "live--unbounded-transcript-buffer",
+"category": "perf",
+"platform": "all",
+"finding": "Live agent concatenates ever-growing user/agent transcript strings per fragment though only the last 400 chars are sent; PR bounds buffers to 400 chars.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-476"
+]
+},
+{
+"id": "pr-2523",
+"group": "pr-2523",
+"area": "brain/live",
+"title": "Verify named Live clicks against fresh frames",
+"key": "live-act--checked-click-verification",
+"category": "feature",
+"platform": "all",
+"finding": "Adds optional expected-result verification of named Live clicks against fresh frames before/after dispatch.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2438",
+"group": "pr-2438",
+"area": "brain/live",
+"title": "Live: reject a malformed act batch before any lines run",
+"key": "live-act--malformed-batch-partially-runs",
+"category": "bug",
+"platform": "all",
+"finding": "Live tool_act does not validate the lines container/items: an object runs its keys as commands and a null item after valid lines errors after earlier lines already ran.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-104",
+"group": "pr-104",
+"area": "brain/live",
+"title": "fix(live): judge an act line by its outcome, not the text it typed",
+"key": "live-act--status-substring-false-failure",
+"category": "bug",
+"platform": "all",
+"finding": "tool_act treated typed text containing 'busy'/'error'/'skipped'/'denied' as a failed step.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-85",
+"pr-1224"
+]
+},
+{
+"id": "issue-85",
+"group": "pr-104",
+"area": "brain/live",
+"title": "Live can run a second action at the same time, mis-reads typed words as failure, and ignores the confirmation countdown",
+"key": "live-act--status-substring-false-failure",
+"category": "bug",
+"platform": "all",
+"finding": "Live act could run concurrently with another task, mis-read typed words as failure, and ignore the confirmation countdown setting.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-104",
+"pr-1224"
+]
+},
+{
+"id": "pr-302",
+"group": "pr-104",
+"area": "mac-app",
+"title": "fix(live): prevent concurrent actions and honor confirmation countdown",
+"key": "live--concurrent-actions-busy-slot",
+"category": "bug",
+"platform": "all",
+"finding": "Live agent could run concurrent desktop actions and ignored the configured confirmation countdown.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-85",
+"pr-117"
+]
+},
+{
+"id": "pr-1924",
+"group": "pr-1924",
+"area": "brain/live",
+"title": "Live: wait for cancelled tool tasks during close before returning",
+"key": "live-agent--close-not-awaiting-cancelled-tools",
+"category": "bug",
+"platform": "all",
+"finding": "LiveAgent.close() cancels tool tasks without awaiting them, so live_stop returns while a cancelled act still holds Session.acting and the cancelled tool replies to the closed backend.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-945"
+]
+},
+{
+"id": "pr-1556",
+"group": "pr-1556",
+"area": "brain/live",
+"title": "Live's close never waits forever on a pump",
+"key": "live-agent--close-waits-forever-on-pump",
+"category": "bug",
+"platform": "all",
+"finding": "LiveAgent.close() gathers cancelled pumps with no timeout, so a backend send that ignores cancellation holds live_stop (and Esc-twice / disconnect cleanup) forever.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2363",
+"pr-1553"
+]
+},
+{
+"id": "pr-1553",
+"group": "pr-1553",
+"area": "brain/live",
+"title": "Live stops when the backend cannot take audio or screen frames",
+"key": "live-agent--dead-pump-leaves-live-on",
+"category": "bug",
+"platform": "all",
+"finding": "An exception from backend.send_audio/send_frame killed the audio/frame pump while Live stayed on with no error to the app.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-204",
+"pr-2363"
+]
+},
+{
+"id": "pr-204",
+"group": "pr-1553",
+"area": "brain/live",
+"title": "live: a dead pump ends the session instead of leaving it running",
+"key": "live-agent--dead-pump-leaves-live-on",
+"category": "bug",
+"platform": "all",
+"finding": "A Live pump task dying with an exception left Live 'on' forever with no error surfaced.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1553",
+"pr-2363"
+]
+},
+{
+"id": "pr-2363",
+"group": "pr-2363",
+"area": "brain/live",
+"title": "Live: 5 PRs on fresh frames and closing, tested together",
+"key": "live-agent--fresh-frames-and-close-batch",
+"category": "bug",
+"platform": "all",
+"finding": "Batch of 5 Live PRs (#329 fresh frame before check, #496 frame after Stop on same clock tick, #947 cancel delegate on Live close, #1346 publish stopped task before idle label, #204 dead pump ends Live).",
+"local_status": "needs-deep-check",
+"related": [
+"pr-329",
+"pr-204",
+"pr-1553",
+"pr-1556"
+]
+},
+{
+"id": "pr-1312",
+"group": "pr-1312",
+"area": "brain/live",
+"title": "Stop Live visibly when one of its pumps fails",
+"key": "live-agent--pump-failure-not-supervised",
+"category": "bug",
+"platform": "all",
+"finding": "A Live audio/frame pump that raised ended silently, leaving Live on but deaf or blind.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1369"
+]
+},
+{
+"id": "pr-945",
+"group": "pr-945",
+"area": "brain/live",
+"title": "Reply to queued Live tool calls cancelled by Stop",
+"key": "live-agent--queued-tool-cancelled-before-start-no-reply",
+"category": "bug",
+"platform": "all",
+"finding": "When Live receives task(stop) and task(status) together, Stop cancels the queued status task before it starts, so _tool's cancellation reply never runs and the call is left unanswered.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1924"
+]
+},
+{
+"id": "pr-244",
+"group": "pr-244",
+"area": "brain/live",
+"title": "fix(live): resolve pointer refs only and handle multiple refs in drag lines",
+"key": "live-agent--ref-expansion-in-typed-text",
+"category": "bug",
+"platform": "all",
+"finding": "Live REF expansion rewrote @refs inside typed text and only expanded the first ref in drag lines.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-686"
+]
+},
+{
+"id": "pr-2235",
+"group": "pr-2235",
+"area": "brain/live",
+"title": "Live: a stop no longer cuts off a tool answer or a delegated task's end note",
+"key": "live-agent--stop-cancels-tool-reply-and-delegate-watcher",
+"category": "bug",
+"platform": "all",
+"finding": "A stop/barge-in cancelling a Live tool task during backend.send_tool_result drops the answer although the action ran; and Session.stop's cancel_tools kills the delegate watcher so the 'delegated task ended' note is never sent.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-287",
+"group": "pr-287",
+"area": "brain/live",
+"title": "Live: let the stop tool finish cancelling a delegated job",
+"key": "live-agent--stop-tool-cancels-itself",
+"category": "bug",
+"platform": "all",
+"finding": "Live task stop tool cancelled itself via cancel_tools, interrupting Session.stop so the delegated task stayed active and next request got 'busy'.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1277",
+"group": "pr-1277",
+"area": "brain/live",
+"title": "live: a sub-sample PCM chunk yields no audio",
+"key": "live-audio--resample-subsample-chunk-indexerror",
+"category": "bug",
+"platform": "all",
+"finding": "resample_pcm16 raises IndexError on a sub-sample (1-byte) PCM chunk instead of returning no audio, killing the Live audio pump.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-714",
+"group": "pr-714",
+"area": "brain/live",
+"title": "Speed up Live microphone audio for Gemini and Qwen",
+"key": "live-audio--slow-pcm16-resample",
+"category": "perf",
+"platform": "all",
+"finding": "Live 24k->16k PCM resample uses per-sample Python interpolation, slow for Gemini/Qwen audio.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-453",
+"group": "pr-453",
+"area": "brain/live",
+"title": "Request audio from OpenAI Realtime and Qwen when Live voice is on",
+"key": "live-backend--speak-not-forwarded-to-provider",
+"category": "bug",
+"platform": "all",
+"finding": "live.start speak:true is not forwarded to OpenAI Realtime/Qwen backends, so they are configured text-only and never return voice.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1581",
+"issue-2389"
+]
+},
+{
+"id": "pr-2613",
+"group": "pr-2613",
+"area": "brain/live",
+"title": "Live: add an OpenRouter realtime backend (openrouter:<model id>)",
+"key": "live-backends--openrouter-realtime",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an experimental OpenRouter realtime Live backend (openrouter:<model>) for users with only an OpenRouter key.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2536",
+"group": "pr-2536",
+"area": "brain/live",
+"title": "Live: avoid waiting for a screen change after an explicit denial",
+"key": "live-check--denied-act-resets-fresh-frame-wait",
+"category": "bug",
+"platform": "all",
+"finding": "An explicitly denied Live act still sets last_act_t, so a following check waits up to the frame timeout for a screen change from an action that never ran.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-329",
+"issue-71"
+]
+},
+{
+"id": "pr-329",
+"group": "pr-329",
+"area": "brain/live",
+"title": "Live: require a fresh screen before verifying an action",
+"key": "live-check--verifies-on-stale-frame",
+"category": "bug",
+"platform": "all",
+"finding": "Live check can verify an action against a stale screen when act and check are sent together (does not wait for the running action) and uses no 150 ms post-action margin.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2363",
+"pr-2536"
+]
+},
+{
+"id": "pr-1224",
+"group": "pr-1224",
+"area": "brain/live",
+"title": "fix(live): check draw outcomes via act_failed and sample denials before target resolution",
+"key": "live-draw--outcome-substring-match",
+"category": "bug",
+"platform": "all",
+"finding": "LiveAgent.tool_draw judges results by substring ('error'/'denied' in the whole line) instead of act_failed, so drawn label text causes false failure and a held-frames reply fails open as ok; denial counter sampled after target resolution.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-104",
+"issue-85",
+"pr-686"
+]
+},
+{
+"id": "pr-686",
+"group": "pr-686",
+"area": "brain/live",
+"title": "Keep Live drawing text and IDs out of screen lookups",
+"key": "live-draw--ref-expansion-inside-draw-text",
+"category": "bug",
+"platform": "all",
+"finding": "Live tool_draw expands @refs anywhere in a draw line, so text like answer \"Write @'Alpha'\" triggers a 1.5 s lookup and gets replaced with coordinates; erase @t1 becomes invalid.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-244",
+"pr-1224"
+]
+},
+{
+"id": "pr-1298",
+"group": "pr-1298",
+"area": "brain/live",
+"title": "live: a busy draw batch reports failure and drawn error text no longer does",
+"key": "live-draw--result-substring-verdict",
+"category": "bug",
+"platform": "all",
+"finding": "tool_draw judges ok/failed by substring search over whole result, so a drawn label containing 'error' is reported failed (model redraws); busy case claimed missed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1872",
+"group": "pr-1872",
+"area": "brain/live",
+"title": "Live duplex: an error sent as text, or audio that is not base64, no longer ends the session",
+"key": "live-duplex--malformed-frames-crash-event-loop",
+"category": "bug",
+"platform": "all",
+"finding": "Duplex backend: an error event whose 'error' is a string raises AttributeError in _error_text, and non-base64 output.audio.append data raises binascii.Error, ending events() without error/closed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1800",
+"group": "pr-1800",
+"area": "brain/live",
+"title": "fix(live): handle requires_reconnection and parse step.start tool arguments",
+"key": "live-duplex--requires-reconnection-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Interactions backend ignores interaction.requires_reconnection on an open leg (session waits forever) and leaves step.start tool args unparsed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1799",
+"pr-1880",
+"pr-2255"
+]
+},
+{
+"id": "pr-1880",
+"group": "pr-1800",
+"area": "brain/live",
+"title": "Gemini Interactions: honour requires_reconnection and normalise tool args (#1799)",
+"key": "live-duplex--requires-reconnection-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Interactions: honour requires_reconnection on an open leg and normalise step.start/function_call tool args.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1799",
+"pr-1800",
+"pr-2255"
+]
+},
+{
+"id": "issue-1799",
+"group": "pr-1800",
+"area": "brain/live",
+"title": "Gemini Live Interactions backend ignores interaction.requires_reconnection and leaves step.start tool arguments unparsed",
+"key": "live-duplex--requires-reconnection-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Interactions backend ignores interaction.requires_reconnection (hangs on an open leg) and leaves step.start tool arguments unparsed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1800",
+"pr-1880",
+"pr-2255"
+]
+},
+{
+"id": "pr-2255",
+"group": "pr-2255",
+"area": "brain/live",
+"title": "Duplex: step.start parses a tool call's arguments, as function_call does",
+"key": "live-duplex--step-start-tool-args-unparsed",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Interactions (duplex) step.start tool calls pass a JSON-string `arguments` through unparsed, so handler(**args) raises TypeError and the tool call is lost.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1799",
+"pr-1800",
+"pr-1880"
+]
+},
+{
+"id": "pr-2667",
+"group": "pr-2667",
+"area": "brain/live",
+"title": "live: offload frame decode, diff, and crop off the event loop",
+"key": "live-frames--decode-diff-on-event-loop",
+"category": "perf",
+"platform": "all",
+"finding": "Live _frames decodes JPEG, diffs and re-encodes crops synchronously on the asyncio loop (~5.7 ms/1080p frame), delaying audio streaming and tool dispatch.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1436"
+]
+},
+{
+"id": "pr-706",
+"group": "pr-706",
+"area": "brain/live",
+"title": "Reuse the last accepted screen sample in Live frame comparisons",
+"key": "live-frames--diff-sample-recomputed",
+"category": "perf",
+"platform": "all",
+"finding": "Live frame diff rebuilds the previous frame's grayscale sample and copies RGB on every comparison.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1020",
+"pr-285"
+]
+},
+{
+"id": "pr-1436",
+"group": "pr-1436",
+"area": "brain/live",
+"title": "live: build one frame thumb per frame, not two",
+"key": "live-frames--diff-thumb-recomputed",
+"category": "perf",
+"platform": "all",
+"finding": "Live frame loop builds grayscale thumbs of both previous and current frame for every frame; previous thumb could be reused (~6 ms/frame on the event loop).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2667",
+"pr-1722"
+]
+},
+{
+"id": "pr-1722",
+"group": "pr-1722",
+"area": "brain/live",
+"title": "Live: send status changes that disappear in grayscale",
+"key": "live-frames--grayscale-diff-misses-color-change",
+"category": "bug",
+"platform": "all",
+"finding": "Live frame change detection compares grayscale thumbs, so a status colour change with equal luminance (red->green) is skipped and the model keeps the old status.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1436"
+]
+},
+{
+"id": "pr-1369",
+"group": "pr-1369",
+"area": "brain/live",
+"title": "live: stop Live when the client stops sending screen frames",
+"key": "live-frames--no-stall-detection-when-client-stops-frames",
+"category": "bug",
+"platform": "all",
+"finding": "Live frame pump treats a client that stopped sending frames as 'nothing changed' forever and keeps resending the stale frame as keepalive instead of ending Live.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1312",
+"pr-285"
+]
+},
+{
+"id": "pr-285",
+"group": "pr-285",
+"area": "brain/live",
+"title": "Live: send the newest screen change at the next frame slot",
+"key": "live-frames--pacing-from-send-end-and-keepalive-bypass",
+"category": "bug",
+"platform": "all",
+"finding": "Live frame pump paces from the end of the previous send and lets keepalives bypass pacing, so a change right after a slow send or keepalive is delayed or declined and lost until the next capture.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1020",
+"pr-706",
+"pr-1369"
+]
+},
+{
+"id": "pr-1020",
+"group": "pr-1020",
+"area": "brain/live",
+"title": "perf(live): skip identical JPEGs and reuse the last accepted thumbnail",
+"key": "live-frames--redundant-decode-of-identical-jpeg",
+"category": "perf",
+"platform": "all",
+"finding": "Live decodes every JPEG and re-diffs even when the capture is byte-identical to the last accepted frame.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-285",
+"pr-706"
+]
+},
+{
+"id": "issue-1807",
+"group": "issue-1807",
+"area": "brain/live",
+"title": "Gemini Live drops the start of the user\u2019s caption when the last chunk arrives",
+"key": "live-gemini--input-transcript-final-piece-replaces-utterance",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Live emits the finished inputTranscription piece as the final transcript, and LiveAgent replaces user_text with it, dropping the start of the utterance.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1815",
+"pr-1818"
+]
+},
+{
+"id": "pr-1815",
+"group": "issue-1807",
+"area": "brain/live",
+"title": "Gemini Live: the final caption is the whole utterance",
+"key": "live-gemini--input-transcript-final-piece-replaces-utterance",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Live final caption should be the whole utterance; also reset user_text after a final so the next partial starts clean.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1807",
+"pr-1818"
+]
+},
+{
+"id": "pr-1818",
+"group": "issue-1807",
+"area": "brain/live",
+"title": "Keep the start of the Gemini Live caption",
+"key": "live-gemini--input-transcript-final-piece-replaces-utterance",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Live adapter keeps unfinished transcription pieces and sends the whole text with the finished event.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1807",
+"pr-1815"
+]
+},
+{
+"id": "pr-1125",
+"group": "pr-1125",
+"area": "brain/live",
+"title": "Live: don't use a scroll anchor as a target location",
+"key": "live-grounder--scroll-anchor-used-as-target",
+"category": "bug",
+"platform": "all",
+"finding": "ProviderGrounder.locate accepts a 'scroll x y' reply (Gemini scroll_document anchored at screen centre) as the target's location, so find/click can hit an unrelated control.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1792",
+"group": "pr-1792",
+"area": "brain/live",
+"title": "Live: avoid double counting partial or replayed Gemini usage reports",
+"key": "live-interactions--cumulative-usage-double-count",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Interactions usage deltas double-count when a cumulative report omits a field (baseline resets to 0) and drop final usage carried on interaction.cancelled; malformed counters raise.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1786",
+"group": "pr-1786",
+"area": "brain/live",
+"title": "Live: keep duplex tool replies when the user speaks before dispatch or during a send",
+"key": "live-interactions--duplex-tool-reply-lost-on-interrupt",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Duplex: a tool call batched with start of user speech, or a replay after reconnect, can lose the interruption reply or run actions after the user spoke (e.g. press tab then press up).",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1721",
+"pr-2235"
+]
+},
+{
+"id": "pr-1721",
+"group": "pr-1721",
+"area": "brain/live",
+"title": "Live: keep stop transcripts and tool calls batched with a duplex handshake",
+"key": "live-interactions--handshake-envelope-events-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "Gemini Interactions _await_created returns on interaction.created/connected and drops later events in the same envelope (e.g. a 'Stop.' transcript), and sends can reach a reconnecting socket before the server acknowledges it.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1786"
+]
+},
+{
+"id": "issue-2596",
+"group": "issue-2596",
+"area": "brain/live",
+"title": "Freefall 0.3.0 on macOS: Live does not type a spoken request in TextEdit",
+"key": "live-macos--textedit-type-not-executed",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS 0.3.0: a spoken Live request (Vietnamese) to type into blank TextEdit leaves the page blank; typed task also stops after one click with 'command failed or denied'.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-98"
+]
+},
+{
+"id": "pr-44",
+"group": "pr-44",
+"area": "brain/live",
+"title": "fix(live): keep a full screen behind Realtime crop updates",
+"key": "live-openai--crop-chain-evicts-full-frame",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime crop updates could evict the full screenshot, leaving crops without a full-screen reference.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-757",
+"group": "pr-757",
+"area": "brain/live",
+"title": "Wait for OpenAI Realtime to complete a function call before running it",
+"key": "live-openai--function-call-dispatched-before-output-item-done",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime provider dispatched a function call on response.function_call_arguments.done even when the reply was cancelled, so an interrupted call (e.g. task add) still ran.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1636",
+"group": "pr-1636",
+"area": "brain/live",
+"title": "fix(live): defer response.create while OpenAI Realtime response is active",
+"key": "live-openai--response-create-while-response-active",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime Live sends response.create unconditionally after each tool result/text even while a response is active, provoking conversation_already_has_active_response errors.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1634",
+"pr-1693"
+]
+},
+{
+"id": "pr-1693",
+"group": "pr-1636",
+"area": "brain/live",
+"title": "live/openai: defer response.create while a response is active (#1634)",
+"key": "live-openai--response-create-while-active",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime backend sends response.create unconditionally after send_text/send_tool_result; while a response is active the server rejects it (conversation_already_has_active_response) and the tool follow-up turn is lost.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1634",
+"group": "pr-1636",
+"area": "brain/live",
+"title": "OpenAI Realtime Live mode sends unconditional response.create while a response may still be active",
+"key": "openai-realtime--response-create-while-response-active",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime backend sends response.create unconditionally after each tool result/text, even while a response is still active, causing conversation_already_has_active_response errors and dropped follow-ups.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1581"
+]
+},
+{
+"id": "pr-388",
+"group": "pr-388",
+"area": "brain/live",
+"title": "Live: use the client\u2019s OS and shortcut in the system prompt",
+"key": "live-prompt--host-platform-instead-of-client",
+"category": "bug",
+"platform": "all",
+"finding": "Live system prompt used the brain host's OS/shortcut instead of the connected client's platform.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-834",
+"group": "pr-834",
+"area": "brain/live",
+"title": "Revalidate stale Live target references before acting",
+"key": "live-refs--stale-ref-coordinates",
+"category": "bug",
+"platform": "all",
+"finding": "Live @tN references reused stale coordinates after the screen or mapping changed.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-692",
+"group": "pr-692",
+"area": "brain/live",
+"title": "Skip unnecessary label scans and blank target lookups in Live",
+"key": "live-resolve--blank-target-and-full-label-scan",
+"category": "perf",
+"platform": "all",
+"finding": "Live matcher scans all labels even after a perfect hit, and blank targets go through retries and vision grounding which can produce a point.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-789"
+]
+},
+{
+"id": "pr-307",
+"group": "pr-307",
+"area": "brain/live",
+"title": "Live: skip unrelated buttons when \u201cnone of these\u201d ties or wins",
+"key": "live-resolve--chooser-tie-with-none-of-these",
+"category": "bug",
+"platform": "all",
+"finding": "Live AX chooser accepts an unrelated only-button when its probability ties 'none of these' (local decider 0.5/0.5), clicking Close for a missing Search button.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2295",
+"group": "pr-2295",
+"area": "brain/live",
+"title": "live: count the digit ordinals past \"6th\"",
+"key": "live-resolve--digit-ordinals-7th-10th-missing",
+"category": "bug",
+"platform": "all",
+"finding": "ORDINALS lacks '7th'..'10th', so '7th result' silently resolves to the best (first) match instead of row 7.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1784"
+]
+},
+{
+"id": "pr-1784",
+"group": "pr-2295",
+"area": "brain/live",
+"title": "Live: distinguish 7th through 10th row positions from ordinals in control names",
+"key": "live-resolve--digit-ordinals-7th-10th-missing",
+"category": "bug",
+"platform": "all",
+"finding": "Adds 7th-10th numeric ordinals while distinguishing positional ordinals from ordinals inside control names (e.g. '7th Avenue').",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2295"
+]
+},
+{
+"id": "pr-1366",
+"group": "pr-1366",
+"area": "brain/live",
+"title": "Drop ax.query rows the matcher cannot act on",
+"key": "live-resolve--malformed-ax-rows-crash-matcher",
+"category": "bug",
+"platform": "all",
+"finding": "Live resolver (score_candidate/_found/match_ax) raises TypeError/KeyError on a malformed ax.query row (null w/h, missing box, non-string role), failing the whole find instead of skipping the row.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-710",
+"group": "pr-710",
+"area": "brain/live",
+"title": "Require the requested number when Live matches a control by name",
+"key": "live-resolve--match-ax-number-prefix-match",
+"category": "bug",
+"platform": "all",
+"finding": "Live AX matcher prefix-matches numbers ('123' matches 'Invoice 1234', 'Report 13' accepted for 'Report 12'), acting on the wrong numbered control.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-789"
+]
+},
+{
+"id": "pr-789",
+"group": "pr-789",
+"area": "brain/live",
+"title": "Prefer the full visible control name when Live matches tie",
+"key": "live-resolve--match-ax-partial-name-tie-wrong-control",
+"category": "bug",
+"platform": "all",
+"finding": "Live AX matcher scores 'Save As' and 'Save' equally for 'Save button' (prefix match) and picks the higher one, acting on the wrong control.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-710",
+"pr-692"
+]
+},
+{
+"id": "pr-2245",
+"group": "pr-2245",
+"area": "brain/live",
+"title": "Live find: an element with no geometry no longer beats the one that has it",
+"key": "live-resolve--missing-geometry-candidate-keyerror",
+"category": "bug",
+"platform": "all",
+"finding": "Live resolver: score_candidate treats a candidate with missing w/h as size 1 (full score) while _found reads c['x'] etc. without defaults, so a frameless AX duplicate can win and find() raises KeyError 'x', failing the click.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1506",
+"group": "pr-1506",
+"area": "brain/live",
+"title": "live: match Unicode element names instead of falling back to role alone",
+"key": "live-resolve--non-ascii-names-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "words() kept only ASCII [a-z0-9], so CJK/accented control names were dropped and matching fell back to role only (wrong button).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2308",
+"group": "pr-2308",
+"area": "brain/live",
+"title": "fix(live): check STOP before stemming so \"this\" stays a stop word",
+"key": "live-resolve--stemmer-breaks-stop-word-this",
+"category": "bug",
+"platform": "all",
+"finding": "resolve.words() stems 'this' to 'thi' before the STOP filter, so 'click this' prefix-matches a 'Think' button and 'this button' picks the wrong control.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1633",
+"group": "pr-1633",
+"area": "brain/live",
+"title": "Live: keep \"this\" a stop word in AX matching",
+"key": "live-resolve--stopword-depluralized-this",
+"category": "bug",
+"platform": "all",
+"finding": "words() depluralises before STOP filtering, turning 'this' into 'thi', which is not a stop word and can prefix-match controls like 'Third Party'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-73",
+"group": "issue-73",
+"area": "brain/live",
+"title": "Live mode fails behind a system SOCKS proxy (python-socks missing), and the error is hidden as \"Invalid event or busy se",
+"key": "live-start--socks-proxy-dependency-missing",
+"category": "bug",
+"platform": "macos",
+"finding": "Live fails behind a macOS system SOCKS proxy because websockets needs python-socks, and live_start hid the real error as 'Invalid event or busy session'.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-119"
+]
+},
+{
+"id": "pr-293",
+"group": "issue-73",
+"area": "brain/providers",
+"title": "fix(live): support SOCKS proxies and recover from startup errors",
+"key": "live--socks-proxy-and-start-error-recovery",
+"category": "bug",
+"platform": "all",
+"finding": "Live mode could not connect through a SOCKS proxy and a live.start failure tore down the session; proxy passwords could leak into errors.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-119",
+"group": "issue-119",
+"area": "brain/live",
+"title": "Live without a Gemini key drops the session; brain.log is wiped on each brain start; CLT-only build fails on the macOS 2",
+"key": "live-start--startup-error-not-caught-or-reported",
+"category": "bug",
+"platform": "macos",
+"finding": "(1) Live without a Gemini key raises ProviderError outside the handler and drops the whole WebSocket session; (2) brain.log truncated on every brain start; (3) CLT-only build fails on macOS 27 SDK because @State macro plugin ships only with Xcode.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-73"
+]
+},
+{
+"id": "pr-1922",
+"group": "pr-1922",
+"area": "brain/live",
+"title": "Live: a windows tool that names the real apps and where their windows are",
+"key": "live-tools--window-list-tool",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Live windows() tool listing real app names/window positions via CGWindowList so the model need not guess apps from pixels.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2653",
+"group": "issue-2653",
+"area": "brain/live",
+"title": "Live switches off again after restart",
+"key": "mac-app--live-not-restored-after-restart",
+"category": "question-support",
+"platform": "macos",
+"finding": "User reports Live is off again after quitting and reopening Freefall; cause unknown, report captured afterwards in Background mode.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1237",
+"group": "issue-1237",
+"area": "brain/live",
+"title": "macOS: \"Voice stays on this Mac: Live is off\" error is misleading when an on-device speech model is selected",
+"key": "mac-app--live-refused-message-names-wrong-setting",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS Live refusal says 'Voice stays on this Mac: Live is off' even when the cause is a selected on-device speech model, pointing to the wrong (already-off) toggle.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1320",
+"group": "issue-1237",
+"area": "mac-app",
+"title": "Live: the refusal names the setting that keeps it off (#1237)",
+"key": "mac-app--live-refusal-message-names-wrong-cause",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac Live refusal always said 'Voice stays on this Mac: Live is off' even when the cause was a picked speech model or the brain's own STT; PR names the actual cause.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1237",
+"pr-2504"
+]
+},
+{
+"id": "issue-2171",
+"group": "issue-2171",
+"area": "brain/live",
+"title": "macOS app: Live (gemini-live) voice stops after the first word while the transcript keeps going",
+"key": "mac-app--live-reply-audio-playback-cutoff",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS app with Gemini Live and speak on plays only the first word of the reply while the transcript continues.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-1182",
+"group": "issue-1182",
+"area": "brain/live",
+"title": "macOS headless Live can show Listening when the client has no microphone input",
+"key": "mac-cli--headless-live-shows-listening-without-mic",
+"category": "bug",
+"platform": "macos",
+"finding": "Headless freefall-client --live never opens the mic but its overlay showed Listening and docs implied it hears you.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-761",
+"group": "pr-761",
+"area": "brain/live",
+"title": "realtime: dial a cleartext local server with ws, not http",
+"key": "openai-realtime--cleartext-ws-url-scheme",
+"category": "feature",
+"platform": "all",
+"finding": "Realtime backends cannot dial a cleartext local server: http:// base URL keeps http scheme and always passes TLS context, so websockets rejects the URI.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1371",
+"group": "pr-1371",
+"area": "brain/live",
+"title": "Realtime: a frame that is not an event object is a named error",
+"key": "openai-realtime--malformed-frame-unhandled",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime events() crashes with raw AttributeError/JSONDecodeError/TypeError on non-object, non-JSON or null-delta frames instead of a named error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1581",
+"group": "pr-1581",
+"area": "brain/live",
+"title": "Prevent OpenAI Live from answering its own voice by taking turns",
+"key": "openai-realtime--self-echo-interrupts-reply",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Live with speaker output can hear its own voice via the mic, interrupt itself and loop partial answers; PR replaces server auto-response with turn-taking.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-453",
+"issue-1634"
+]
+},
+{
+"id": "issue-2524",
+"group": "issue-2524",
+"area": "brain/live",
+"title": "OpenAI Live can replace the current caption with the previous utterance",
+"key": "openai-realtime--transcript-item-id-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Realtime adapter drops transcription item_id, so a late transcript for a previous utterance overwrites/merges into the current Live user caption.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2529",
+"group": "issue-2524",
+"area": "docs",
+"title": "OpenAI Live: keep late transcripts out of the current caption",
+"key": "live-openai--transcripts-not-matched-by-item-id",
+"category": "bug",
+"platform": "all",
+"finding": "OpenAI Live: late input transcription deltas/completions from a superseded speech item get merged into the current user caption.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2524"
+]
+},
+{
+"id": "pr-1254",
+"group": "pr-1254",
+"area": "brain/live",
+"title": "Wait for audio and keep Qwen Live screen uploads within the image limit",
+"key": "qwen-live--image-before-audio-and-size-limit",
+"category": "bug",
+"platform": "all",
+"finding": "Qwen Live sends screen images before any audio and can exceed the 256 KB base64 image limit, violating DashScope client-event rules.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2486",
+"group": "pr-2486",
+"area": "brain/live",
+"title": "Report a reusable Qwen provider name in Live sessions",
+"key": "qwen-live--provider-name-not-reusable",
+"category": "bug",
+"platform": "all",
+"finding": "Qwen Live reports provider name 'qwen-realtime:<model>', which the Live provider factory does not accept when copied back into settings.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-664",
+"group": "pr-664",
+"area": "brain/live",
+"title": "Send only changed task updates and bound Live status reads",
+"key": "session--task-updated-republishes-all-history",
+"category": "perf",
+"platform": "all",
+"finding": "Every task change republished task.updated for all historical tasks; Live status read all notes.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-158",
+"group": "issue-158",
+"area": "brain/mcp",
+"title": "Use MCP servers as tools, through the same safety gate",
+"key": "brain--external-mcp-tools-feature",
+"category": "feature",
+"platform": "n/a",
+"finding": "Feature: let Freefall call external MCP servers as tools through the safety gate.",
+"local_status": "n/a",
+"related": [
+"pr-474"
+]
+},
+{
+"id": "pr-474",
+"group": "issue-158",
+"area": "brain/mcp_client",
+"title": "Let Live mode use tools from external MCP servers",
+"key": "brain--external-mcp-tools-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Adds freefall.mcp_client so Live mode can call tools from user-configured external MCP servers with risk checks and untrusted output.",
+"local_status": "n/a",
+"related": [
+"issue-158"
+]
+},
+{
+"id": "pr-2663",
+"group": "pr-2663",
+"area": "brain/mcp",
+"title": "Add opt-in push-to-talk with local transcript review for stdio MCP clients",
+"key": "mcp--voice-listen-tool-feature",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds opt-in `freefall mcp --voice-model` stdio tool freefall_listen with a Tk push-to-talk prompt and local transcript review.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2539",
+"group": "issue-2539",
+"area": "brain/mcp",
+"title": "macOS: typing text with a space is denied in a focused Safari web field over MCP",
+"key": "mcp-act--typed-space-denied-unknown-focus",
+"category": "bug",
+"platform": "macos",
+"finding": "On macOS over MCP Drive, `type` with a space into a focused Safari web field is denied 'focused element is unknown (not confirmed)' because a focus report inside the 1.2 s settle window stays stale.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2288"
+]
+},
+{
+"id": "issue-2288",
+"group": "issue-2539",
+"area": "brain/mcp",
+"title": "MCP Drive unavailable and Background typing denied with foreground TextEdit (macOS)",
+"key": "mcp-act--typed-space-denied-unknown-focus",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS MCP: Background typing denied 'focused element is unknown' with TextEdit focused, and set_mode drive returns 'mode unavailable on this client' after enabling Allow Drive.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2539"
+]
+},
+{
+"id": "pr-886",
+"group": "pr-886",
+"area": "brain/mcp",
+"title": "Bound MCP observation and task queries on stalled control connections",
+"key": "mcp-bridge--control-query-no-deadline",
+"category": "bug",
+"platform": "all",
+"finding": "MCP Bridge.call waits on writer.drain()/reader.readline() with no deadline, so observe/tasks/task_status hang forever on a stalled brain control connection; PR adds a 10 s query-only deadline.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-837",
+"pr-858"
+]
+},
+{
+"id": "pr-858",
+"group": "pr-886",
+"area": "brain/mcp",
+"title": "fix(mcp): time out an observation or task query on a silent brain",
+"key": "mcp-bridge--control-query-no-deadline",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #886: MCP observe/tasks/task_status hang without a deadline on a silent brain control connection; adds 10 s query deadline.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-837",
+"pr-886"
+]
+},
+{
+"id": "issue-837",
+"group": "pr-886",
+"area": "brain/mcp",
+"title": "MCP observation and task queries can hang on an unresponsive brain control connection",
+"key": "mcp-bridge--control-query-no-deadline",
+"category": "bug",
+"platform": "all",
+"finding": "MCP observation and task queries can hang forever because Bridge.call has no deadline on drain/readline after connecting to the brain control channel.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-886",
+"pr-858"
+]
+},
+{
+"id": "pr-855",
+"group": "pr-886",
+"area": "docs",
+"title": "Give MCP observation and task queries one 10-second deadline",
+"key": "mcp-bridge--control-query-no-timeout",
+"category": "bug",
+"platform": "all",
+"finding": "MCP Bridge.call for observe/tasks/task_status waits forever if the connected brain stalls on drain or never replies (no query deadline).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-837",
+"pr-479"
+]
+},
+{
+"id": "issue-2630",
+"group": "issue-2630",
+"area": "brain/mcp",
+"title": "MCP: listing tasks can stop an active local dry run when the app connects",
+"key": "mcp-bridge--local-session-closed-on-app-response",
+"category": "bug",
+"platform": "all",
+"finding": "An MCP freefall_tasks call answered by a newly connected app makes Bridge.call close its local session, cancelling an active local dry run and leaving its id unknown to the caller.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1993"
+]
+},
+{
+"id": "pr-1993",
+"group": "pr-1993",
+"area": "brain/mcp",
+"title": "MCP: task ids from the bridge's own session never repeat",
+"key": "mcp-bridge--local-session-task-ids-restart-at-1",
+"category": "bug",
+"platform": "all",
+"finding": "The MCP bridge's own local fallback Session uses a TaskStore counting from 1, so after the app answers once (or the MCP process restarts) a new local task reuses an old id.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1159",
+"issue-2630",
+"pr-1178"
+]
+},
+{
+"id": "pr-653",
+"group": "pr-653",
+"area": "brain/mcp",
+"title": "fix(mcp): handle empty or malformed brain control responses",
+"key": "mcp-bridge--malformed-control-response-unhandled",
+"category": "bug",
+"platform": "all",
+"finding": "Bridge.call passes reader.readline() straight to json.loads and assumes a dict, so an early EOF, non-JSON, invalid UTF-8 or non-object reply raises an unhandled JSONDecodeError/AttributeError instead of a clear error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1209",
+"group": "pr-1209",
+"area": "brain/mcp",
+"title": "MCP on Windows: try a stale brain endpoint once, not on every call",
+"key": "mcp-bridge--windows-stale-endpoint-retried-every-call",
+"category": "perf",
+"platform": "windows",
+"finding": "On Windows a stale control-<port>.json left by a killed brain makes every MCP call wait ~2 s for a refused loopback connect before falling back; PR remembers the refused endpoint until the file changes.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-655",
+"group": "pr-655",
+"area": "brain/mcp",
+"title": "fix(mcp): validate point instructions and HTTP listen address",
+"key": "mcp-cli--http-address-and-point-input-validation",
+"category": "bug",
+"platform": "all",
+"finding": "freefall_point accepted empty/multiline instructions and `mcp --http` crashed with an unpack/int ValueError on a malformed host:port instead of a clear message.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2257",
+"pr-1453",
+"pr-1535"
+]
+},
+{
+"id": "pr-2257",
+"group": "pr-655",
+"area": "brain/mcp",
+"title": "mcp --http: say what a bad address should look like",
+"key": "mcp-cli--http-address-and-point-input-validation",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall mcp --http 8766` (or a non-numeric/out-of-range port) crashes with an unpack/int ValueError that names neither the flag nor the expected 127.0.0.1:<port> form.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-655"
+]
+},
+{
+"id": "pr-1535",
+"group": "pr-655",
+"area": "brain/mcp",
+"title": "mcp: point says the instruction is missing instead of \"invalid command batch\"",
+"key": "mcp-cli--http-address-and-point-input-validation",
+"category": "bug",
+"platform": "all",
+"finding": "freefall_point with a blank instruction returned 'invalid command batch' instead of naming the missing instruction.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-655",
+"pr-1453"
+]
+},
+{
+"id": "pr-2581",
+"group": "pr-2581",
+"area": "brain/mcp",
+"title": "feat(mcp): allow extra Host header values via FREEFALL_MCP_ALLOWED_HOSTS",
+"key": "mcp-http--host-allowlist-extension",
+"category": "feature",
+"platform": "all",
+"finding": "Adds FREEFALL_MCP_ALLOWED_HOSTS to extend the MCP HTTP Host allow-list so tunnelled/proxied clients are not refused with 421.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1097",
+"group": "pr-1097",
+"area": "brain/mcp",
+"title": "fix(mcp): warn on an invalid token or port instead of crashing",
+"key": "mcp-http--invalid-token-port-handling",
+"category": "bug",
+"platform": "all",
+"finding": "Proposes that an invalid FREEFALL_MCP_TOKEN warns and starts HTTP with no auth, and a non-numeric FREEFALL_PORT falls back to 8765, instead of raising.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "issue-1164",
+"group": "issue-1164",
+"area": "brain/mcp",
+"title": "MCP clients cannot tell a request for user input from a completed task",
+"key": "mcp-tasks--no-outcome-needs-input-vs-completed",
+"category": "bug",
+"platform": "all",
+"finding": "MCP clients could not distinguish a task that ended on a question for the user from a completed task (both state done with the same notes).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1372",
+"issue-163"
+]
+},
+{
+"id": "pr-1372",
+"group": "issue-1164",
+"area": "brain/mcp",
+"title": "MCP: report how a task ended, so a question or a failed run is not read as done",
+"key": "mcp-tasks--no-outcome-needs-input-vs-completed",
+"category": "bug",
+"platform": "all",
+"finding": "Adds a run outcome to MCP task records so a question or failed run is not read as done.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1164"
+]
+},
+{
+"id": "pr-1178",
+"group": "pr-1178",
+"area": "brain/mcp",
+"title": "Keep MCP task ids unique across a brain restart (#1159)",
+"key": "mcp-tasks--task-id-reuse-across-brain-restart",
+"category": "bug",
+"platform": "all",
+"finding": "MCP task ids restarted at 1 in each brain process so an old id could answer for a newer task; PR persisted a counter file and fixed TaskStore.add ordering.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1159",
+"pr-1176",
+"pr-1993"
+]
+},
+{
+"id": "pr-1176",
+"group": "pr-1178",
+"area": "brain/mcp",
+"title": "Keep task ids unique across brain process restarts",
+"key": "mcp-tasks--task-id-reuse-across-brain-restart",
+"category": "bug",
+"platform": "all",
+"finding": "Task ids per brain process start in a random 35-bit block so an id from before a restart is unknown rather than another task.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1159",
+"pr-1178"
+]
+},
+{
+"id": "issue-1159",
+"group": "pr-1178",
+"area": "brain/mcp",
+"title": "MCP status can report a stopped task as done after the brain process restarts",
+"key": "mcp-tasks--task-id-reuse-across-brain-restart",
+"category": "bug",
+"platform": "all",
+"finding": "After a brain process restart task ids restarted at 1, so an MCP client polling an old id saw a newer task's 'done' status.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1176",
+"pr-1178",
+"pr-1993"
+]
+},
+{
+"id": "pr-2458",
+"group": "pr-2458",
+"area": "brain/mcp",
+"title": "MCP: reject malformed task status IDs before they become task 1",
+"key": "mcp-tasks--task-status-id-lax-coercion",
+"category": "bug",
+"platform": "all",
+"finding": "freefall_task_status id is parsed by pydantic lax int, so true, 1.0, '+1', ' 1', '0_1', '1.0' all resolve to task 1.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1453"
+]
+},
+{
+"id": "pr-1453",
+"group": "pr-1453",
+"area": "brain/mcp",
+"title": "mcp: the tools' input contract - names, required fields, and one printable line",
+"key": "mcp-tools--input-contract-validation",
+"category": "bug",
+"platform": "all",
+"finding": "MCP tool input contract: run_task says poll with task_id but task_status takes id; decide accepts choice without options/score without levels; point lets multiline/tab instructions through to be refused.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-163",
+"pr-655",
+"pr-2458",
+"pr-1535"
+]
+},
+{
+"id": "issue-1573",
+"group": "issue-1573",
+"area": "brain/mcp",
+"title": "Direct commands (`act` / MCP `freefall_act`) press Send and Confirm without asking when the decider is `local`",
+"key": "safety-gate--direct-act-pixel-click-unnamed-target",
+"category": "security",
+"platform": "all",
+"finding": "Direct commands (MCP freefall_act / control act) with the local decider clicked Send and Confirm without asking, since the task text is 'Direct commands' and the gate had no element names for pixel clicks.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1669",
+"group": "issue-1573",
+"area": "brain/safety",
+"title": "Confirm ask names the element a direct click lands on; score stays out of the summary (#1573)",
+"key": "gate--confirm-reason-drops-target-when-risk-high",
+"category": "bug",
+"platform": "all",
+"finding": "When both the name floor and a high risk score fire, the gate's confirm reason is only 'risk X >= T', so the confirmation summary drops the target element name (e.g. button \"Send\").",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1576",
+"group": "issue-1573",
+"area": "brain/server",
+"title": "Ask before a direct click on Send",
+"key": "safety-gate--direct-click-no-element-table",
+"category": "security",
+"platform": "all",
+"finding": "Direct commands did not keep the element table on the brain, so a pixel click on Send scored as ordinary and ran without asking.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1573"
+]
+},
+{
+"id": "pr-1043",
+"group": "pr-1043",
+"area": "brain/mcp",
+"title": "fix(server): require the per-run token on the Unix control socket",
+"key": "server--unix-control-socket-no-token",
+"category": "security",
+"platform": "macos",
+"finding": "Proposes a per-run token for the Unix control socket so other same-user processes cannot call observe/act.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "issue-2200",
+"group": "issue-2200",
+"area": "brain/mcp",
+"title": "Close the in-memory task stores in three MCP outcome tests on Python 3.13",
+"key": "tests--mcp-task-outcome-unclosed-taskstore",
+"category": "tests-only",
+"platform": "all",
+"finding": "Three tests in tests/test_mcp_task_outcome.py create TaskStore() without closing it, so on Python 3.13+ with -W error pytest exits 1 on unclosed SQLite connections.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2242",
+"group": "issue-2200",
+"area": "tests",
+"title": "test(mcp): close the task stores in the three direct TaskStore tests",
+"key": "tests--mcp-task-outcome-unclosed-taskstore-sqlite",
+"category": "tests-only",
+"platform": "all",
+"finding": "Three direct TaskStore() tests in tests/test_mcp_task_outcome.py never close their SQLite connections, so with -W error on Python 3.13+ the module passes but exits 1 with unclosed-connection warnings (#2200).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2200"
+]
+},
+{
+"id": "pr-1816",
+"group": "pr-1816",
+"area": "brain/open_links",
+"title": "open: a file name ending in .zip or .mov is never a website",
+"key": "open--file-extension-tlds-opened-as-website",
+"category": "security",
+"platform": "all",
+"finding": "Instant open turns file names ending in .zip/.mov (real TLDs) into https links, opening a registrable domain instead of the requested file with no model in the loop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2144",
+"pr-1116"
+]
+},
+{
+"id": "pr-2144",
+"group": "pr-2144",
+"area": "brain/open_links",
+"title": "open: an explicit port makes example.app:8443 a web address",
+"key": "open--local-suffix-with-port-refused",
+"category": "bug",
+"platform": "all",
+"finding": "A bare host with a local-suffix TLD (.app/.md) plus explicit port (example.app:8443/docs) is kept as a local name and then refused as scheme 'example.app'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1816",
+"pr-1116"
+]
+},
+{
+"id": "pr-1116",
+"group": "pr-1116",
+"area": "brain/open_links",
+"title": "Open \"localhost:3000\" as a local web address instead of refusing it",
+"key": "open--localhost-port-read-as-scheme",
+"category": "bug",
+"platform": "all",
+"finding": "Instant open treats 'localhost:3000' as a URL with scheme 'localhost' and refuses it; '127.0.0.1:8080' misses the instant path.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2144",
+"pr-921",
+"pr-1816"
+]
+},
+{
+"id": "pr-921",
+"group": "pr-921",
+"area": "brain/open_links",
+"title": "open: treat a Windows drive path as a folder, not a scheme",
+"key": "open--windows-drive-path-read-as-scheme",
+"category": "bug",
+"platform": "windows",
+"finding": "Instant open refuses Windows drive paths (C:\\Users\\me, D:/data) as an unknown URL scheme instead of passing them to the client as folders.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1116"
+]
+},
+{
+"id": "pr-201",
+"group": "pr-201",
+"area": "brain/point",
+"title": "feat(point): add local Deixis OpenAI-compatible pointer lane",
+"key": "feature--alternate-pointer-lanes",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a Deixis OpenAI-compatible local pointer lane.",
+"local_status": "n/a",
+"related": [
+"pr-746"
+]
+},
+{
+"id": "pr-746",
+"group": "pr-201",
+"area": "brain/point",
+"title": "feat(point): add OpenAI-compatible UI-TARS pointer lane",
+"key": "feature--alternate-pointer-lanes",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a UI-TARS OpenAI-compatible pointer lane.",
+"local_status": "n/a",
+"related": [
+"pr-201"
+]
+},
+{
+"id": "pr-2456",
+"group": "pr-2456",
+"area": "brain/point",
+"title": "Ignore a cancelled mouse hold until the button comes up",
+"key": "point--cancelled-hold-reread-as-press",
+"category": "bug",
+"platform": "all",
+"finding": "After a scroll/right click cancels a pending left hold while the button stays down, the next step reads it as a new press and the release clicks where the button never went down.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2043",
+"pr-2013",
+"pr-2054"
+]
+},
+{
+"id": "pr-2061",
+"group": "pr-2061",
+"area": "brain/point",
+"title": "Pointer lane: a drag Dexter finishes in its last step is sent, and one still held is not done",
+"key": "point--complete-step-rows-not-read",
+"category": "bug",
+"platform": "all",
+"finding": "Rows of a Dexter step marked complete are never classified, so a drag released in the final step is not sent and a still-held drag ends as 'done'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2013",
+"pr-2054"
+]
+},
+{
+"id": "pr-2605",
+"group": "pr-2605",
+"area": "brain/point",
+"title": "Send the client platform in the Dexter pointer handshake",
+"key": "point--dexter-handshake-hardcoded-macos",
+"category": "bug",
+"platform": "windows",
+"finding": "Dexter handshake config always sends platform='macos' even for Windows/Linux clients.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1596",
+"pr-842"
+]
+},
+{
+"id": "pr-1571",
+"group": "pr-1571",
+"area": "brain/point",
+"title": "dexter: reach a remote server through the system proxy, as the other WebSocket lanes do",
+"key": "point--dexter-ignores-system-proxy",
+"category": "bug",
+"platform": "all",
+"finding": "Dexter pointer WebSocket connected with proxy=None, so remote wss dexter servers failed behind a proxy-only network.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1627"
+]
+},
+{
+"id": "pr-2478",
+"group": "pr-2478",
+"area": "brain/point",
+"title": "Keep the first Dexter action row when the reply arrives within a tick",
+"key": "point--dexter-step-scheduled-on-sent-frame",
+"category": "bug",
+"platform": "all",
+"finding": "When Dexter replies within the same control tick, StepPlan.take schedules the first action row on an already-sent frame, so it is consumed silently and a wheel pulse disappears from the reported state.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1627"
+]
+},
+{
+"id": "pr-1627",
+"group": "pr-1627",
+"area": "brain/point",
+"title": "fix(point): keep Dexter commands bound to their source frame",
+"key": "point--dispatch-uses-newest-frame-not-source",
+"category": "bug",
+"platform": "all",
+"finding": "Brain._point dispatches each Dexter line against ring.newest() instead of the frame Dexter read, so stale-target/hold-generation checks compare the new frame to itself and a delayed click lands on a moved target.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1571",
+"pr-2478"
+]
+},
+{
+"id": "pr-2054",
+"group": "pr-2054",
+"area": "brain/point",
+"title": "Pointer lane: a click right after a drag in the same step is not lost",
+"key": "point--drag-then-click-same-step-lost",
+"category": "bug",
+"platform": "all",
+"finding": "When a held press is released and a new click follows inside the same Dexter step, classify returns only the release and the click is lost (or two presses replace the drag with a double).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2013",
+"pr-2043",
+"pr-2061",
+"pr-2456"
+]
+},
+{
+"id": "pr-756",
+"group": "pr-756",
+"area": "brain/point",
+"title": "Report a timeout when Dexter\u2019s last command goes unacknowledged",
+"key": "point--final-ack-timeout-reported-done",
+"category": "bug",
+"platform": "all",
+"finding": "If Dexter sends complete while the last click is unacknowledged and the final wait times out, the pointer reported done instead of timeout.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1557",
+"group": "pr-1557",
+"area": "brain/point",
+"title": "point: check a guard box as a box when it is configured",
+"key": "point--guard-box-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "pointer_guard_box accepts reversed/empty/negative boxes at config time; they fail later on every frame with misleading 'content outside the target app' or Pillow errors.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1091"
+]
+},
+{
+"id": "pr-1091",
+"group": "pr-1557",
+"area": "brain/point",
+"title": "Refuse a reversed pointer guard box when the guard is built",
+"key": "point--guard-box-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "Reversed pointer_guard_box is accepted and then fails inside Pillow on every frame without naming the setting.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1557"
+]
+},
+{
+"id": "pr-2043",
+"group": "pr-2043",
+"area": "brain/point",
+"title": "Pointer lane: a double click still down is not followed by a third click",
+"key": "point--held-double-click-extra-click",
+"category": "bug",
+"platform": "all",
+"finding": "A double click whose second press is still down at step end is followed by a third click (or drag) on the next step at the same spot.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2013",
+"pr-2054",
+"pr-2456"
+]
+},
+{
+"id": "pr-452",
+"group": "pr-452",
+"area": "brain/point",
+"title": "Keep return moves after clicks and scrolls in the pointer lane",
+"key": "point--lane-cursor-not-updated-after-click-scroll",
+"category": "bug",
+"platform": "all",
+"finding": "Pointer lane only updates its last-commanded point on sent moves, so a move back after a click/double/right/scroll is dropped as jitter.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2299",
+"pr-1865"
+]
+},
+{
+"id": "pr-2299",
+"group": "pr-452",
+"area": "brain/point",
+"title": "point: a click moves the pointer, so the lane has to record it",
+"key": "point--lane-cursor-not-updated-after-click-scroll",
+"category": "bug",
+"platform": "all",
+"finding": "Click/double/right/scroll position the pointer but Lane.cursor is not updated, so a following small move is measured from a stale point and dropped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-452",
+"pr-1865"
+]
+},
+{
+"id": "pr-1865",
+"group": "pr-452",
+"area": "brain/point",
+"title": "point: clicks and scrolls set the last sent point like moves do",
+"key": "point--lane-cursor-not-updated-after-click-scroll",
+"category": "bug",
+"platform": "all",
+"finding": "Clicks/doubles/right clicks/scrolls do not set Lane.cursor, so the next move is measured from the old position and small corrective moves are dropped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-452",
+"pr-2299"
+]
+},
+{
+"id": "pr-2013",
+"group": "pr-2013",
+"area": "brain/point",
+"title": "Pointer lane: a press that spans Dexter steps is one press or drag",
+"key": "point--press-spanning-steps-split",
+"category": "bug",
+"platform": "all",
+"finding": "Pointer lane classifies each 4-row Dexter step independently, so a press spanning two steps becomes two clicks (or two clicks in two places instead of one drag) and consumes the press limit.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2043",
+"pr-2054",
+"pr-2061",
+"pr-2456"
+]
+},
+{
+"id": "pr-658",
+"group": "pr-658",
+"area": "brain/point",
+"title": "fix(point): validate session_id, rect sizes, and finite values in wire encoders",
+"key": "point--wire-encoder-validation",
+"category": "bug",
+"platform": "all",
+"finding": "Outbound Dexter wire encoders (view/instruction/obs) do not validate session_id, rect sizes, frame_id or finite state values like decode does.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1549"
+]
+},
+{
+"id": "pr-1549",
+"group": "pr-1549",
+"area": "brain/point",
+"title": "point: bound what the pointer server sends before the lane acts on it",
+"key": "point--wire-row-ranges-unbounded",
+"category": "bug",
+"platform": "all",
+"finding": "Dexter wire decode accepts row values and play levels outside their protocol ranges (x=5, huge scroll_gain), so an out-of-range row becomes a clamped edge click and scroll ticks are unbounded.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-658"
+]
+},
+{
+"id": "pr-164",
+"group": "pr-164",
+"area": "brain/point",
+"title": "wire: raise WireError for a malformed step_status",
+"key": "point--wire-step-status-type-error",
+"category": "bug",
+"platform": "all",
+"finding": "Dexter wire decode raised TypeError instead of WireError for a non-string step_status.",
+"local_status": "present-in-local-main",
+"related": []
+}
+]

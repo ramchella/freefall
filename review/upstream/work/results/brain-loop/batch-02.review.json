@@ -1,0 +1,15 @@
+{
+ "verdicts": [
+  {"original_sha": "a8ed550f", "decision": "accept", "final_sha": "a8ed550f", "reason": "Real failed-stop: Brain._settle awaited ring.wait_change_after with no kill-switch poll. _until_killed polls at 50 ms and cancels the cancel-safe waiter (ring.py try/finally); both callers report stopped before done/repeat checks. Minimal, no deps. Tests pass."},
+  {"original_sha": "30c4d1e8", "decision": "accept", "final_sha": "30c4d1e8", "reason": "One-line continue after the takeover idle wait returns to the existing top-of-loop stop/time-limit checks; interrupted is cleared first so no spin; turn not yet incremented. Correct stage, minimal. Tests pass."},
+  {"original_sha": "260a10a0", "decision": "accept-with-fixup", "final_sha": "964684bc", "reason": "Real: early-done and verify_done results ignored a stop/takeover that landed during the check. Fix checks killswitch/interrupted after both; turn -= 1 is correct (turn incremented before the check). Fixup 964684bc restores feedback and zoom pictures the cancelled speculative turn may have consumed (same as the blip-retry path, without duplicating untaken images). Tests pass."},
+  {"original_sha": "b5034ad6", "decision": "accept", "final_sha": "b5034ad6", "reason": "Real hang: ax_focus_failed retry reused s.cmd_id, which macOS SeenCommands drops, so WireSink waited 30 s. Fresh id via extracted SessionBrain._start_cmd (CLI no-op hook), typed_line restored on every not-typed path, withdrawal now targets the current id. Preserves fork gate/confirmation behaviour. Tests pass; real macOS app e2e pending."}
+ ],
+ "item_updates": [
+  {"id": "pr-495", "disposition": "confirmed-fixed", "evidence": "loop.py early-done and verify_done branches now honour killswitch/takeover; tests/test_verification_stop.py passes (author: 9/13 fail before). Review fixup restores feedback/zooms of the abandoned turn.", "fix_commit": "260a10a0, 964684bc"},
+  {"id": "pr-1409", "disposition": "confirmed-fixed", "evidence": "Brain._settle polls the kill switch via _until_killed; callers report stopped. tests/test_settle_kill_switch.py passes.", "fix_commit": "a8ed550f"},
+  {"id": "pr-1585", "disposition": "confirmed-fixed", "evidence": "Post-takeover idle wait continues to top-of-loop stop/time checks. tests/test_takeover_idle_stop.py passes. Windows runtime verification pending.", "fix_commit": "30c4d1e8"},
+  {"id": "pr-1772", "disposition": "confirmed-fixed", "evidence": "ax_focus_failed retry takes a fresh cmd_id (SessionBrain._next_cmd_id) and restores typed_line. tests/test_gate_fast_path.py passes; real macOS app e2e pending.", "fix_commit": "b5034ad6"}
+ ],
+ "lane_head": "964684bc"
+}

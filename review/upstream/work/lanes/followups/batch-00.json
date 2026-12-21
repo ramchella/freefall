@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "A-pr-327",
+  "title": "A user takeover during a pending gate decision could still prompt for obsolete text, accept a stale done, or raise IndexError in batch timing.",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-327",
+    "category": "bug",
+    "finding": "A user takeover during a pending gate decision could still prompt for obsolete text, accept a stale done, or raise IndexError in batch timing.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open; cited in maintainer commit 027b9aa6 (0.2.0 'Stop checked before every send')",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: Ran the PR's tests/test_planner_interrupt.py (refs/upstream-pr/327) against the fork: 25 failed, 2 passed. Several failures are timing-shape differences, but core sub-cases are still broken: (1) obsolete prompt: test_takeover_discards_the_pending_action_and_replans[type-4] gets prompts==['type'] after brain.interrupt() during the risk decision, because loop.py:1401 `verdict = await self._finalize(cmd, await assessment)` opens the confirmation with no _stopping() check first (stop checks only at :1324 entry and :1428 after refocus). (2) stale done: test_takeover_during_done_check_replans[False/True] returns summary 'old' instead of replanning. (3) early-done after skipped line: test_queued_client_line_after_takeover_cannot_trigger_early_done and the click case report 'verified complete by step_done' after the clicks/Tab were skipped. (4) IndexError: test_interrupted_client_batch_stops_without_acting[before/started] raises IndexError at src/freefall/server/dispatch.py:736 `last = self.timings[-1].extra` because _dispatch's early stop path (loop.py:1324-1329) returns without appending a timing when the first raw() line is skipped."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-923",
+  "title": "'Open Amazon.com.' / 'open example.com!' with sentence punctuation opened an app named Amazon.com instead of the URL.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-923",
+    "category": "bug",
+    "finding": "'Open Amazon.com.' / 'open example.com!' with sentence punctuation opened an app named Amazon.com instead of the URL.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; trailing-period slice taken into main via 4fbea320",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: Only the trailing-period slice landed: src/freefall/instant.py:266-271 retries only when rest.endswith('.') (PR used rest[-1:] in '.!'). 'Open Amazon.com.' -> https://Amazon.com works, but reproduced instant.match('open example.com!') -> Intent(open, text='example.com') (app open -> open_not_found) while instant_link('example.com') -> https://example.com. The '!' case named in the finding is still broken."
+   }
+  ]
+ },
+ {
+  "cid": "A-issue-1276",
+  "title": "ollama vendor did not read OLLAMA_API_KEY so Bearer-authenticated Ollama gateways got 401; remaining app-side gap: the macOS app's Local provider has ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1276",
+    "category": "bug",
+    "finding": "ollama vendor did not read OLLAMA_API_KEY so Bearer-authenticated Ollama gateways got 401; remaining app-side gap: the macOS app's Local provider has no keyAccount so an app-started brain never gets the key.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "brain fix shipped in v0.3.0 (8fc22dd); issue open for app-side follow-up",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: The brain half is fixed (config.py:38 'ollama': ['OLLAMA_API_KEY']), but the reporter's v0.3.0 follow-up still fails in the fork. app/Sources/FreefallCore/BrainLaunch.swift:54 gives the Local (ollama) provider keyAccount: nil, so there is nowhere to save the key. childEnvironment (BrainLaunch.swift:103) removes every inherited *_API_KEY, OLLAMA_API_KEY included. So a brain the app starts never gets the key and a keyed Ollama gateway still returns HTTP 401. Upstream fix #2084 is open, and the issue stays open for this. This is a functional failure, not only a UX gap."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-293",
+  "title": "Live mode could not connect through a SOCKS proxy and a live.start failure tore down the session; proxy passwords could leak into errors.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-293",
+    "category": "bug",
+    "finding": "Live mode could not connect through a SOCKS proxy and a live.start failure tore down the session; proxy passwords could leak into errors.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; equivalent taken into main (SOCKS support + LiveStartError) in maintainer commit",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: Main parts are present. python-socks==3.2.2 (pyproject.toml:61) with websockets 15.0.1 proxy=. config.py:148 ws_proxy is used in gemini_live.py:261, openai_realtime.py:44, live/openai.py:121 and live/interactions.py:183. session.py:883-887 suppresses LiveStartError. live_start redacts its reason (session.py:1565-1578). redact.py:38-48 scrubs '://...@'. Proxy-credential redaction the PR added is still missing on two paths. (1) `freefall doctor --ping` and the provider bench: src/freefall/cli.py:307 returns f\"FAIL ...: {str(exc)[:160]}\" without redact. Reproduced: _ping with get_provider raising 'connect failed via socks5://alice:hunter2pass@proxy.example:1080' prints the password, and the PR's test_doctor_scrubs_proxy_before_shortening_error would fail. (2) Live metrics errors (src/freefall/live/agent.py:511, 649, 788) append the raw exception or event text, unredacted. These surface only in bench_live summary(). Severity is low: httpx URL reprs mask passwords, so a real exception rarely carries them."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-314",
+  "title": "Dangerous shell text split across several type/press lines passes per-line checks and is committed by Return.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-314",
+    "category": "security",
+    "finding": "Dangerous shell text split across several type/press lines passes per-line checks and is committed by Return.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; upstream implemented its own TypedLine re-check on Return",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: The TypedLine re-check (safety/gate.py:1618-1640, line_check :2268-2281) covers only text from type/el_type lines. track_line (gate.py:2283-2301) ignores single printable key presses ('press m'), except delete. Reproduced with SafetyGate(platform='macos') under a Terminal text area, assess+finalize per line: ['type \"r\"','press m','type \" -rf /\"','press return'] -> all allow, while type \"rm -rf /\" alone -> deny. ['type \"su\"','press d','type \"o ls\"','press return'] -> all allow. The PR's test_unmodeled_text_input_fails_closed_until_reset covers this case. The split-across-type-lines case is fixed (tests/test_gate_typed_line.py passes)."
+   }
+  ]
+ },
+ {
+  "cid": "A-pr-753",
+  "title": "Windows Background mode UIA Focus/Press on text fields steals the foreground; should be refused (#747).",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-753",
+    "category": "bug",
+    "finding": "Windows Background mode UIA Focus/Press on text fields steals the foreground; should be refused (#747).",
+    "severity": "wrong-target-action",
+    "platform": "windows",
+    "upstream_outcome": "open; taken into main via b015caac (cites #753)",
+    "finding_valid": "valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "AUDIT: The Windows half is in the fork: clients/windows/src/uia.rs:276-290 plan_act(...background) refuses Focus and Press-on-field (called with self.background at win/ax.rs:259), test uia.rs:591. The PR's actual remaining delta against upstream main is NOT in the fork: clients/core/src/session.rs:692-704 still refuses Focus/Press-on-field in Background mode on EVERY platform (no cfg.platform == \"windows\" check). Linux Background acts only through AT-SPI focus #N / GrabFocus (clients/linux/src/input.rs:3-5, lib.rs:17-18, ax.rs:55), so `focus #N` in Linux Background is refused with background_focus, and its advice to 'use coordinates' cannot work because Linux Background refuses coordinates. The upstream commit b015caac itself says 'on Windows'. Also still present: uia.rs:284 refuses Press on a combobox that has ExpandCollapse (reviewer point 2)."
+   }
+  ]
+ }
+]

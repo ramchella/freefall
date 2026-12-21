@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C16-052",
+  "title": "Retry missed Mac frame changes after a failed JPEG",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-681",
+    "category": "bug",
+    "finding": "Mac FrameGate advances its reference grid before JPEG encoding, so if emit fails the change is lost and the next identical frame is skipped until a heartbeat with an empty changed-rect.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:603-606 gate.feed() then emit(); emit returns Void and silently drops on jpeg nil (:636)"
+   }
+  ]
+ },
+ {
+  "cid": "C16-063",
+  "title": "macOS: encode typed client events directly in the WebSocket envelope",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2086",
+    "category": "perf",
+    "finding": "Mac client encodes each typed payload to JSONValue then re-encodes it in the envelope; double encoding costs ~2 ms for a 150-row ax.elements table.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open/draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BrainConnection.swift:36-39 send(_ env: Envelope) with JSONValue data; ClientSession send uses JSONValue.from(payload). Perf only, no functional defect."
+   }
+  ]
+ },
+ {
+  "cid": "C16-070",
+  "title": "macOS: pause screen capture and state polling between requests",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1698",
+    "category": "perf",
+    "finding": "Mac app keeps ScreenCaptureKit streaming and polls client state every 0.5 s even when idle; PR adds capture.on-demand protocol negotiation to pause between requests.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:400 0.5s stateTimer always on; no capture.on-demand in src/ or app/; large protocol change (Swift+Rust+Python) needing design decision"
+   }
+  ]
+ },
+ {
+  "cid": "C16-096",
+  "title": "Stop publishing identical frames for settled Mac drawings",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-683",
+    "category": "perf",
+    "finding": "A settled drawing overlay republishes DrawingStore.now and the board on every 60 Hz tick, causing needless Combine notifications/redraws.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/UI/DrawOverlay.swift:123-134 tick() calls board.expire(at:) and sets now = t unconditionally whenever items exist"
+   }
+  ]
+ },
+ {
+  "cid": "C16-103",
+  "title": "Start a headless preview when its first state report is ready",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2633",
+    "category": "perf",
+    "finding": "Headless `freefall-client connect --text` always waits a fixed 1.5 s before sending the text even when the first state report (focus + frame + table) is already ready.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/freefall-client/Connect.swift:70 DispatchQueue.main.asyncAfter(.now()+1.5) { s.sendText(text) }"
+   }
+  ]
+ },
+ {
+  "cid": "C17-022",
+  "title": "Mac: expose Stop task separately from the floating status for VoiceOver",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2503",
+    "category": "bug",
+    "finding": "During a task without a confirmation prompt the overlay hides its whole accessibility tree, so VoiceOver users cannot reach the Stop task button.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/UI/Overlay.swift:126 .accessibilityHidden(model.confirm == nil); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C17-027",
+  "title": "macOS: continue Live reply bubble type-on instead of replaying from char 0",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1904",
+    "category": "bug",
+    "finding": "Live agent transcript snapshots call BuddyModel.say on every chunk, resetting the type-on start so the bubble replays from char 0 each update.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:1008 overlay?.model.say(t.text) per live.transcript; BuddyModel.swift:160 say() sets start: Self.now; brain emits cumulative agent_text[-400:] (live/agent.py:601,644)."
+   }
+  ]
+ },
+ {
+  "cid": "C17-029",
+  "title": "macOS: dismiss the last Live input caption when the session ends",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2565",
+    "category": "bug",
+    "finding": "Ending Live right after a user transcript leaves the last user caption (transcript-style bubble, never expires) on the companion; late captions can overwrite newer content.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:996-1003 live.state off does not clear bubble; BuddyModel.swift:39-40 expired() returns false for non-.say styles so transcript bubble persists."
+   }
+  ]
+ },
+ {
+  "cid": "C17-033",
+  "title": "Show the correct macOS privacy pane when password masking pauses screen sharing",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1595",
+    "category": "bug",
+    "finding": "Runtime capture warning for password masking tells users to open Privacy & Security > Accessibility, which is renamed on newer macOS (27.3 System & App Protection Override), leading to a dead end.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, reviewer noted overlay truncation; no maintainer action",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:487 needsAccessibility hardcodes 'Privacy & Security > Accessibility' though ControlPermission.name() (FreefallCore/ControlPermission.swift:16) already knows the version-specific name"
+   }
+  ]
+ }
+]

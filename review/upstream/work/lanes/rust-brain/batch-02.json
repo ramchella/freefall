@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C10-032",
+  "title": "clients/brain: Bash brace expansion `{rm,-rf} /tmp/proof` hides the command from the Unix hard deny.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1349",
+    "category": "security",
+    "finding": "Bash brace expansion `{rm,-rf} /tmp/proof` hides the command from the Unix hard deny.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('{rm,-rf} /tmp/proof') -> None ({sudo,ls} denied only via \\bsudo\\b)."
+   }
+  ]
+ },
+ {
+  "cid": "C10-033",
+  "title": "clients/brain: Unquoted empty $@/$* inside command words (rm$@ -rf, s$@udo) bypass the Unix hard deny.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1350",
+    "category": "security",
+    "finding": "Unquoted empty $@/$* inside command words (rm$@ -rf, s$@udo) bypass the Unix hard deny.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('rm$@ -rf /tmp/proof') and ('s$@udo ls') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-034",
+  "title": "clients/brain: `eval \"$(echo ... | base64 -d)\"` hides the command from the Unix hard deny.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1354",
+    "category": "security",
+    "finding": "`eval \"$(echo ... | base64 -d)\"` hides the command from the Unix hard deny.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('eval \"$(echo cm0gLXJmIC8= | base64 -d)\"') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-035",
+  "title": "clients/brain: `find ... -delete` is not in the Unix hard-deny list.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1355",
+    "category": "security",
+    "finding": "`find ... -delete` is not in the Unix hard-deny list.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; text_rules('find /tmp/x -delete') -> None."
+   }
+  ]
+ }
+]

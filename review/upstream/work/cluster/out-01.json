@@ -1,0 +1,720 @@
+{
+ "clusters": [
+  {
+   "title": "EnergyVAD.flush() does not reset onset counter, peak and pre-roll, so a reused detector opens the next utterance with stale state",
+   "members": [
+    "pr-2591",
+    "pr-225",
+    "pr-2169",
+    "pr-2348",
+    "pr-2566"
+   ],
+   "note": "Competing PRs for the same flush-reset defect in EnergyVAD"
+  },
+  {
+   "title": "wav_chunks realtime replay paces per chunk relative to previous yield (and miscomputes stride), drifting behind real time",
+   "members": [
+    "pr-238",
+    "pr-894",
+    "pr-2396"
+   ],
+   "note": "Same wav_chunks realtime pacing defect; pr-238 also fixes zero-stride in the same function"
+  },
+  {
+   "title": "write_wav opens/truncates destination before validating input, so invalid PCM or sample rate destroys an existing file",
+   "members": [
+    "pr-595",
+    "pr-1794",
+    "issue-1791"
+   ],
+   "note": "Same validate-after-open ordering bug in write_wav; byte-rate overflow is one trigger"
+  },
+  {
+   "title": "read_wav accepts truncated PCM data (short read or incomplete final frame) and passes shortened audio on",
+   "members": [
+    "pr-4",
+    "pr-419"
+   ],
+   "note": "pr-419 is an explicit follow-up extending pr-4's truncation check in read_wav"
+  },
+  {
+   "title": "EarlyTranscriber.take() ignores the carried sub-30 ms remainder window, so trailing speech does not invalidate the early transcript",
+   "members": [
+    "pr-914",
+    "pr-1551",
+    "pr-2155"
+   ],
+   "note": "Three competing PRs for the same take()/_rest defect"
+  },
+  {
+   "title": "VoicePipeline swallows final transcription failures, so an STT outage is reported as 'no utterance'",
+   "members": [
+    "pr-180",
+    "pr-251"
+   ],
+   "note": "Competing PRs for the same outage-as-silence defect"
+  },
+  {
+   "title": "Gemini STT accepts incomplete responses and concatenates text from all candidates into one command",
+   "members": [
+    "pr-326",
+    "pr-897"
+   ],
+   "note": "Both fix Gemini candidate concatenation in the same parser"
+  },
+  {
+   "title": "clean_transcript noise-tag regex strips any bracketed/parenthesised text, mangling dictated content",
+   "members": [
+    "pr-363",
+    "pr-1540",
+    "pr-2076"
+   ],
+   "note": "Competing PRs for the same over-broad noise-tag regex"
+  },
+  {
+   "title": "brain/audio: Speed up 24->16 kHz and integer-ratio PCM16 resampling for local Whisper without changing samples.",
+   "members": [
+    "pr-659"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: read_wav downmixes stereo PCM16 per frame with a slice+sum generator; PR reads L/R pairs from one view for ~2x faster --voice-file loading.",
+   "members": [
+    "pr-699"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: rms_dbfs in the VAD uses a per-sample Python generator; PR uses math.sumprod blocks for ~10-20% faster detection.",
+   "members": [
+    "pr-705"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: resample() returns an odd-length PCM16 buffer unchanged when src==dst, so a half-sample 16 kHz recording reaches LocalWhisper as an invalid WAV while ",
+   "members": [
+    "pr-2460"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: With short input blocks (e.g. 5 ms), the fixed 10-block pre-roll drops the start of the speech onset.",
+   "members": [
+    "pr-226"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: EnergyVAD classifies whole input blocks, so a 60 ms tone can be credited as >=90 ms of speech (and open an utterance) depending on PCM chunk boundarie",
+   "members": [
+    "issue-2333"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: A zero-byte audio frame reset pending VAD onset / repeated a speech event.",
+   "members": [
+    "pr-590"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: EnergyVAD truncated each chunk to whole milliseconds, drifting timing and missing hangover at 22.05/44.1 kHz.",
+   "members": [
+    "pr-53"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: On-device Canary ignored the selected speech language (always English with an English system locale).",
+   "members": [
+    "pr-418"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Request: opt-in eye-tracking gaze hint combined with voice so the model knows what 'this' refers to.",
+   "members": [
+    "issue-379"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: CLI imports freefall.audio (speech + HTTP stack) just to normalize the stt_language code, slowing every command such as notes --json.",
+   "members": [
+    "pr-698"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: On Windows/Linux, `freefall doctor`, run/serve notes, --stt help and whisper-local errors say 'this Mac'.",
+   "members": [
+    "pr-898",
+    "pr-566"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: _run_async early returns on the voice path (no utterance, empty, TranscriptionFailed, VoiceDecisionFailed, input unavailable) skip tele.close() and ta",
+   "members": [
+    "issue-2000",
+    "pr-2008"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Adds `freefall run --voice --continuous` queueing spoken requests while the CLI planner is busy.",
+   "members": [
+    "pr-338"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: CLI mic_chunks ignores stream completion and input-overflow status, so `run --voice` can wait forever if the microphone stops and can merge speech acr",
+   "members": [
+    "pr-315"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: With the built-in local decider (intent_complete fixed at 0.5 < 0.7 threshold), the CLI voice pipeline transcribes partials that can never act early; ",
+   "members": [
+    "pr-718"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds a hint when speech stays under the VAD level during `run --voice`, so quiet input is not silently ignored.",
+   "members": [
+    "pr-784"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Grab-bag of env-var 'validation' unrelated to its title (doctor UnboundLocalError); among others it turns an invalid FREEFALL_MCP_TOKEN into an empty ",
+   "members": [
+    "pr-1005"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: EarlyTranscriber._start replaces a finished-but-failed early task without retrieving its exception, causing 'Task exception was never retrieved' noise",
+   "members": [
+    "pr-966"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: In push-to-talk early STT, a soft word rising after a pause lifts the noise floor window by window, so the early (truncated) transcript is reused and ",
+   "members": [
+    "pr-870"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: If Stop/disconnect arrives right after talk-key release, the listen() task is cancelled before it takes the EarlyTranscriber, leaving the early (possi",
+   "members": [
+    "pr-998"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: stt_early=on starts a new early run after every pause, so a cloud STT gets N uploads of the growing recording per push-to-talk instead of at most two ",
+   "members": [
+    "pr-1963"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: `serve --only-named-hosted` (Windows client brain) sets stt=off when STT is unnamed even if a speech model is downloaded, so it is not preloaded, earl",
+   "members": [
+    "issue-2321",
+    "pr-2329"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Gemini transcription base64-encodes the WAV to str and lets httpx JSON-escape-scan it; proposes splicing bytes into the JSON once.",
+   "members": [
+    "pr-711"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Proposal to add offline Roman Urdu / Hindi / code-switched instant-command fixtures with safety expectations.",
+   "members": [
+    "issue-1281"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: A cancelled LocalTranscription whose worker thread is waiting on the model lock still runs a full inference afterwards, delaying the transcription the",
+   "members": [
+    "pr-1964"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: CLI voice with an on-device speech model loads the model lazily on each transcription; when ONNX Runtime cannot load (e.g. Windows missing VC++ DLL) e",
+   "members": [
+    "pr-1464"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: speech-model status can crash mid-list if a model file disappears between is_file() and stat(), or stat raises an access error.",
+   "members": [
+    "pr-580"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Local speech language selection ignores LC_ALL/LC_MESSAGES and mis-parses territory-less locales like 'fr.UTF-8'.",
+   "members": [
+    "pr-601"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Claims models_root ignores a non-existent FREEFALL_MODELS_DIR, language() rejects full tags and doctor misreports; the diff only restructures models_r",
+   "members": [
+    "pr-1094"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Proposal to run Parakeet v3 via Core ML/Neural Engine on Apple silicon instead of ONNX on CPU.",
+   "members": [
+    "issue-1526"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Parakeet v3 download 404s because the pinned Hugging Face revision vanished; HTTP errors also show a misleading 'check your connection' message.",
+   "members": [
+    "pr-2430",
+    "pr-2147",
+    "pr-1724",
+    "pr-1809",
+    "issue-2156",
+    "issue-2059",
+    "issue-2470",
+    "issue-1720",
+    "pr-2107",
+    "pr-2134",
+    "issue-1935",
+    "issue-1959",
+    "pr-2574"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Local speech readiness/fallback trusts package metadata only, so a model is reported ready and chosen as fallback even when numpy/onnx-asr/onnxruntime",
+   "members": [
+    "pr-2533"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: On-device speech audio prep builds full np.interp grids for 24->16 kHz; proposes exact stride/averaging path for faster prep with identical output.",
+   "members": [
+    "pr-704"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Overlapping local speech-model installs shared one fixed .part temp file and could clobber/miss each other's temp file.",
+   "members": [
+    "pr-535"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Local speech-model install aborts when an optional copy from another app (Handy) passes the size check but cannot be read, instead of falling back to ",
+   "members": [
+    "pr-1392"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: local_speech.install() publishes the verified .part with a single replace(); a transient Windows sharing violation (winerror 5/32) fails the install a",
+   "members": [
+    "pr-2358"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: LocalWhisper accepts HTTP 200 replies with a missing/non-string `text` (treated as silence) or a lone-surrogate string that later crashes the CLI on s",
+   "members": [
+    "pr-1223"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: LocalWhisper creates an httpx client per request that loads the CA bundle synchronously (100-200 ms) even for plain-HTTP loopback, blocking the event ",
+   "members": [
+    "pr-687"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: With whisper-local and no server running, LocalWhisper raised a plain RuntimeError so push-to-talk showed only 'Cannot transcribe or start task'.",
+   "members": [
+    "pr-628"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Cloud TTS failure after the first audio block logs 'using the on-device voice' even though fallback is skipped.",
+   "members": [
+    "issue-1612",
+    "pr-1710"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: macOS SystemSpeech with the Default voice sets utterance.voice=nil, so a reply in a language other than the Mac's (e.g. Chinese on an English Mac) ren",
+   "members": [
+    "issue-2344",
+    "pr-2347"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: macOS app keeps showing Listening when microphone PCM never arrives or stops arriving.",
+   "members": [
+    "issue-1156",
+    "pr-1177"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: macOS mic never starts: MicStreamer installs the tap with input.outputFormat (output device rate) so AVAudioEngine throws format mismatch when input a",
+   "members": [
+    "issue-1207"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Freefall.app crashed (SIGSEGV in CoreAudio IO thread) inside MicStreamer.stop() on talk-key release; stop removes the tap then stops the engine.",
+   "members": [
+    "issue-2285"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: macOS reports 'No speech heard' with a Focusrite Clarett+ interface at 96 kHz/24-bit even though levels show in the interface app.",
+   "members": [
+    "issue-1642"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: macOS push-to-talk: when recording B is rejected with audio_busy and A's transcription then asks for on-device fallback, ClientSession hands B (the si",
+   "members": [
+    "issue-1731",
+    "pr-1788"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Swift 6 toolchain emits Sendable/capture warnings in Capture.swift (ScreenCaptureKit import, closures) and SpeechModel.swift (weak/strong capture).",
+   "members": [
+    "issue-1597",
+    "pr-1605"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Request for VoiceOver/screen reader accessibility: AX-first actions everywhere, spoken step and confirmation announcements, no focus stealing, labelle",
+   "members": [
+    "issue-2500"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: SpokenReplyTests.render waits for an empty closing buffer from AVSpeechSynthesizer.write that macOS 27.3 never delivers, so swift test hangs forever.",
+   "members": [
+    "issue-2576"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Request to support Azure OpenAI deployments (endpoint + deployment names) for planning and transcription, with named Keychain profiles on macOS.",
+   "members": [
+    "issue-2125",
+    "pr-2127"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: With Speak replies on, a Guide answer shown as a written answer card is not spoken, while the voice test works.",
+   "members": [
+    "issue-2047"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: With the ChatGPT plan and Cloud speech (no OpenAI key) the brain silently switches push-to-talk off; readiness.json reports no problem and the app giv",
+   "members": [
+    "issue-2578"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds a Gemini STT backend (and an unconfirmed Gemini 3.8 Flash thinkingConfig change).",
+   "members": [
+    "pr-20"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds optional offline GigaAM-Dev GGUF recognizer (transcribe.cpp bindings) for Russian/English developer dictation.",
+   "members": [
+    "pr-1315"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds optional streaming GigaAM v4 recognizer and Russian spoken app-name aliases in the voice path (+1888 lines).",
+   "members": [
+    "pr-277",
+    "issue-272"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: STT never forwarded a language, so short French utterances were misdetected as English.",
+   "members": [
+    "issue-82",
+    "pr-83"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: loopback_url() checks userinfo last and echoes the raw URL (credentials/query tokens) in LocalURLError, and voice_check prints the raw base URL in its",
+   "members": [
+    "pr-2356"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: STT backends call resp.json() bare on 2xx, so an HTML/non-object body surfaces as JSONDecodeError/AttributeError instead of a clear RuntimeError.",
+   "members": [
+    "pr-644",
+    "pr-234"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Missing speech-to-text API key surfaced only as 'Cannot transcribe or start task' with no hint which key is missing.",
+   "members": [
+    "pr-196"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: openai-compatible STT raised 'no API key' for keyless local servers, so push-to-talk failed against LiteLLM/vLLM without a dummy key.",
+   "members": [
+    "pr-101"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds incremental WebSocket streaming ASR (Deepgram, ws-stt local servers) wired into VoicePipeline and Session.",
+   "members": [
+    "pr-183"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: clean_transcript does not strip fullwidth noise tags like （音楽） ［雑音］ 【拍手】, so a wordless recording can become a request.",
+   "members": [
+    "pr-351"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: heard_speech computes RMS for every 30 ms window even for digital silence (up to ~177 ms for a 120 s muted recording).",
+   "members": [
+    "pr-702"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: 500 ms VAD hangover splits a Mandarin request across a pause before a negation ('读出标题，不要点击'), so the first half can start a task alone.",
+   "members": [
+    "pr-1047",
+    "issue-1017"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: A fan loud enough to cross the speech gate from the first frame is never learned as noise, so the VAD keeps opening 20-second utterances.",
+   "members": [
+    "pr-1589"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Steady-noise escape counts the peaks of quiet syllables that dip below the gate as continuous noise and ends a voice request early.",
+   "members": [
+    "pr-773"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: EnergyVAD accepts odd-length PCM16 chunks (misaligning later samples) and does not end an utterance whose pre-roll already exceeds max_utterance_s on ",
+   "members": [
+    "pr-982"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: VoicePipeline awaits an async on_intent before delivering on_final (a handler waiting for the final hangs) and can drop a failed intent task's excepti",
+   "members": [
+    "pr-297"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Request for user-pluggable custom STT/TTS engines (command or loopback OpenAI-style endpoint) plus an agent-brief button.",
+   "members": [
+    "issue-1598"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Request for a Custom words list passed to STT prompt/keyword boosting and post-correction.",
+   "members": [
+    "issue-146",
+    "pr-252"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Request for a dictation shortcut that types transcribed text into the focused field without the planner.",
+   "members": [
+    "issue-147"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Voice pipeline copied the whole utterance for every voiced chunk even between partial transcripts.",
+   "members": [
+    "pr-674"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Lets run --voice answer a confirmation prompt by saying yes/no (English + Arabic), fail-closed.",
+   "members": [
+    "pr-2132",
+    "issue-148",
+    "issue-2131",
+    "pr-260"
+   ],
+   "note": "Pre-linked group (same triage key or closing PR)"
+  },
+  {
+   "title": "brain/audio: Late partial transcription work could fire an intent after the final transcript / during teardown.",
+   "members": [
+    "pr-12"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Stop-word matching uses NFD only, so fullwidth/halfwidth forms (STOP fullwidth, halfwidth katakana) and BOM/bidi format marks prevent a spoken stop fr",
+   "members": [
+    "pr-2041"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds Turkish spoken stop words (dur, iptal, vazgec, ...) to the stop-word matcher.",
+   "members": [
+    "pr-2217"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: When the whole short request is in the VAD pre-roll, the early transcriber only sees silence and waits the full hangover before starting STT; PR seeds",
+   "members": [
+    "pr-1886"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds Bangla spoken stop words and 'bn': 'Bengali' language name.",
+   "members": [
+    "pr-2212"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds Czech to the voice language picker, STT language hints and Czech stop words.",
+   "members": [
+    "pr-2209"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: VoicePipeline could accept a partial transcript/decision returned after cancellation and start a voice task on background speech or after an input err",
+   "members": [
+    "pr-345"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: VoicePipeline._addressed takes min of whatever probabilities the decider returns, so a reply missing addressed_to_agent or intent_complete (or out-of-",
+   "members": [
+    "pr-445"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Push-to-talk stop matcher misses common Mandarin stop phrases with attached 请/請 or 一下/下来 (e.g. '请停一下'), so the spoken stop is sent to the planner inst",
+   "members": [
+    "pr-838"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: is_stop accepts a stop phrase repeated only 2-3 times of a single word, so 'Stop! Stop! Stop! Stop!' or 'Stop it! Stop it!' does not stop a running ta",
+   "members": [
+    "pr-1023"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: read_wav on a WAV truncated inside its headers raises raw EOFError/wave.Error, so --voice-file reports an empty 'voice input unavailable:' message.",
+   "members": [
+    "pr-2446"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: read_wav accepts a WAV declaring a 0 Hz sample rate; wav_chunks then calls range() with step 0 and resample divides by zero, surfacing internal errors",
+   "members": [
+    "pr-1400"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Draft Windows Python desktop client with local push-to-talk, GigaAM speech, bounded navigation and streaming scroll.",
+   "members": [
+    "pr-1318"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/audio: Adds hold-F8 push-to-talk to the Windows Python CLI (freefall run --push-to-talk).",
+   "members": [
+    "pr-1008"
+   ],
+   "note": "single"
+  }
+ ]
+}

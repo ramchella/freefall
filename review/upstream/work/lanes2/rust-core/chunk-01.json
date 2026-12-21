@@ -1,0 +1,56 @@
+[
+ {
+  "cid": "C10-088",
+  "title": "clients/core: Rust client does not read the WebSocket while waiting on the terminal consent prompt, so the brain's keepalive ping times out and the first run discon",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2649",
+    "category": "bug",
+    "finding": "Rust client does not read the WebSocket while waiting on the terminal consent prompt, so the brain's keepalive ping times out and the first run disconnects (#2555 item 2).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "runner.rs:256-261 gate.check() blocks after c.start() with no pump; consent.rs check() reads stdin; server listen() uses websockets default ping_interval/timeout (server/__init__.py:291)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-098",
+  "title": "clients/core: WsTransport::connect only tries the first resolved address, so ws://localhost fails when localhost resolves ::1 first and the brain listens on 127.0.0",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-804",
+    "category": "bug",
+    "finding": "WsTransport::connect only tries the first resolved address, so ws://localhost fails when localhost resolves ::1 first and the brain listens on 127.0.0.1.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/transport.rs:53 addrs.first(); connect() at :226-227 uses single addr; brain default 127.0.0.1:8765"
+   }
+  ]
+ },
+ {
+  "cid": "C10-106",
+  "title": "clients/core: On Windows, a Notepad Save As task can be reported done although the file was never written (missing dir, or Save As keeps the old suggested name).",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2425",
+    "category": "bug",
+    "finding": "On Windows, a Notepad Save As task can be reported done although the file was never written (missing dir, or Save As keeps the old suggested name).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no ax.replace capability nor src/freefall/brain/file_save.py locally; diff does not apply cleanly; Windows-only, cannot reproduce here"
+   }
+  ]
+ }
+]

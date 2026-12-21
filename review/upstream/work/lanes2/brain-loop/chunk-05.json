@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C03-066",
+  "title": "brain/brain: timing_table pads each clock to 7 columns with no separator, so values of >=1,000,000 ms run into the adjacent cell or command.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2159",
+    "category": "bug",
+    "finding": "timing_table pads each clock to 7 columns with no separator, so values of >=1,000,000 ms run into the adjacent cell or command.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2608-2612 pad(...,7,'>') joined with ''; only for >16 min clocks (cosmetic)"
+   }
+  ]
+ },
+ {
+  "cid": "C03-068",
+  "title": "brain/brain: Capture thread writes newest.meta['verified_t'] into a dict shared with the event loop (copied by Live/server), risking 'dictionary changed size during iteration'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1363",
+    "category": "bug",
+    "finding": "Capture thread writes newest.meta['verified_t'] into a dict shared with the event loop (copied by Live/server), risking 'dictionary changed size during iteration'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "capture/capturer.py:63 newest.meta['verified_t'] = t on capture thread; loop.py:1740 reads meta; live/agent.py:501 dict(f.meta, crop=...). Under CPython GIL dict(d) copy is atomic, so a real crash needs Python-level iteration; only adds key once per frame"
+   }
+  ]
+ },
+ {
+  "cid": "C03-069",
+  "title": "brain/brain: Decoded RGB JPEGs are copied again by Image.convert('RGB') on pointer-lane, Live, copy-crop and inspect paths, costing ~5 ms per frame on the event loop.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1432",
+    "category": "perf",
+    "finding": "Decoded RGB JPEGs are copied again by Image.convert('RGB') on pointer-lane, Live, copy-crop and inspect paths, costing ~5 ms per frame on the event loop.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, community review positive, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no as_rgb helper; point/dexter.py:207, live/agent.py:476, server/dispatch.py:72 still call convert('RGB') unconditionally"
+   }
+  ]
+ },
+ {
+  "cid": "C03-073",
+  "title": "brain/brain: `freefall replay` keeps every decoded event of a long log in memory before printing.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-647",
+    "category": "perf",
+    "finding": "`freefall replay` keeps every decoded event of a long log in memory before printing.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1315-1319 events list accumulates all iter_run output"
+   }
+  ]
+ },
+ {
+  "cid": "C03-088",
+  "title": "brain/brain: When the planner retries a turn after an unreadable model reply, the inspect zoom crops requested in the previous turn are dropped (and blip retry restores them without checking the frame is...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1606",
+    "category": "bug",
+    "finding": "When the planner retries a turn after an unreadable model reply, the inspect zoom crops requested in the previous turn are dropped (and blip retry restores them without checking the frame is unchanged).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2454-2467 unreadable-reply retry branch does not restore images_before (only blip branch at 2487 does); no _inspect_source frame check"
+   }
+  ]
+ },
+ {
+  "cid": "C03-095",
+  "title": "brain/brain: On Linux the planner prompt used macOS cmd shortcuts and the ChatGPT tool description says 'user's Mac' / 'press cmd+t'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-206",
+    "category": "bug",
+    "finding": "On Linux the planner prompt used macOS cmd shortcuts and the ChatGPT tool description says 'user's Mac' / 'press cmd+t'.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; commenter notes prompt half already on main since 2f7aa07, only chatgpt half remains",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/prompt.py has _PROMPTS['linux'] (present); providers/chatgpt.py:56-59 still 'user's Mac' and 'press cmd+t'"
+   }
+  ]
+ },
+ {
+  "cid": "C03-099",
+  "title": "brain/brain: When an Anthropic planner reply has no text, the error says only 'the planner returned no text' and drops the stream's stop_reason (e.g. max_tokens, refusal).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2313",
+    "category": "bug",
+    "finding": "When an Anthropic planner reply has no text, the error says only 'the planner returned no text' and drops the stream's stop_reason (e.g. max_tokens, refusal).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "providers/anthropic.py:84 only checks stop_reason=='max_tokens' to set truncated; loop.py:1938 generic ProviderError text"
+   }
+  ]
+ },
+ {
+  "cid": "C03-104",
+  "title": "brain/brain: StreamGuard._emit re-compares the whole emitted prefix on every in-order chunk (quadratic in reply length).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-969",
+    "category": "perf",
+    "finding": "StreamGuard._emit re-compares the whole emitted prefix on every in-order chunk (quadratic in reply length).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "stream_guard.py _emit still compares self._got[:n] != self.text on each feed; impact only on very long replies"
+   }
+  ]
+ },
+ {
+  "cid": "C03-106",
+  "title": "brain/brain: After freefall_stop, a planner `task activate`/`task done` on the stopped task leaves it reported as `stopped`, and the task change happens before the client accepts the command.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-461",
+    "category": "bug",
+    "finding": "After freefall_stop, a planner `task activate`/`task done` on the stopped task leaves it reported as `stopped`, and the task change happens before the client accepts the command.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewers verified, no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1372-1373 _task_cmd runs synchronously before client ack; session.stopped only discarded in task start (session.py:1159); session.py:941 reports stopped"
+   }
+  ]
+ }
+]

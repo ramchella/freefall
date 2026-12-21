@@ -1,0 +1,345 @@
+[
+ {
+  "cid": "C15-034",
+  "title": "Four Swift compiler warnings on main (Draw, DrawLayer, BuddyModel, FixtureApp)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1996",
+    "category": "build-ci",
+    "finding": "swift build emits four warnings: Draw.swift where-clause applies only to last pattern, deprecated onChange(of:perform:), non-Sendable self capture in BuddyModel, deprecated NSAppearance.current in FixtureApp.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; PR #1997 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Draw.swift:343 `case .box, .highlight, .ellipse, .erase where n == 4`; DrawLayer.swift:211 .onChange(of: g.size) { _ in }; FixtureApp/main.swift:273 NSAppearance.current = ..."
+   },
+   {
+    "id": "pr-2040",
+    "category": "build-ci",
+    "finding": "Four Swift compiler warnings on main (Draw.swift where-clause only on last pattern, deprecated onChange in DrawLayer, non-Sendable self capture in BuddyModel.flyAndLand, deprecated NSAppearance.current in FixtureApp).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "closed by author as duplicate of #1997 (its FixtureApp hunk failed to type-check)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Draw.swift:343 'case .box, .highlight, .ellipse, .erase where n == 4'; DrawLayer.swift:211 onChange { _ in }; FixtureApp/main.swift:273 NSAppearance.current = appearance; BuddyModel.swift:321 flyAndLand not @MainActor"
+   },
+   {
+    "id": "pr-1997",
+    "category": "build-ci",
+    "finding": "Same four Swift compiler warnings as #2040 (Draw where-clause, DrawLayer onChange, BuddyModel Sendable capture, FixtureApp NSAppearance.current), with a correct performAsCurrentDrawingAppearance fix.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Draw.swift:343, DrawLayer.swift:211, FixtureApp/main.swift:273, BuddyModel.swift:321 unchanged; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C15-045",
+  "title": "cli-live: Headless Live with --no-capture: CLI notice wrongly says Live sees the screen, and the overlay shows Listening on user activity even though no microphone is cap",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1513",
+    "category": "bug",
+    "finding": "Headless Live with --no-capture: CLI notice wrongly says Live sees the screen, and the overlay shows Listening on user activity even though no microphone is captured.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer requested this follow-up to #1182",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:1014 sets .listening without checking microphoneCapturing; Connect.swift:74 logs 'Live sees the screen' regardless of captureEnabled"
+   }
+  ]
+ },
+ {
+  "cid": "C15-068",
+  "title": "mac-app: After restarting its own brain on a key/model change, the app may see the old port still listening and report a foreign program on the port.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1336",
+    "category": "bug",
+    "finding": "After restarting its own brain on a key/model change, the app may see the old port still listening and report a foreign program on the port.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, reviewer noted the helper waits on the wrong listener",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "BrainProcess.swift:292-299 stopNow waits up to 3 s for exit then SIGKILLs (socket closes on exit); foreign listener now falls back to next free port (lines 170-183, #1048) rather than failing; race after SIGKILL not reproduced"
+   }
+  ]
+ },
+ {
+  "cid": "C16-004",
+  "title": "Mac capture: AXManualAccessibility left on in Electron apps for whole session",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2575",
+    "category": "perf",
+    "finding": "Capture turns on AXManualAccessibility in any frontmost Electron/Chromium app and only restores it when the session closes or Freefall quits, possibly slowing large Electron apps for the whole session.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; contributor claimed it, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/SecureFieldMask.swift:690 enables for front app each probe; :915 restoreManualAccessibility only called at ClientSession.swift:341 (close) and main.swift:326 (quit). Lifetime confirmed; causal link to IDE stall unproven, and a short TTL risks enable/disable churn"
+   },
+   {
+    "id": "pr-2632",
+    "category": "perf",
+    "finding": "Capture turns AXManualAccessibility on in Electron/Chromium apps and leaves it on until session close, costing those apps CPU/memory after capture left them.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer reports the new test does not compile",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SecureFieldMask.swift:908-915 restoreManualAccessibility only on session close/app quit; no idle restore. Patch's test reportedly fails to compile"
+   }
+  ]
+ },
+ {
+  "cid": "C16-012",
+  "title": "Mac client: element table reused as unchanged when only truncation flag changes",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2079",
+    "category": "bug",
+    "finding": "Mac element-table publisher reuses the previous table id ('unchanged') when only the truncation flag changes (150<->151 controls), so the brain keeps a stale 'more not listed' state.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/ClientSession.swift:783-794 publishTable reuse check compares size/entries only; lastTable does not store truncated"
+   },
+   {
+    "id": "issue-2034",
+    "category": "bug",
+    "finding": "Mac client can send an 'unchanged' element-table reference after the list changes between complete and truncated, leaving the prompt's 'more not listed' state wrong.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; fix proposed in open PR #2079 (Rust side in #410)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/ClientSession.swift:786-790 reuse check ignores truncated; lastTable=(id, entries, size) only"
+   }
+  ]
+ },
+ {
+  "cid": "C16-013",
+  "title": "Mac client/overlay: Stopped state after double Esc gives no resume hint",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2350",
+    "category": "bug",
+    "finding": "After Esc twice the pill shows only 'Stopped' and every later command (incl. MCP) is refused until the user talks or types, with no on-screen hint how to resume.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; display-only fix proposed in #2360",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:1407-1409 stopped=true, text \"Stopped\"; resumeInput() at :513 only from talk/type paths"
+   },
+   {
+    "id": "pr-2360",
+    "category": "bug",
+    "finding": "After double Esc the Mac pill gives no hint how to start a new request (shows Paused); PR shows 'Stopped. Talk or type a new request.' and announces it once.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, tested by community; no maintainer action",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no 'Talk or type a new request' / showStoppedHint in app/Sources"
+   }
+  ]
+ },
+ {
+  "cid": "C16-032",
+  "title": "Copy macOS microphone samples into each PCM chunk in one pass",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-772",
+    "category": "perf",
+    "finding": "Mac mic PCMChunker appends each byte of each sample separately (48k Data.append per second); copy samples in one pass.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer said 'good to land' but not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Audio.swift:71-79 littleEndian loops d.append per byte"
+   }
+  ]
+ },
+ {
+  "cid": "C16-033",
+  "title": "macOS \u2014 drain the microphone resampler on push-to-talk release",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2367",
+    "category": "bug",
+    "finding": "MicStreamer.stop() never signals end-of-stream to AVAudioConverter, so resampler-held samples (up to ~15 ms at 48 kHz) at the end of a push-to-talk recording are dropped.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Audio.swift:29-36 input block returns .noDataNow, never .endOfStream; stop() at :212-217 only flushes chunker; patch applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C16-035",
+  "title": "perf(macos): batch AX tree reads and fresh element checks",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-940",
+    "category": "perf",
+    "finding": "macOS AX element walk reads attributes one by one; PR batches attribute reads with fallback.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, on hold (speed changes paused unless fixing a reported problem)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Perf change in AX.swift/Elements.swift with author-reported 3-4% gains; maintainer put on hold; no correctness defect claimed."
+   }
+  ]
+ },
+ {
+  "cid": "C16-041",
+  "title": "fix(macos): probe IPv6 brain listeners at the configured address",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1068",
+    "category": "bug",
+    "finding": "BrainProcess.listening probes 127.0.0.1 over IPv4 when the configured brain URL is [::1], missing an IPv6-only brain and misreading an IPv4 listener as IPv6 readiness.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BrainProcess.swift:128-135 socket(AF_INET) with inet_addr(host == \"::1\" ? \"127.0.0.1\" : host)"
+   }
+  ]
+ },
+ {
+  "cid": "C16-043",
+  "title": "Reap the brain child after stopping it",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1337",
+    "category": "bug",
+    "finding": "BrainProcess.stopNow drops the Process after terminate/SIGKILL without waitUntilExit, claimed to leave a zombie brain per settings restart.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked for proof of zombie and bounded stop",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "BrainProcess.swift:292-307 polls isRunning up to 3 s then SIGKILL, never waitUntilExit. Foundation Process normally reaps via its own exit monitoring, so a zombie is unproven; needs `ps` check after repeated restarts."
+   }
+  ]
+ },
+ {
+  "cid": "C16-049",
+  "title": "Mac: build with Xcode 16.2 / Swift 6.0 again (macOS 15.4 API behind #if compiler(>=6.1))",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1860",
+    "category": "build-ci",
+    "finding": "Mac app fails to compile with Xcode 16.2/Swift 6.0 because Bundle.localizedString(...localizations:) (macOS 15.4 SDK) is only guarded by #available, not #if compiler(>=6.1).",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/ApplicationNames.swift:26 uses localizations: with no #if compiler guard; only affects contributors on Xcode < 16.3"
+   }
+  ]
+ },
+ {
+  "cid": "C16-051",
+  "title": "macOS: include changed pixels in small frame rectangles and skip row interiors",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2092",
+    "category": "bug",
+    "finding": "FrameGate changed_rect miscomputes bounds on small crops (e.g. width 0 or offset rect missing the changed pixel) because cell edges are truncated grid coordinates.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open/draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "FrameGate.swift identical to upstream main 67d3757 (git diff empty); rect computed as Int(minC*cw) .. Int((maxC+1)*cw) with cw<1 on narrow crops. Affects replan heuristics only."
+   }
+  ]
+ },
+ {
+  "cid": "C16-052",
+  "title": "Retry missed Mac frame changes after a failed JPEG",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-681",
+    "category": "bug",
+    "finding": "Mac FrameGate advances its reference grid before JPEG encoding, so if emit fails the change is lost and the next identical frame is skipped until a heartbeat with an empty changed-rect.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:603-606 gate.feed() then emit(); emit returns Void and silently drops on jpeg nil (:636)"
+   }
+  ]
+ },
+ {
+  "cid": "C16-063",
+  "title": "macOS: encode typed client events directly in the WebSocket envelope",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2086",
+    "category": "perf",
+    "finding": "Mac client encodes each typed payload to JSONValue then re-encodes it in the envelope; double encoding costs ~2 ms for a 150-row ax.elements table.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open/draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BrainConnection.swift:36-39 send(_ env: Envelope) with JSONValue data; ClientSession send uses JSONValue.from(payload). Perf only, no functional defect."
+   }
+  ]
+ },
+ {
+  "cid": "C16-070",
+  "title": "macOS: pause screen capture and state polling between requests",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1698",
+    "category": "perf",
+    "finding": "Mac app keeps ScreenCaptureKit streaming and polls client state every 0.5 s even when idle; PR adds capture.on-demand protocol negotiation to pause between requests.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:400 0.5s stateTimer always on; no capture.on-demand in src/ or app/; large protocol change (Swift+Rust+Python) needing design decision"
+   }
+  ]
+ }
+]

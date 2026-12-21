@@ -1,0 +1,14 @@
+diff --git a/src/freefall/brain/loop.py b/src/freefall/brain/loop.py
+index 9a789d93..9e019a85 100644
+--- a/src/freefall/brain/loop.py
++++ b/src/freefall/brain/loop.py
+@@ -2868,6 +2868,9 @@ class Brain:
+             try:
+                 n, stopped = await turn_task
+             except Exception as exc:
++                # Lines that reached the dispatcher before the failure count
++                # like a finished turn's (upstream #1637); 0 when retried below.
++                result.commands += self._turn_commands
+                 unreadable = self._model_failed and unreadable_reply(exc)
+                 retried = reread or blip_retried  # one retry per turn across both kinds (upstream #1789)
+                 if unreadable and not retried and self._turn_commands == 0 and not self.killswitch.stopped:

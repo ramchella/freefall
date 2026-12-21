@@ -1,0 +1,22 @@
+diff --git a/src/freefall/brain/loop.py b/src/freefall/brain/loop.py
+index 9453be37..07f8b9f2 100644
+--- a/src/freefall/brain/loop.py
++++ b/src/freefall/brain/loop.py
+@@ -2739,10 +2739,13 @@ class Brain:
+                 self.tasks.activate(self.note_task_id)
+         first = await self.ring.wait_first(timeout=5.0)
+         if first is None:
+-            return RunResult(
+-                "error",
+-                error="no frames captured (Screen Recording permission? The Mac app also holds frames while Accessibility is off or a focused password field cannot be hidden)",
+-            )
++            # The hint names the client's OS: Screen Recording is a Mac permission (upstream #409).
++            hint = {
++                "macos": "Screen Recording permission? The Mac app also holds frames while Accessibility is off "
++                "or a focused password field cannot be hidden",
++                "windows": "check that Windows is unlocked and the selected display is active, then retry",
++            }.get(resolve_platform(self.cfg.platform), "check that the selected display is active, then retry")
++            return RunResult("error", error=f"no frames captured ({hint})")
+         utterance = self.transcript[-1] if self.transcript else task
+         await self.ground_target(utterance, self.ring.newest() or first)
+         result = RunResult("max_turns")

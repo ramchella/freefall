@@ -1,0 +1,14 @@
+{
+ "verdicts": [
+  {"original_sha": "eee91164eb67ad104c3bfca78bd941dad9d99d8e", "decision": "accept", "final_sha": "eee91164eb67ad104c3bfca78bd941dad9d99d8e",
+   "reason": "Real crash: cfg.base_url raises ValueError from check_base_url for a refused hosted STT URL and voice_check had no guard. Guard is at the right stage (doctor's voice row), minimal, and the ValueError messages never echo credentials. Test passes."},
+  {"original_sha": "8e3932d50f7719e04622a23bd307f69917efa196", "decision": "accept", "final_sha": "8e3932d50f7719e04622a23bd307f69917efa196",
+   "reason": "Real leak: _ping printed raw str(exc). Switches to the existing redact.error_text scrubber (no new dependency), one-line change. Test proves a proxy password is not printed."},
+  {"original_sha": "6728074fef0db9811a91c1e4eaafeb7651d03f7f", "decision": "accept", "final_sha": "6728074fef0db9811a91c1e4eaafeb7651d03f7f",
+   "reason": "Real: _perm_checks sent every non-win32 platform to the macOS checks. Adds a Linux branch only; macOS and Windows paths unchanged. Rows are honest (the Linux client does capture and input), and not taking #405's local_platform change avoids a cross-cutting change. Test passes; Linux runtime verification pending."},
+  {"original_sha": "0ec75ef9f151a9ae5d2ec847d02080ab5ec12864", "decision": "accept", "final_sha": "0ec75ef9f151a9ae5d2ec847d02080ab5ec12864",
+   "reason": "Real exposure: a hand-started brain has no owner token and serves any client. Every fork launcher binds to loopback: the Mac app (BrainLaunch.localEndpoint allows only 127.0.0.1, localhost and ::1), Windows (transport::loopback_addr), the Linux AppRun, the gate agent and start-gemini-live.command, so none of them is affected. The guard reuses config._is_loopback, fails closed and has an explicit --allow-remote opt-in. Tests pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "0ec75ef9f151a9ae5d2ec847d02080ab5ec12864"
+}

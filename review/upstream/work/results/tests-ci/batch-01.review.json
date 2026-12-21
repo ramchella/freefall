@@ -1,0 +1,8 @@
+{
+  "verdicts": [
+    {"original_sha": "8b08d2b9", "decision": "accept", "final_sha": "8b08d2b94f2762c076073705c45edd5aa98f8035",
+     "reason": "Real defect: onnxruntime 1.23.2 has no win_arm64 wheel, so the local-stt extra cannot install on native Windows ARM64. The fix adds a platform-scoped 1.32.0 pin only for win32+ARM64 (PyPI confirms cp311-cp314 win_arm64 wheels; its requirements numpy>=1.21.6 and protobuf>=4.25.8 fit the extra's pins). Every other target, including Intel Macs, keeps 1.23.2, and neither hash lock changes. The dmg_brain marker evaluator now uses the target's machine and still rejects unknown markers. The gate.py audit batching is needed because pip-audit rejects two versions of one package in one input. No new dependency; the tests use packaging, which is already available. Sanity run: tests/test_ci_gate.py and tests/test_windows_msi_python.py pass (33). Windows ARM64 install verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "8b08d2b94f2762c076073705c45edd5aa98f8035"
+}

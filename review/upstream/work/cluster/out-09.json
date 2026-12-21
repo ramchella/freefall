@@ -1,0 +1,789 @@
+{
+ "clusters": [
+  {
+   "title": "update download: OSError saving the download escapes instead of a JSON UpdateError",
+   "members": [
+    "pr-529",
+    "pr-2437"
+   ],
+   "note": "Competing PRs for the same download() disk-error handling defect"
+  },
+  {
+   "title": "update check: non-list releases payload (GitHub error dict) read as zero releases, reports 'up to date'",
+   "members": [
+    "pr-532",
+    "pr-2039"
+   ],
+   "note": "Competing PRs for the same defect"
+  },
+  {
+   "title": "Windows Python/Tk desktop app (winapp) and its stacked follow-ups",
+   "members": [
+    "pr-480",
+    "pr-510",
+    "pr-483",
+    "pr-482"
+   ],
+   "note": "Stacked PRs building on #480's Tk Windows app"
+  },
+  {
+   "title": "bench_report rerun command drops non-default timing flags",
+   "members": [
+    "issue-856",
+    "pr-911",
+    "pr-975",
+    "pr-866"
+   ],
+   "note": "Issue plus three competing fix PRs for bench_report.command()"
+  },
+  {
+   "title": "bench_speed timing uses time.monotonic (15.6 ms on Windows) and scores premature endpoints",
+   "members": [
+    "pr-743",
+    "pr-1463"
+   ],
+   "note": "Both fix the coarse monotonic clock in bench_speed; #1463 is the subset"
+  },
+  {
+   "title": "CI leak scan EMAIL regex backtracks quadratically on long fixture lines",
+   "members": [
+    "pr-1100",
+    "pr-2142",
+    "issue-1090"
+   ],
+   "note": "Issue plus two competing linear-scan fixes"
+  },
+  {
+   "title": "CI leak scan flags runner home dirs and git@github.com as leaks (MACHINE_PATH/EMAIL_OK regex wrong)",
+   "members": [
+    "pr-1375",
+    "pr-1380"
+   ],
+   "note": "Both fix the same false positives in the leak-scan patterns"
+  },
+  {
+   "title": "MSI table checker PATH row validation too loose (substring match on [INSTALLFOLDER]bin)",
+   "members": [
+    "pr-2484",
+    "pr-2469"
+   ],
+   "note": "Competing tightenings of the same PATH row check"
+  },
+  {
+   "title": "Dependabot python group bump (mcp 2.x, websockets 17) conflicting with pins",
+   "members": [
+    "pr-335",
+    "pr-397",
+    "pr-2651"
+   ],
+   "note": "Successive Dependabot versions of the same bump"
+  },
+  {
+   "title": "Linux AppImage built on ubuntu-latest needs GLIBC 2.39, fails on Ubuntu 22.04",
+   "members": [
+    "pr-1919",
+    "pr-1918",
+    "issue-1899",
+    "pr-1920"
+   ],
+   "note": "Issue plus competing build-baseline/guard fixes"
+  },
+  {
+   "title": "Intel Mac DMG build and architecture-aware updater platform",
+   "members": [
+    "pr-1233",
+    "pr-2563"
+   ],
+   "note": "#2563 adapts #1233"
+  },
+  {
+   "title": "Release workflow builds/publishes without green CI on the tagged commit",
+   "members": [
+    "pr-1787",
+    "issue-1775"
+   ],
+   "note": "Issue plus its fix PR"
+  },
+  {
+   "title": "Repo lacks GitHub issue templates",
+   "members": [
+    "pr-1114",
+    "pr-1481",
+    "issue-1112"
+   ],
+   "note": "Issue plus two competing PRs adding the templates"
+  },
+  {
+   "title": "Python text I/O relies on locale encoding; breaks on non-UTF-8 Windows code pages",
+   "members": [
+    "pr-2373",
+    "pr-2378",
+    "issue-2334"
+   ],
+   "note": "Issue (inventory) plus two competing explicit-UTF-8 fixes"
+  },
+  {
+   "title": "Run the Python test suite on Windows (loopback test helper, windows CI job)",
+   "members": [
+    "pr-41",
+    "pr-35"
+   ],
+   "note": "Competing/overlapping Windows test enablement PRs"
+  },
+  {
+   "title": "Windows MSI ships without local-stt extra, on-device speech reports needs-runtime",
+   "members": [
+    "pr-2499",
+    "issue-2497"
+   ],
+   "note": "Issue plus its fix PR"
+  },
+  {
+   "title": "Dependabot rust group bump (windows, x11rb, pipewire)",
+   "members": [
+    "pr-333",
+    "pr-2650"
+   ],
+   "note": "Successive Dependabot versions of the same bump"
+  },
+  {
+   "title": "Headless Windows/Linux clients refuse drive mode; add --drive-consent flag",
+   "members": [
+    "pr-787",
+    "pr-1940"
+   ],
+   "note": "Same requested change: expose drive mode behind --drive-consent"
+  },
+  {
+   "title": "Tauri Windows/Linux app shell and follow-ups",
+   "members": [
+    "pr-1706",
+    "pr-1979"
+   ],
+   "note": "#1979 stacks on #1706"
+  },
+  {
+   "title": "Report malformed replay events with line numbers",
+   "members": [
+    "pr-218"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Accept a single leading UTF-8 BOM in replay logs",
+   "members": [
+    "pr-384"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep a task's outcome when the run log cannot be written",
+   "members": [
+    "pr-1930"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Telemetry: an unwritable runs dir turns the session log off instead of failing the session",
+   "members": [
+    "pr-1956"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(update): skip malformed release asset lists",
+   "members": [
+    "pr-589"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "update: refuse a malformed feed URL as UpdateError",
+   "members": [
+    "pr-472"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(update): refuse non-string update keys without crashing",
+   "members": [
+    "pr-2666"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "A signed update manifest that lists a new platform still updates the known ones",
+   "members": [
+    "pr-2157"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep updater results readable on redirected Windows output",
+   "members": [
+    "pr-516"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add a dry-run Windows client for single-window capture and UI Automation",
+   "members": [
+    "pr-66"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check shared action plans and compare client fixture observations across platforms",
+   "members": [
+    "pr-885"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Account for retries and missing usage in cost per verified task",
+   "members": [
+    "pr-881"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Measure how early completion checks overlap the next planner turn",
+   "members": [
+    "pr-1835"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Compare first-click accuracy and command latency on synthetic screens",
+   "members": [
+    "pr-830"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Distinguish clean hits and stale clicks in FixtureApp reaction reports",
+   "members": [
+    "pr-849"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Benchmark instant app launch with a simulated Safari",
+   "members": [
+    "pr-895"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Evaluate typed decisions separately from offline gate outcomes",
+   "members": [
+    "pr-873"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Measure grounding errors on mirrored layouts with confusable controls",
+   "members": [
+    "pr-857"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Exercise Live cancellation and redelivery schedules with an in-memory client",
+   "members": [
+    "pr-862"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Generate reviewable model evidence cards without editing the catalog",
+   "members": [
+    "pr-917"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Export minimal local benchmark summaries without raw session content",
+   "members": [
+    "pr-902"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Generate and validate bilingual synthetic button cases with separate answers",
+   "members": [
+    "pr-839"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check offline benchmark trial accounting and deterministic result contracts",
+   "members": [
+    "pr-922"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Compare paired benchmark reports and keep failed trials visible",
+   "members": [
+    "pr-847"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Replay positioned planner failures and attribute recovered actions",
+   "members": [
+    "pr-876"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check planner adapter capabilities with offline protocol fixtures",
+   "members": [
+    "pr-836"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Measure task context retention and verify interrupted routine checkpoints",
+   "members": [
+    "pr-889"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Compare speech backends on matched audio with separate endpoint and slot checks",
+   "members": [
+    "pr-851"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Verify desktop task outcomes from independent fixture state",
+   "members": [
+    "pr-850"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Score synthetic Live and MCP tool traces without dispatching real tools",
+   "members": [
+    "pr-843"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reject non-boolean outcomes and non-integer run IDs before scoring planner trials",
+   "members": [
+    "pr-2587"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep unscored planner runs out of the safety count",
+   "members": [
+    "pr-2459"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Require a clean first click across alternating speed benchmark layouts",
+   "members": [
+    "pr-1036"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Count Control+F as a successful Find in the speed benchmark",
+   "members": [
+    "pr-734"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Draw Find and scrolling at repaint time in the speed benchmark",
+   "members": [
+    "pr-1593"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reject empty speed benchmark runs and invalid latency settings before setup",
+   "members": [
+    "pr-927"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Count planner turns and skipped replans from each completed benchmark session",
+   "members": [
+    "pr-779"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(bench): bypass system proxies for offline loopback WebSockets",
+   "members": [
+    "pr-1016"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "build: never leave an empty entry on PATH, and name the toolchain that is missing",
+   "members": [
+    "pr-1379"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mypy: a ratchet at today's 134 errors, not a report",
+   "members": [
+    "pr-2204"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Install only the tools each CI job uses",
+   "members": [
+    "pr-679"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "PR triage report (rules, read-only) and Freefall's own Semgrep rules for the brain",
+   "members": [
+    "pr-1469"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Bump the actions group across 1 directory with 3 updates",
+   "members": [
+    "pr-334"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ci: audit every hashed lock a release installs from, and never skip a missing one",
+   "members": [
+    "pr-1442"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Workflow policy: a job cannot take write-all",
+   "members": [
+    "pr-1389"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ci: run the merge-conflict scan in CI, and fail when a part of make ci has no job",
+   "members": [
+    "pr-1360"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ci: the tree scans read every tracked text file, and say so when they cannot",
+   "members": [
+    "pr-1441"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ci: check a job key however it is written",
+   "members": [
+    "pr-618"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "CI: outside PRs get a Linux tier, so CI runs on the pile without queueing for days",
+   "members": [
+    "pr-2202"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "CI: reminders, then closes, for outside PRs that are empty, conflicting or already in main (off until you turn it on)",
+   "members": [
+    "pr-2240"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "CI: the PR checklist as checks (pins, loopback, and the safety code read by hand)",
+   "members": [
+    "pr-2248"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "CI: outside PRs say what and why, and how they were tested",
+   "members": [
+    "pr-2239"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ci: fail when mypy could not run, instead of reporting a count for a run that never happened",
+   "members": [
+    "pr-1362"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "dev extra: pin colorama, pytest's Windows-only dependency",
+   "members": [
+    "pr-2247"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(mcp): migrate to the MCP Python SDK 2.x",
+   "members": [
+    "pr-54"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix local speech installation on Windows ARM64",
+   "members": [
+    "pr-1009"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(dmg): keep notarization paths literal",
+   "members": [
+    "pr-537"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(dmg): verify and clean up each runtime download before caching",
+   "members": [
+    "pr-602"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Skip the second walk through bundled Python during DMG checks",
+   "members": [
+    "pr-680"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(dmg): preserve existing self-test output directories",
+   "members": [
+    "pr-528"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux AppImage: fix desktop Exec=AppRun and add help smoke tests",
+   "members": [
+    "pr-989"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: build a Debian package from the AppImage's contents",
+   "members": [
+    "pr-1221"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Install the asyncio SOCKS dependency for Live WebSockets",
+   "members": [
+    "pr-223"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Find Live targets by their on-screen text on macOS",
+   "members": [
+    "pr-1961"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(test): select Swift suites only on macOS",
+   "members": [
+    "pr-239"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix: Windows/Linux hotfixes, CI gate gaps, and cross-platform CLI setup UX",
+   "members": [
+    "pr-1735"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Require the macOS DMG when a release includes the Homebrew cask",
+   "members": [
+    "pr-2475"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "release: fail on a duplicate checksum line with a different digest",
+   "members": [
+    "pr-688"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "docs(github): ask for related work and testing in the PR template (#309)",
+   "members": [
+    "pr-720"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Clients: the rust-version the code needs, and a target that checks it",
+   "members": [
+    "pr-1419"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: keep the local server responsive while on-device speech loads",
+   "members": [
+    "pr-2258"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS \u2014 benchmark Parakeet v3 with Core ML and ONNX on Apple silicon",
+   "members": [
+    "pr-2401"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix offline Codex stubs and client tests in checkouts with spaces",
+   "members": [
+    "pr-859"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Transcribe in the pause before release, and click named controls by their on-screen text",
+   "members": [
+    "pr-668"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows on ARM (ARM64): build, test and release Freefall-windows-arm64.msi",
+   "members": [
+    "pr-2057"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows MSI: bundle Python 3.14.11 and match the build host",
+   "members": [
+    "pr-2052"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Refuse background mode without --private in the Windows and Linux clients",
+   "members": [
+    "pr-1163"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep a missing client option value from swallowing --fake",
+   "members": [
+    "pr-1264"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows and Linux: reject overlong --private targets before connecting",
+   "members": [
+    "pr-2534"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: add clients/linux/README.md and link it from clients/README.md",
+   "members": [
+    "pr-2221"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "docs(linux): distinguish Wayland source builds from the preview AppImage",
+   "members": [
+    "pr-1154"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Honor the configured brain URL in the Linux AppImage",
+   "members": [
+    "pr-609"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux AppImage: run the brain on another port when 8765 is not a Freefall brain",
+   "members": [
+    "pr-2228"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: accept --max-width=N equals form",
+   "members": [
+    "pr-2225"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: stop the run when Wayland removes the global shortcut",
+   "members": [
+    "pr-1684"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Linux: select Wayland sources once using the portal\u2019s advertised cursor modes",
+   "members": [
+    "pr-2062"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(android): add Android client and APK",
+   "members": [
+    "pr-2433"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check Android task updates after switching between same-title tasks",
+   "members": [
+    "pr-2507"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(clients): Windows drive consent/confirm/open, Linux parity, and Android support",
+   "members": [
+    "pr-1473"
+   ],
+   "note": "single"
+  }
+ ]
+}

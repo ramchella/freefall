@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C06-002",
+  "title": "Live resolver words(): stemming before STOP filter turns 'this' into 'thi', wrongly prefix-matching controls",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1633",
+    "category": "bug",
+    "finding": "words() depluralises before STOP filtering, turning 'this' into 'thi', which is not a stop word and can prefix-match controls like 'Third Party'.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran: words('this button') -> ['thi','button'] while 'this' in STOP (src/freefall/live/resolve.py:106-110)"
+   },
+   {
+    "id": "pr-2308",
+    "category": "bug",
+    "finding": "resolve.words() stems 'this' to 'thi' before the STOP filter, so 'click this' prefix-matches a 'Think' button and 'this button' picks the wrong control.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer approved tests; no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Reproduced on worktree: words('click this')==['click','thi']; match_ax('click this',[Save,Think]) -> Think score 1.0; match_ax('this button') -> Think while 'that button' -> Save. resolve.py:106-110."
+   }
+  ]
+ },
+ {
+  "cid": "C06-009",
+  "title": "Live AX matcher: partial/prefix name ties (Save vs Save As, Reply vs Reply All) scored equal and broken by screen position, clicking the wrong control",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-789",
+    "category": "bug",
+    "finding": "Live AX matcher scores 'Save As' and 'Save' equally for 'Save button' (prefix match) and picks the higher one, acting on the wrong control.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "resolve.py:137-156 score_candidate is hit-ratio of target words (Save As -> 1.0); match_ax:183-191 picks min y among winners, no exact-name preference"
+   },
+   {
+    "id": "pr-1056",
+    "category": "bug",
+    "finding": "Live AX resolver picks a partial/tied match by screen position, e.g. 'Reply button' resolves to Reply All with score 1.0 and two equal Save buttons pick the topmost.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, active review discussion",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match_ax('Reply button',[Reply All]) -> (Reply All, 1.0); resolve.py:186-193 tie-break min y. Fork's per-action Live confirmation mitigates; PR is 1000 lines, adapt not apply"
+   }
+  ]
+ },
+ {
+  "cid": "C06-028",
+  "title": "Live: reject a malformed act batch before any lines run",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2438",
+    "category": "bug",
+    "finding": "Live tool_act does not validate the lines container/items: an object runs its keys as commands and a null item after valid lines errors after earlier lines already ran.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:933-943 only str/len checks; batch=tuple(lines) (dict keys); line.strip() at :970 on non-str raises mid-batch"
+   }
+  ]
+ },
+ {
+  "cid": "C06-049",
+  "title": "Live: don't use a scroll anchor as a target location",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1125",
+    "category": "bug",
+    "finding": "ProviderGrounder.locate accepts a 'scroll x y' reply (Gemini scroll_document anchored at screen centre) as the target's location, so find/click can hit an unrelated control.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/resolve.py:266 'p.verb in POINTER' and commands.py:89 POINTER includes 'scroll'; no scroll exclusion"
+   }
+  ]
+ }
+]

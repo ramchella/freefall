@@ -1,0 +1,22 @@
+diff --git a/src/freefall/providers/base.py b/src/freefall/providers/base.py
+index 8579c583..7dc637eb 100644
+--- a/src/freefall/providers/base.py
++++ b/src/freefall/providers/base.py
+@@ -114,9 +114,16 @@ def _network(e: BaseException) -> bool:
+     # and a stream the server dropped part way. Imported here: the safety
+     # gate imports this module, and the parity fixture generators import the
+     # gate with the standard library only.
++    import ssl
++
+     import httpx
+ 
+-    return isinstance(e, (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError))
++    if isinstance(e, (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError)):
++        return True
++    # A TLS failure on an open connection (a bad record MAC, a dropped TLS
++    # stream) can reach the caller as a raw ssl.SSLError that httpx did not
++    # wrap (upstream #2049). A certificate that does not verify is no blip.
++    return isinstance(e, ssl.SSLError) and not isinstance(e, ssl.SSLCertVerificationError)
+ 
+ 
+ def blip_delay(exc: BaseException) -> float | None:

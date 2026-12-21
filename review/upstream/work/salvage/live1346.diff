@@ -1,0 +1,34 @@
+diff --git a/src/freefall/server/session.py b/src/freefall/server/session.py
+index ebe4a152..72acc222 100644
+--- a/src/freefall/server/session.py
++++ b/src/freefall/server/session.py
+@@ -1286,9 +1286,13 @@ class Session:
+         self.stopped.add(self.current)
+         self.tasks.done(self.current)
+         self.current = None
++        # The task update first, as at a normal end, so a client waiting for
++        # its run sees "stopped" before the idle label. The label still goes
++        # out when publishing fails: clients release held input on it.
+         with suppress(Exception):  # a disconnected client must not mask cancellation
+-            await self.label("Listening")
+             await self.publish_tasks()
++        with suppress(Exception):
++            await self.label("Listening")
+ 
+     async def plan_request(self, brain, text):
+         # For an explicit launch, establish the intended app before giving a
+@@ -1798,8 +1802,12 @@ class Session:
+             # cancelled while waiting.
+             self.stopping = False
+         if notify:
+-            await self.label("Paused")
+-            await self.publish_tasks()
++            # As in _cancelled_job: "stopped" first, and Paused even when
++            # publishing fails.
++            try:
++                await self.publish_tasks()
++            finally:
++                await self.label("Paused")
+ 
+     async def close(self):
+         async with AsyncExitStack() as cleanup:

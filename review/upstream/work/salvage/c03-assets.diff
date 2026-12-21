@@ -1,0 +1,25 @@
+diff --git a/src/freefall/update.py b/src/freefall/update.py
+index 36143c8c..20b49a57 100644
+--- a/src/freefall/update.py
++++ b/src/freefall/update.py
+@@ -406,3 +413,4 @@ def pick_release(releases: list, current: tuple[int, int, int]) -> dict | None:
+             continue
+-        names = {a.get("name") for a in r.get("assets") or [] if isinstance(a, dict)}
++        assets = r.get("assets")
++        names = {a.get("name") for a in assets if isinstance(a, dict) and isinstance(a.get("name"), str)} if isinstance(assets, list) else set()
+         if MANIFEST_NAME in names and SIGNATURE_NAME in names:
+diff --git a/tests/test_update.py b/tests/test_update.py
+index 740f7090..287c40b1 100644
+--- a/tests/test_update.py
++++ b/tests/test_update.py
+@@ -95,2 +95,10 @@ def test_a_releases_answer_that_is_not_a_list_is_an_error_not_up_to_date(gh, fee
+ 
++@pytest.mark.parametrize("assets", [7, "x", [{"name": ["a"]}, {"name": {}}]])
++def test_a_release_with_malformed_assets_is_skipped(assets):
++    good = {"tag_name": "v9.0.0", "draft": False, "prerelease": False,
++            "assets": [{"name": update.MANIFEST_NAME}, {"name": update.SIGNATURE_NAME}]}
++    bad = {"tag_name": "v10.0.0", "draft": False, "prerelease": False, "assets": assets}
++    assert update.pick_release([bad, good], (0, 1, 0)) is good
++
++
+ def test_newest_of_several_picked_and_bad_tags_skipped(gh, feed_dir, key):

@@ -1,0 +1,177 @@
+{
+ "lane": "rust-brain",
+ "chunk": "chunk-00",
+ "branch": "codex/upstream-review-lane-rust-brain",
+ "items": [
+  {
+   "id": "pr-1912",
+   "cid": "C10-036",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "needs_risk_check (gate.py / rules.rs) judged press/hold by own keys only; probes hold cmd+press left, hold option+press cmd+c, hold cmd+hold left returned False before, True after. Upstream patch taken as-is; fixture: 318 rule cases flip r 0->1 only. tests/test_hold_bypass_probes.py, test_gate_parity_fixture.py, cargo test -p freefall-gate pass.",
+   "fix_commit": "d8cc6f376f02bafc3089325355b9c5dd513d2cfd"
+  },
+  {
+   "id": "pr-1355",
+   "cid": "C10-035",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "text_rules('find /tmp/x -delete') None before, deny after. Adapted: tempered find...-delete arm (upstream lazy [^;&|]*? was quadratic on repeated finds). test_gate_unix_deny_more.py (incl. type-cap timing), parity, never_laxer, cargo unix_deny_more+parity pass.",
+   "fix_commit": "32c157aa5fc4316879a8b6da4050b46fe13dbcb2"
+  },
+  {
+   "id": "pr-1349",
+   "cid": "C10-032",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "text_rules('{rm,-rf} /tmp/proof') None before, deny after. Adapted: brace groups expanded with preamble/postscript (covers s{u,}do, which the upstream item-join missed), after quote removal, word-start look-behind (linear), affix capped at 32 chars to bound output; Rust port via fancy-regex in deny.rs. Python+Rust tests, parity, never_laxer, backtracking pass.",
+   "fix_commit": "801da4adad76f4f0be36cff487b2e89f73a46d9f"
+  },
+  {
+   "id": "pr-1350",
+   "cid": "C10-033",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "text_rules('rm$@ -rf /tmp/proof') and ('s$@udo ls') None before, deny after. Adapted: drops $@ $* ${@} ${*} incl. quoted forms (s\"$@\"udo) next to the $IFS reading in Python and Rust; 5 fixture texts normalize differently, no verdict changed. Tests pass.",
+   "fix_commit": "909d675434b48461ffd9f64d06d78e3ab84315d9"
+  },
+  {
+   "id": "pr-1354",
+   "cid": "C10-034",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "text_rules('eval \"$(echo cm0gLXJmIC8= | base64 -d)\"') None before, deny after. Adapted: arm reads to next bracket/backtick (linear; upstream [^)]* rescans), also backtick form. eval \"$(ssh-agent -s)\" still passes. Tests pass.",
+   "fix_commit": "450803f445faf37bbf4062a46ff5bec4efe4df7c"
+  },
+  {
+   "id": "pr-1353",
+   "cid": "C10-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "windows text_rules(\"[System.IO.File]::Delete('C:\\\\x\\\\a.txt')\") None before, deny after. Upstream WINDOWS_DENY_TEXT arm taken as-is. test_gate_windows_deny_more.py, parity, cargo windows_deny_more+parity pass. Windows runtime verification pending.",
+   "fix_commit": "499a2e476c82798b50cd742bbee0b22ac57ff3ea"
+  },
+  {
+   "id": "pr-1514",
+   "cid": "C10-037",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "windows text_rules('$x = Remove-Item C:\\\\tmp\\\\proof') None before, deny after. Adapted: possessive _PS_ASSIGN start incl. compound operators (+=, -=, ??= also run their right side; upstream allowed $x -= Remove-Item). One sweep gains $env:windir=del x (correct). Tests pass. Windows runtime verification pending.",
+   "fix_commit": "6dcfed48daf9dee532a27169c054345ea5efb815"
+  },
+  {
+   "id": "pr-1524",
+   "cid": "C10-038",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "windows text_rules('Clear-Content C:\\\\tmp\\\\proof') None before, deny after. Partial: only Clear-Content taken (parity with single-file del deny). Declined Set-Content (ordinary file write, like Unix > which is not denied), clc (MATLAB clear-screen), cli/Clear-Item (prose 'CLI ...' false positives; FileSystem provider does not support Clear-Item). Tests pass. Windows runtime verification pending.",
+   "fix_commit": "0683d3dfc9f95878c4ae01fa4ae686839c2bffed"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "d8cc6f376f02bafc3089325355b9c5dd513d2cfd",
+   "cids": [
+    "C10-036"
+   ],
+   "upstream_refs": [
+    "#1912"
+   ],
+   "user_symptom": "A shortcut split across hold and press (hold cmd + press left/tab/escape, hold option + press cmd+c) skipped the risk decider.",
+   "tests_run": "tests/test_hold_bypass_probes.py, tests/test_gate_parity_fixture.py, cargo test -p freefall-gate (all)",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "32c157aa5fc4316879a8b6da4050b46fe13dbcb2",
+   "cids": [
+    "C10-035"
+   ],
+   "upstream_refs": [
+    "#1355"
+   ],
+   "user_symptom": "find ... -delete typed into a terminal was not hard-denied; with confirmations off it deleted trees.",
+   "tests_run": "tests/test_gate_unix_deny_more.py, test_gate_parity_fixture.py, test_gate_never_laxer.py, cargo --test unix_deny_more --test parity",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "801da4adad76f4f0be36cff487b2e89f73a46d9f",
+   "cids": [
+    "C10-032"
+   ],
+   "upstream_refs": [
+    "#1349"
+   ],
+   "user_symptom": "{rm,-rf} /x, {sudo,ls}, s{u,}do bypassed the hard deny via brace expansion.",
+   "tests_run": "tests/test_gate_unix_deny_more.py, parity, never_laxer, backtracking; cargo unix_deny_more+parity",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "909d675434b48461ffd9f64d06d78e3ab84315d9",
+   "cids": [
+    "C10-033"
+   ],
+   "upstream_refs": [
+    "#1350"
+   ],
+   "user_symptom": "rm$@ -rf and s$@udo bypassed the hard deny (empty positional parameters).",
+   "tests_run": "tests/test_gate_unix_deny_more.py, parity, never_laxer; cargo unix_deny_more+parity",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "450803f445faf37bbf4062a46ff5bec4efe4df7c",
+   "cids": [
+    "C10-034"
+   ],
+   "upstream_refs": [
+    "#1354"
+   ],
+   "user_symptom": "eval of a base64-decoded command (e.g. rm -rf /) bypassed the hard deny.",
+   "tests_run": "tests/test_gate_unix_deny_more.py, parity, never_laxer, backtracking; cargo unix_deny_more+parity",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "499a2e476c82798b50cd742bbee0b22ac57ff3ea",
+   "cids": [
+    "C10-039"
+   ],
+   "upstream_refs": [
+    "#1353"
+   ],
+   "user_symptom": "On Windows, [System.IO.File]::Delete / [System.IO.Directory]::Delete bypassed the del/Remove-Item deny.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, parity, never_laxer; cargo windows_deny_more+parity",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "6dcfed48daf9dee532a27169c054345ea5efb815",
+   "cids": [
+    "C10-037"
+   ],
+   "upstream_refs": [
+    "#1514"
+   ],
+   "user_symptom": "On Windows, $x = Remove-Item ... (assignment) bypassed the delete deny.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, parity, never_laxer, backtracking; cargo windows_deny_more+parity",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  },
+  {
+   "sha": "0683d3dfc9f95878c4ae01fa4ae686839c2bffed",
+   "cids": [
+    "C10-038"
+   ],
+   "upstream_refs": [
+    "#1524"
+   ],
+   "user_symptom": "On Windows, Clear-Content emptied a file while del of the same file is denied.",
+   "tests_run": "tests/test_gate_windows_deny_more.py, parity, never_laxer; cargo windows_deny_more+parity",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending"
+  }
+ ]
+}

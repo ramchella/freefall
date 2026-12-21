@@ -1,0 +1,143 @@
+[
+ {
+  "cid": "C15-048",
+  "title": "drawing: Freehand drawing (hold mouse + moves) fails: the stale-target pixel check refuses moves made with the button down because the stroke's own ink changes the pixel",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1740",
+    "category": "bug",
+    "finding": "Freehand drawing (hold mouse + moves) fails: the stale-target pixel check refuses moves made with the button down because the stroke's own ink changes the pixels, prompt does not say to move to the start point before hold, and Drive mode does not bring the target app forward before the press.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:1292 readsItsFrame only exempts .inspect (moves with button held still checked); dispatch.py:86-110 stale() pixel-compares every pointed verb; prompt.py:91 still says 'hold mouse left, then move X Y'; no bringForward/startsStroke in Executor.swift"
+   }
+  ]
+ },
+ {
+  "cid": "C15-054",
+  "title": "live: Bundle without description: Live echo cancellation via voice-processing mic, allowing open \"...\" without a screen frame (NO_SCREEN message), plus chatgpt provid",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-110",
+    "category": "bug",
+    "finding": "Bundle without description: Live echo cancellation via voice-processing mic, allowing open \"...\" without a screen frame (NO_SCREEN message), plus chatgpt provider and bundle/test script tweaks.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer dahani9091 asked to split into separate PRs",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Fork already has voice-processing echo cancellation (Audio.swift:159-174, AppState.swift:1292, from 09b5b9d); open-without-frame dispatch change and chatgpt parts not checked"
+   }
+  ]
+ },
+ {
+  "cid": "C15-055",
+  "title": "live: Live mode: speaker echo can self-interrupt, streaming reply bubble restarts per chunk, and Gemini Live yields both modelTurn text and outputTranscription text s",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-821",
+    "category": "bug",
+    "finding": "Live mode: speaker echo can self-interrupt, streaming reply bubble restarts per chunk, and Gemini Live yields both modelTurn text and outputTranscription text so the reply text is duplicated.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer Theskr142 requested more changes (interrupt/shutdown bubble clearing)",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "gemini.py:164-176 yields transcript_out from both modelTurn text parts and outputTranscription (dup still possible); fork already has Core Audio echo cancellation (Audio.swift:159-174, AppState.swift:1292 from 09b5b9d) so echo part may differ"
+   }
+  ]
+ },
+ {
+  "cid": "C16-001",
+  "title": "Mac audio: discrete multichannel input gets channel map [-1] and produces silent audio",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2564",
+    "category": "bug",
+    "finding": "Multichannel inputs whose layout uses UseChannelDescriptions with all-discrete labels get a mono channel map [-1], producing silent audio; PR maps input 1.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (refs #1642)",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Audio.swift:17-18 only handles DiscreteInOrder layout tag; no UseChannelDescriptions branch. Reproduced only synthetically; reporter's actual device layout unknown."
+   },
+   {
+    "id": "pr-713",
+    "category": "bug",
+    "finding": "Discrete-in-order multichannel microphones converted to 24 kHz mono produced all zeros; fix maps the first input channel.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "closed; maintainer ported into main (81896033, Freefall 0.2.0)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "reverse_applies(already present)=True; Audio.swift:17-18 DiscreteInOrder -> c.channelMap = [0]."
+   }
+  ]
+ },
+ {
+  "cid": "C16-007",
+  "title": "Mac capture: single-app heartbeat stalls on quiet external display",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1344",
+    "category": "bug",
+    "finding": "Single-app capture stops delivering frames on a quiet external display, so a stationary window looks disconnected; fix requests a fresh screenshot when the stream goes quiet.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "closed; equivalent quiet-stream snapshot taken into main (4ddb9ab5)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "Capture.swift:549-580 quietTick() + startWatchdog() take an SCScreenshotManager snapshot after a silent heartbeat (from upstream commit 4ddb9ab5)."
+   },
+   {
+    "id": "issue-1307",
+    "category": "bug",
+    "finding": "Single-app capture heartbeat stalls on a quiet 1x external display; original silent-stream case fixed by quietTick, but residual case: pixel-less idle callbacks advance lastCallback so the fallback snapshot never fires.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "original fixed in 4ddb9ab (v0.3.0); reporter reproduced a residual on v0.3.0, issue still open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Capture.swift:556-572 quietTick present (original fix in fork), but Capture.swift:522 sets lastCallback = clock.now() before `guard sb.isValid, let pb = sb.imageBuffer`, so the residual pixel-less-callback stall remains"
+   }
+  ]
+ },
+ {
+  "cid": "C16-011",
+  "title": "Mac client: Background open of symlinked app bundle (Safari in cryptex) never matches running PID -> no_target_app",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-812",
+    "category": "bug",
+    "finding": "After Background `open \"Safari\"`, runningPID compares standardizedFileURL so /Applications/Safari.app (symlink into Cryptex) never matches the running bundleURL, and the next key press is refused with no_target_app.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer reviewer said 'good to land', not yet in main",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Executor.swift:954-957 runningPID uses standardizedFileURL equality (no symlink resolution); on this Mac /Applications/Safari.app -> ../System/Cryptexes/App/System/Applications/Safari.app; targetPID:236-238 then waits on launchingPath and returns nil. Refuses keys (safe), not wrong-target."
+   },
+   {
+    "id": "pr-2121",
+    "category": "bug",
+    "finding": "Background open \"Safari\" then key lines fail with no_target_app on macOS 26+ because /Applications/Safari.app is a symlink into the cryptex and runningPID compares standardizedFileURL without resolving links.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; tester confirmed on macOS 26.6.2 and noted isTargetApp/opened_app use the same exact comparison",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:954-956 runningPID compares bundleURL?.standardizedFileURL == url; :836-837 isTargetApp same; only :914-916 resolves symlinks"
+   }
+  ]
+ }
+]

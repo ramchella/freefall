@@ -1,0 +1,11 @@
+{
+  "verdicts": [
+    {"original_sha": "2a17a6d8", "decision": "accept", "final_sha": "2a17a6d80d5e14ebecf90caefae2e5eff572cd93", "reason": "Real defect: refresh() status command had no in-progress flag, so Remove cleared the selection while remove() returned early on process != nil. Upstream #2024 patch applied minimally (checkingStatus flag cleared on end/cancel, rows and onboarding Download disabled, refresh skips when tool busy). README line added. SpeechModelsTests pass."},
+    {"original_sha": "24e0a124", "decision": "accept", "final_sha": "24e0a124ab8214ca3756ce188b2da079c9ab0958", "reason": "Faithful to upstream #1909. The connected handler's unconditional disclosureAccepted guard closed the first-look session; now first look proceeds only when brain reports planner/checker/STT all local (fails closed via failPending->endFirstLook which closes the session), Live never starts in first look, endFirstLook clears brainReports*, cancel invalidates stale launch. Non-first-look disclosure path unchanged. FirstLookTests pass."},
+    {"original_sha": "ce3f6672", "decision": "accept", "final_sha": "ce3f6672d18ef02027d6b92d4144635ce65b6184", "reason": "Real wedge: stop() dropped the queued practice request but left demo == .running. Fix ends a queued practice in stop() and fails a sent practice when connect() replaces its session (runDemo/runInstantDemo queue pendingText before connect(), so a fresh start is unaffected). Small, local to AppState; PracticeSessionTests pass."},
+    {"original_sha": "8fbdf013", "decision": "accept", "final_sha": "8fbdf013b6abf7bfb943d895932fbdaa8564339b", "reason": "Real defect: setLive opened the mic with denied/restricted authorization. Fix reuses InputReadiness.microphone (notAsked still starts so macOS prompts, matching PTT), placed after the fork's local-speech and consent checks, records live_refused; skipped for quietSessions (self-test). Preserves fork Live confirmation behaviour. InputReadinessAppTests pass."}
+  ],
+  "item_updates": [],
+  "lane_head": "8fbdf013b6abf7bfb943d895932fbdaa8564339b",
+  "sanity_test": "app/scripts/test.sh --filter \"SpeechModelsTests|FirstLookTests|PracticeSessionTests|InputReadinessAppTests\": all passed"
+}

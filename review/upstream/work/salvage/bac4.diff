@@ -1,0 +1,28 @@
+diff --git a/src/freefall/instant.py b/src/freefall/instant.py
+index e8534553..d079f3eb 100644
+--- a/src/freefall/instant.py
++++ b/src/freefall/instant.py
+@@ -44,0 +45 @@ NOTCH_PX = 120  # one scroll notch: 3 lines of 40 px in screenshot space
++LINE_PX = NOTCH_PX // 3
+@@ -75 +76 @@ _SCROLL = re.compile(
+-    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|lines))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
++    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|(lines?)))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
+@@ -142,0 +144,5 @@ _BROWSER_NAMES = frozenset(
++# The Linux client sends the matched --private name, which can be an
++# executable name or WM_CLASS (upstream #2465). Matched whole, Linux only.
++_LINUX_BROWSER_NAMES = frozenset(
++    {"google-chrome", "google-chrome-stable", "chromium-browser", "firefox-esr", "brave-browser", "microsoft-edge"}
++)
+@@ -170,0 +177,2 @@ def is_browser(app: str | None, *, platform: str | None = None, private_target:
++    if resolve_platform(platform) == "linux" and name in _LINUX_BROWSER_NAMES:
++        return True
+@@ -396,0 +405,4 @@ def match(
++            if m.group(3):  # "scroll down 2 lines": lines, not notches
++                if not 1 <= notches <= MAX_NOTCHES * 3:
++                    return None
++                return Intent("scroll", dy=sign * notches * LINE_PX)
+@@ -399,2 +411,2 @@ def match(
+-        elif m.group(3):
+-            word = m.group(3)
++        elif m.group(4):
++            word = m.group(4)

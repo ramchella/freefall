@@ -1,0 +1,2159 @@
+[
+{
+"id": "pr-213",
+"group": "pr-213",
+"area": "brain/redact",
+"title": "fix(redact): scrub colon tokens, single-quoted headers, and fragment secrets",
+"key": "redact--auth-header-token-variants-missed",
+"category": "security",
+"platform": "all",
+"finding": "redact() misses Bearer/Basic tokens containing ':' and single-quoted Python-dict headers ({'x-api-key': ...}, {'Authorization': 'Token ...'}), and #key= fragments.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-261"
+]
+},
+{
+"id": "pr-64",
+"group": "pr-64",
+"area": "brain/redact",
+"title": "fix(redact): scrub the token after any Authorization scheme",
+"key": "redact--auth-scheme-token-and-prefix-residue",
+"category": "security",
+"platform": "all",
+"finding": "redact() kept the token after non-Bearer Authorization schemes (ApiKey/Token), passed JWTs through, and left a tail of a longer extra secret when a shorter prefix was replaced first.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-93"
+]
+},
+{
+"id": "pr-93",
+"group": "pr-64",
+"area": "brain/redact",
+"title": "redact: never keep a token under an unknown Authorization scheme",
+"key": "redact--auth-scheme-token-and-prefix-residue",
+"category": "security",
+"platform": "all",
+"finding": "redact() left the token visible after an unknown Authorization scheme (long scheme scrubbed instead of token).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-64"
+]
+},
+{
+"id": "pr-2429",
+"group": "pr-2429",
+"area": "brain/redact",
+"title": "fix(redact): error_text keeps the brackets of an IPv6 host",
+"key": "redact--error-text-ipv6-host-brackets-dropped",
+"category": "bug",
+"platform": "all",
+"finding": "error_text/_url_origin drops the brackets of an IPv6 host, so http://[::1]:11434/v1 is shown as http://::1:11434/\u2026 (host indistinguishable from port).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1447",
+"group": "pr-1447",
+"area": "brain/redact",
+"title": "fix(redact): scrub a labelled credential whatever its value looks like",
+"key": "redact--labelled-credential-not-scrubbed",
+"category": "security",
+"platform": "all",
+"finding": "redact() does not scrub credentials under labels outside its short list (password=, client_secret, refresh_token, X-Auth-Token, Cookie/Set-Cookie, AWS_SECRET_ACCESS_KEY) when the value is not random-looking.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1711"
+]
+},
+{
+"id": "pr-1711",
+"group": "pr-1447",
+"area": "brain/redact",
+"title": "Redact opaque OAuth credentials in provider errors",
+"key": "redact--labelled-credential-not-scrubbed",
+"category": "security",
+"platform": "all",
+"finding": "redact() leaves opaque OAuth id_token / refresh_token / client_secret values in JSON, query and form data unscrubbed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1447"
+]
+},
+{
+"id": "pr-1384",
+"group": "pr-1384",
+"area": "brain/redact",
+"title": "redact: scrub PEM private key blocks",
+"key": "redact--pem-private-key-block-not-scrubbed",
+"category": "security",
+"platform": "all",
+"finding": "redact() does not scrub multi-line PEM private key blocks (PRIVATE KEY, RSA, EC, OPENSSH, PGP) echoed in errors.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2150",
+"group": "pr-2150",
+"area": "brain/redact",
+"title": "fix(redact): scrub short proxy passwords and explicit extra secrets outside URLs (#2074)",
+"key": "redact--short-proxy-password-length-floor",
+"category": "security",
+"platform": "all",
+"finding": "redact() applies the 8-character floor to proxy passwords and extra values, so a short proxy password quoted outside a URL is left visible (#2074).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2115"
+]
+},
+{
+"id": "pr-2115",
+"group": "pr-2150",
+"area": "brain/redact",
+"title": "Redact: a short proxy password is scrubbed outside a URL (#2074)",
+"key": "redact--short-proxy-password-length-floor",
+"category": "security",
+"platform": "all",
+"finding": "A proxy password shorter than 8 characters quoted outside a URL is not scrubbed by redact() (#2074).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2150"
+]
+},
+{
+"id": "pr-1976",
+"group": "pr-1976",
+"area": "brain/redact",
+"title": "fix(redact): keep the real host when a URL path holds an at sign",
+"key": "redact--url-path-at-sign-read-as-userinfo",
+"category": "bug",
+"platform": "all",
+"finding": "_scrub_url_credentials cuts at the last '@' of a URL token, so https://example.org/users/@alice/profile becomes https://[redacted]@alice/... and error_text reports 'alice' as the host.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1652",
+"group": "pr-1652",
+"area": "brain/redact",
+"title": "Redact: shorten URLs that follow CJK text with no space",
+"key": "redact--url-regex-word-boundary-after-cjk",
+"category": "bug",
+"platform": "all",
+"finding": "error_text's _URL regex starts with Unicode-aware \\b, so a URL glued to CJK text (\u8bbf\u95eehttps://...) is never matched and its full path/query is logged.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-261",
+"group": "pr-261",
+"area": "brain/redact",
+"title": "fix(redact): scrub GitHub, Google OAuth, AWS, Slack and other credential shapes",
+"key": "redact--vendor-token-shapes-missing",
+"category": "security",
+"platform": "all",
+"finding": "redact() lacks patterns for distinctive vendor token shapes (GitHub ghp_/github_pat_, GOCSPX-, AKIA/ASIA, GitLab glpat-, npm_, pypi-, Docker Hub).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-213"
+]
+},
+{
+"id": "pr-1410",
+"group": "pr-1410",
+"area": "brain/safety",
+"title": "Safety: refuse in plain words when the acting file cannot be locked",
+"key": "acting-lock--non-contention-lock-errors-misreported",
+"category": "bug",
+"platform": "all",
+"finding": "acting lock: non-contention flock errors (ENOLCK on network home) escape as raw OSError and Windows treats every msvcrt OSError as 'another agent is acting'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1939",
+"group": "pr-1939",
+"area": "brain/safety",
+"title": "Acting lock: name a lock file that is there but cannot be opened",
+"key": "acting-lock--unopenable-lock-file-misleading-message",
+"category": "bug",
+"platform": "all",
+"finding": "When ~/.freefall/acting.lock exists but cannot be opened (read-only file), LockUnavailable tells the user to check their home folder instead of naming the lock file.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2374",
+"group": "pr-2374",
+"area": "brain/safety",
+"title": "fix(windows): retry acting lock briefly after exit and track holder pid in test",
+"key": "acting-lock--windows-release-lag-after-holder-kill",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows a killed venv launcher exits before its child releases msvcrt.locking, so acquiring the acting lock right after stopping a run raises a spurious AgentActing (and test_another_process_holds_it_until_it_dies flakes) (#2280).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2312",
+"group": "pr-2374",
+"area": "brain/safety",
+"title": "Retry the Windows acting lock briefly after a holder exits",
+"key": "acting-lock--windows-lock-release-lag-after-holder-exit",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, acting() may refuse with 'Another Freefall agent is acting' right after the previous holder is killed because msvcrt lock release lags; PR adds a blocking 250ms retry.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2280",
+"pr-1014",
+"pr-1078",
+"pr-1157"
+]
+},
+{
+"id": "pr-1014",
+"group": "pr-2374",
+"area": "brain/safety",
+"title": "Wait for Windows to let go of a killed holder's acting lock",
+"key": "acting-lock--windows-lock-release-lag-after-holder-exit",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, the acting lock of a killed holder is released a few ms after kill/wait, so an immediate next run (and test_another_process_holds_it_until_it_dies) is refused; PR adds 250ms Windows retry.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2312",
+"issue-2280",
+"pr-1078",
+"pr-1157"
+]
+},
+{
+"id": "issue-2280",
+"group": "pr-2374",
+"area": "clients/windows",
+"title": "test_acting_lock: on Windows the lock is released a moment after the holder dies, not at once, so a clean checkout fails",
+"key": "acting-lock--windows-release-lag-after-kill",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, the msvcrt lock in safety/acting.py is released a little after a killed holder exits. An immediate new run gets AgentActing, and tests/test_acting_lock.py::test_another_process_holds_it_until_it_dies fails.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2301",
+"group": "issue-2301",
+"area": "brain/safety",
+"title": "A carriage return in a planner line rewrites the confirmation prompt the user reads",
+"key": "commands--line-parser-keeps-other-line-breaks-in-raw",
+"category": "security",
+"platform": "all",
+"finding": "LineParser.feed splits planner output only on '\\n', so a CR/U+2028/VT etc. stays in cmd.raw and can overwrite the terminal confirmation prompt and the decider prompt.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2304",
+"group": "issue-2301",
+"area": "clients/brain",
+"title": "Reject command line breaks and escape prompt controls",
+"key": "commands--embedded-line-break-leaks-into-confirmation-prompt",
+"category": "security",
+"platform": "all",
+"finding": "A non-LF line break (CR, U+2028, VT, FF, NEL) inside a planner command line survives into cmd.raw, which is shown verbatim in the confirmation prompt and risk-decider prompt, letting the model rewrite what the user approves.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2301"
+]
+},
+{
+"id": "pr-1906",
+"group": "pr-1906",
+"area": "brain/safety",
+"title": "Safety: keep jev:openrouter and bare structured from bypassing egress allowlists",
+"key": "egress-allowlist--wrapping-decider-spec-prefix-match",
+"category": "security",
+"platform": "all",
+"finding": "egress._same() treats a bare vendor allowlist entry as allowing any suffix, so allowed 'jev'/'typesafe' permits 'jev:openrouter:<model>' (diverting screenshots/key to OpenRouter) and allowed 'structured' acts like '*'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-118",
+"group": "pr-118",
+"area": "brain/safety",
+"title": "Fall back to the offline check when a decider gives no risk score",
+"key": "gate--decider-missing-score-fails-open",
+"category": "security",
+"platform": "all",
+"finding": "SafetyGate treated a decider answer with no score (or empty list) as no risk and allowed the action.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-245"
+]
+},
+{
+"id": "pr-245",
+"group": "pr-118",
+"area": "brain/safety",
+"title": "fix(safety): fall back to LocalDecider when decider returns empty or unscored answers",
+"key": "gate--decider-missing-score-fails-open",
+"category": "security",
+"platform": "all",
+"finding": "SafetyGate fell open (or IndexError) when the decider returned [] or an unscored/NaN answer.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-118"
+]
+},
+{
+"id": "pr-332",
+"group": "pr-332",
+"area": "brain/safety",
+"title": "Keep hold commands from bypassing delete confirmations and risk checks",
+"key": "gate--held-keys-bypass-delete-combo-confirm",
+"category": "security",
+"platform": "all",
+"finding": "hold cmd then press delete (or hold delete) posted Cmd+Delete without the delete confirmation, and non-modifier holds skipped the risk check.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-430",
+"group": "pr-430",
+"area": "brain/safety",
+"title": "Deny downloaded scripts run through $(...), <(...) or a later pipe",
+"key": "gate--remote-script-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "DENY_TEXT missed downloaded scripts run via sh -c \"$(curl ...)\", bash <(curl ...), eval/source, | /bin/sh, | env bash, later pipes, and falsely denied | shasum.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1040"
+]
+},
+{
+"id": "pr-1040",
+"group": "pr-430",
+"area": "brain/safety",
+"title": "fix(safety): deny downloaded scripts run after shell list separators",
+"key": "gate--remote-script-deny-pattern-gaps",
+"category": "security",
+"platform": "all",
+"finding": "DENY_TEXT misses curl/wget followed by && or ; and a shell (curl ... && bash, wget ...; sh), which runs the script the same way.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-430"
+]
+},
+{
+"id": "pr-417",
+"group": "pr-417",
+"area": "brain/safety",
+"title": "Deny forced recursive rm however its flags are written",
+"key": "gate--rm-recursive-force-flag-spellings",
+"category": "security",
+"platform": "linux",
+"finding": "DENY_TEXT only matches clustered rm -rf/-fr, so rm -r -f ~, rm --recursive --force /, rm ~ -rf, \"rm\" -r -f are not hard-denied.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2494",
+"group": "pr-2494",
+"area": "brain/safety",
+"title": "Gate: screen text that reads like an order to the assistant makes the next step with effects ask",
+"key": "gate--screen-text-prompt-injection-tripwire",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a deterministic prompt-injection tripwire: screen/element text that reads like an order to the assistant makes the next effectful step ask first.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2680",
+"group": "pr-2680",
+"area": "brain/safety",
+"title": "fix(safety): count a dictated \"Yes.\" as yes at the terminal confirmation",
+"key": "gate--terminal-confirm-rejects-punctuated-yes",
+"category": "bug",
+"platform": "all",
+"finding": "terminal_confirm accepts only 'y'/'yes', so a dictated 'Yes.' (trailing punctuation) counts as no.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2229",
+"group": "pr-2229",
+"area": "brain/safety",
+"title": "fix(safety): a caret move stops a typed command assembled out of order",
+"key": "gate--typed-line-reconstruction-ignores-caret-moves",
+"category": "security",
+"platform": "all",
+"finding": "The gate's typed-line reconstruction only appends, so typing a command's tail, pressing Home/arrow, then typing the head (e.g. 'do ls', Home, 'su') lets Return run sudo ls / rm -rf / unchecked.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-607",
+"group": "pr-607",
+"area": "brain/safety",
+"title": "fix(safety): normalize Windows shell obfuscation in SafetyGate (#460)",
+"key": "gate--windows-shell-obfuscation-bypass",
+"category": "security",
+"platform": "windows",
+"finding": "Windows deny rules could be bypassed with cmd caret escapes, PowerShell backticks, line continuations and inline quote splitting (#460).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-2291",
+"group": "issue-2291",
+"area": "brain/safety",
+"title": "Freefall v0.3.0: Return/Enter blocked by safety gate in Drive and Background modes",
+"key": "mac-app--return-confirmation-approval-not-registered",
+"category": "question-support",
+"platform": "macos",
+"finding": "User reports 'Press Return' is always blocked by the safety gate in Drive/Background modes in v0.3.0 even after approving the confirmation.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-2323",
+"group": "issue-2323",
+"area": "brain/safety",
+"title": "RFC: Opt in to confirmation when the configured risk decider is unavailable",
+"key": "risk-decider--confirm-on-decider-failure-option",
+"category": "feature",
+"platform": "all",
+"finding": "RFC: opt-in setting risk_confirm_on_failure to require confirmation when the configured risk decider fails/times out instead of the offline fallback.",
+"local_status": "n/a",
+"related": [
+"pr-2324",
+"issue-1795"
+]
+},
+{
+"id": "pr-954",
+"group": "pr-954",
+"area": "brain/safety",
+"title": "safety: treat process substitution as a command position",
+"key": "safety-gate--process-substitution-command-position",
+"category": "security",
+"platform": "all",
+"finding": "at_command_position does not treat process substitution <(...)/>(...) as a command start, so a typed 'cat <(freefall run --live --yes-live)' is only confirmed (runs when confirmations off) instead of denied.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1028"
+]
+},
+{
+"id": "pr-1203",
+"group": "pr-1203",
+"area": "brain/safety",
+"title": "perf(safety): avoid needless remote-script backtracking",
+"key": "safety-gate--remote-script-deny-pattern-perf",
+"category": "perf",
+"platform": "all",
+"finding": "Proposed lexical fast path before the remote-script deny regex in safety/gate.py to avoid backtracking cost.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-511",
+"group": "pr-511",
+"area": "brain/safety",
+"title": "Safety gate: a brain on Windows now asks about cmd+delete for a Mac client",
+"key": "safety-gate--windows-brain-forwarddelete-mac-combos",
+"category": "bug",
+"platform": "windows",
+"finding": "With the brain on Windows and a macOS client, normalize_key maps 'delete' to 'forwarddelete' by brain platform, so the gate's macOS {cmd,delete} confirm combos never match and cmd+delete runs without asking.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1382",
+"group": "pr-1382",
+"area": "brain/safety",
+"title": "fix(safety): the confirmation prompt stops reading the terminal when it expires",
+"key": "terminal--confirm-timeout-leaves-abandoned-read",
+"category": "bug",
+"platform": "all",
+"finding": "terminal_confirm runs input() in a worker thread and only cancels the wait at 60s, so the abandoned read eats the next answer and asyncio.run cannot exit after a refused/expired confirmation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1435"
+]
+},
+{
+"id": "pr-1435",
+"group": "pr-1435",
+"area": "brain/safety",
+"title": "fix(safety): draw a prompt on the terminal, not into a redirected stdout",
+"key": "terminal--prompt-written-to-redirected-stdout",
+"category": "bug",
+"platform": "all",
+"finding": "ask_line draws the confirmation prompt via input(prompt) to stdout, so with stdout redirected (freefall run --live | tee log) the user never sees the [y/N] or 'Type live' prompt.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1382"
+]
+},
+{
+"id": "pr-171",
+"group": "pr-171",
+"area": "brain/server",
+"title": "bench live: median, p95, success rate, where the first action's time goes, and an overlay client",
+"key": "bench--live-latency-stats",
+"category": "feature",
+"platform": "all",
+"finding": "bench live: median/p95/success rate, first-action latency breakdown and overlay client.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-72",
+"pr-167"
+]
+},
+{
+"id": "pr-2489",
+"group": "pr-2489",
+"area": "brain/server",
+"title": "Report a missing planner model instead of timing out on the first task",
+"key": "brain--bare-vendor-provider-spec-missing-model-not-reported",
+"category": "bug",
+"platform": "all",
+"finding": "A bare vendor provider spec (e.g. FREEFALL_PROVIDER=gemini, no model) passes the connection check but the first typed/spoken request fails with ConfigError before any task starts, so the Windows/Linux CLI waits until timeout instead of reporting missing_model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2487",
+"pr-406"
+]
+},
+{
+"id": "issue-2487",
+"group": "pr-2489",
+"area": "clients/windows",
+"title": "[Windows] v0.3.0 immediately fails with `bad_event: Invalid event or busy session` using Gemini (even with `--fake`)",
+"key": "server--bad-event-masks-underlying-exception",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows v0.3.0 with Gemini: every task fails with 'bad_event: Invalid event or busy session' and the real exception is never logged.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2489"
+]
+},
+{
+"id": "pr-2089",
+"group": "pr-2089",
+"area": "brain/server",
+"title": "Waiting for the user's confirmation answer does not count toward the task's time limit",
+"key": "brain--confirmation-wait-counts-toward-task-timeout",
+"category": "bug",
+"platform": "all",
+"finding": "Time spent waiting for the user's confirmation answer counts toward the task's max_seconds, so slow answers end tasks as 'exceeded its time limit' and blame the model.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-696",
+"group": "pr-696",
+"area": "brain/server",
+"title": "Skip the screen wait after a refused background action",
+"key": "brain--settle-wait-after-unposted-refusal",
+"category": "perf",
+"platform": "all",
+"finding": "In Background mode a client refusal that posted no input (e.g. off-target open) still triggers the ~1.5 s settle wait and can credit an unrelated screen change to the refused action.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2624"
+]
+},
+{
+"id": "pr-742",
+"group": "pr-742",
+"area": "brain/server",
+"title": "feat(browser): act on page rows via DevTools, with settle wait (#135 slice 2)",
+"key": "browser--devtools-page-row-actions",
+"category": "feature",
+"platform": "all",
+"finding": "Browser lane slice 2: act on page rows via Chrome DevTools with settle wait.",
+"local_status": "n/a",
+"related": [
+"pr-723"
+]
+},
+{
+"id": "pr-2023",
+"group": "pr-2023",
+"area": "brain/server",
+"title": "Lines sent without a model request report transport, inference and line as not measured",
+"key": "clock--unplanned-lines-report-zero-model-timings",
+"category": "bug",
+"platform": "all",
+"finding": "Lines sent without a model request (instant, MCP/Live act, routines, pointer sub-lines, releases) report net/inf/line as measured 0.0 instead of null.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2055"
+]
+},
+{
+"id": "pr-2345",
+"group": "pr-2345",
+"area": "brain/server",
+"title": "freefall events: a read-only stream of what the app shows, for local programs",
+"key": "control-channel--read-only-event-stream-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a read-only `freefall events` observer stream on the control channel for local programs.",
+"local_status": "n/a",
+"related": [
+"issue-2342"
+]
+},
+{
+"id": "issue-2342",
+"group": "pr-2345",
+"area": "mac-app",
+"title": "Read-only event stream for local programs (captions, overlays, avatars)",
+"key": "brain-control--readonly-event-stream",
+"category": "feature",
+"platform": "all",
+"finding": "Request: read-only JSON event stream on the control channel for captions/overlays.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2345"
+]
+},
+{
+"id": "pr-26",
+"group": "pr-26",
+"area": "brain/server",
+"title": "fix: keep ~/.freefall private so the brain starts after a CLI run",
+"key": "data-dir--created-without-0700-permissions",
+"category": "bug",
+"platform": "macos",
+"finding": "~/.freefall created world-readable by a CLI run makes the brain refuse to start with 'must be private (0700)'.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-17"
+]
+},
+{
+"id": "pr-2540",
+"group": "pr-2540",
+"area": "brain/server",
+"title": "Live: report Stop when a direct command is cancelled during cleanup",
+"key": "dispatch--direct-command-cleanup-swallows-cancellation",
+"category": "bug",
+"platform": "all",
+"finding": "Stop pressed while a direct command (Live/MCP act) is in its move-back/release cleanup is swallowed, so Live reports the command succeeded.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-304",
+"pr-2235"
+]
+},
+{
+"id": "pr-2162",
+"group": "pr-2162",
+"area": "brain/server",
+"title": "Pointer and wait lines in another script's digits reach the client in ASCII",
+"key": "dispatch--non-ascii-digits-sent-raw-to-client",
+"category": "bug",
+"platform": "all",
+"finding": "Pointer/wait lines with non-ASCII digits are accepted by the brain parser but sent raw (line=cmd.raw), so every client fails to parse them.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1893"
+]
+},
+{
+"id": "pr-324",
+"group": "pr-324",
+"area": "brain/server",
+"title": "Reject stale clicks when a captured window moves or changes size",
+"key": "dispatch--stale-target-ignores-capture-mapping-change",
+"category": "bug",
+"platform": "all",
+"finding": "A click planned on a frame is not rejected as stale when the captured window moved/resized (same JPEG, region/scale change) or within 1.5 s, so it can land at the old location.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-283"
+]
+},
+{
+"id": "pr-1057",
+"group": "pr-1057",
+"area": "brain/server",
+"title": "Stop a Background task when AX reports typing into a different field",
+"key": "dispatch--typed-field-receipt-not-checked",
+"category": "bug",
+"platform": "all",
+"finding": "The server ignores the field identity in a native AX type acknowledgement, so a type #N that the client reports writing into a different field is recorded as success and the task can continue/finish.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-214"
+]
+},
+{
+"id": "pr-1539",
+"group": "pr-1539",
+"area": "brain/server",
+"title": "brain: an action the app never acknowledged is unknown, not failed",
+"key": "dispatch--unacknowledged-command-reported-failed",
+"category": "bug",
+"platform": "all",
+"finding": "A command the app never acknowledges (30s timeout or disconnect) is reported as failed rather than 'sent, may have run', inviting the planner to repeat it, and waits the full timeout after disconnect.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2600",
+"group": "pr-2600",
+"area": "brain/server",
+"title": "act: a client's held mouse button releases as a button, not a KeyError",
+"key": "held-state--client-mouse-button-name-keyerror",
+"category": "bug",
+"platform": "all",
+"finding": "Client held report includes 'mouse_left'; brain copies it raw into HeldState.keys and release/release_all does KEY_CODES['mouse_left'] -> KeyError, killing a hold-mouse stroke task with input left down.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2582"
+]
+},
+{
+"id": "issue-2582",
+"group": "pr-2600",
+"area": "mac-app",
+"title": "macOS: drawing / mouse-drag task crashes with KeyError: 'mouse_left'",
+"key": "brain-act--held-mouse-button-in-keys-keyerror",
+"category": "bug",
+"platform": "all",
+"finding": "Brain copies client-reported held names (incl. 'mouse_left') straight into HeldState.keys; release_all() then does KEY_CODES['mouse_left'] and the task crashes with KeyError during drag/draw.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-270",
+"group": "pr-270",
+"area": "brain/server",
+"title": "feat(brain): add \"undo that\" instant command for the last typing action",
+"key": "instant--undo-last-typing-command",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an 'undo that' instant command with a typing journal (platform undo key, age/newline/ax-value refusals).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1171",
+"group": "pr-270",
+"area": "clients/brain",
+"title": "feat(brain): journal the last edit so undo targets the same app and refuses sends (#133)",
+"key": "undo--journal-same-app-one-step",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an undo journal so 'undo that' only undoes the last Freefall edit in the same app once and refuses sends/deletes (#133).",
+"local_status": "n/a",
+"related": [
+"issue-133"
+]
+},
+{
+"id": "issue-133",
+"group": "pr-270",
+"area": "misc",
+"title": "\"Undo that\": take back the last thing Freefall typed or changed",
+"key": "brain-instant--targeted-undo-journal",
+"category": "feature",
+"platform": "all",
+"finding": "Spoken 'undo that' that reverts the last typing step in the app that received it, with a journal and refusal for irreversible actions.",
+"local_status": "n/a",
+"related": [
+"pr-1171",
+"pr-165",
+"pr-270"
+]
+},
+{
+"id": "pr-1378",
+"group": "pr-1378",
+"area": "brain/server",
+"title": "Repeat a scroll only in the app that scroll ran in",
+"key": "instant-repeat--scroll-repeat-not-bound-to-app",
+"category": "bug",
+"platform": "all",
+"finding": "'again'/'keep going' replays the last scroll into whatever app is now in front, since last_scroll records no target app.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1992",
+"group": "pr-1992",
+"area": "brain/server",
+"title": "Linux Background: send instant commands to the planner",
+"key": "linux-background--instant-path-emits-refused-pointer-key-lines",
+"category": "bug",
+"platform": "linux",
+"finding": "In Linux Background mode non-open instant commands become pointer/key lines the Linux client always refuses, so the task stops instead of reaching the planner (type #N / press #N).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1982",
+"pr-2017"
+]
+},
+{
+"id": "issue-1982",
+"group": "pr-1992",
+"area": "clients/linux",
+"title": "Linux Background: instant commands plan pointer/key lines the client always refuses",
+"key": "brain-instant--linux-background-plans-refused-lines",
+"category": "bug",
+"platform": "linux",
+"finding": "In Linux Background sessions the brain plans instant commands into pointer/key lines the Linux client always refuses, so 'type hello'/'scroll down' fail instead of reaching the element-based planner.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2036"
+]
+},
+{
+"id": "issue-1374",
+"group": "issue-1374",
+"area": "brain/live",
+"title": "A delayed Live disconnect reports an old error after a same-provider retry stops or fails",
+"key": "live--late-disconnect-stale-state",
+"category": "bug",
+"platform": "all",
+"finding": "A delayed Live disconnect of an old backend emitted a stale 'live session closed' error after a same-provider retry had stopped or been refused.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1500",
+"group": "issue-1374",
+"area": "brain/server",
+"title": "fix(live): ignore stale disconnect after a same-provider retry (#1374)",
+"key": "server-live--late-close-emits-stale-disconnect",
+"category": "bug",
+"platform": "all",
+"finding": "A late close of an earlier Live attempt emits a stale 'live session closed' error after a newer attempt (#1374).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1487",
+"pr-1228"
+]
+},
+{
+"id": "pr-1487",
+"group": "issue-1374",
+"area": "brain/server",
+"title": "fix(live): ignore stale disconnect state after same-provider retry (#\u2026",
+"key": "server-live--late-close-emits-stale-disconnect",
+"category": "bug",
+"platform": "all",
+"finding": "Same as #1500: generation counter so delayed live_stop does not emit a stale disconnect (#1374).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1500"
+]
+},
+{
+"id": "pr-1681",
+"group": "issue-1374",
+"area": "brain/server",
+"title": "Live: do not report a stale close after a retry already answered",
+"key": "live-stop--stale-close-reported-after-retry",
+"category": "bug",
+"platform": "all",
+"finding": "Live reported a stale close (live.state off) after a retry had already started/answered.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1374"
+]
+},
+{
+"id": "pr-765",
+"group": "pr-765",
+"area": "brain/server",
+"title": "Mark cancelled tasks as stopped when Live closes",
+"key": "live-close--cancelled-delegate-task-left-active",
+"category": "bug",
+"platform": "all",
+"finding": "Turning Live off while a delegated task awaits an ack cancelled the job but left the task active and the label at Working.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-758",
+"group": "pr-758",
+"area": "brain/server",
+"title": "Keep pending commands active when Live connects",
+"key": "live-start--listening-label-clears-inflight-command",
+"category": "bug",
+"platform": "macos",
+"finding": "Starting Live while a command is in flight sent Listening, which makes the Mac client drop the pending command so the server waits forever for an ack.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-81",
+"group": "pr-81",
+"area": "brain/server",
+"title": "Keep the client connected when Live startup fails",
+"key": "live-start--startup-failure-drops-session",
+"category": "bug",
+"platform": "all",
+"finding": "A Live startup failure (no Gemini key, missing python-socks) dropped the client session or masked the reason as bad_event.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-293",
+"issue-73"
+]
+},
+{
+"id": "pr-2557",
+"group": "pr-2557",
+"area": "brain/server",
+"title": "Local MCP sessions: allow drive mode via the brain's own input backend",
+"key": "local-mcp--drive-mode-via-brain-input-backend",
+"category": "feature",
+"platform": "all",
+"finding": "Lets a local `freefall mcp` session (no app) run in drive mode through the brain's own input backend.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1962",
+"group": "pr-1962",
+"area": "brain/server",
+"title": "Local MCP session: hold frames when the screen grab fails after a frame",
+"key": "local-mcp-capture--capture-lost-not-holding-frames",
+"category": "bug",
+"platform": "all",
+"finding": "Local MCP session (no app) builds its Capturer without on_capture_lost, so after the screen grab starts failing observe/act/decide keep using the last good frame as current.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2002"
+]
+},
+{
+"id": "pr-2198",
+"group": "pr-2198",
+"area": "brain/server",
+"title": "feat(mcp): freefall_confirm answers a pending confirmation when the user opts in",
+"key": "mcp--confirm-pending-confirmation-tool",
+"category": "feature",
+"platform": "all",
+"finding": "New opt-in MCP tool freefall_confirm to answer a pending confirmation remotely.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-43",
+"group": "pr-43",
+"area": "brain/server",
+"title": "fix(mcp): honor capture settings in local sessions",
+"key": "mcp--local-capture-ignores-config",
+"category": "bug",
+"platform": "all",
+"finding": "Standalone MCP local capture ignored configured fps/max_edge/jpeg_quality/change gate.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1110",
+"group": "pr-1110",
+"area": "brain/server",
+"title": "MCP: cancelling freefall_act stops the lines still to come",
+"key": "mcp-control--act-continues-after-caller-disconnect",
+"category": "bug",
+"platform": "all",
+"finding": "When an MCP host cancels freefall_act (closes the control connection), Hub.control never notices and keeps sending the remaining lines to the app; next act is refused as busy.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1073",
+"pr-1006"
+]
+},
+{
+"id": "pr-2233",
+"group": "pr-2233",
+"area": "brain/server",
+"title": "MCP observe lists unfinished tasks and the newest finished ones, not the whole history",
+"key": "mcp-observe--unbounded-task-history-in-reply",
+"category": "perf",
+"platform": "all",
+"finding": "MCP freefall_observe returns every task ever run with notes, so each observation grows without bound with session history.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1618",
+"group": "pr-1618",
+"area": "brain/server",
+"title": "Missing-key error tells Windows and Linux clients how to fix it",
+"key": "missing-key--message-names-mac-only-settings",
+"category": "bug",
+"platform": "windows",
+"finding": "Missing-key error tells Windows/Linux users to use Settings > Models, a Mac-only screen.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-517"
+]
+},
+{
+"id": "pr-517",
+"group": "pr-517",
+"area": "brain/server",
+"title": "Report a missing API key as the missing_key error",
+"key": "missing-key--no-early-missing-key-error",
+"category": "bug",
+"platform": "all",
+"finding": "A task with a keyed model and no API key failed late with a generic error instead of an early missing_key error.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1618"
+]
+},
+{
+"id": "pr-477",
+"group": "pr-477",
+"area": "brain/server",
+"title": "Refresh the planner's client state on each turn",
+"key": "planner-hints--client-state-hint-frozen-at-task-start",
+"category": "bug",
+"platform": "all",
+"finding": "The planner's 'Client state' hint is built once at task start, so later turns see a stale frontmost app (or none if the first report arrived after start).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2682",
+"group": "pr-2682",
+"area": "brain/server",
+"title": "Recheck planner images when capture pauses during a turn",
+"key": "planner-turn--frame-hold-not-rechecked-after-async-reads",
+"category": "bug",
+"platform": "macos",
+"finding": "A planner turn reads frames then awaits the AX table/front app; if capture pauses meanwhile it can still plan on (and a Guide reply can show for) a frame from before the hold.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2671",
+"pr-1950",
+"pr-2676"
+]
+},
+{
+"id": "pr-1459",
+"group": "pr-1459",
+"area": "brain/server",
+"title": "Push to talk names a speech setting the brain cannot use",
+"key": "push-to-talk--stt-setting-error-hidden-in-generic-message",
+"category": "bug",
+"platform": "all",
+"finding": "A speech setting the brain cannot use (e.g. whisper-local at http://localhost) surfaces only as 'Transcription failed. Try typing.' with the reason hidden in brain.log.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-544"
+]
+},
+{
+"id": "pr-1548",
+"group": "pr-1548",
+"area": "brain/server",
+"title": "routines: a refused routine set names the entry and the reason",
+"key": "routines--catalog-error-messages-anonymous",
+"category": "bug",
+"platform": "all",
+"finding": "A refused routines.set gave anonymous errors ('invalid routine') without naming the entry, step or reason.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2111",
+"group": "pr-2111",
+"area": "brain/server",
+"title": "Routines: a name matches its equivalent Unicode spellings",
+"key": "routines--name-unicode-normalization",
+"category": "bug",
+"platform": "all",
+"finding": "Routine names are keyed by casefold+whitespace only, so composed vs decomposed Unicode spellings (Caf\u00e9) do not match and can both register as duplicates.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-539",
+"group": "pr-539",
+"area": "brain/server",
+"title": "Replay saved tasks against current app controls through the normal safety gate",
+"key": "routines--portable-step-replay",
+"category": "feature",
+"platform": "all",
+"finding": "Saved routines replay as portable steps resolved against current app controls through the normal gate.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-138"
+]
+},
+{
+"id": "pr-1218",
+"group": "pr-1218",
+"area": "brain/server",
+"title": "fix(routines): stop replay on killswitch or interrupt during waits without starting planner",
+"key": "routines--replay-misses-stop-after-waits",
+"category": "bug",
+"platform": "all",
+"finding": "Routine replay missed stop/interrupt checks after awaits and could fall through to a fresh planner.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1219",
+"group": "pr-1219",
+"area": "brain/server",
+"title": "routines: a step stopped before sending ends the replay",
+"key": "routines--replay-skipped-step-counted-done",
+"category": "bug",
+"platform": "all",
+"finding": "Routine replay treated a step skipped before sending (stop/interrupt during gate) as success and ran the next step or reported done.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-723",
+"group": "pr-723",
+"area": "brain/server",
+"title": "feat(routines): run saved routines on a schedule, brain side (#140)",
+"key": "routines--scheduled-runs",
+"category": "feature",
+"platform": "all",
+"finding": "Brain-side scheduled routine runs (routines.set schedules, check_schedules, protocol changes).",
+"local_status": "n/a",
+"related": [
+"pr-1897",
+"pr-742"
+]
+},
+{
+"id": "issue-140",
+"group": "pr-723",
+"area": "misc",
+"title": "Run a saved routine on a schedule",
+"key": "routines--scheduled-runs",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap feature: run a saved routine on a schedule (dry-run first, unattended confirmations default no).",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "pr-1897",
+"group": "pr-1897",
+"area": "brain/server",
+"title": "feat(routines): save plain-English routines and run them by name",
+"key": "routines--written-plain-english-routines",
+"category": "feature",
+"platform": "all",
+"finding": "Written plain-English routines saved and run by name.",
+"local_status": "n/a",
+"related": [
+"pr-723"
+]
+},
+{
+"id": "issue-1896",
+"group": "pr-1897",
+"area": "misc",
+"title": "Written routines: save a plain-English request and run it by name",
+"key": "brain--written-routines-run-by-name",
+"category": "feature",
+"platform": "all",
+"finding": "Request for 'written routines': save a plain-English request by name with review/act modes and run it by name from CLI/app.",
+"local_status": "n/a",
+"related": [
+"pr-1897"
+]
+},
+{
+"id": "pr-314",
+"group": "pr-314",
+"area": "brain/server",
+"title": "[security] fix(safety): gate cumulative typed shell text",
+"key": "safety-gate--split-typed-shell-text",
+"category": "security",
+"platform": "all",
+"finding": "Dangerous shell text split across several type/press lines passes per-line checks and is committed by Return.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1452",
+"group": "pr-1452",
+"area": "brain/server",
+"title": "server: every act line gets a result, and an unreadable line is named",
+"key": "server--act-batch-results-truncated-on-stop",
+"category": "bug",
+"platform": "all",
+"finding": "When an act batch (MCP freefall_act, Live act, insert) stops on a refused/failed/interrupted line, the returned result list is shorter than the lines sent with no indication which lines were skipped; an unreadable line gives only 'invalid command batch'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1558"
+]
+},
+{
+"id": "pr-1545",
+"group": "pr-1545",
+"area": "brain/server",
+"title": "session: a client that disconnects ends the waits it owes",
+"key": "server--client-disconnect-leaves-pending-request-waits",
+"category": "bug",
+"platform": "all",
+"finding": "When the client disconnects, pending Session.request waits (30 s ack, 2 s element query, 60 s confirm) are not resolved and sit out their timeouts.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1539"
+]
+},
+{
+"id": "pr-2266",
+"group": "pr-2266",
+"area": "brain/server",
+"title": "server: keep only the client.state keys the protocol declares",
+"key": "server--client-state-unbounded-keys",
+"category": "bug",
+"platform": "all",
+"finding": "client.state merges the whole payload into Session.state, so undeclared keys accumulate unbounded and are re-serialized into each planner hint, pushing real fields out of the 1024-char hint.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2560",
+"group": "pr-2560",
+"area": "brain/server",
+"title": "Skip unused Codex planner lookups for direct Live, MCP and Insert commands",
+"key": "server--direct-commands-construct-unused-planner",
+"category": "perf",
+"platform": "all",
+"finding": "Direct Live act, MCP act and Insert build the configured planner provider (Codex executable discovery for chatgpt:/codex:) on the event loop although no planner is used.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-91",
+"group": "pr-91",
+"area": "brain/server",
+"title": "fix(server): omit drive_consent from planner client-state hints",
+"key": "server--drive-consent-in-planner-hints",
+"category": "bug",
+"platform": "all",
+"finding": "drive_consent:false in client-state planner hints made the planner refuse to act in Background mode.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1831",
+"group": "pr-1831",
+"area": "brain/server",
+"title": "fix(server): report drive_allowed when external Drive is refused",
+"key": "server--drive-not-allowed-generic-close-reason",
+"category": "bug",
+"platform": "all",
+"finding": "Non-owner client asking for Drive on a brain with drive_allowed=false gets a generic 1008 'invalid session.create or missing consent' close reason.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1183",
+"group": "pr-1183",
+"area": "brain/server",
+"title": "fix(server): stop dispatch on frame holds and await fresh recovery frames",
+"key": "server--frame-hold-generation-stale-frames",
+"category": "bug",
+"platform": "all",
+"finding": "A frame hold mid-batch did not stop remaining Live/MCP commands and clearing it revived the pre-hold frame.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-654",
+"group": "pr-654",
+"area": "brain/server",
+"title": "Reuse the last accepted JPEG for identical screen heartbeats",
+"key": "server--identical-heartbeat-jpeg-redecoded",
+"category": "perf",
+"platform": "all",
+"finding": "Byte-identical screen heartbeat JPEGs were fully decoded on the event loop each time; cache the last validated JPEG and its dimensions.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-365",
+"group": "pr-365",
+"area": "brain/server",
+"title": "server: report a provider error instead of closing the socket",
+"key": "server--live-start-provider-error-closes-socket",
+"category": "bug",
+"platform": "all",
+"finding": "A ProviderError during live.start (no Gemini key) escaped Session.receive and closed the WebSocket with 1011 without an error event.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-438",
+"group": "pr-438",
+"area": "brain/server",
+"title": "Wait for the first screen frame before answering remote MCP questions",
+"key": "server--mcp-decide-without-first-frame",
+"category": "bug",
+"platform": "all",
+"finding": "MCP freefall_decide before the first screen frame arrives answers a screen question without sending any image to the model.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2310",
+"group": "pr-2310",
+"area": "brain/server",
+"title": "Restore session mode after a per-task mode finishes",
+"key": "server--per-task-mode-not-restored",
+"category": "bug",
+"platform": "all",
+"finding": "run_task(mode=...) (e.g. via MCP freefall_run_task) sets Session.mode for the task and never restores it, so one call permanently changes the app's mode for later user tasks.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2268"
+]
+},
+{
+"id": "issue-2268",
+"group": "pr-2310",
+"area": "mac-app",
+"title": "run_task(mode=...) changes the session mode permanently, with no idle check and nothing told to the app",
+"key": "server-session--run-task-mode-persists-after-task",
+"category": "bug",
+"platform": "all",
+"finding": "MCP run_task(mode=...) and start_instant permanently change the session mode with no restore after the task and no notice to the app, so later user requests run in the MCP client's mode (dry-run silently does nothing, or drive elevation if consent granted).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2310"
+]
+},
+{
+"id": "pr-574",
+"group": "pr-574",
+"area": "brain/server",
+"title": "Tell push-to-talk users whether speech recognition or task startup failed",
+"key": "server--push-to-talk-failure-stage-unreported",
+"category": "bug",
+"platform": "all",
+"finding": "Push-to-talk failures all said 'Cannot transcribe or start task' regardless of whether transcription or task start failed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-406"
+]
+},
+{
+"id": "pr-2",
+"group": "pr-2",
+"area": "brain/server",
+"title": "fix: finish session cleanup after the client disconnects",
+"key": "server--session-close-cleanup-after-disconnect",
+"category": "bug",
+"platform": "all",
+"finding": "Session close after client disconnect could stop halfway, leaving capture/task store/telemetry open.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-576",
+"group": "pr-576",
+"area": "brain/server",
+"title": "server: validate a display entry before indexing it",
+"key": "server--session-create-display-validation",
+"category": "bug",
+"platform": "all",
+"finding": "Session.create indexed displays[0]['id'] before validating, so malformed displays raised KeyError/TypeError instead of ValueError.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-974",
+"group": "issue-974",
+"area": "brain/brain",
+"title": "Brain shutdown waits for active local control requests on Python 3.12",
+"key": "server--shutdown-waits-on-control-requests",
+"category": "bug",
+"platform": "all",
+"finding": "Brain shutdown waits ~5 s for an in-flight local control request because Python 3.12 wait_closed waits on active connections.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1006",
+"pr-1043",
+"pr-1073",
+"pr-1253",
+"pr-1291",
+"pr-2019",
+"pr-2081"
+]
+},
+{
+"id": "pr-1006",
+"group": "issue-974",
+"area": "brain/server",
+"title": "   fix /explicitly cancel local control handlers during brain shutdown ",
+"key": "server-shutdown--control-handlers-not-cancelled",
+"category": "bug",
+"platform": "all",
+"finding": "Brain shutdown waits ~5s on Python 3.12 because active control handlers (pending observe) are not cancelled before control server wait_closed.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-974",
+"pr-1073"
+]
+},
+{
+"id": "pr-1073",
+"group": "issue-974",
+"area": "brain/server",
+"title": "Cancel active control requests before brain shutdown",
+"key": "server-shutdown--control-handlers-not-cancelled",
+"category": "bug",
+"platform": "all",
+"finding": "Brain shutdown waits ~5s on Py3.12 because accepted control connections (pending observe) are not cancelled before closing the listener.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-974",
+"pr-1006"
+]
+},
+{
+"id": "pr-406",
+"group": "pr-406",
+"area": "brain/server",
+"title": "server: say the model is scripted instead of blaming the audio",
+"key": "server--spoken-request-refusal-reported-as-audio-error",
+"category": "bug",
+"platform": "all",
+"finding": "A spoken request refused because the planner is scripted (DryRunOnly) is reported as a generic audio error instead of dry_run_only with the reason.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2489",
+"pr-574"
+]
+},
+{
+"id": "pr-2624",
+"group": "pr-2624",
+"area": "brain/server",
+"title": "Report a rejected instant command without waiting for a new frame",
+"key": "server--stale-target-refusal-waits-for-new-frame-on-instant",
+"category": "bug",
+"platform": "all",
+"finding": "A user-started instant command whose single line the client rejects with stale_target waits up to 5 s for a newer frame before reporting the refusal, even though no planner turn will retry.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-696"
+]
+},
+{
+"id": "pr-1550",
+"group": "pr-1550",
+"area": "brain/server",
+"title": "Stop collects a speech or planning job that already finished failing",
+"key": "server--stop-ignores-finished-job-exceptions",
+"category": "bug",
+"platform": "all",
+"finding": "stop() only gathers unfinished jobs, so a speech/planner job that already finished with an exception (e.g. send on closed socket) logs 'Task exception was never retrieved'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-808",
+"group": "pr-808",
+"area": "brain/server",
+"title": "server: remove the control socket on exit",
+"key": "server--unix-control-socket-not-removed",
+"category": "bug",
+"platform": "macos",
+"finding": "freefall serve leaves its Unix control socket file on exit, claimed to cause EADDRINUSE for a later brain on the same port.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-76",
+"group": "pr-76",
+"area": "brain/server",
+"title": "fix(server): recover from no_target_app in background mode",
+"key": "server-dispatch--background-no-target-app-kills-task",
+"category": "bug",
+"platform": "all",
+"finding": "Background mode no_target_app from the client killed the task instead of letting the planner recover.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1645",
+"group": "pr-1645",
+"area": "brain/server",
+"title": "Fix KeyError 'mouse_left' when the client reports a held mouse button",
+"key": "server-dispatch--client-held-mouse-button-keyerror-on-release",
+"category": "bug",
+"platform": "all",
+"finding": "Client-reported held mouse button ('mouse_left') is copied into HeldState.keys, so release_all at run end raises KeyError 'mouse_left' and the task fails.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1650",
+"group": "pr-1650",
+"area": "brain/server",
+"title": "fix(brain): report specific stop reason instead of generic 'command failed or denied'",
+"key": "server-dispatch--generic-stop-reason-command-failed-or-denied",
+"category": "bug",
+"platform": "all",
+"finding": "Gate denials, confirmation timeouts/declines and client errors all stop the task with the generic 'command failed or denied' reason.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-985",
+"group": "pr-985",
+"area": "brain/server",
+"title": "fix(background): a changed screen no longer fails inspect or aborts its turn",
+"key": "server-dispatch--inspect-stale-target-aborts-turn",
+"category": "bug",
+"platform": "all",
+"finding": "Background mode: inspect gets stale_target or a client refusal and interrupts the turn, dropping its done.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-983"
+]
+},
+{
+"id": "pr-983",
+"group": "pr-985",
+"area": "brain/server",
+"title": "fix(dispatch): exempt inspect from stale_target check",
+"key": "server-dispatch--inspect-stale-target-aborts-turn",
+"category": "bug",
+"platform": "all",
+"finding": "Exempt inspect from stale() so a newer frame does not fail inspect and abort the turn.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-985"
+]
+},
+{
+"id": "pr-1075",
+"group": "pr-1075",
+"area": "brain/server",
+"title": "fix(safety): keep element table in SessionBrain.raw() for safety floor",
+"key": "server-dispatch--raw-commands-skip-element-table-safety-floor",
+"category": "security",
+"platform": "all",
+"finding": "SessionBrain.raw() did not set self.table, so pixel clicks from Live/MCP/instant bypassed the element-name safety floor.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1243",
+"group": "pr-1243",
+"area": "brain/server",
+"title": "fix(server): guard SessionBrain.report against missing cmd_id",
+"key": "server-dispatch--report-keyerror-missing-cmd-id",
+"category": "bug",
+"platform": "all",
+"finding": "SessionBrain.report raised KeyError 'cmd_id' for lines refused before getting a command id (#1226).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1226",
+"group": "pr-1243",
+"area": "clients/windows",
+"title": "KeyError: 'cmd_id' kills every task on Windows with the gemini provider (0.2.0)",
+"key": "brain-session--keyerror-cmd-id-missing",
+"category": "bug",
+"platform": "all",
+"finding": "Windows + gemini: tasks die with KeyError 'cmd_id' (clock reporter and computer.command.results indexing a result without cmd_id).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1243"
+]
+},
+{
+"id": "pr-1844",
+"group": "pr-1844",
+"area": "brain/server",
+"title": "fix(dispatch): skip confirmation when a command target is already stale",
+"key": "server-dispatch--stale-target-checked-after-confirmation",
+"category": "bug",
+"platform": "all",
+"finding": "A coordinate command whose target is already stale still prompts a confirmation before being dropped as stale_target.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-105",
+"group": "pr-105",
+"area": "brain/server",
+"title": "fix(live): hold the session while a Live action runs",
+"key": "server-live--live-act-not-holding-session-turn",
+"category": "bug",
+"platform": "all",
+"finding": "A Live act did not hold the session's single acting turn, so tasks/instant/MCP could run concurrently and a command could run twice.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1228",
+"group": "pr-1228",
+"area": "brain/server",
+"title": "fix(live): guard live_start against concurrent starts and mid-start stop",
+"key": "server-live--live-start-stop-race",
+"category": "bug",
+"platform": "all",
+"finding": "live_start races: a stop during agent.start() or two concurrent live.start calls can publish/leak a Live agent.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1500",
+"pr-1487"
+]
+},
+{
+"id": "pr-1407",
+"group": "pr-1407",
+"area": "brain/server",
+"title": "Name where a crashed task raised in brain.log",
+"key": "server-log--task-crash-site-not-logged",
+"category": "feature",
+"platform": "all",
+"finding": "brain.log names only the exception for a crashed task, not the Freefall module:line where it was raised.",
+"local_status": "n/a",
+"related": [
+"issue-1226"
+]
+},
+{
+"id": "pr-1983",
+"group": "pr-1983",
+"area": "brain/server",
+"title": "Discard unfinished push-to-talk audio after a packet gap",
+"key": "server-ptt--abandoned-recording-merged-into-next-press",
+"category": "bug",
+"platform": "macos",
+"finding": "Server push-to-talk: a recording the Mac abandons without input.audio.end is merged into (or submitted by) the next press; PR expires buffers after 12 s without PCM.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-292",
+"pr-1965"
+]
+},
+{
+"id": "pr-367",
+"group": "pr-367",
+"area": "brain/server",
+"title": "Explain empty, overlapping and misconfigured push-to-talk requests",
+"key": "server-ptt--empty-or-overlapping-audio-end-bad-event",
+"category": "bug",
+"platform": "all",
+"finding": "Server push-to-talk: empty tap or overlapping release produced generic bad_event and overlapping audio leaked into next request; missing STT key lacked a specific code.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-200",
+"pr-292"
+]
+},
+{
+"id": "pr-200",
+"group": "pr-367",
+"area": "brain/server",
+"title": "fix(server): handle empty and overlapping input.audio.end gracefully",
+"key": "server-ptt--empty-or-overlapping-audio-end-bad-event",
+"category": "bug",
+"platform": "all",
+"finding": "Empty taps and overlapping input.audio.end raised bad_event; overlapping audio could prefix the next request.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-367",
+"pr-292"
+]
+},
+{
+"id": "pr-1965",
+"group": "pr-1965",
+"area": "brain/server",
+"title": "Don't log \"Nothing was sent\" for a long push to talk that was partly uploaded",
+"key": "server-ptt--overflow-message-claims-nothing-sent-after-early-stt",
+"category": "bug",
+"platform": "all",
+"finding": "With stt_early=on and cloud STT, an over-cap push-to-talk logs/last_error 'Nothing was sent' though early transcription already uploaded part of it.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1983"
+]
+},
+{
+"id": "pr-292",
+"group": "pr-292",
+"area": "brain/server",
+"title": "Discard the whole push-to-talk recording after a rejected audio chunk",
+"key": "server-ptt--rejected-audio-chunk-keeps-partial-recording",
+"category": "bug",
+"platform": "all",
+"finding": "Server push-to-talk: after a rejected audio chunk (odd PCM length, non-finite timestamp, short header) later chunks keep appending and input.audio.end still transcribes and acts on the partial recording.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1983",
+"pr-200",
+"pr-367"
+]
+},
+{
+"id": "pr-1950",
+"group": "pr-1950",
+"area": "brain/server",
+"title": "refactor(server): centralize frame readiness state",
+"key": "server-session--frame-readiness-refactor",
+"category": "refactor",
+"platform": "all",
+"finding": "Moves frame freshness/capture-hold state from Session into a FrameReadiness module.",
+"local_status": "n/a",
+"related": [
+"issue-1949"
+]
+},
+{
+"id": "issue-1949",
+"group": "pr-1950",
+"area": "misc",
+"title": "Proposal: centralize frame freshness and capture-hold state",
+"key": "brain--frame-readiness-refactor",
+"category": "refactor",
+"platform": "all",
+"finding": "Proposal to centralise frame freshness/capture-hold state into a FrameReadiness module.",
+"local_status": "n/a",
+"related": [
+"pr-1950",
+"issue-1217",
+"issue-1733"
+]
+},
+{
+"id": "pr-1346",
+"group": "pr-1346",
+"area": "brain/server",
+"title": "Publish a stopped task before the idle label",
+"key": "server-session--idle-label-sent-before-stopped-task-publish",
+"category": "bug",
+"platform": "all",
+"finding": "On Stop/cancel the Hub sends the idle label before publishing the stopped task, so a client waiting for its run can finish as success instead of 'task stopped'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63",
+"pr-1291"
+]
+},
+{
+"id": "pr-1291",
+"group": "pr-1291",
+"area": "brain/server",
+"title": "Keep a task's Thinking label when an overlapping MCP decide ends",
+"key": "server-session--mcp-decide-label-restore-ignores-overlap",
+"category": "bug",
+"platform": "all",
+"finding": "An MCP decide that started at Listening restores Listening when it ends even though a planner task (or a second overlapping decide) is still Thinking, so the menu bar/observe read idle.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-63",
+"pr-1346"
+]
+},
+{
+"id": "pr-283",
+"group": "pr-283",
+"area": "brain/server",
+"title": "Keep instant clicks and scrolls tied to the pointer from their own request",
+"key": "server-session--shared-request-pointer-overwritten-across-requests",
+"category": "bug",
+"platform": "all",
+"finding": "Instant clicks/scrolls read the shared Session.request_pointer, so a later typed request (or one refused as busy) can overwrite the pointer of a pending spoken command during transcription.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-324"
+]
+},
+{
+"id": "pr-1",
+"group": "pr-1",
+"area": "brain/server",
+"title": "fix: report session task deadlines as timeouts",
+"key": "server-session--task-deadline-reported-as-generic-error",
+"category": "bug",
+"platform": "all",
+"finding": "Session task deadline was reported as a generic task failure instead of a timeout with the time limit.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2382",
+"group": "pr-2382",
+"area": "brain/server",
+"title": "fix(server): write and remove the Windows control endpoint off the event loop",
+"key": "server-windows--control-endpoint-blocking-io-on-event-loop",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows control endpoint file is written/removed with blocking I/O on the event loop, with weak cleanup on cancel.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-100",
+"group": "pr-100",
+"area": "brain/server",
+"title": "Keep port probes out of brain.log",
+"key": "server-ws--port-probe-handshake-traceback-log-noise",
+"category": "bug",
+"platform": "macos",
+"finding": "Port probes from the macOS app wrote websockets 'opening handshake failed' tracebacks into brain.log.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-97"
+]
+},
+{
+"id": "pr-737",
+"group": "pr-737",
+"area": "brain/server",
+"title": "Cancel pending speech before waiting for planner shutdown on disconnect",
+"key": "session--close-speech-cancel-order",
+"category": "bug",
+"platform": "all",
+"finding": "On app disconnect during planner warm-up, Session.close awaits warm-up teardown before stop() cancels queued/in-flight speech, and a cancelled close can skip cleanup.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-775",
+"pr-506"
+]
+},
+{
+"id": "pr-347",
+"group": "pr-347",
+"area": "brain/server",
+"title": "Add an opt-in session queue for explicit user follow-ups",
+"key": "session--follow-up-request-queue",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in session queue so 'then ...' follow-up requests wait for the active task instead of being refused.",
+"local_status": "n/a",
+"related": [
+"issue-142",
+"pr-338",
+"pr-359",
+"pr-2056"
+]
+},
+{
+"id": "pr-496",
+"group": "pr-496",
+"area": "brain/server",
+"title": "Accept a new frame after Stop even when the clock has not advanced",
+"key": "session--fresh-frame-same-timestamp-ignored",
+"category": "bug",
+"platform": "all",
+"finding": "After Stop, the first new frame is ignored when it has the same timestamp as the stop cutoff (fresh requires f.t > after), so a retry waits for another frame.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-506"
+]
+},
+{
+"id": "pr-819",
+"group": "pr-819",
+"area": "brain/server",
+"title": "Clear planner history when a session changes mode",
+"key": "session--history-survives-mode-switch",
+"category": "bug",
+"platform": "all",
+"finding": "With Memory on, switching mode away and back without a planner run restores the earlier mode's task history into the next prompt.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1178"
+]
+},
+{
+"id": "pr-2056",
+"group": "pr-2056",
+"area": "brain/server",
+"title": "A stop closes only the request it was for",
+"key": "session--overlapping-or-cancelled-stop-closes-wrong-run",
+"category": "bug",
+"platform": "all",
+"finding": "Overlapping stops (Esc + MCP/Live stop) let the later stop close and label 'Paused' a newer request whose job still runs; a stop cancelled mid-wait leaves the task active with no outcome.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2019",
+"pr-347"
+]
+},
+{
+"id": "pr-775",
+"group": "pr-775",
+"area": "brain/server",
+"title": "Cancel pending MCP screen reads when the app disconnects",
+"key": "session--remote-reads-outlive-app-disconnect",
+"category": "bug",
+"platform": "all",
+"finding": "MCP observe/decide control reads are not cancelled when the app WebSocket disconnects; they can block on first frame or emit labels on a closed socket after close.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-737",
+"pr-1073"
+]
+},
+{
+"id": "pr-2019",
+"group": "pr-2019",
+"area": "brain/server",
+"title": "A start right after a task completes waits for its final sends instead of refusing busy",
+"key": "session--start-refused-busy-during-final-sends",
+"category": "bug",
+"platform": "all",
+"finding": "Right after a task completes, the job still sends the final task list/Listening label; while drain() waits on a slow app socket a new MCP run_task or app request is refused 'busy' although status already says completed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2056"
+]
+},
+{
+"id": "pr-506",
+"group": "pr-506",
+"area": "brain/server",
+"title": "Cancel the active task before waiting for push-to-talk cleanup",
+"key": "session--stop-cancels-transcription-before-task",
+"category": "bug",
+"platform": "all",
+"finding": "Stop during push-to-talk transcription waited for transcription cleanup before cancelling the task, letting a late planner command go out after Stop.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-496",
+"pr-737"
+]
+},
+{
+"id": "pr-690",
+"group": "pr-690",
+"area": "brain/server",
+"title": "server: log a task's completion once",
+"key": "tasks--finish-running-task-logs-done-twice",
+"category": "bug",
+"platform": "all",
+"finding": "task.finish/task.dismiss on the running task writes two task_done history rows because stop() already finishes it and the handler calls tasks.done again.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2166",
+"group": "pr-2166",
+"area": "brain/server",
+"title": "A task the planner activates goes back to the queue when the run ends",
+"key": "tasks--planner-activated-task-stays-active",
+"category": "bug",
+"platform": "all",
+"finding": "A task the planner activates via 'task activate ID' stays 'active' with no job after the run ends, showing a stale Stop button and active state over MCP.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-764",
+"group": "pr-764",
+"area": "brain/server",
+"title": "Include instant commands in session replays",
+"key": "telemetry--instant-commands-missing-from-run-log",
+"category": "bug",
+"platform": "all",
+"finding": "With --runs-dir, instant commands (scroll/next tab) logged only task_start, so `freefall replay` showed nothing for them.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-473",
+"group": "pr-473",
+"area": "brain/server",
+"title": "Report run log setup failures before starting capture or a server session",
+"key": "telemetry--run-log-open-failure-unhandled",
+"category": "bug",
+"platform": "all",
+"finding": "An invalid/unwritable runs_dir makes Telemetry() raise an uncaught OSError during CLI run setup or server Session init, giving a traceback (and for server, before the handler's cleanup).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-610"
+]
+},
+{
+"id": "pr-610",
+"group": "pr-610",
+"area": "brain/server",
+"title": "Stop a task cleanly when the first run log write fails",
+"key": "telemetry--run-log-write-failure-leaves-task-active",
+"category": "bug",
+"platform": "all",
+"finding": "If writing task_start to an open run log fails, the task is already active without a job, so a typed request gets a generic error and the task stays active even after Stop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-473"
+]
+},
+{
+"id": "pr-1908",
+"group": "pr-1908",
+"area": "brain/server",
+"title": "Ask for a destination when a spoken request ends at \u201copen\u201d",
+"key": "voice--truncated-open-transcript-starts-task",
+"category": "feature",
+"platform": "all",
+"finding": "Truncated spoken requests like 'Open!' start a planner task with no destination; PR asks 'What would you like to open?' instead.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1907"
+]
+},
+{
+"id": "pr-1253",
+"group": "pr-1253",
+"area": "brain/server",
+"title": "Close the Windows control listener when endpoint cleanup fails",
+"key": "windows-control--listener-left-open-on-endpoint-file-error",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, a locked control endpoint file makes unlink raise before the loopback control listener is closed (shutdown) and tmp.unlink can raise before server.close (startup), leaving the listener serving.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-807",
+"group": "pr-807",
+"area": "brain/tasks",
+"title": "feat(routines): resume an interrupted routine without repeating acked steps (#774)",
+"key": "routines--resume-interrupted-routine-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Adds checkpointed resume of an interrupted routine without repeating acknowledged steps (#774).",
+"local_status": "n/a",
+"related": [
+"issue-774"
+]
+},
+{
+"id": "pr-745",
+"group": "pr-745",
+"area": "brain/tasks",
+"title": "feat(routines): convert a recorded showing into a routine (#139 brain slice)",
+"key": "routines--teach-by-showing-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Adds a brain-side converter from a recorded 'teach by showing' event log into a Routine with secure-field and parameter handling (#139).",
+"local_status": "n/a",
+"related": [
+"issue-139",
+"pr-749"
+]
+},
+{
+"id": "pr-1434",
+"group": "pr-1434",
+"area": "brain/tasks",
+"title": "tasks: refuse a task database this build did not write",
+"key": "tasks--foreign-schema-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "TaskStore opens any tasks.sqlite and only runs CREATE TABLE IF NOT EXISTS, so a foreign/incompatible schema crashes on first read with 'no such column' and no path named; PR validates schema and user_version.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1397",
+"group": "pr-1397",
+"area": "brain/tasks",
+"title": "tasks: keep the history table bounded",
+"key": "tasks--history-table-unbounded",
+"category": "bug",
+"platform": "all",
+"finding": "TaskStore.log appends to the history table forever and nothing reads it, so tasks.sqlite grows unbounded; PR caps it at 5000 rows pruned in the same transaction.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-652",
+"group": "pr-652",
+"area": "brain/tasks",
+"title": "Index session notes and skip completed tasks when building planner summaries",
+"key": "tasks--notes-task-id-index",
+"category": "perf",
+"platform": "all",
+"finding": "Session task list scanned the whole notes table per task and planner summary read done tasks; PR indexes notes(task_id) for the in-memory store and filters done rows in SQL.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2272",
+"pr-1952"
+]
+},
+{
+"id": "pr-2272",
+"group": "pr-652",
+"area": "brain/tasks",
+"title": "tasks: put the notes index on the store that keeps notes",
+"key": "tasks--notes-task-id-index",
+"category": "perf",
+"platform": "all",
+"finding": "notes_by_task index is created only for the in-memory store, so the on-disk tasks.sqlite used by the local CLI run does a full notes scan on every turn's notes() read.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-652"
+]
+},
+{
+"id": "pr-1952",
+"group": "pr-1952",
+"area": "brain/tasks",
+"title": "Tasks: the prompt's task list shows the newest open tasks, one short line each",
+"key": "tasks--prompt-summary-full-titles",
+"category": "perf",
+"platform": "all",
+"finding": "Every turn's prompt task list carries every open task's full title (e.g. pasted documents), inflating prompts; PR limits to 5 newest open tasks, first line cut to 80 chars.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-652"
+]
+},
+{
+"id": "pr-241",
+"group": "pr-241",
+"area": "brain/tasks",
+"title": "Commit task changes and history together",
+"key": "tasks--task-and-history-not-atomic",
+"category": "bug",
+"platform": "all",
+"finding": "TaskStore commits task add/activate/done and their history row in separate transactions and checks active() without a write lock, so a failed history write or concurrent CLI runs can leave inconsistent state (two active).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1752",
+"group": "pr-1752",
+"area": "brain/tasks",
+"title": "Fix 9 mypy type errors in update.py and tasks modules",
+"key": "typing--mypy-errors-update-tasks",
+"category": "refactor",
+"platform": "all",
+"finding": "Fixes 9 mypy diagnostics in update.py and tasks modules (lastrowid narrowing, list shadowing, TypeGuard) without runtime change.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1673"
+]
+}
+]

@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C10-006",
+  "title": "PowerShell call operator with computed command name (& (gcm X), & ('a'+'b')) bypasses Windows deny",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1303",
+    "category": "security",
+    "finding": "PowerShell dynamic invocation `& (Get-Command Remove-Item)` / `& (gcm Remove-Item)` bypasses the Windows deny list.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('& (gcm Remove-Item) C:\\\\x') -> None."
+   },
+   {
+    "id": "pr-1694",
+    "category": "security",
+    "finding": "`& ('Remove'+'-Item')` string-concatenated command names behind the call operator bypass the Windows deny.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Partially fixed: windows text_rules(\"& ('Remove'+'-Item') C:\\\\x\") -> deny locally (7b05b12d #607 readings), but PR's test_safety_tasks_capture.py: 2 failed incl. \"& ('Rem''ove'+'-Item') C:\\\\x\" still allowed."
+   }
+  ]
+ },
+ {
+  "cid": "C10-025",
+  "title": "clients/brain: Safety gate has no Linux deny rules: pkexec, su, reboot/shutdown/systemctl poweroff, kill -9 -1, chmod -R /, disk tools and Linux confirm combos (ctrl",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-402",
+    "category": "security",
+    "finding": "Safety gate has no Linux deny rules: pkexec, su, reboot/shutdown/systemctl poweroff, kill -9 -1, chmod -R /, disk tools and Linux confirm combos (ctrl+alt+del) pass for platform=linux.",
+    "severity": "security",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (Copilot review flagged regex backtracking, later addressed)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SafetyGate(platform='linux').text_rules('shutdown now'/'pkexec bash'/'kill -9 -1'/'nohup reboot') -> None locally"
+   }
+  ]
+ },
+ {
+  "cid": "C10-026",
+  "title": "clients/brain: Windows deny list lacks remote-exec/LOLBin and protection-off commands (mshta URL, certutil -urlcache, regsvr32 /i:URL, netsh firewall off, wevtutil c",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-997",
+    "category": "security",
+    "finding": "Windows deny list lacks remote-exec/LOLBin and protection-off commands (mshta URL, certutil -urlcache, regsvr32 /i:URL, netsh firewall off, wevtutil cl).",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "windows text_rules: mshta/certutil -urlcache/wevtutil cl/netsh advfirewall off -> None; Set-MpPreference -DisableRealtimeMonitoring already denied (partial)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-027",
+  "title": "clients/brain: A Windows client on a non-Windows brain host gets `shift+delete` normalized to macOS Delete, so the Windows permanent-delete confirmation does not fir",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2289",
+    "category": "security",
+    "finding": "A Windows client on a non-Windows brain host gets `shift+delete` normalized to macOS Delete, so the Windows permanent-delete confirmation does not fire.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "on macOS host SafetyGate(mode='off',platform='windows').rule_check(parse_line('press shift+delete')) -> None; only reachable with cross-host --brain"
+   }
+  ]
+ }
+]

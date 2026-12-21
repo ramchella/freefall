@@ -1,0 +1,143 @@
+[
+ {
+  "cid": "C04-052",
+  "title": "fix(doctor): allow 5s read timeout when probing local model servers",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1839",
+    "category": "bug",
+    "finding": "doctor probes local model servers with a flat 0.5 s timeout, so a slow /v1/models (large Ollama libraries) is reported as 'not running'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; community review, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:346-347 httpx.AsyncClient(timeout=0.5, ...) for both clients; read timeout not split from connect"
+   },
+   {
+    "id": "issue-1838",
+    "category": "bug",
+    "finding": "freefall doctor's 0.5 s total probe timeout reports a healthy Ollama with a large model library (or slow localhost IPv6 fallback on Windows) as 'not running'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; community reproduced timing, fix in PR #1839 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:346-347 httpx.AsyncClient(timeout=0.5) for both connect and read; config.py:53 ollama default still http://localhost:11434/v1"
+   }
+  ]
+ },
+ {
+  "cid": "C04-053",
+  "title": "fix(cli): retry _ping with 512-token budget for reasoning models",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1239",
+    "category": "bug",
+    "finding": "doctor/bench ping uses max_tokens=20, so reasoning models spend the budget on reasoning_content and the ping reports FAIL for a healthy provider.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; community follow-up on bench timing, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:296-302 single stream max_tokens=20, 'FAIL no text returned within the 20-token ping limit'; relevant to fork's LM Studio users"
+   },
+   {
+    "id": "issue-1235",
+    "category": "bug",
+    "finding": "bench --provider / doctor ping reports FAIL for reasoning models because the 20-token ping budget is consumed by reasoning and content stays empty.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1239 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:298 _ping streams with max_tokens=20 and :303 returns 'FAIL no text returned within the 20-token ping limit'"
+   }
+  ]
+ },
+ {
+  "cid": "C04-068",
+  "title": "run: a request stopped or never started is not left active for the next run",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2037",
+    "category": "bug",
+    "finding": "A CLI run stopped by Esc/Ctrl+C or failing before any action leaves its request active in tasks.sqlite, so later runs show it to the planner as queued work.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1078-1088 closes the request only when result.status == 'done'; KeyboardInterrupt branch re-raises without closing."
+   }
+  ]
+ },
+ {
+  "cid": "C04-073",
+  "title": "config: dry_run is a floor, so --live cannot ignore it",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1411",
+    "category": "bug",
+    "finding": "Config.dry_run (toml/FREEFALL_DRY_RUN) is write-only: nothing reads it, so dry_run=true does not stop `freefall run --live` from injecting input.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer iterations, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py:191 dry_run=True; only cli.py:1259 assigns cfg.dry_run=False; brain built from dry_run=not live (cli.py:1014); semantics (floor) need product decision"
+   }
+  ]
+ },
+ {
+  "cid": "C04-075",
+  "title": "config: one name and one range per setting, across flag, environment and file",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1475",
+    "category": "bug",
+    "finding": "Config settings drift: capture_backend is flag-only (serve session hard-codes 'auto'), exclude_app TOML key ignored, risk_threshold/risk_check etc. not range-validated (risk_threshold=2 disables confirmations).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer iterations, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "config.py _checked only type-checks; session.py:1786 make_backend('auto', ...); no capture_backend field; FREEFALL_ENVS still present"
+   }
+  ]
+ },
+ {
+  "cid": "C04-101",
+  "title": "Shut the brain down cleanly on SIGTERM and remove its control socket (#1931)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1934",
+    "category": "bug",
+    "finding": "freefall serve has no SIGTERM handler, so the app's stop kills the brain without closing sessions and leaves ~/.freefall/control-<port>.sock behind.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (fixes issue #1931)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No SIGTERM handler in cmd_serve; exit_with_app sends SIGTERM (cli.py:1801); server/__init__.py serve() never unlinks the unix socket path."
+   },
+   {
+    "id": "issue-1931",
+    "category": "bug",
+    "finding": "App quit/restart sends SIGTERM to the brain first; freefall serve has no SIGTERM handler, so Session.close()/task settlement/telemetry close are skipped and control-<port>.sock is left behind.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; fix proposed in #1934",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BrainProcess.swift:292-300 terminate() before closing stdin; cli.py:1801 exit-with-app watcher itself sends SIGTERM; no SIGTERM handler in cmd_serve/server"
+   }
+  ]
+ }
+]

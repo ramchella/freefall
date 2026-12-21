@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "291bd286", "decision": "accept", "final_sha": "291bd286", "reason": "Real leak (no multi-line PEM handling in redact). Linear BEGIN..END PRIVATE KEY scrub, truncated block scrubbed to end; public keys untouched. Confined to redact.py, no deps. tests/test_redact.py passes."},
+  {"original_sha": "a4047f23", "decision": "accept", "final_sha": "a4047f23", "reason": "Real: len>=8 floor applied to known proxy passwords. Takes #2115's standalone (alnum-boundary) match for short proxy passwords only; keys/extra keep the floor; rejects #2150's unbounded substring replace. Minimal, correct stage."},
+  {"original_sha": "d3b27523", "decision": "accept", "final_sha": "d3b27523", "reason": "Real: labelled credentials (password, client_secret, refresh/id tokens, X-Auth-Token, AWS secrets, cookies) not scrubbed when not random-looking. Label requires ':'/'=' and a non-alnum left boundary; regexes bounded by MAX_SCAN. Only side effect is broader redaction of error/summary text and stricter (fail-closed) routines _public_line, acceptable for a security fix."},
+  {"original_sha": "fa3b5585", "decision": "accept", "final_sha": "fa3b5585", "reason": "Real: Bearer id:secret, single-quoted dict headers and #key= fragments leaked. Adapts #213 minimally within existing pattern set (no rewrite); clock-time/label exclusions kept. tests/test_redact.py passes."}
+ ],
+ "item_updates": [],
+ "lane_head": "fa3b5585"
+}

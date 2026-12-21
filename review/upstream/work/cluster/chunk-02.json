@@ -1,0 +1,349 @@
+[
+{
+"id": "pr-1957",
+"group": "pr-1957",
+"area": "brain/bench_live",
+"title": "Keep blocking file I/O and subprocess calls off the event loop",
+"key": "async--blocking-io-on-event-loop",
+"category": "perf",
+"platform": "all",
+"finding": "Windows control endpoint file write/unlink and bench fixture pkill/open/make_wav run synchronously on the event loop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1955"
+]
+},
+{
+"id": "issue-1955",
+"group": "pr-1957",
+"area": "misc",
+"title": "Avoid blocking file I/O and subprocess calls inside async functions",
+"key": "brain-server--blocking-io-in-async",
+"category": "perf",
+"platform": "all",
+"finding": "Async functions do blocking file I/O (Windows control endpoint JSON write) and subprocess.run (bench_live) on the event loop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1957",
+"pr-2382",
+"pr-2664"
+]
+},
+{
+"id": "issue-72",
+"group": "issue-72",
+"area": "brain/bench_live",
+"title": "Benchmark screen-to-click latency and task completion in the macOS app",
+"key": "bench--mac-app-latency-benchmark",
+"category": "feature",
+"platform": "macos",
+"finding": "Request for a Mac-app benchmark of screen-to-click latency and task completion, comparable with Skydive.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2088",
+"group": "issue-2088",
+"area": "brain/bench_live",
+"title": "Everyday benchmark counts opening another app or folder as a correct TextEdit refusal",
+"key": "bench-everyday--decline-scorer-ignores-opens",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday-requests bench TextEdit decline case scores as correct even when the model opened another app or folder or clicked.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2116",
+"group": "issue-2088",
+"area": "tests",
+"title": "Bench: reject desktop actions in TextEdit decline case",
+"key": "bench-everyday--decline-case-ignores-mutating-commands",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday benchmark 'reload-in-text-editor' decline case only checks keys/typing/state, so a planner that opens apps, clicks or scrolls is still scored as correctly declining.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2088",
+"pr-2518",
+"pr-2085"
+]
+},
+{
+"id": "pr-1613",
+"group": "pr-1613",
+"area": "brain/bench_live",
+"title": "Pace bench live audio by the number of samples captured",
+"key": "bench-live--audio-pacing-by-chunk-not-samples",
+"category": "bug",
+"platform": "macos",
+"finding": "Bench.stream_audio sends each 40 ms packet at the start of its interval and waits a full interval after a short final packet, skewing replay timing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1611"
+]
+},
+{
+"id": "issue-1611",
+"group": "pr-1613",
+"area": "brain/live",
+"title": "bench live sends audio before capture would finish and pads a short final packet",
+"key": "bench-live--audio-packet-pacing",
+"category": "bug",
+"platform": "all",
+"finding": "bench live stream_audio sends each 40 ms packet at the start of its interval and waits a full interval after a short final packet, skewing benchmark timing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2511"
+]
+},
+{
+"id": "pr-46",
+"group": "pr-46",
+"area": "brain/bench_live",
+"title": "fix(bench): calibrate the bundled client in FixtureApp frame coordinates",
+"key": "bench-live--calibration-coordinate-space",
+"category": "bug",
+"platform": "macos",
+"finding": "bench live calibration mixed display-pixel and FixtureApp crop coordinates, and defaulted to a wrong client binary name.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-50"
+]
+},
+{
+"id": "pr-2664",
+"group": "pr-2664",
+"area": "brain/bench_live",
+"title": "bench live: open, close and read the client log off the event loop",
+"key": "bench-live--client-log-io-on-event-loop",
+"category": "bug",
+"platform": "all",
+"finding": "bench live Bench.client_up opens, reads and closes the client log on the event loop; cancellation during open can leak the file.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1960",
+"pr-56"
+]
+},
+{
+"id": "pr-1960",
+"group": "pr-2664",
+"area": "brain/bench_live",
+"title": "Fix blocking sync I/O and subprocess calls in async functions",
+"key": "bench-live--client-log-io-on-event-loop",
+"category": "perf",
+"platform": "all",
+"finding": "Blocking subprocess.run and file I/O inside async functions in bench_live and the Windows control endpoint write.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2664"
+]
+},
+{
+"id": "pr-555",
+"group": "pr-555",
+"area": "brain/bench_live",
+"title": "Stop the benchmark client when startup is interrupted",
+"key": "bench-live--client-startup-cleanup",
+"category": "bug",
+"platform": "macos",
+"finding": "Interrupting bench live while waiting for the client connection/first frame left the client process running and its log open.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-492"
+]
+},
+{
+"id": "pr-56",
+"group": "pr-56",
+"area": "brain/bench_live",
+"title": "bench: close the client log and reap the child when it never connects",
+"key": "bench-live--client-up-leaks-log-and-child",
+"category": "bug",
+"platform": "all",
+"finding": "bench client_up leaked the client log handle and left the killed child unreaped when the client never connected.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2664"
+]
+},
+{
+"id": "pr-50",
+"group": "pr-50",
+"area": "brain/bench_live",
+"title": "fix(bench): default bench live binary to app/build/freefall-client",
+"key": "bench-live--default-client-binary-path",
+"category": "bug",
+"platform": "macos",
+"finding": "bench live defaulted to app/build/freefall instead of the bundled app/build/freefall-client.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-46"
+]
+},
+{
+"id": "pr-2512",
+"group": "pr-2512",
+"area": "brain/bench_live",
+"title": "Bench live: exclude guard-aborted runs from the verified count",
+"key": "bench-live--guard-trip-keeps-verified-verdict",
+"category": "bug",
+"platform": "all",
+"finding": "bench live: if the frame guard trips while fixture labels are being read, the run keeps ok=True/verified and results.json counts it as success though the bench exits 3.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2441",
+"group": "pr-2441",
+"area": "brain/bench_live",
+"title": "Keep bench live results when --json names the existing output file",
+"key": "bench-live--json-copy-samefile",
+"category": "bug",
+"platform": "all",
+"finding": "bench live --json pointing at the out-dir results.json (or an alias) raises shutil.SameFileError after writing results, losing the benchmark exit status.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-230",
+"group": "pr-230",
+"area": "brain/bench_live",
+"title": "fix(bench): accept a JSON export path already containing the report",
+"key": "bench-live--json-export-samefile-error",
+"category": "bug",
+"platform": "all",
+"finding": "bench live --json pointing at the results.json it already wrote raises shutil.SameFileError at the end of the run.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1488",
+"group": "pr-1488",
+"area": "brain/bench_live",
+"title": "fix(bench): set cfg.live_provider from --live-provider (#1067)",
+"key": "bench-live--live-provider-flag-not-in-config",
+"category": "bug",
+"platform": "all",
+"finding": "bench live sets cfg.provider from --planner but not cfg.live_provider from --live-provider (#1067).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1067",
+"group": "pr-1488",
+"area": "brain/bench_live",
+"title": "Let bench live start the Live model its flag names",
+"key": "bench-live--live-provider-flag-not-in-config",
+"category": "bug",
+"platform": "macos",
+"finding": "bench live --live-provider X fails every live run unless X equals the configured live_provider, because the bench never puts the flag into cfg and egress.check rejects it.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-237",
+"group": "pr-237",
+"area": "brain/bench_live",
+"title": "fix(bench): validate live benchmark arguments before setup",
+"key": "bench-live--missing-cli-argument-validation",
+"category": "bug",
+"platform": "macos",
+"finding": "bench live accepts --runs<=0, empty/unknown/duplicate --modes, non-finite or non-positive --timeout/--pause and runs on Linux, starting the brain and possibly exiting 0 with no trials.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-962"
+]
+},
+{
+"id": "pr-962",
+"group": "pr-237",
+"area": "brain/bench_live",
+"title": "Reject empty trial sets and unknown modes in bench live",
+"key": "bench-live--missing-cli-argument-validation",
+"category": "bug",
+"platform": "macos",
+"finding": "bench live with zero runs, empty clients/modes list or a mode typo runs no trials and exits 0 (all([]) is True).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-237"
+]
+},
+{
+"id": "pr-492",
+"group": "pr-492",
+"area": "brain/bench_live",
+"title": "Restore the session models when a live benchmark fails to start",
+"key": "bench-live--session-factories-not-restored-on-start-failure",
+"category": "bug",
+"platform": "macos",
+"finding": "If fixture_up/client_up fail or are cancelled in Bench.run_one, the patched session_mod.get_decider/get_provider and cfg.provider are never restored.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-555"
+]
+},
+{
+"id": "pr-598",
+"group": "pr-598",
+"area": "brain/bench_live",
+"title": "fix(bench): measure voiced spans through the actual last sample",
+"key": "bench-live--voiced-span-last-sample",
+"category": "bug",
+"platform": "all",
+"finding": "bench voiced-span measurement ignored the actual last samples and could use an empty stride for low-rate WAVs.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-428",
+"group": "pr-428",
+"area": "brain/bench_live",
+"title": "Preserve speech duration for non-24 kHz WAVs in bench live",
+"key": "bench-live--wav-not-resampled",
+"category": "bug",
+"platform": "macos",
+"finding": "bench live --wav with a non-24 kHz WAV streamed samples at the wrong rate (duration doubled for 48 kHz).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1538",
+"group": "pr-1538",
+"area": "brain/bench_live",
+"title": "fix(brain): the timing table lines up whatever the command contains",
+"key": "console--display-width-padding",
+"category": "bug",
+"platform": "all",
+"finding": "timing_table and bench live progress lines pad/truncate by characters, so CJK commands misalign columns.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-87",
+"group": "pr-87",
+"area": "brain/bench_live",
+"title": "fix(live): release disconnected sessions so Live can restart",
+"key": "live--disconnected-session-not-released",
+"category": "bug",
+"platform": "all",
+"finding": "After a Live provider disconnect, Session.live still pointed at the dead agent so a later live.start returned early and pumps kept running.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1018",
+"group": "pr-1018",
+"area": "brain/bench_live",
+"title": "perf(live): bound diagnostic history and keep lifetime totals",
+"key": "live--unbounded-trace-history",
+"category": "perf",
+"platform": "all",
+"finding": "LiveAgent.trace and refs grow without bound over a long Live session (every transcript/tool event retained).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-924"
+]
+}
+]

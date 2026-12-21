@@ -1,0 +1,23 @@
+{
+ "items": [
+  {
+   "id": "pr-552",
+   "cid": "C17-112",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Three parts. (1) Gemini STT: src/freefall/audio/stt.py GeminiTranscription sent maxOutputTokens 256 with no thinkingConfig; Gemini 4 thinks by default and counts thinking against the cap (see providers/gemini.py THINKING_HEADROOM note) -> empty transcript. Fixed in 2b5dc8f3 by reusing default_thinking()/output_budget() and the planner's drop-thinkingConfig-on-400 retry (remembered). New test fails before, passes after; tests/test_voice_local.py passes. (2) Unsaved Ctrl+Shift+Space fallback reverting: already fixed locally, app/Sources/FreefallCore/Companion.swift:39-55 saves the moved default when nothing is stored (fork ref public #1774). (3) Trailing app-name matching (Edge -> Microsoft Edge.app): feature/product decision, not taken; fuzzy suffix matching widens which app 'open X' launches (wrong-target risk), OpenTarget.swift:86-90 keeps exact .app names.",
+   "fix_commit": "2b5dc8f3"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "2b5dc8f3",
+   "cids": ["C17-112"],
+   "upstream_refs": ["#552"],
+   "user_symptom": "With a Gemini 4 speech-to-text model, spoken commands could transcribe as empty (thinking tokens exhausted the 256-token cap), so nothing happened.",
+   "tests_run": "PYTHONPATH=src pytest tests/test_voice_local.py (all pass; new gemini_4 test fails on parent, passes after)",
+   "fail_before_pass_after": true,
+   "pending_verification": "Live call against a real Gemini 4 STT model not run (needs API key); ruff not installed in venv."
+  }
+ ]
+}

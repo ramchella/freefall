@@ -1,0 +1,22 @@
+diff --git a/src/freefall/update.py b/src/freefall/update.py
+index 36143c8c..20b49a57 100644
+--- a/src/freefall/update.py
++++ b/src/freefall/update.py
+@@ -269,3 +276,3 @@ def load_keys(path: Path | None = None) -> list[bytes]:
+         try:
+-            key = base64.b64decode(raw or "", validate=True)
++            key = base64.b64decode(raw if isinstance(raw, str) else "", validate=True)
+         except (binascii.Error, ValueError):
+diff --git a/tests/test_update.py b/tests/test_update.py
+index 740f7090..287c40b1 100644
+--- a/tests/test_update.py
++++ b/tests/test_update.py
+@@ -184,5 +192,6 @@ def test_shipped_key_file_is_valid():
+ 
+-def test_damaged_key_file_refused(tmp_path):
++@pytest.mark.parametrize("value", ["AAAA", 7, ["AAAA"], {"k": 1}])
++def test_damaged_key_file_refused(tmp_path, value):
+     bad = tmp_path / "bad.json"
+-    bad.write_text(json.dumps({"schema": 1, "keys": [{"id": "x", "ed25519": "AAAA"}]}))
++    bad.write_text(json.dumps({"schema": 1, "keys": [{"id": "x", "ed25519": value}]}))
+     with pytest.raises(UpdateError, match="not an Ed25519"):

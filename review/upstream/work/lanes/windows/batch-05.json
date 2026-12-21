@@ -1,0 +1,176 @@
+[
+ {
+  "cid": "C12-012",
+  "title": "Windows MSI build: RUSTFLAGS split on spaces breaks --remap-path-prefix",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-790",
+    "category": "build-ci",
+    "finding": "MSI build fails when checkout or CARGO_HOME path has spaces because RUSTFLAGS is space-split, breaking --remap-path-prefix; use CARGO_ENCODED_RUSTFLAGS.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewers approved, note to keep crt-static in encoded flags",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/build-msi.ps1:61 RUSTFLAGS with unquoted $Root/$CargoHome remaps"
+   },
+   {
+    "id": "issue-797",
+    "category": "build-ci",
+    "finding": "build-msi.ps1 puts --remap-path-prefix paths in RUSTFLAGS, which Cargo splits on whitespace, so the build fails when checkout or CARGO_HOME has spaces.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #790 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/build-msi.ps1:61 sets $env:RUSTFLAGS with --remap-path-prefix=$Root=... (no CARGO_ENCODED_RUSTFLAGS)"
+   }
+  ]
+ },
+ {
+  "cid": "C12-013",
+  "title": "Windows Background typing posts WM_CHAR to the outer frame, not the edit child; ok=true with nothing typed",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2143",
+    "category": "bug",
+    "finding": "Windows Background typing posts WM_CHAR to the focus/caret/active window or the top-level frame; for Win11 Notepad (no focus while backgrounded) keys land on the outer frame and are dropped while ok=true is reported.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, discussion ongoing, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/input.rs:53-78 focus_window falls back to top-level window via first_window; no child_windows/key_target edit-child resolution"
+   },
+   {
+    "id": "issue-1155",
+    "category": "bug",
+    "finding": "Windows 11: full-screen --mode background returns no_target_app for every command, and Private background typing reports ok=true while nothing appears in Notepad.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; part 1 explained as intended (needs --private), part 2 unresolved",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "part 1 handled: clients/core/src/runner.rs:76-77 refuses background without --private with a hint; part 2: win/input.rs:53-78 posts WM_CHAR to frame/active window, ok on post"
+   },
+   {
+    "id": "issue-1966",
+    "category": "bug",
+    "finding": "Windows Background mode raw `type` is posted as WM_CHAR, which modern controls (Win11 Notepad) ignore, yet the command reports ok=true with no verification.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; #1309 proposes UIA write + readback",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/background.rs:19 WM_CHAR, win/input.rs:81-87 PostMessageW path returns via=pid-events unverified; clients/core/src/runner.rs:279 prints no via route."
+   },
+   {
+    "id": "issue-2404",
+    "category": "bug",
+    "finding": "Windows Background mode `type` into Win11 Notepad does nothing and the agent loops until stuck.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Same path as issue-1966: background.rs WM_CHAR posted via win/input.rs:81 with no readback."
+   },
+   {
+    "id": "pr-1215",
+    "category": "bug",
+    "finding": "Windows Background/Private typing posts WM_CHAR to the outer frame when GetGUIThreadInfo reports no focus (e.g. Win11 Notepad), returning ok=true while nothing is typed; PR targets child edit controls and adds UIA readback.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; follow-up issue #2069 reports its readback gives false negatives",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/input.rs:53-75 focus_window falls back to top-level frame via winlist::first_window; no EnumChildWindows target selection or readback in input.rs/background.rs"
+   },
+   {
+    "id": "issue-2069",
+    "category": "bug",
+    "finding": "The UIA readback proposed in #1215 reports type_not_delivered although text arrived in Notepad (false negative of the unmerged verification gate).",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, community discussion only",
+    "finding_valid": "unclear",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "fork has no background typing readback (no type_not_delivered in clients/windows/src); underlying non-delivery is tracked by pr-1215"
+   }
+  ]
+ },
+ {
+  "cid": "C12-030",
+  "title": "List the controls of an open dialog or menu first on Windows, and mark them",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1451",
+    "category": "bug",
+    "finding": "Rust (Windows/Linux) clients send no AXElement.layer, so open dialog/menu controls are not listed first or marked and can be cut by the 150-row cap, unlike macOS.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by community reviewer, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep 'layer' in clients/protocol/src/lib.rs and clients/core/src/privacy.rs: no matches; protocol/freefall-protocol.v1.json:344 defines layer"
+   }
+  ]
+ },
+ {
+  "cid": "C12-032",
+  "title": "Send double-click messages to Windows controls in Background mode",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1065",
+    "category": "bug",
+    "finding": "Windows Background 'double' posts two single clicks instead of WM_LBUTTONDBLCLK, so double-click word selection does not work.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no DBLCLK in clients/windows/src/background.rs or win/input.rs"
+   }
+  ]
+ },
+ {
+  "cid": "C12-033",
+  "title": "Refuse a Windows Background drag instead of posting a partial one",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1274",
+    "category": "bug",
+    "finding": "Windows Background mode turns a drag into a WM_LBUTTONDOWN under the start point and WM_LBUTTONUP under the end point (possibly different child windows), leaving an unmatched button down; should be refused.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/background.rs:68-92 MouseMove just updates `at`; no refusal of a move while buttons held"
+   }
+  ]
+ },
+ {
+  "cid": "C12-035",
+  "title": "Release keys and buttons that Background mode posted to a window",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1335",
+    "category": "bug",
+    "finding": "Background mode key/button downs posted to a window are not tracked, so Esc/takeover/release all cannot post matching ups and the target may act as if a key is held.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; author did not test on Windows",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/input.rs:300-325 release_with only releases drive-mode `held` via SendInput; background() posts without recording"
+   }
+  ]
+ }
+]

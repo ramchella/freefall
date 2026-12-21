@@ -1,0 +1,151 @@
+{
+ "items": [
+  {
+   "id": "issue-1113",
+   "cid": "C14-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py _ping_specs walked only DEFAULT_PING_MODELS (no vercel), so vercel:<model> was never pinged; now appends the selected vercel:<model> when AI_GATEWAY_API_KEY is set. tests/test_doctor_ping.py (2 new tests) pass.",
+   "fix_commit": "18542b72"
+  },
+  {
+   "id": "pr-1345",
+   "cid": "C14-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py _ping_specs walked only DEFAULT_PING_MODELS (no vercel), so vercel:<model> was never pinged; now appends the selected vercel:<model> when AI_GATEWAY_API_KEY is set. tests/test_doctor_ping.py (2 new tests) pass. Generic variant of #1345 not taken (would also ping any keyed self-hosted vendor); narrower #1246 adopted.",
+   "fix_commit": "18542b72"
+  },
+  {
+   "id": "pr-1246",
+   "cid": "C14-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py _ping_specs walked only DEFAULT_PING_MODELS (no vercel), so vercel:<model> was never pinged; now appends the selected vercel:<model> when AI_GATEWAY_API_KEY is set. tests/test_doctor_ping.py (2 new tests) pass. Patch adapted from this PR (model guard kept).",
+   "fix_commit": "18542b72"
+  },
+  {
+   "id": "pr-1115",
+   "cid": "C14-008",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py _ping_specs walked only DEFAULT_PING_MODELS (no vercel), so vercel:<model> was never pinged; now appends the selected vercel:<model> when AI_GATEWAY_API_KEY is set. tests/test_doctor_ping.py (2 new tests) pass. Equivalent to #1246 minus the empty-model guard.",
+   "fix_commit": "18542b72"
+  },
+  {
+   "id": "pr-2359",
+   "cid": "C14-011",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "server/session.py Session.call started make_backend('auto') local capture on Linux, reaching macOS Quartz. Upstream patch applied: Linux raises a client-needed hint before capture. tests/test_server.py passes incl. new Linux case; all other Session/Bridge test files pass with the Linux branch forced on (no collateral). Linux runtime verification pending.",
+   "fix_commit": "b371c2e7"
+  },
+  {
+   "id": "pr-1846",
+   "cid": "C14-011",
+   "finding_valid": "valid",
+   "disposition": "feature-or-intentional",
+   "evidence": "platforms.py:17-19 local_platform() and act/backend.py live_backend() still assume macOS on Linux, but the Python brain has no Linux local capture/input backend by design (the Rust Linux client supplies frames and sends platform=linux). The user-visible Quartz error via MCP is fixed by b371c2e7 (#2359). A Python Linux local backend is a product decision; PR diff was mostly a ~700-line plan doc and was closed upstream.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1035",
+   "cid": "C14-012",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "README already states Intel unsupported (README.md:29,561); docs/install.sh install_macos had no CPU check while the DMG is arm64-only (release.yml macos-latest). Installer check applied from #606 (equivalent). tests/test_install_script.py passes incl. new Intel refusal test.",
+   "fix_commit": "348dcd26"
+  },
+  {
+   "id": "pr-606",
+   "cid": "C14-012",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "docs/install.sh install_macos checked only macOS version; upstream patch applied (uname -m + hw.optional.arm64 for Rosetta terminals). tests/test_install_script.py passes.",
+   "fix_commit": "348dcd26"
+  },
+  {
+   "id": "pr-1819",
+   "cid": "C14-026",
+   "finding_valid": "unclear",
+   "disposition": "unconfirmed",
+   "evidence": "providers/chatgpt.py child_env forwards only existing *_PROXY env vars, so the code gap exists, but whether the Codex app-server itself ignores the macOS system proxy (and hangs) cannot be reproduced here: needs a Finder-launched Freefall.app on a network that requires a loopback-only system HTTPS proxy, with a signed-in Codex CLI. Patch alters child network routing from system settings; not accepted without that reproduction.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-408",
+   "cid": "C14-045",
+   "finding_valid": "valid",
+   "disposition": "feature-or-intentional",
+   "evidence": "Live part already fixed in fork: live/agent.py:1068-1086 answers only at p<=0.25/>=0.75 else 'evidence does not establish the answer' (09b5b9d). Planner part: app-client sessions with decider=local verify via the planner (brain/loop.py:2318 verify_visible, fork-intentional). Remaining: CLI/MCP-local runs with decider=local accept step_done 0.5 >= done_threshold as done (loop.py:2555). Turning that into 'unverified' changes every offline-decider CLI run's outcome and ~10 test fixtures; product decision needed (report unverified vs route through verify_visible as app sessions do).",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-864",
+   "cid": "C14-070",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "cli.py selected_key_report said 'needs no key' for openai-compatible and cmd_doctor keys only counted KEY_ENV_FOR vendors, so a keyed hosted openai-compatible planner got 'No model is reachable'. Now reports the key source and counts the selected server usable when keyed or after a successful ping. 2 new tests in tests/test_doctor_ping.py; doctor test files pass. README CommentLLM example not taken.",
+   "fix_commit": "e1dde785"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "348dcd26",
+   "cids": [
+    "C14-012"
+   ],
+   "upstream_refs": [
+    "#606",
+    "#1035"
+   ],
+   "user_symptom": "On an Intel Mac the one-line installer downloaded and installed an Apple-silicon-only app that cannot run.",
+   "tests_run": "tests/test_install_script.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Real Intel Mac and Rosetta-terminal run not done."
+  },
+  {
+   "sha": "18542b72",
+   "cids": [
+    "C14-008"
+   ],
+   "upstream_refs": [
+    "#1113",
+    "#1115",
+    "#1246",
+    "#1345"
+   ],
+   "user_symptom": "freefall doctor --ping printed All good with a Vercel AI Gateway model selected without ever pinging it.",
+   "tests_run": "tests/test_doctor_ping.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Live ping against the real gateway not run."
+  },
+  {
+   "sha": "b371c2e7",
+   "cids": [
+    "C14-011"
+   ],
+   "upstream_refs": [
+    "#2359",
+    "#1846"
+   ],
+   "user_symptom": "On Linux, MCP observe/act/run_task without a client failed with 'No module named Quartz' instead of saying a client is needed.",
+   "tests_run": "tests/test_server.py (pass); Session/Bridge test files with Linux branch forced on (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Linux runtime verification pending (not run on Linux)."
+  },
+  {
+   "sha": "e1dde785",
+   "cids": [
+    "C14-070"
+   ],
+   "upstream_refs": [
+    "#864"
+   ],
+   "user_symptom": "doctor with a keyed openai-compatible planner said 'needs no key' and 'No model is reachable' even when the endpoint worked.",
+   "tests_run": "tests/test_doctor_ping.py, tests/test_firstrun.py, tests/test_missing_key_544.py, tests/test_doctor_selected_local.py (pass)",
+   "fail_before_pass_after": false,
+   "pending_verification": "None beyond a real hosted endpoint check."
+  }
+ ]
+}

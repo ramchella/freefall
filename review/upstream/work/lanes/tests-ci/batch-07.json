@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C19-024",
+  "title": "Check real log and SQLite handles on CLI voice exits",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2046",
+    "category": "bug",
+    "finding": "CLI voice run early exits (no addressed speech, empty request, voice unavailable, transcription/decision failure) return without closing the telemetry log and SQLite task store.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft test, depends on #2008 (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1056-1075 return 1/2/3 inside try; finally (1093-1100) does not call tele.close()/tasks.close(), which only happen at 1121-1122. Process exit reclaims handles, so impact is minor"
+   }
+  ]
+ },
+ {
+  "cid": "C19-042",
+  "title": "Check MCP results when a planner finishes one of two same-title tasks",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2519",
+    "category": "bug",
+    "finding": "When the planner explicitly finishes (task done ID) a task that earlier ended on a question, MCP outcome stays 'needs_input' instead of 'completed'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft test, depends on #2509 (open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:959 outcome = needs_input if t.id in self.asked; brain/loop.py:1632 tasks.done(cmd.args['id']) never discards from session.asked (only user task.finish at :908 and restarts do)"
+   }
+  ]
+ },
+ {
+  "cid": "C19-043",
+  "title": "Check MCP task outcomes when a parsed question overlaps early completion",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2492",
+    "category": "tests-only",
+    "finding": "Draft MCP test that a parsed say-question overlapping an early step_done completion yields needs_input vs completed correctly per task ID; depends on #2352.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2352 (open)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Author says test fails on upstream main 67d3757 (in fork); race between early verdict and streamed second line needs tracing in brain loop/session asked set"
+   }
+  ]
+ },
+ {
+  "cid": "C19-044",
+  "title": "Test SDK cancellation before a waiting MCP start gets a task ID",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2078",
+    "category": "tests-only",
+    "finding": "A start right after a task completes is refused as busy while final sends drain; #2019 changes it to wait, and these tests cover SDK cancellation of that wait.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2019",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:1102-1103 raises 'busy'; #2019 not in local main, so the cancel race these tests cover does not exist locally"
+   }
+  ]
+ },
+ {
+  "cid": "C19-047",
+  "title": "Test MCP transport selection for omitted, valid and empty --http values (depends on #1415)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2318",
+    "category": "tests-only",
+    "finding": "'freefall mcp --http \"\"' (empty address from a launcher) silently starts stdio instead of reporting an error; draft tests depend on #1415.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #1415",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1929 run(args.http); src/freefall/mcp/__init__.py:126,210 use truthiness `if http`, so \"\" selects stdio"
+   }
+  ]
+ },
+ {
+  "cid": "C19-052",
+  "title": "Compare the planner's shortcut with the ChatGPT tool on the same thread",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2554",
+    "category": "tests-only",
+    "finding": "ChatGPT (Codex) provider's freefall_commands tool description is hard-coded to 'the user's Mac' with `press cmd+t`, contradicting the platform-aware planner prompt on Linux/Windows brains; PR adds a test depending on fix #2517.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open draft, depends on #2517",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:57-58 fixed 'user's Mac ... press cmd+t'; no tool_spec(platform); harmless on macOS brains"
+   }
+  ]
+ },
+ {
+  "cid": "C19-061",
+  "title": "Test timing reports for an automatic mouse release",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2055",
+    "category": "tests-only",
+    "finding": "Timing reports for an automatic mouse release (lines sent without a model request) show measured-looking zeros for net/inf/line instead of null; draft tests depend on #2023.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2023",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "#2023 not reverse-applied; src/freefall/server/dispatch.py:636 net=c[\"transport\"] unchanged"
+   }
+  ]
+ },
+ {
+  "cid": "C19-063",
+  "title": "test(check_msi): check that a non-ASCII exe name survives the command line on Windows",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2665",
+    "category": "tests-only",
+    "finding": "check_msi command-line test does not cover a non-ASCII exe name; on a CP1252 Windows host the isolated child must run with -X utf8 to print it.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep 'utf8' tests/test_check_msi.py: none; test-only coverage gap; Windows verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-064",
+  "title": "Keep the CLI capture-loss test on frame 1 during slow startup",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-796",
+    "category": "tests-only",
+    "finding": "CLI capture-loss test flakes on slow runners: a heartbeat during task-store setup yields frame 2 before the first planner turn, and the 2 s wait for the key release can expire before the failed grab.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reproduced by a reviewer with injected delays, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tests/test_cli_capture_loss.py:54 still asyncio.timeout(2) and no cfg.heartbeat_s override"
+   }
+  ]
+ }
+]

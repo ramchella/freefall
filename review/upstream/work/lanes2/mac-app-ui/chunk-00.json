@@ -1,0 +1,20 @@
+[
+ {
+  "cid": "C17-102",
+  "title": "Codex/intel rdcore",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2314",
+    "category": "bug",
+    "finding": "Intel/Swift 5.10 build tweaks plus OpenAI Responses handling for an 'rdcore' gateway that returns text only in response.completed output (empty deltas).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, empty description; reviewer showed it doubles image-bearing requests on the default endpoint",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "openai_responses.py:89-94 returns on response.completed without reading response.output, so a gateway that only fills output yields empty text; niche third-party gateway, patch has a known regression"
+   }
+  ]
+ }
+]

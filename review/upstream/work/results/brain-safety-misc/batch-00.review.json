@@ -1,0 +1,16 @@
+{
+  "verdicts": [
+    {"original_sha": "c8818e68", "decision": "accept", "final_sha": "c8818e68", "reason": "Real data loss: json.loads keeps the last duplicate key and add/remove wrote the reduced table back. object_pairs_hook refusal makes the file unreadable like any other bad file (lookups give no notes, edits refuse, clear still resets). Minimal, no dependency, fixes the read stage. tests/test_app_notes.py passes."},
+    {"original_sha": "8b9326ce", "decision": "accept", "final_sha": "8b9326ce", "reason": "Real data loss: add/remove rewrote the capped view, deleting apps past MAX_APPS, notes past MAX_LINES and skipped entries. Fix edits the file's own table while deciding caps on the shown view; refusals unchanged, apps past the cap never edited, non-list entry named instead of overwritten. Read API (all/for_app) unchanged; only app_notes.py callers affected. Tests pass."},
+    {"original_sha": "4c2965a6", "decision": "accept", "final_sha": "4c2965a6", "reason": "Valid durability gap: flush+fsync of the temp file before os.replace is the standard fix; treating an empty/whitespace file as no notes recovers from the observed failure while content that does not parse is still refused. Directory fsync/stale-temp sweep reasonably left out. Small and low-risk. Tests pass."},
+    {"original_sha": "3777c74d", "decision": "accept", "final_sha": "3777c74d", "reason": "Real display-spoofing defect: CR/U+2028 etc. in cmd.raw reached the terminal confirmation, pill and risk prompt verbatim. Escaping at the display sinks only (describe_command is used only for display; no code parses 'Proposed action' text) leaves the grammar and the Rust parser/parity fixture untouched, so it is the safer adaptation of #2304. Stdlib unicodedata only. test_line_break_sinks.py and the updated test_gate_round5.py pass."}
+  ],
+  "item_updates": [
+    {"id": "pr-2481", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted c8818e68; duplicate JSON key now refuses the file instead of losing notes; tests/test_app_notes.py passes.", "fix_commit": "c8818e68"},
+    {"id": "pr-2292", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 8b9326ce; add/remove edit the file's own table, caps still refuse; tests/test_app_notes.py passes.", "fix_commit": "8b9326ce"},
+    {"id": "pr-1385", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 4c2965a6; fsync before os.replace, empty file reads as no notes; tests/test_app_notes.py passes. Real power-loss not reproducible; ordering asserted.", "fix_commit": "4c2965a6"},
+    {"id": "issue-2301", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted 3777c74d; control/format/separator characters escaped in terminal confirm, pill and risk prompt; tests/test_line_break_sinks.py passes.", "fix_commit": "3777c74d"},
+    {"id": "pr-2304", "disposition": "confirmed-fixed", "evidence": "Reviewer accepted adapted fix 3777c74d (sink escaping taken, parser rejection not taken to avoid Rust parser/parity fixture divergence); tests pass.", "fix_commit": "3777c74d"}
+  ],
+  "lane_head": "3777c74d34a7407abda3572792b1c73a97a0390e"
+}

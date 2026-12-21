@@ -1,0 +1,198 @@
+[
+ {
+  "cid": "C04-010",
+  "title": "capture/gate: detect control-sized changes and preserve change baseline across heartbeats",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2505",
+    "category": "bug",
+    "finding": "Python ChangeGate whole-frame mean on a 96x60 thumbnail misses control-sized changes, and heartbeat keeps reset the baseline so slow changes never register; _settle then tells the model a working click changed nothing.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (competes with #2375, #786; fixes issue #2298)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:55-67 unchanged: single mean diff, last_thumb updated on every keep incl. heartbeat. Gate only used by CLI (cli.py:966) and local MCP (session.py:1793); app frames use jpeg equality"
+   },
+   {
+    "id": "pr-786",
+    "category": "bug",
+    "finding": "ChangeGate whole-screen mean misses small controls (e.g. 56x24 button) so changed=False even at heartbeat; adds net lightening/darkening histogram check.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:59-61 single mean diff vs threshold 1.5, unchanged"
+   },
+   {
+    "id": "pr-2375",
+    "category": "bug",
+    "finding": "ChangeGate misses localized control changes and heartbeat keeps erase slow gradual changes; adds windowed tile max-diff and a separate changed baseline.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, community review (several verifiers), no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/gate.py:55-67 unchanged (no tile diff, no last_changed_thumb)"
+   },
+   {
+    "id": "issue-2298",
+    "category": "bug",
+    "finding": "ChangeGate's 96x60 thumbnail mean-diff with threshold 1.5 cannot see control-sized changes on large screens, so a working click is fed back as 'no visible change' and a following done is refused.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2375, #2505 open",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "src/freefall/capture/gate.py:9 THUMB=(96,60), :51 threshold 1.5; config.py:197 change_threshold 1.5. Arithmetic matches the report, but changing 'changed' semantics affects _settle, _replan_watch and live resolve; needs behaviour check."
+   }
+  ]
+ },
+ {
+  "cid": "C04-017",
+  "title": "Fix macOS ScreenCaptureKit memory leak and stop idle local MCP capture",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2080",
+    "category": "bug",
+    "finding": "Local MCP Capturer never stops when idle (4 fps forever) and SCK grabs on a plain Python thread have no autorelease pool, reportedly leaking ~2.4 GB/hour on macOS.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1779-1795 starts Capturer once, only stopped in close() (:1767); no objc.autorelease_pool in backends.py/capturer.py. Leak magnitude needs a real macOS MCP soak test to confirm"
+   }
+  ]
+ },
+ {
+  "cid": "C04-018",
+  "title": "Reject local MCP screen questions when capture fails",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-771",
+    "category": "bug",
+    "finding": "Local MCP freefall_decide keeps sending the last good screenshot as the current screen after later grabs fail, instead of reporting capture failure.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; collaborator dahani9091 said 'good to land', not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1785 local Capturer has no on_capture_lost; capturer.py:84-93 errors only counted; decide uses ring.latest() with no grab-failed marker"
+   }
+  ]
+ },
+ {
+  "cid": "C05-001",
+  "title": "brain/commands: type #N accepts escaped closing quote as complete, double-typing",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-782",
+    "category": "bug",
+    "finding": "Numbered-field typing accepts `type #1 \"Draft\\\"` (closing quote escaped) as complete, typing `Draft\\` into the field and then a second write when the model's corrected line arrives.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/commands.py:330-332 only checks tail[0]==tail[-1]; _unquote (:225-240) keeps a trailing lone backslash; diff applies cleanly to local main"
+   }
+  ]
+ },
+ {
+  "cid": "C05-006",
+  "title": "brain/commands parse_line: trailing second command on the same line silently dropped",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1186",
+    "category": "bug",
+    "finding": "press/hold/release/inspect/copy silently drop a second command written on the same line (e.g. 'press return click 10 20').",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for Rust parser parity and a type\"...\" edge case",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local parse_line('press return click 10 20'), 'hold shift click 10 20', 'copy/inspect ... click 1 2' all return a Command and drop the click."
+   },
+   {
+    "id": "pr-1054",
+    "category": "bug",
+    "finding": "move/double/drag/scroll/wait silently drop a second command written on the same line (e.g. 'scroll 10 20 0 -5 click 30 40').",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes issue #1052)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local parse_line returns Command for 'scroll 10 20 0 -5 click 30 40', 'move 10 20 click 30 40', 'wait 1 click 3 4', 'double ...', 'drag ...'; 'click 10 20 click 3 4' is already rejected."
+   },
+   {
+    "id": "pr-1764",
+    "category": "bug",
+    "finding": "A second command on the same line is silently dropped (`move 100 200 click 300 400` only moves, `press enter tab` presses Return, `Press Enter to submit the form` presses Return).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "parse_line('move 100 200 click 300 400') -> move only; 'press enter tab' -> keys [return]; 'wait 2 click 1 1' -> wait"
+   },
+   {
+    "id": "pr-1498",
+    "category": "bug",
+    "finding": "Same as #1764: trailing second command on move/double/drag/scroll/wait/press/hold/release lines is dropped without telling the model (#1052).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; incorporates #1054/#1186",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "parse_line('move 100 200 click 300 400') returns Command(move) with no rejection on local main"
+   },
+   {
+    "id": "issue-1052",
+    "category": "bug",
+    "finding": "parse_line ignores tokens after move/double/drag/scroll/wait arguments, so a second command on the same line is silently dropped while the transcript shows the whole line as run.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1054/#1498 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran parse_line in .venv: 'scroll 10 20 0 -5 click 30 40' -> scroll only; 'move 100 200 click 300 400' -> move; 'drag 1 2 3 4 click 5 6' -> drag; 'wait 500 click 10 20' -> wait; 'double 10 20 press return' -> double"
+   },
+   {
+    "id": "issue-1763",
+    "category": "bug",
+    "finding": "Same trailing-command drop for press/hold/release, plus `type \"hello\" press enter` typing the literal text including quotes and the trailing command.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #1764, #2454 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran parse_line in .venv: 'press enter tab' -> press ['return']; 'hold shift click 10 20' -> hold shift; 'type \"hello\" press enter' -> type text '\"hello\" press enter'"
+   }
+  ]
+ },
+ {
+  "cid": "C05-069",
+  "title": "routines: ACTIONABLE roles macOS-only, Windows/Linux steps never replay",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1567",
+    "category": "bug",
+    "finding": "elements.ACTIONABLE lists only macOS AX roles, so routines recorded on Windows/Linux (bare roles 'button','link'...) save every step as plan and never replay learned steps.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/elements.py:39-58 ACTIONABLE contains only AX* roles; also affects Linux; runtime verification on Windows/Linux pending"
+   }
+  ]
+ }
+]

@@ -1,0 +1,15 @@
+{
+ "verdicts": [
+  {"original_sha": "bf50905b", "decision": "accept", "final_sha": "bf50905b", "reason": "Real: doctor hard-coded 'this Mac' on all platforms. Minimal this_machine() helper; macOS output unchanged. Tests pass. Windows/Linux runtime output pending."},
+  {"original_sha": "040b82f6", "decision": "accept", "final_sha": "040b82f6", "reason": "Real argparse defect; SUPPRESS defaults keep the pre-subcommand order Freefall.app uses. Minimal, tests pass."},
+  {"original_sha": "038c4945", "decision": "accept", "final_sha": "038c4945", "reason": "Config/env-sourced bad stt_language now raises ConfigError, which cmd_notes (cli.py ConfigError handler) and main() already answer; explicit flag keeps SystemExit. Two lines, tests pass."},
+  {"original_sha": "81d32ab1", "decision": "accept", "final_sha": "81d32ab1", "reason": "OSError from the notes lock now handled by the existing error paths (text exit 2 / JSON ok:false). Minimal, tests pass."},
+  {"original_sha": "dd83c333", "decision": "accept", "final_sha": "dd83c333", "reason": "_ping is only called via per-call asyncio.run (doctor, bench); aclose_all closes only the current loop's clients, so no cross-loop effect. No new dependency (httpx already used). Test fails before, passes after."},
+  {"original_sha": "39dc0a90", "decision": "accept", "final_sha": "39dc0a90", "reason": "Replay with no path now uses configured runs_dir; empty path refused with exit 2; explicit paths do not load config. ConfigError from load_config handled by main(). Tests pass."},
+  {"original_sha": "75a1620e", "decision": "accept", "final_sha": "75a1620e", "reason": "Live run hitting max_turns exited 0; now 1, consistent with live 'unverified'. Dry-run unchanged. CLI exit code only; no fork Live behaviour touched."},
+  {"original_sha": "6e3baf8e", "decision": "accept", "final_sha": "6e3baf8e", "reason": "Telemetry OSError for an uncreatable runs dir now an error line + exit 2 before anything is started. Minimal; tests pass and pin the already-present ConfigError contract for #348."},
+  {"original_sha": "9b99b816", "decision": "accept", "final_sha": "9b99b816", "reason": "TaskStore moved before capturer.start() (capturer only constructed, not started, at that point) with error + exit 2 and tele closed; TaskStore closes its connection on schema failure. Fixes the right stage; tests pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "9b99b816"
+}

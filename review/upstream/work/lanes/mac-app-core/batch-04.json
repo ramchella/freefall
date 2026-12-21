@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C16-038",
+  "title": "macOS Background: a scroll posted to the app's process never moves the page (Safari, TextEdit, Chrome); an Accessibility",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2673",
+    "category": "bug",
+    "finding": "In macOS Background mode scroll is posted to the process with postToPid and never moves the page in Safari/TextEdit/Chrome; an Accessibility scroll does.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "fork already added AX scroll-bar path: Executor.swift:443-446 + axScroll at :486 (via ax-scroll); Chromium web areas without a scroll bar (AXScrollToVisible path) still fall back to pid-events"
+   }
+  ]
+ },
+ {
+  "cid": "C16-058",
+  "title": "fix(macos): stop sessions after Screen Recording permission failure",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1124",
+    "category": "bug",
+    "finding": "An asynchronous ScreenCaptureKit failure (Screen Recording revoked) leaves the Mac app connected with voice input still recording into the session.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ClientSession.swift:426-434 onError only logs and handles needsAccessibility/target-exit; no session retire or mic stop on permission loss. Not reproduced live"
+   }
+  ]
+ },
+ {
+  "cid": "C16-059",
+  "title": "Accessibility check fails intermittently with per-app control; screen not sent",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2671",
+    "category": "bug",
+    "finding": "macOS app intermittently holds frames with the 'needs Accessibility access to hide password fields' error (or 'no frames captured') although doctor reports Accessibility ok, under per-app System & App Protection Override; also reports a blind task once marked successful without any screenshot.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; commenter could not reproduce blind success on 67d3757 (no-frame path ends task as stopped), intermittent AX hold unexplained",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Same hold path in fork: app/Sources/FreefallClient/Capture.swift:487,510 (needsAccessibility on SecureFieldMask .noAccess); brain/loop.py:2376 'no frames captured' error. Root cause of intermittent .noAccess under per-app permission not identified; needs a Mac with that permission config."
+   }
+  ]
+ },
+ {
+  "cid": "C16-064",
+  "title": "Drive mode unavailable on macOS 26/27 \u2014 CGPreflightPostEventAccess() stays false (app never calls CGRequestPostEventAcce",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2379",
+    "category": "bug",
+    "finding": "Claim: Drive unavailable on macOS 26/27 because app only calls CGPreflightPostEventAccess and never CGRequestPostEventAccess.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; commenter showed symptoms match a dry-run effective mode (e.g. Demo provider maps Drive to dry-run)",
+    "finding_valid": "likely-invalid",
+    "local_status": "needs-deep-check",
+    "evidence": "EventPoster.swift:50 canPost is defined but referenced nowhere else in app/Sources (only freefall-client Connect.swift diagnostics), so it does not gate input_backend; executor returns none only for dry-run"
+   }
+  ]
+ },
+ {
+  "cid": "C16-078",
+  "title": "Tell a remote brain that the Mac app uses macOS shortcuts",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-481",
+    "category": "bug",
+    "finding": "The Mac app omits `platform` from session.create, so a brain on Windows/Linux plans ctrl shortcuts (press control+=) for the Mac client instead of cmd.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Protocol.swift:108-135 SessionCreate has no platform field; session.py:492-495 platform absent => brain assumes its own OS; protocol json:151 documents optional platform"
+   }
+  ]
+ },
+ {
+  "cid": "C16-098",
+  "title": "Refresh macOS element references when a shared window moves",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-817",
+    "category": "bug",
+    "finding": "Private mode: when the shared window moves but crop-relative rects stay equal, the Mac client reuses the old element table with stale global snapshots, so press #N fails with stale_target.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "ElementTable.swift:91-92 sameTable compares only $0.info; ClientSession.swift:786-789 sends unchanged:true and keeps lastTable's old entries (old snapshots), which the executor's ElementCheck.changed (tolerance 1.0) then rejects."
+   }
+  ]
+ }
+]

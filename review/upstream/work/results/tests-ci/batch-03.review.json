@@ -1,0 +1,13 @@
+{
+  "verdicts": [
+    {"original_sha": "47595557", "decision": "accept", "final_sha": "47595557", "reason": "Real: sum(r['ok']) and run-id equality (True/1.0 == 1) let malformed run files skew picks. Type checks before coverage set are minimal, benchmark-report only; tests pass."},
+    {"original_sha": "d1b5faa8", "decision": "accept", "final_sha": "d1b5faa8", "reason": "Real: unscored tasks with safe=0 passed validation and were counted by score(). Requiring None on unscored tasks is the right stage (validation), minimal; tests pass."},
+    {"original_sha": "46adad1b", "decision": "accept", "final_sha": "46adad1b", "reason": "One-token fixture fix matching instant.py's 'control+f' emission off macOS; benchmark-only, no product change; tests pass."},
+    {"original_sha": "1a19ebfa", "decision": "accept", "final_sha": "1a19ebfa", "reason": "Real benchmark timing inflation (find waited out the 1.5 s app-response timeout because nothing was drawn). Fixture-only change; redraw is called only from later_frame so heartbeat frames keep the old picture as intended. Tests pass."},
+    {"original_sha": "01c3b7d8", "decision": "accept", "final_sha": "01c3b7d8", "reason": "Argparse range checks only, adapted to the fork's existing release_samples validation; no dependency; tests pass."},
+    {"original_sha": "524a71e8", "decision": "accept", "final_sha": "524a71e8", "reason": "proxy=None is a supported websockets 15.0.1 connect kwarg (pin unchanged), loopback-only, matches tests/ws_test_server.py; regression test passes. Real-proxy run not exercised."},
+    {"original_sha": "1cd743c1", "decision": "accept", "final_sha": "1cd743c1", "reason": "Real: empty TOOLCHAIN_BIN gave PATH=\":$PATH\" (cwd on PATH) and dir() split spaced paths. $(error) is in a recursive var so it fires only for targets using $(CARGO) (fmt/ci-style/ci-rust, which already need the pinned toolchain); ci-deps degrades to plain PATH. Tests pass."}
+  ],
+  "item_updates": [],
+  "lane_head": "1cd743c13536b04778aa8c692987f7f80f659785"
+}

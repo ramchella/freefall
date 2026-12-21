@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C15-099",
+  "title": "mac-app: macOS 14: (1) main-thread deadlock in SecureFieldMask scanning own AX tree from a utility thread, (2) a stale task from an earlier session cannot be stopped, (3",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "issue-1855",
+    "category": "bug",
+    "finding": "macOS 14: (1) main-thread deadlock in SecureFieldMask scanning own AX tree from a utility thread, (2) a stale task from an earlier session cannot be stopped, (3) answer card replays.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open; linked open PRs #1862, #1883, #1584, #2675",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "bug 1 looks addressed: SecureFieldMask.swift:138-146 scans own pid on main (public #1280); bugs 2 (stale task, PRs #1862/#2675) and 3 (#1584) not verified"
+   }
+  ]
+ },
+ {
+  "cid": "C17-003",
+  "title": "macOS talk shortcut: fresh-install move off Ctrl+Space sets the moved flag but never saves the new shortcut, reverting on relaunch",
+  "severity": "regression",
+  "members": [
+   {
+    "id": "pr-1836",
+    "category": "bug",
+    "finding": "On a fresh install the \u2303Space\u2192\u2303\u21e7Space talk-shortcut move is not saved but the move flag is, so the next launch reverts to the clashing \u2303Space.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer asked for the flag-set/no-settings case (handled in #552)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Companion.swift:45 `if stored { s.save(to: d) }` then :46 sets talkMovedKey unconditionally; next load hits guard !d.bool(forKey: talkMovedKey) and returns default \u2303Space"
+   },
+   {
+    "id": "issue-1774",
+    "category": "bug",
+    "finding": "On a Mac where Ctrl+Space switches input sources, a fresh install moves the talk shortcut in memory but never saves it while setting talkMovedOffControlSpace, so after relaunch the shortcut reverts to Ctrl+Space and readiness reports talk-shortcut.",
+    "severity": "regression",
+    "platform": "macos",
+    "upstream_outcome": "open; PRs #1756/#1836/#2101 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Companion.swift load(): `if stored { s.save(to: d) }` then unconditional `d.set(true, forKey: talkMovedKey)`"
+   }
+  ]
+ },
+ {
+  "cid": "C16-087",
+  "title": "Read CRLF lines in the config and brain logs: a remote Ollama is named, a task summary stays out of the report",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1882",
+    "category": "security",
+    "finding": "Swift splits on \"\\n\" which never splits CRLF (a single Character), so a CRLF config.toml hides a remote Ollama from the disclosure and a CRLF brain log leaks task summaries into 'Copy a report'.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer comment addressed (74ac5c6), no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Disclosure.swift:165 and DiagnosticReport.swift:110 use text.split(separator: \"\\n\"); verified with swift: \"a\\r\\nb\\r\\n\".split(separator: \"\\n\").count == 1."
+   }
+  ]
+ },
+ {
+  "cid": "C17-106",
+  "title": "Gate: refuse a non-finite risk threshold; Mac app: don't pass other services' secrets to the brain",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2187",
+    "category": "security",
+    "finding": "SafetyGate accepts a non-finite risk threshold (nan/inf), which silently disables the risk-score confirmation; also the Mac app passes other services' *_TOKEN/*_SECRET/*PASSWORD env vars to the brain.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gate.py:1876 stores threshold unchecked; config.py:_checked (368-398) does not reject TOML nan/inf for floats (only the env path at config.py:455 checks isfinite); BrainLaunch.swift:87-90 filters only *_API_KEY and keychain names. User config only (risk_threshold is project-protected), so defence in depth"
+   }
+  ]
+ }
+]

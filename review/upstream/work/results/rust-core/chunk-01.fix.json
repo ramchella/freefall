@@ -1,0 +1,23 @@
+{
+  "items": [
+    {"id": "pr-2649", "cid": "C10-088", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "runner.rs called gate.check() (terminal stdin) after Client::start with nothing reading the WebSocket; the brain serves via websockets with default ping_interval/ping_timeout (20 s/20 s, server/__init__.py serve/listen), so a consent answer slower than ~40 s dropped the session. Upstream patch applied cleanly: scoped reader in Session::during_consent answers pings, queues text (64 msgs / 1 MiB) replayed by pump; refusal/close/limit stop before capture. cargo test -p freefall-client-core --test consent_keepalive 4/4 passed; --lib 87 passed. Windows runtime verification pending.",
+     "fix_commit": "1993759f"},
+    {"id": "pr-804", "cid": "C10-098", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "transport.rs loopback_addr used addrs.first() and connect_with tried only that address; brain default --host 127.0.0.1 (cli.py:1547), so ws://localhost resolving ::1 first was refused. Upstream patch adapted to the fork's connect_with(url, timeout, write_timeout): loopback_addrs (all-loopback check kept, IPv4 first) + connect_loopback over a shared budget; loopback_addr (used by windows/src/brain.rs ensure) now returns IPv4 first. cargo test -p freefall-client-core --lib transport 17 passed incl. fallback and localhost->IPv4-only brain tests. Windows runtime verification pending.",
+     "fix_commit": "b6fac3ab"},
+    {"id": "pr-2425", "cid": "C10-106", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "Windows 11 Notepad-only report (done reported although Save As never wrote the file); cannot run Notepad/UIA here. The fork has no ax.replace capability nor src/freefall/brain/file_save.py/notepad_save.py; the patch (19 files, does not apply cleanly) adds a new protocol capability (schema, Swift Protocol.swift, Rust protocol), a Notepad-specific scripted Save As flow in the brain and owner-bound file verification. That is a cross-layer feature needing a product/protocol decision, not a rust-core defect fix. Needs a Windows 11 reproduction against the fork's done-verification (09b5b9d verify_visible) before any change.",
+     "fix_commit": ""}
+  ],
+  "commits": [
+    {"sha": "b6fac3ab", "cids": ["C10-098"], "upstream_refs": ["#804"],
+     "user_symptom": "Windows/Linux client with --brain ws://localhost:PORT/v1/session failed with 'cannot reach the brain ... connection refused' when localhost resolved ::1 first while the brain listens on 127.0.0.1.",
+     "tests_run": "cargo test --locked -p freefall-client-core --lib transport (17 passed); cargo fmt --check", "fail_before_pass_after": false,
+     "pending_verification": "Windows runtime verification pending (localhost resolving ::1 first on Windows 11)."},
+    {"sha": "1993759f", "cids": ["C10-088"], "upstream_refs": ["#2649", "#2555"],
+     "user_symptom": "On a first run, leaving the terminal screen-sharing consent question open for more than ~40 s made the brain drop the session with 'keepalive ping timeout'.",
+     "tests_run": "cargo test --locked -p freefall-client-core --test consent_keepalive (4 passed); --lib (87 passed); cargo fmt --check", "fail_before_pass_after": false,
+     "pending_verification": "Windows and Linux runtime verification pending (real terminal prompt against a live brain)."}
+  ]
+}

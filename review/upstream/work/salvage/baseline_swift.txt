@@ -1,0 +1,17 @@
+✔ Test startsTheRepoBrainAndStopsIt() passed after 0.563 seconds.
+◇ Test keychainKeyReachesTheChildOnly() started.
+✔ Test keychainKeyReachesTheChildOnly() passed after 0.283 seconds.
+◇ Test ownerTokenGoesOnlyToTheBrainWeStarted() started.
+✔ Test ownerTokenGoesOnlyToTheBrainWeStarted() passed after 0.262 seconds.
+◇ Test changedKeyRestartsOurBrain() started.
+✔ Test aHangingCLITimesOutAndDoesNotHoldUpTheOthers() passed after 9.352 seconds.
+✔ Suite AgentAccountsTests passed after 9.358 seconds.
+✔ Test changedKeyRestartsOurBrain() passed after 0.553 seconds.
+◇ Test voiceSettingsReachTheBrainAndRestartIt() started.
+✔ Test voiceSettingsReachTheBrainAndRestartIt() passed after 0.559 seconds.
+◇ Test brainExitsWhenTheAppGoesAway() started.
+✔ Test brainExitsWhenTheAppGoesAway() passed after 0.261 seconds.
+✔ Suite BrainProcessTests passed after 10.299 seconds.
+✔ Test run with 706 tests in 74 suites passed after 10.301 seconds.
+app/scripts/test.sh 2>&1  177.57s user 20.85s system 252% cpu 1:18.49 total
+tail -15  0.00s user 0.00s system 0% cpu 1:18.49 total

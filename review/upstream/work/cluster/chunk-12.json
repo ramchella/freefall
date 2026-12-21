@@ -1,0 +1,2351 @@
+[
+{
+"id": "issue-2283",
+"group": "issue-2283",
+"area": "clients/windows",
+"title": "The everyday requests bench loses a different case most runs on Windows, so the default suite is red about half the time",
+"key": "bench-everyday--tight-app-response-timeout-flaky",
+"category": "tests-only",
+"platform": "all",
+"finding": "The tests/bench/everyday_requests budget of app_response_timeout_s=0.4 is too tight for slow machines. Cases end 'active' with model_turns=0 and are scored wrong, and test_first_try_score fails as well.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2085",
+"group": "issue-2283",
+"area": "tests",
+"title": "Bench: wait for the final task event before scoring everyday requests",
+"key": "bench-everyday--receiver-exits-before-final-task-event",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday benchmark receiver returns after 50 ms of socket silence once the server job is done, before the final task.updated done/stopped event is read, so cases are flakily scored 'active'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2283",
+"pr-2319",
+"pr-2116",
+"pr-2518"
+]
+},
+{
+"id": "pr-1476",
+"group": "pr-1476",
+"area": "clients/windows",
+"title": "A brain whose app goes away exits through its cleanup (no stale control file on Windows)",
+"key": "brain--exit-with-app-sigterm-skips-cleanup",
+"category": "bug",
+"platform": "windows",
+"finding": "Brain with FREEFALL_EXIT_WITH_APP=1 exits via os.kill(SIGTERM) when stdin closes; on Windows that is TerminateProcess so serve's cleanup never runs and control-<port>.json is left stale; brain.rs also kills immediately after closing stdin.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-808",
+"pr-1209"
+]
+},
+{
+"id": "pr-1055",
+"group": "pr-1055",
+"area": "clients/core",
+"title": "Say listening only after the brain port is bound",
+"key": "brain-cli--listening-printed-before-bind",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall serve` prints 'brain listening' before binding the port, so a port already in use shows listening then an error; Rust client reports only a bare HTTP status when another program owns the port.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1048"
+]
+},
+{
+"id": "pr-2190",
+"group": "pr-1055",
+"area": "clients/windows",
+"title": "Windows Start menu: try another loopback port when 8765 is busy",
+"key": "windows-launcher--default-port-8765-busy",
+"category": "bug",
+"platform": "windows",
+"finding": "Start menu launcher freefall.cmd hardcodes brain port 8765, so a busy port (Docker etc.) leaves it unable to start a brain; PR probes 8765-8775 and passes the chosen port through.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1048",
+"issue-1826"
+]
+},
+{
+"id": "issue-1048",
+"group": "pr-1055",
+"area": "clients/windows",
+"title": "Windows: default port 8765 clashes with Docker Desktop; the client reports \"HTTP 404\" and the brain prints \"listening\" b",
+"key": "windows-launcher--default-port-8765-busy",
+"category": "bug",
+"platform": "windows",
+"finding": "Port 8765 busy (Docker): hand-started brain prints 'listening' before bind fails, client shows only 'HTTP 404' handshake error, and MSI brain reports Python 'not bundled'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2190"
+]
+},
+{
+"id": "pr-2152",
+"group": "pr-2152",
+"area": "clients/windows",
+"title": "fix(windows,safety,brain): integrate 14 hardening and bugfix commits for 0.4.0-pr2 (#2071, #2070, #2074, #1797, #2059, #",
+"key": "bundle--hyy829119-windows-integration-branch",
+"category": "refactor",
+"platform": "windows",
+"finding": "Mega integration branch (+76k lines, 321 files) bundling 14 hardening/bugfix commits plus Windows app work; individual fixes are tracked under their own items.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1145",
+"pr-1644",
+"pr-1566",
+"pr-2143"
+]
+},
+{
+"id": "pr-1145",
+"group": "pr-2152",
+"area": "clients/windows",
+"title": "Fix/windows",
+"key": "bundle--hyy829119-windows-integration-branch",
+"category": "refactor",
+"platform": "windows",
+"finding": "Mega 'Fix/windows' branch (+26k lines, 86 files) bundling Windows desktop app UI, installer and review fixes; no single defect.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2152",
+"pr-1644",
+"pr-1566"
+]
+},
+{
+"id": "pr-1644",
+"group": "pr-2152",
+"area": "clients/windows",
+"title": "fix/windows-bleeding-edge",
+"key": "bundle--hyy829119-windows-integration-branch",
+"category": "refactor",
+"platform": "windows",
+"finding": "Mega 'windows-bleeding-edge' branch (+35k lines, 163 files) bundling gate rules, monitor-loss reason, Windows app and more.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2152",
+"pr-1145",
+"pr-1566",
+"pr-1357",
+"pr-803"
+]
+},
+{
+"id": "pr-1306",
+"group": "pr-1306",
+"area": "clients/windows",
+"title": "Support the signed Microsoft Store Codex CLI on Windows",
+"key": "chatgpt-provider--windows-codex-ownership-check",
+"category": "feature",
+"platform": "windows",
+"finding": "ChatGPT/Codex provider is refused on Windows because the ownership check needs os.getuid; PR adds verified Microsoft Store Codex discovery.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1015",
+"group": "pr-1015",
+"area": "clients/windows",
+"title": "test(windows): enforce desktop E2E execution",
+"key": "ci-windows--e2e-silent-skip",
+"category": "build-ci",
+"platform": "windows",
+"finding": "Windows CI e2e step could report success when e2e tests skip; PR moves steps to pwsh and fails on 'skipped:' output.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2615",
+"group": "pr-2615",
+"area": "clients/windows",
+"title": "Print a usable IPv6 URL for --brain and show the matching Windows command",
+"key": "cli-serve--ipv6-url-not-bracketed",
+"category": "bug",
+"platform": "all",
+"finding": "freefall serve --host ::1 prints ws://::1:8799/... which Rust clients reject (invalid authority); IPv6 hosts need brackets, and Windows hint should mention host too.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-994",
+"group": "pr-994",
+"area": "clients/windows",
+"title": "Fix/small useful fixes",
+"key": "config--env-validation-grab-bag",
+"category": "refactor",
+"platform": "all",
+"finding": "Grab-bag of env-var validation changes that downgrade errors to warnings (including turning an invalid FREEFALL_MCP_TOKEN into an empty token / no auth).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2173",
+"group": "issue-2173",
+"area": "clients/windows",
+"title": "Windows 0.2.0: brain crashes with KeyError: 'cmd_id' in background mode",
+"key": "dispatch--clock-report-keyerror-cmd-id-refused-line",
+"category": "bug",
+"platform": "all",
+"finding": "Windows 0.2.0 brain crashed with KeyError 'cmd_id' in background mode. The timing reporter looked up a cmd_id for a refused line that was never sent.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1510",
+"group": "issue-1510",
+"area": "clients/windows",
+"title": "MCP: `freefall_observe` has no element table, and the Linux/Windows clients cannot stay connected for MCP control",
+"key": "mcp--observe-lacks-elements-and-cli-no-stay",
+"category": "feature",
+"platform": "all",
+"finding": "MCP freefall_observe returns no accessibility element table, and Linux/Windows CLI clients exit without --text so they cannot stay connected for an MCP driver.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1685"
+]
+},
+{
+"id": "pr-1685",
+"group": "issue-1510",
+"area": "clients/windows",
+"title": "mcp: observe returns the element table; cli clients can --stay for a driver (#1510)",
+"key": "mcp--observe-lacks-elements-and-cli-no-stay",
+"category": "feature",
+"platform": "all",
+"finding": "Adds elements to MCP observe and a --stay SECONDS flag so Rust clients remain connected for an external MCP driver.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1510"
+]
+},
+{
+"id": "issue-63",
+"group": "issue-63",
+"area": "clients/windows",
+"title": "Windows and Linux: help wanted",
+"key": "meta--windows-linux-help-wanted",
+"category": "feature",
+"platform": "n/a",
+"finding": "Maintainer's tracking issue asking for help with the Windows and Linux clients.",
+"local_status": "n/a",
+"related": [
+"pr-99"
+]
+},
+{
+"id": "issue-2164",
+"group": "issue-2164",
+"area": "clients/windows",
+"title": "WIP: Improving Windows click accuracy by integrating Windows-MCP (UI Automation) into the Go sidecar",
+"key": "misc--off-project-go-sidecar-proposal",
+"category": "question-support",
+"platform": "windows",
+"finding": "Proposal to add a Windows-MCP UI Automation backend in a Go sidecar that does not exist in Freefall.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "issue-2412",
+"group": "issue-2412",
+"area": "clients/windows",
+"title": "Question: Timeline for full Windows and Linux support?",
+"key": "roadmap--windows-linux-preview-timeline",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Question asking for a timeline for full Windows/Linux support.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1451",
+"group": "pr-1451",
+"area": "clients/windows",
+"title": "List the controls of an open dialog or menu first on Windows, and mark them",
+"key": "rust-clients--ax-element-layer-missing",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust (Windows/Linux) clients send no AXElement.layer, so open dialog/menu controls are not listed first or marked and can be cut by the 150-row cap, unlike macOS.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2273",
+"group": "issue-2273",
+"area": "clients/windows",
+"title": "Shift+Delete is confirmed only when the brain itself runs on Windows, not when the session is Windows",
+"key": "safety-gate--delete-key-normalized-by-host-os",
+"category": "security",
+"platform": "windows",
+"finding": "Python normalize_key maps 'delete' to forwarddelete based on the brain host OS (sys.platform), not the session platform, so the Windows Shift+Delete confirm rule only fires when the brain itself runs on Windows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2289"
+]
+},
+{
+"id": "issue-1898",
+"group": "issue-1898",
+"area": "clients/windows",
+"title": "We want a Windows 11 app",
+"key": "win-app--native-desktop-gui",
+"category": "feature",
+"platform": "windows",
+"finding": "Request for a native Windows 11 desktop app comparable to the Mac app.",
+"local_status": "n/a",
+"related": [
+"pr-1658",
+"pr-930"
+]
+},
+{
+"id": "pr-1658",
+"group": "issue-1898",
+"area": "clients/windows",
+"title": "Windows app (freefall-app): always-on Live voice, Drive and spoken confirmations, plus fixes from a review",
+"key": "win-app--native-desktop-gui",
+"category": "feature",
+"platform": "windows",
+"finding": "Large (+17k lines) Windows app freefall-app with always-on Live voice, Drive mode and spoken confirmations, plus brain changes.",
+"local_status": "n/a",
+"related": [
+"issue-1898",
+"pr-930"
+]
+},
+{
+"id": "pr-930",
+"group": "issue-1898",
+"area": "clients/windows",
+"title": "Windows app: notification-area icon, ask window, confirmations, companion and push to talk",
+"key": "win-app--native-desktop-gui",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows app: notification-area icon, ask window, confirmations, companion and push to talk.",
+"local_status": "n/a",
+"related": [
+"issue-1898",
+"pr-1658"
+]
+},
+{
+"id": "issue-863",
+"group": "issue-863",
+"area": "clients/windows",
+"title": "Windows 11: Background and Private modes return off_target_window",
+"key": "win-background--coordinate-click-off-target-window",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows 11, Background and Private mode return off_target_window for clicks. Comments trace this to coordinate clicks landing on a window that covers the target, after the planner fell back to points.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1065",
+"group": "pr-1065",
+"area": "clients/windows",
+"title": "Send double-click messages to Windows controls in Background mode",
+"key": "win-background--double-click-posts-two-singles",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background 'double' posts two single clicks instead of WM_LBUTTONDBLCLK, so double-click word selection does not work.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1274",
+"pr-463"
+]
+},
+{
+"id": "pr-1274",
+"group": "pr-1274",
+"area": "clients/windows",
+"title": "Refuse a Windows Background drag instead of posting a partial one",
+"key": "win-background--drag-posts-split-button-messages",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background mode turns a drag into a WM_LBUTTONDOWN under the start point and WM_LBUTTONUP under the end point (possibly different child windows), leaving an unmatched button down; should be refused.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-463",
+"pr-1065",
+"pr-1335"
+]
+},
+{
+"id": "pr-2409",
+"group": "pr-2409",
+"area": "clients/windows",
+"title": "Windows Background: tell the planner which app is bound",
+"key": "win-background--planner-lacks-bound-app-name",
+"category": "feature",
+"platform": "windows",
+"finding": "In Windows Background mode, the planner prompt does not name the bound app when the foreground app is null, so sessions bound to different apps look identical to the planner.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1335",
+"group": "pr-1335",
+"area": "clients/windows",
+"title": "Release keys and buttons that Background mode posted to a window",
+"key": "win-background--posted-holds-never-released",
+"category": "bug",
+"platform": "windows",
+"finding": "Background mode key/button downs posted to a window are not tracked, so Esc/takeover/release all cannot post matching ups and the target may act as if a key is held.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1274"
+]
+},
+{
+"id": "pr-2400",
+"group": "pr-2400",
+"area": "clients/windows",
+"title": "Windows Background: replan when an element cannot accept text",
+"key": "win-background--refused-insert-stops-task",
+"category": "bug",
+"platform": "windows",
+"finding": "In Windows Background mode, 'type #N' on an element that takes no text gives 'bad_command: element takes no text' and stops the task. It should give the planner another turn to find an editable field.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1668",
+"group": "pr-1668",
+"area": "clients/windows",
+"title": "Windows Background: type into classic edit controls without taking the foreground",
+"key": "win-background--setvalue-steals-foreground",
+"category": "feature",
+"platform": "windows",
+"finding": "In Windows Background mode, 'type #N' uses ValuePattern.SetValue, which brings the target app to the foreground (#747). The PR sends WM_CHAR to classic Edit/RichEdit controls instead.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-463",
+"group": "pr-463",
+"area": "clients/windows",
+"title": "Send standalone mouse moves in Windows Background mode",
+"key": "win-background--standalone-move-posts-nothing",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background 'move x y' alone returns success without posting anything (move only records the point for a later click).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1274",
+"pr-1065"
+]
+},
+{
+"id": "pr-792",
+"group": "pr-792",
+"area": "clients/windows",
+"title": "Reuse the final Windows frame when packing JPEG input rows",
+"key": "win-capture--bgr24-extra-allocation",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows JPEG path allocates a second image to strip alpha; pack BGR rows in place into the owned crop/composite.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-381",
+"group": "pr-381",
+"area": "clients/windows",
+"title": "Windows capture: show the newest frame, capture a grown window whole, and stop the end-to-end crash on main",
+"key": "win-capture--com-apartment-per-thread-and-frame-freshness",
+"category": "bug",
+"platform": "windows",
+"finding": "win::init sets up COM MTA per thread, so a later thread crashes with an access violation in WinRT factories once the first thread exits. The PR also says the first capture after a burst returned a stale frame and a grown window was not captured whole.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-2618",
+"group": "pr-2618",
+"area": "clients/windows",
+"title": "test: add foreground capture diagnostic",
+"key": "win-capture--createforwindow-einvalidarg-win10",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Adds an opt-in Windows test that captures the fixture window while it is in the foreground, to help diagnose #2538 (CreateForWindow E_INVALIDARG on Windows 10); it fixes nothing.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"issue-2538"
+]
+},
+{
+"id": "issue-2538",
+"group": "pr-2618",
+"area": "clients/windows",
+"title": "Windows 10 22H2: background mode stops at capture \u2014 \"window item: \u53c2\u6570\u9519\u8bef (0x80070057)\" before any command",
+"key": "win-capture--createforwindow-einvalidarg-win10",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows 10 22H2, background --private capture fails at CreateForWindow with E_INVALIDARG (0x80070057) before any command runs.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2618"
+]
+},
+{
+"id": "pr-2189",
+"group": "pr-2189",
+"area": "clients/windows",
+"title": "Windows capture: discard a frame if its display changes during the grab",
+"key": "win-capture--display-layout-change-during-grab",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows full-screen capture refreshes the monitor layout again during the grab and keeps stale bounds when enumeration fails or is partial. A frame can be sent with coordinates for a display that moved.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1568",
+"group": "pr-1568",
+"area": "clients/windows",
+"title": "Windows capture: reuse unchanged frames and staging textures, share one cycle's window probe",
+"key": "win-capture--frame-reuse-perf",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows capture speedups: reuse an unchanged encoded frame and the staging textures, and share one window probe per capture cycle.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-824",
+"group": "pr-824",
+"area": "clients/windows",
+"title": "Reject overflowing Windows readback layouts",
+"key": "win-capture--readback-layout-unchecked-overflow",
+"category": "bug",
+"platform": "windows",
+"finding": "Bgra::from_rows computes padded readback length with unchecked arithmetic, so malformed dimensions can overflow/panic instead of returning a layout error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2548",
+"group": "pr-2548",
+"area": "clients/windows",
+"title": "Stop reusing stale Windows frames after capture failures",
+"key": "win-capture--stale-frame-after-capture-failure",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows capture Stream::latest keeps the cached last frame after a failed readback or closed frame pool, so a later empty poll returns stale pixels as current.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1266",
+"group": "issue-1266",
+"area": "clients/windows",
+"title": "Windows 11 launch exits with \u201cWindows.Graphics.Capture is not supported here",
+"key": "win-capture--wgc-unsupported-access-denied",
+"category": "bug",
+"platform": "windows",
+"finding": "On a Windows 11 25H2 signed-in desktop, the client exits with 'Windows.Graphics.Capture is not supported here'. The real error is E_ACCESSDENIED from IsSupported, probably an AppPrivacy policy.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-835",
+"group": "pr-835",
+"area": "clients/windows",
+"title": "Use UTF-16 conversion for Windows accessibility strings",
+"key": "win-client--bstr-display-removed-windows-0101",
+"category": "bug",
+"platform": "windows",
+"finding": "windows 0.101.0 BSTR no longer implements Display/ToString, so the five or six .to_string() calls on BSTR in clients/windows/src/win/ax.rs fail to compile after the windows-crate bump.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2573",
+"group": "pr-2573",
+"area": "clients/windows",
+"title": "Test Windows client connection hints without two competing listeners",
+"key": "win-client-tests--connection-hint-port-race",
+"category": "tests-only",
+"platform": "all",
+"finding": "Two loopback tests in brain_connection_hint.rs can race for the same released port, making the refusal test see a handshake error intermittently.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1268",
+"group": "pr-1268",
+"area": "clients/windows",
+"title": "Stop Windows Drive typing when another window comes forward after the first character",
+"key": "win-drive--typing-foreground-baseline-after-first-char",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Drive typing records the foreground window only after the first character, so a different window coming forward right after it receives the rest of the line.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2480",
+"group": "pr-2480",
+"area": "clients/windows",
+"title": "Preserve long names in the Windows test fixture",
+"key": "win-fixture--name-text-fixed-512-buffer",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Windows test fixture binary truncates the Name edit value at 511 UTF-16 units (fixed 512 buffer), possibly splitting a surrogate.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1257",
+"group": "pr-1257",
+"area": "clients/windows",
+"title": "Stop the MSI launcher when the Windows client probe fails",
+"key": "win-launcher--probe-exit-code-misclassified",
+"category": "bug",
+"platform": "windows",
+"finding": "MSI launcher treated any probe code below 1 as ready and other codes as no brain, so client failures printed ready or started the brain needlessly.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1840"
+]
+},
+{
+"id": "pr-1840",
+"group": "pr-1840",
+"area": "clients/windows",
+"title": "Name the Smart App Control block in the launcher",
+"key": "win-launcher--smart-app-control-block-message",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows launcher (freefall.cmd) tells user to reinstall when the unsigned client is blocked by Smart App Control, which cannot help; message should name the likely block.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-565",
+"group": "pr-565",
+"area": "clients/windows",
+"title": "Put freefall-brain on the existing Windows MSI PATH",
+"key": "win-msi--brain-launcher-not-on-path",
+"category": "bug",
+"platform": "windows",
+"finding": "MSI adds bin to PATH but freefall-brain.cmd lived in parent folder, so freefall-brain was not on PATH.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1440",
+"group": "issue-1440",
+"area": "clients/windows",
+"title": "The published v0.2.0 Windows MSI is missing three files, so the install has no entry point",
+"key": "win-msi--launchers-shortcut-missing-from-release",
+"category": "bug",
+"platform": "windows",
+"finding": "The published v0.2.0 Windows MSI lacked freefall.cmd, bin\\freefall-brain.cmd and the Start menu shortcut, so a fresh install had no entry point.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1462"
+]
+},
+{
+"id": "issue-1462",
+"group": "issue-1440",
+"area": "clients/windows",
+"title": "Windows 11: v0.2.0 MSI installer closes before installation completes",
+"key": "win-msi--launchers-shortcut-missing-from-release",
+"category": "bug",
+"platform": "windows",
+"finding": "The v0.2.0 Windows MSI had no installer pages, so the progress window closed with no message and looked like a crash. It also shipped without launchers or a Start menu entry (#1440).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1440"
+]
+},
+{
+"id": "pr-521",
+"group": "pr-521",
+"area": "clients/windows",
+"title": "Treat brackets in Windows MSI checkout paths literally",
+"key": "win-msi--powershell-wildcard-brackets-in-paths",
+"category": "bug",
+"platform": "windows",
+"finding": "build-msi.ps1 treated brackets in the checkout path as PowerShell wildcards, so the build failed or did the wrong thing in a folder like build[2026].",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-520",
+"group": "pr-520",
+"area": "clients/windows",
+"title": "Restore PowerShell\u2019s RUSTFLAGS after the Windows client build",
+"key": "win-msi-build--rustflags-not-restored",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI script cleared caller's RUSTFLAGS on success and leaked remap flags on failure; should save/restore in finally.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-790"
+]
+},
+{
+"id": "pr-790",
+"group": "pr-790",
+"area": "clients/windows",
+"title": "Preserve spaces in Cargo path remaps when building the Windows MSI",
+"key": "win-msi-build--rustflags-split-on-spaces",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI build fails when checkout or CARGO_HOME path has spaces because RUSTFLAGS is space-split, breaking --remap-path-prefix; use CARGO_ENCODED_RUSTFLAGS.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-455",
+"pr-520"
+]
+},
+{
+"id": "issue-797",
+"group": "pr-790",
+"area": "clients/windows",
+"title": "Windows MSI build fails when the checkout or CARGO_HOME path contains spaces",
+"key": "windows-msi-build--rustflags-split-on-spaces",
+"category": "build-ci",
+"platform": "windows",
+"finding": "build-msi.ps1 puts --remap-path-prefix paths in RUSTFLAGS, which Cargo splits on whitespace, so the build fails when checkout or CARGO_HOME has spaces.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-455",
+"group": "pr-455",
+"area": "clients/windows",
+"title": "Stage the Windows MSI client from the executable Cargo reports",
+"key": "win-msi-build--stages-exe-from-fixed-target-dir",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI script copies freefall-windows.exe from fixed clients\\target\\release, ignoring CARGO_TARGET_DIR, so it can fail or package a stale client.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-790",
+"pr-520"
+]
+},
+{
+"id": "pr-1331",
+"group": "pr-1331",
+"area": "clients/windows",
+"title": "Windows arm64",
+"key": "win-packaging--arm64-support",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows arm64 build and packaging, plus unrelated updater and installer changes (+2.7k lines, empty description).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-919",
+"group": "pr-919",
+"area": "clients/windows",
+"title": "Point --private at Windows Terminal for console programs",
+"key": "win-private--console-programs-hosted-by-windows-terminal",
+"category": "bug",
+"platform": "windows",
+"finding": "--private cmd/powershell finds no window because Windows Terminal owns console windows; error gave no hint.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-893",
+"group": "pr-893",
+"area": "clients/windows",
+"title": "Say when the Windows Private-mode app runs as administrator",
+"key": "win-private--elevated-target-no-warning",
+"category": "feature",
+"platform": "windows",
+"finding": "When the Private-mode target runs elevated and Freefall does not, UIA tree is empty and input blocked with no explanation; print a note.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-577",
+"group": "pr-577",
+"area": "clients/windows",
+"title": "Match mixed-case .exe suffixes in Windows Private mode",
+"key": "win-private--exe-suffix-case-sensitive-match",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows --private NAME misses an executable whose .exe suffix has mixed case (Notepad.Exe vs notepad.exe) because exe_matches strips only '.exe' and '.EXE'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1128",
+"group": "pr-1128",
+"area": "clients/windows",
+"title": "Windows --private: suggest the program name when nothing matches",
+"key": "win-private--no-match-error-lacks-name-hint",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows --private no-match error should suggest the program file name (e.g. CalculatorApp) when the user gives a display name.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1249",
+"group": "pr-1249",
+"area": "clients/windows",
+"title": "Windows --private: bind one process with pid:N",
+"key": "win-private--pid-binding",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds --private pid:N to the Windows client to bind one exact process, matching the Linux client, for apps with several instances or unexpected exe names.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1502",
+"group": "pr-1502",
+"area": "clients/windows",
+"title": "Windows --private: find the app before starting the brain and saying it is shared",
+"key": "win-private--target-resolved-after-brain-start",
+"category": "bug",
+"platform": "windows",
+"finding": "With --private APP, freefall-windows starts the bundled brain before it looks for the app. A missing or refused app starts and then stops a brain for nothing.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-503",
+"group": "pr-503",
+"area": "clients/windows",
+"title": "Reuse column mappings across rows in Windows Private frames",
+"key": "win-private-capture--composite-per-pixel-mapping",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows Private compositor maps every pixel per layer; reuse source column runs across rows.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-449"
+]
+},
+{
+"id": "pr-449",
+"group": "pr-449",
+"area": "clients/windows",
+"title": "Read each window once per Windows Private frame",
+"key": "win-private-capture--per-clip-window-image-clone",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows Private capture calls window_image and clones the full BGRA buffer once per mask intersection instead of once per window per frame.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-503"
+]
+},
+{
+"id": "pr-99",
+"group": "pr-99",
+"area": "clients/windows",
+"title": "Verify password field privacy in the native Windows fixture",
+"key": "win-uia--password-field-test-coverage",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Tightens the Windows UIA password-field privacy tests. The fixture must expose exactly one secure field, with no value or children, and a new offline test gives a synthetic password field a value and a child.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-63"
+]
+},
+{
+"id": "pr-2081",
+"group": "pr-2081",
+"area": "clients/windows",
+"title": "Windows: consolidate 0.4.0 client, Win32 safety, UIA/capture reliability, and deny-gate hardening",
+"key": "windows--third-party-fork-consolidation",
+"category": "feature",
+"platform": "windows",
+"finding": "Mega-consolidation of a third-party Windows 0.4.0 fork (35+ changes, 266 files, +51k lines).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-826",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Add a bilingual Windows desktop app with provider setup and a bundled installer",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a bilingual (EN/zh-CN) Python Windows desktop app with provider setup, DPAPI profiles and MSI shortcuts.",
+"local_status": "n/a",
+"related": [
+"pr-736",
+"pr-1119",
+"pr-979",
+"pr-1013",
+"issue-1189",
+"issue-2617"
+]
+},
+{
+"id": "pr-736",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Add a dry-run desktop launcher for Windows",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a dry-run desktop launcher (Python/NSIS) for Windows.",
+"local_status": "n/a",
+"related": [
+"pr-826",
+"pr-1119",
+"pr-979",
+"issue-1189"
+]
+},
+{
+"id": "pr-1119",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Add an optional Windows desktop preview with Codex login and custom model profiles",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Optional WPF Windows desktop preview with Codex login and custom model profiles.",
+"local_status": "n/a",
+"related": [
+"pr-826",
+"pr-736",
+"pr-1013",
+"issue-1189"
+]
+},
+{
+"id": "pr-979",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Add an optional Windows panel with English and Chinese dictation and an offline demo",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Optional WPF Windows panel with EN/zh dictation and offline demo (stacked on #977).",
+"local_status": "n/a",
+"related": [
+"pr-977",
+"pr-973",
+"pr-826",
+"issue-1189"
+]
+},
+{
+"id": "issue-1189",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Bringing the Complete Freefall Desktop Experience to Windows \ud83d\udd25",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Request to bring the full macOS desktop experience (UI, companion, onboarding, PTT, modes) to Windows.",
+"local_status": "n/a",
+"related": [
+"issue-2617",
+"pr-1249",
+"pr-2335",
+"pr-1013",
+"pr-826"
+]
+},
+{
+"id": "pr-1013",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Feat/windows app",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds freefall-app, a full Windows desktop GUI (tray, popover, companion, settings, onboarding) plus brain changes (+23.7k lines).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1707",
+"pr-1601",
+"pr-1212",
+"pr-1208",
+"pr-2669",
+"issue-1189",
+"issue-2617"
+]
+},
+{
+"id": "issue-2617",
+"group": "pr-826",
+"area": "clients/windows",
+"title": "Feature request: Windows GUI layer (companion overlay, confirmation pills, Drive consent) to reach feature parity with t",
+"key": "windows-app--desktop-gui-parity",
+"category": "feature",
+"platform": "windows",
+"finding": "Request for a Windows GUI layer (companion overlay, confirmation pills, Drive consent, push-to-talk, Guide ink) for macOS parity.",
+"local_status": "n/a",
+"related": [
+"issue-1189",
+"pr-2668",
+"issue-63",
+"pr-1013"
+]
+},
+{
+"id": "pr-1197",
+"group": "pr-1197",
+"area": "clients/windows",
+"title": "Windows: File Explorer's element table reads the open folder, not the desktop icons",
+"key": "windows-ax--explorer-shell-windows-in-element-table",
+"category": "bug",
+"platform": "windows",
+"finding": "File Explorer element table reads desktop icons/taskbar instead of the open folder window.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2143",
+"group": "pr-2143",
+"area": "clients/windows",
+"title": "fix(windows): route background typing to visible editable child control (#1966, #2069)",
+"key": "windows-background--keys-posted-to-frame-not-edit-child",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background typing posts WM_CHAR to the focus/caret/active window or the top-level frame; for Win11 Notepad (no focus while backgrounded) keys land on the outer frame and are dropped while ok=true is reported.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1155",
+"issue-1966",
+"issue-2069"
+]
+},
+{
+"id": "issue-1155",
+"group": "pr-2143",
+"area": "clients/windows",
+"title": "Freefall v0.2.0 on Windows 11: no_target_app Error and Keyboard Input Not Working",
+"key": "windows-background--keys-posted-to-frame-not-edit-child",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows 11: full-screen --mode background returns no_target_app for every command, and Private background typing reports ok=true while nothing appears in Notepad.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2143",
+"issue-1966",
+"pr-1163"
+]
+},
+{
+"id": "issue-1966",
+"group": "pr-2143",
+"area": "clients/windows",
+"title": "Windows: a command returns ok=true and delivers no input",
+"key": "windows-background--posted-wm-char-ignored-reported-ok",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background mode raw `type` is posted as WM_CHAR, which modern controls (Win11 Notepad) ignore, yet the command reports ok=true with no verification.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2404"
+]
+},
+{
+"id": "issue-2404",
+"group": "pr-2143",
+"area": "clients/windows",
+"title": "Windows: Background mode type does nothing in Windows 11 Notepad (agent loops until \"stuck\")",
+"key": "windows-background--posted-wm-char-ignored-reported-ok",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background mode `type` into Win11 Notepad does nothing and the agent loops until stuck.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1966"
+]
+},
+{
+"id": "pr-795",
+"group": "pr-795",
+"area": "clients/windows",
+"title": "fix(windows): route background mouse and wheel to occluded target windows",
+"key": "windows-background--mouse-routed-by-global-windowfrompoint",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background mode routes mouse/wheel via global WindowFromPoint, so a window of another app covering the target makes clicks fail with off_target_window.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2384",
+"group": "pr-2384",
+"area": "clients/windows",
+"title": "feat(windows): add opt-in Background frontmost+visible guard for terminals and chosen apps",
+"key": "windows-background--terminal-frontmost-guard",
+"category": "feature",
+"platform": "windows",
+"finding": "Opt-in Windows Background guard that refuses input to terminals or listed apps unless they are frontmost and visible, releasing held inputs on focus loss.",
+"local_status": "n/a",
+"related": [
+"issue-2234"
+]
+},
+{
+"id": "pr-1215",
+"group": "pr-1215",
+"area": "clients/windows",
+"title": "Windows: route background typing to child controls and verify arrival",
+"key": "windows-background--typing-to-frame-not-child-control",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background/Private typing posts WM_CHAR to the outer frame when GetGUIThreadInfo reports no focus (e.g. Win11 Notepad), returning ok=true while nothing is typed; PR targets child edit controls and adds UIA readback.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2069"
+]
+},
+{
+"id": "issue-2069",
+"group": "pr-1215",
+"area": "clients/windows",
+"title": "Windows: the UIA readback reports type_not_delivered after the text has arrived",
+"key": "windows-background--typing-to-frame-not-child-control",
+"category": "bug",
+"platform": "windows",
+"finding": "The UIA readback proposed in #1215 reports type_not_delivered although text arrived in Notepad (false negative of the unmerged verification gate).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1215"
+]
+},
+{
+"id": "issue-747",
+"group": "issue-747",
+"area": "clients/windows",
+"title": "Windows: Background mode UIA actions steal foreground focus while takeover is disabled",
+"key": "windows-background--uia-actions-steal-foreground",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Background-mode UIA actions (Invoke, SetValue, SetFocus) activate the target and steal foreground focus while takeover detection is off.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2584"
+]
+},
+{
+"id": "pr-2584",
+"group": "issue-747",
+"area": "clients/windows",
+"title": "Windows: disable automatic UIA focus before Background actions",
+"key": "windows-background--uia-actions-steal-foreground",
+"category": "bug",
+"platform": "windows",
+"finding": "Background-mode UIA SetValue/Invoke auto-focus the element; PR uses CUIAutomation8 and disables IUIAutomation2::AutoSetFocus in Background.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-747"
+]
+},
+{
+"id": "pr-2463",
+"group": "pr-2463",
+"area": "clients/windows",
+"title": "Windows: keep the final brain diagnostic if a pipe read fails mid-line",
+"key": "windows-brain--partial-line-dropped-on-pipe-error",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows brain stdout/stderr reader discards a partial last line when a pipe read errors mid-line, losing the final brain diagnostic in startup error messages.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1439"
+]
+},
+{
+"id": "pr-1439",
+"group": "pr-1439",
+"area": "clients/windows",
+"title": "Windows: the brain the client starts writes UTF-8, so its errors show non-ASCII paths right",
+"key": "windows-brain--pipe-output-not-utf8",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows client starts the bundled brain without -X utf8, so piped Python output is in the ANSI code page and non-ASCII paths in brain errors decode as mojibake.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2463"
+]
+},
+{
+"id": "pr-262",
+"group": "pr-262",
+"area": "clients/windows",
+"title": "Docs: Windows builds fail on long checkout paths, use a short CARGO_TARGET_DIR",
+"key": "windows-build--long-path-lnk1104-docs",
+"category": "docs",
+"platform": "windows",
+"finding": "Windows builds fail with LNK1104 on long checkout paths; document a short CARGO_TARGET_DIR.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1783",
+"group": "issue-1783",
+"area": "clients/windows",
+"title": "Windows v0.3.0: GraphicsCaptureSession.IsSupported fails with 0x80070005 (Access Denied)",
+"key": "windows-capture--access-denied-restricted-context",
+"category": "question-support",
+"platform": "windows",
+"finding": "GraphicsCaptureSession.IsSupported returns E_ACCESSDENIED (0x80070005) in a restricted execution context on Windows 11.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1790"
+]
+},
+{
+"id": "pr-1790",
+"group": "issue-1783",
+"area": "clients/windows",
+"title": "Windows: check capture support without sharing a frame (#1783)",
+"key": "windows-capture--access-denied-restricted-context",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds `freefall-windows --check-capture` diagnostic that runs only IsSupported/session checks and exits.",
+"local_status": "n/a",
+"related": [
+"issue-1783"
+]
+},
+{
+"id": "pr-1289",
+"group": "pr-1289",
+"area": "clients/windows",
+"title": "Keep Windows Private capture on its original monitor after display changes",
+"key": "windows-capture--display-id-by-enumeration-index",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Private display IDs are enumeration indexes, so hot-plugging a monitor renumbers displays and the next Private frame can capture the wrong monitor.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-752",
+"issue-748"
+]
+},
+{
+"id": "pr-1457",
+"group": "pr-1457",
+"area": "clients/windows",
+"title": "Windows: black out password fields in shared frames",
+"key": "windows-capture--password-fields-not-masked",
+"category": "security",
+"platform": "windows",
+"finding": "Windows client sends frames with password fields visible; macOS masks them; PR blacks out password field rects before JPEG encoding.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1586",
+"group": "pr-1586",
+"area": "clients/windows",
+"title": "Windows: cap portrait frames by height before JPEG encoding",
+"key": "windows-capture--portrait-frame-height-uncapped",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows frame capped only width at 1920, so portrait displays sent very tall frames; PR fits the longer edge.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1308",
+"group": "pr-1308",
+"area": "clients/windows",
+"title": "Windows: list monitors locally and share a specific display",
+"key": "windows-capture--select-display",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds `--list-displays` and `--display N` to share a specific monitor on Windows instead of always the primary.",
+"local_status": "n/a",
+"related": [
+"pr-1296"
+]
+},
+{
+"id": "pr-752",
+"group": "pr-752",
+"area": "clients/windows",
+"title": "fix(windows): refresh monitor layout every capture cycle (#748)",
+"key": "windows-capture--stale-monitor-layout",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows capture enumerated monitors once at startup so display rearrangement offset clicks / lost the target; PR refreshes layout each capture cycle.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-748",
+"pr-1289"
+]
+},
+{
+"id": "issue-748",
+"group": "pr-752",
+"area": "clients/windows",
+"title": "Windows: WinCapture caches monitor layout at startup, causing stale bounds and NoTargetWindow after display rearrangemen",
+"key": "windows-capture--stale-monitor-layout-cache",
+"category": "bug",
+"platform": "windows",
+"finding": "WinCapture cached the monitor layout at startup, giving stale display bounds, NoTargetWindow and offset clicks after displays are rearranged.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1566",
+"group": "pr-1566",
+"area": "clients/windows",
+"title": "fix(windows): improve WGC diagnostics, init WinRT, and add opt-in DXGI/GDI fallback (#1266)",
+"key": "windows-capture--wgc-init-failure-no-fallback",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows capture (WGC) fails on some machines (#1266); PR adds diagnostics, WinRT init and opt-in DXGI/GDI fallback, but bundles ~28k lines of unrelated Windows app/installer/speech work.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1266",
+"pr-1145",
+"pr-1644",
+"pr-2152"
+]
+},
+{
+"id": "pr-2547",
+"group": "pr-2547",
+"area": "clients/windows",
+"title": "Windows: show the capture stage and foreground status on window item errors",
+"key": "windows-capture--window-item-error-diagnostics",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds capture stage and foreground status to Windows `capture: window item` errors for diagnosing #2538.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1512",
+"group": "pr-1512",
+"area": "clients/windows",
+"title": "Windows: fix two screen-capture crashes, and make the acting lock tolerate a process that has just exited",
+"key": "windows-capture--winrt-factory-cache-crash-across-threads",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows capture crashes (c0000005) when IsSupported is called on a second thread via windows-rs FactoryCache and when GraphicsCapture.dll unloads; also acting lock fails right after a prior process exits.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1279"
+]
+},
+{
+"id": "pr-1279",
+"group": "pr-1512",
+"area": "clients/windows",
+"title": "Windows: hold the COM apartment so the backends can start again",
+"key": "windows-capture--winrt-factory-cache-crash-across-threads",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows backends crash (0xc0000005) when built on a second thread after the first COM-initializing thread exits; PR holds the MTA with CoIncrementMTAUsage.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1512"
+]
+},
+{
+"id": "pr-729",
+"group": "pr-729",
+"area": "clients/windows",
+"title": "fix(windows-client): skip zero-sized capture frames instead of failing Recreate",
+"key": "windows-capture--zero-size-frame-recreate",
+"category": "bug",
+"platform": "windows",
+"finding": "WGC Stream::latest called Recreate with zero/negative content size during minimize, failing with E_INVALIDARG.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-381"
+]
+},
+{
+"id": "pr-788",
+"group": "pr-788",
+"area": "clients/windows",
+"title": "Add a PowerShell runner for Windows desktop tests",
+"key": "windows-ci--e2e-powershell-runner",
+"category": "build-ci",
+"platform": "windows",
+"finding": "Adds a PowerShell runner (e2e.ps1) running each opt-in Windows desktop test in its own process with the pinned MSVC toolchain.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2021",
+"group": "pr-2021",
+"area": "clients/windows",
+"title": "Check that the installed Windows brain and client connect",
+"key": "windows-ci--msi-installed-brain-handshake-check",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI check does not verify the installed brain and client can actually connect; adds a fake-model loopback handshake check and always uninstalls.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1260",
+"group": "issue-1260",
+"area": "clients/windows",
+"title": "Windows: `freefall run --live` (Python CLI) posts macOS keycodes, mangles typed text, and confirm-gates every `type`",
+"key": "windows-cli--sendinput-typing-and-keycode-log",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Python CLI logged macOS keycodes, mangled typed text, and confirm-gates every type/Return because focus is unknown.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-2131",
+"issue-42"
+]
+},
+{
+"id": "issue-1213",
+"group": "issue-1213",
+"area": "clients/windows",
+"title": "Windows v0.2.0: Cannot connect to the Brain \u2013 connection refused on port 8765",
+"key": "windows-client--brain-not-started-connection-refused",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows v0.2.0 client exits with connection refused because nothing starts the brain.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1190",
+"issue-1578"
+]
+},
+{
+"id": "pr-1559",
+"group": "pr-1559",
+"area": "clients/windows",
+"title": "Windows client: stopping the brain cannot hang on a process it started",
+"key": "windows-client--brain-stop-unbounded-reader-join",
+"category": "bug",
+"platform": "windows",
+"finding": "StartedBrain::stop waits unbounded for child exit and joins output readers; a grandchild inheriting stdout/stderr keeps pipes open so the Windows client hangs on quit/Drop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2549"
+]
+},
+{
+"id": "pr-88",
+"group": "pr-88",
+"area": "clients/windows",
+"title": "Windows client (Rust): capture with Windows.Graphics.Capture, full screen and Private mode",
+"key": "windows-client--capture-backend",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds Windows.Graphics.Capture full-screen and Private-mode (per-window) capture backend to the Rust Windows client.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-75"
+]
+},
+{
+"id": "pr-2339",
+"group": "pr-2339",
+"area": "clients/windows",
+"title": "fix(windows): balance COM apartment initialization",
+"key": "windows-client--com-apartment-init-unbalanced",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows client calls CoInitializeEx(MTA) in win::init without ever calling CoUninitialize, so COM apartment init is unbalanced (mainly affects tests/multiple sessions in one process).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-752"
+]
+},
+{
+"id": "pr-1707",
+"group": "pr-1707",
+"area": "clients/windows",
+"title": "[Windows-only / Bleeding-Edge] Consolidate 23 upstream Windows UX, gate parity, and brain PRs",
+"key": "windows-client--contributor-integration-bundle",
+"category": "feature",
+"platform": "windows",
+"finding": "Mega integration branch (228 files, +43.7k) consolidating 23 Windows client/gate/brain PRs onto a contributor's bleeding-edge branch.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2669",
+"pr-1013",
+"pr-1601",
+"pr-1212",
+"pr-1208"
+]
+},
+{
+"id": "pr-1802",
+"group": "pr-1707",
+"area": "clients/windows",
+"title": "Add Windows desktop compatibility and text voice mode",
+"key": "windows-client--contributor-integration-bundle",
+"category": "feature",
+"platform": "windows",
+"finding": "Broad Windows compatibility bundle: audio capture/voice mode, companion panel, MSI packaging, decision-model speech filtering, protocol/session changes (41 files).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1707",
+"issue-2617"
+]
+},
+{
+"id": "pr-2669",
+"group": "pr-1707",
+"area": "clients/windows",
+"title": "feat(windows): add Light, Dark, and Follow system theme mode in General settings",
+"key": "windows-client--contributor-integration-bundle",
+"category": "feature",
+"platform": "windows",
+"finding": "Light/Dark/Follow-system theme setting for the Windows freefall-app, built on the contributor's mega integration branch (262 files).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1707",
+"pr-1013"
+]
+},
+{
+"id": "pr-1601",
+"group": "pr-1707",
+"area": "clients/windows",
+"title": "Feat/windows sapi hardening",
+"key": "windows-client--contributor-integration-bundle",
+"category": "feature",
+"platform": "windows",
+"finding": "Hardens SAPI5 TTS playback in the Windows freefall-app (from #242), on top of the freefall-app integration branch (94 files).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-242",
+"pr-1013",
+"pr-1707"
+]
+},
+{
+"id": "pr-1212",
+"group": "pr-1707",
+"area": "clients/windows",
+"title": "Feat/windows with pr 1193 1194 1197 1198",
+"key": "windows-client--contributor-integration-bundle",
+"category": "feature",
+"platform": "windows",
+"finding": "Integration branch combining #1145 with Windows PRs #1193/#1194/#1197/#1198 on top of freefall-app.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1145",
+"pr-1193",
+"pr-1194",
+"pr-1197",
+"pr-1198",
+"pr-1208",
+"pr-1707"
+]
+},
+{
+"id": "pr-1208",
+"group": "pr-1707",
+"area": "clients/windows",
+"title": "Feat/windows with pr 1194 1197 1198",
+"key": "windows-client--contributor-integration-bundle",
+"category": "feature",
+"platform": "windows",
+"finding": "Integration branch combining #1145 with Windows PRs #1194/#1197/#1198 on top of freefall-app (superseded by #1212).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1212",
+"pr-1145",
+"pr-1194",
+"pr-1197",
+"pr-1198",
+"pr-1707"
+]
+},
+{
+"id": "pr-2410",
+"group": "pr-2410",
+"area": "clients/windows",
+"title": "Windows desktop parity: native tray app, UIA modes, voice, Live, OCR/DOM, action safety and evaluation",
+"key": "windows-client--desktop-parity-megabranch",
+"category": "feature",
+"platform": "windows",
+"finding": "Massive (+55k lines, 158 files) Windows desktop parity branch: tray app, WebView2 UI, voice, Live, OCR, safety and evaluation harness.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-1081",
+"group": "pr-1081",
+"area": "clients/windows",
+"title": "Windows client: stop acting while Esc twice cannot be heard",
+"key": "windows-client--esc-twice-unheard-under-uipi",
+"category": "security",
+"platform": "windows",
+"finding": "Non-elevated Windows client's low-level hooks cannot see input to higher-integrity windows or the secure desktop, so Esc twice is unheard while the agent keeps acting in background mode; PR treats such foreground as a takeover.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1216",
+"group": "pr-1216",
+"area": "clients/windows",
+"title": "Explain how to start the brain when the Windows client cannot connect",
+"key": "windows-client--missing-brain-start-hint",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows client with no brain listening shows only a socket error; should tell MSI users to run freefall-brain.cmd (and --port).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1213"
+]
+},
+{
+"id": "pr-2656",
+"group": "pr-2656",
+"area": "clients/windows",
+"title": "feat(windows): implement open with dynamic app discovery and window matching",
+"key": "windows-client--open-app-launcher-missing",
+"category": "feature",
+"platform": "windows",
+"finding": "Implements `open \"target\"` on the Windows client with registry/Start-menu app discovery and window matching (client currently errors 'cannot open apps or folders yet').",
+"local_status": "n/a",
+"related": [
+"pr-2638"
+]
+},
+{
+"id": "pr-616",
+"group": "pr-616",
+"area": "clients/windows",
+"title": "Windows client: open apps and folders by name",
+"key": "windows-client--open-apps-launcher",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a Windows launcher so `open \"Notepad\"`/folders by name works instead of answering 'cannot open apps or folders yet'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-75",
+"group": "pr-75",
+"area": "clients/windows",
+"title": "Windows client (Rust): process identity, window list and UI Automation",
+"key": "windows-client--uia-process-identity",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds process identity (pid+start time), top-level window list and UI Automation reading to the Rust Windows client.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-88"
+]
+},
+{
+"id": "pr-1782",
+"group": "pr-1782",
+"area": "clients/windows",
+"title": "Windows client: a program that hangs no longer delays Esc twice",
+"key": "windows-client--uia-read-blocks-session-stop",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows client session reads target UI Automation synchronously on the session thread, so a hung target app delays Esc-twice stop, takeover and held-key release.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2010",
+"group": "pr-2010",
+"area": "clients/windows",
+"title": "Add a version flag to the Windows client",
+"key": "windows-client--version-flag",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds `freefall-windows --version` so bug reports name the client version.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2549",
+"group": "issue-2549",
+"area": "clients/windows",
+"title": "Windows client tests on Unix can mistake another test\u2019s listener for the early-exit fixture",
+"key": "windows-client-tests--free-port-race-in-brain-start-tests",
+"category": "tests-only",
+"platform": "all",
+"finding": "Windows client brain.rs Unix tests (early-exit, silent brain) pick a port via a dropped TcpListener, so another test's listener on that port makes StartedBrain::start return Ok and .err().unwrap() panics (flaky test).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1559"
+]
+},
+{
+"id": "pr-489",
+"group": "pr-489",
+"area": "clients/windows",
+"title": "Windows e2e: moving the mouse while the agent holds a key takes over",
+"key": "windows-client-tests--takeover-while-holding-key-e2e",
+"category": "tests-only",
+"platform": "windows",
+"finding": "Adds a real-desktop Windows e2e test that mouse movement while the agent holds a key triggers takeover and releases the key.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1310",
+"group": "pr-1310",
+"area": "clients/windows",
+"title": "Windows: integrate native desktop, authenticated brain and offline dictation",
+"key": "windows-desktop--native-gui-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Draft that integrates a native Win32 desktop app (tray, ask/history, voice, SAPI speech, owner-token brain auth, MSI workflow) into the Windows client.",
+"local_status": "n/a",
+"related": [
+"pr-1998",
+"pr-2129",
+"pr-1743"
+]
+},
+{
+"id": "pr-1998",
+"group": "pr-1310",
+"area": "clients/windows",
+"title": "Windows: tray app, voice (push to talk and Live), Drive with consent, MSI updates",
+"key": "windows-desktop--native-gui-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Large Windows port: tray app, WASAPI voice and Live, Drive with consent, MSI updates.",
+"local_status": "n/a",
+"related": [
+"pr-1310",
+"pr-2129",
+"pr-1743"
+]
+},
+{
+"id": "pr-2129",
+"group": "pr-1310",
+"area": "clients/windows-app",
+"title": "Add native Windows desktop UI app (freefall.exe): tray, WebView2, voice, confirmations, overlay",
+"key": "windows-desktop--native-gui-app",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a separate WebView2 Windows desktop UI app (clients/windows-app) with tray, voice, confirmations and overlay.",
+"local_status": "n/a",
+"related": [
+"pr-1310",
+"pr-1998",
+"pr-1743"
+]
+},
+{
+"id": "pr-1743",
+"group": "pr-1310",
+"area": "clients/windows-gui",
+"title": "Windows v0.1",
+"key": "windows-desktop--native-gui-app",
+"category": "feature",
+"platform": "windows",
+"finding": "'Windows v0.1' GUI client (clients/windows-gui) with speech, hotkey and installer changes; empty PR template.",
+"local_status": "n/a",
+"related": [
+"pr-1310",
+"pr-1998",
+"pr-2129"
+]
+},
+{
+"id": "pr-1133",
+"group": "pr-1133",
+"area": "clients/windows",
+"title": "Windows README: which apps were checked by hand, and what CI does not cover",
+"key": "windows-docs--ci-coverage-gaps",
+"category": "docs",
+"platform": "windows",
+"finding": "Adds hand-checked Windows apps list and CI coverage gaps (scaled/multi-monitor, Store splash, elevated apps) to clients/windows/README.md.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1191",
+"group": "pr-1191",
+"area": "clients/windows",
+"title": "Document the Windows client tests already running in CI",
+"key": "windows-docs--ci-coverage-section",
+"category": "docs",
+"platform": "windows",
+"finding": "Windows client README claimed native tests were only type-checked; replace with actual CI coverage.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1133",
+"pr-1139"
+]
+},
+{
+"id": "pr-1099",
+"group": "pr-1099",
+"area": "clients/windows",
+"title": "Windows: drive mode with per-task consent, console confirmations, live command lines, and model requests retried before ",
+"key": "windows-drive--enable-drive-mode",
+"category": "feature",
+"platform": "windows",
+"finding": "Enables Windows Drive mode with consent, console confirmations, live result lines, provider retry-before-reply, and a dev launcher.",
+"local_status": "n/a",
+"related": [
+"issue-2131"
+]
+},
+{
+"id": "pr-1561",
+"group": "pr-1561",
+"area": "clients/windows",
+"title": "Windows Drive: let held keys go with the keyboard layout they went down with",
+"key": "windows-drive--held-key-release-layout-mismatch",
+"category": "bug",
+"platform": "windows",
+"finding": "Held punctuation keys were released with the foreground window's current keyboard layout, so a different VK went up and the original stayed down.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1072",
+"group": "pr-1072",
+"area": "clients/windows",
+"title": "Windows Drive typing: verify typed text through UI Automation readback",
+"key": "windows-drive--type-no-readback-verification",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds UI Automation readback after Windows Drive `type` so dropped/corrupted characters report ok=false instead of ok=true.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-939"
+]
+},
+{
+"id": "issue-939",
+"group": "issue-939",
+"area": "clients/windows",
+"title": "Windows Drive `type`: one-batch `KEYEVENTF_UNICODE` `SendInput` corrupts text in Win11 Notepad while returning `ok=true`",
+"key": "windows-drive--type-single-sendinput-batch",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Drive `type` sent the whole string as one KEYEVENTF_UNICODE SendInput batch, corrupting text in Win11 Notepad while reporting ok=true.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1129",
+"pr-1072"
+]
+},
+{
+"id": "pr-1129",
+"group": "issue-939",
+"area": "clients/windows",
+"title": "Windows Drive typing: keep 15 ms pause on long lines and extend brain wait",
+"key": "windows-drive--type-single-sendinput-batch",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Drive typing shrank the inter-character pause to 6 ms on long lines, which drops characters; keep 15 ms at every length.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-939"
+]
+},
+{
+"id": "pr-2383",
+"group": "pr-2383",
+"area": "clients/windows",
+"title": "feat(windows): add clamped Drive typing delay and opt-in cancellable pre-typing pause",
+"key": "windows-drive--typing-pace-config",
+"category": "feature",
+"platform": "windows",
+"finding": "Configurable Windows Drive typing delay (FREEFALL_TYPE_DELAY_MS) and opt-in cancellable pre-typing pause with a 25 s budget.",
+"local_status": "n/a",
+"related": [
+"issue-2231"
+]
+},
+{
+"id": "pr-2561",
+"group": "pr-2561",
+"area": "clients/windows",
+"title": "Keep the clicked pixel in downscaled Windows captures",
+"key": "windows-frame--downscale-box-edges-floored",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows frame downscale floors both box edges, so at fractional scales the desktop pixel a click maps to can be excluded from the sampled frame pixel.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-689"
+]
+},
+{
+"id": "pr-689",
+"group": "pr-689",
+"area": "clients/windows",
+"title": "Average exact 2\u00d72 blocks directly in the Windows frame scaler",
+"key": "windows-frame--half-size-downscale-perf",
+"category": "perf",
+"platform": "windows",
+"finding": "Windows frame scaler: fast path averaging exact 2x2 blocks when a 4K frame halves to the 1920 cap (about 2x faster resize).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1195",
+"group": "pr-1195",
+"area": "clients/windows",
+"title": "Windows: scroll by the pixels the brain asks for, in the direction it asks for",
+"key": "windows-input--scroll-pixels-to-wheel-units",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows scroll passed brain pixel DX/DY straight to wheel units with wrong sign, so scrolls went the wrong way or were refused as out of range.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-413",
+"group": "pr-413",
+"area": "clients/windows",
+"title": "Windows: resolve Store app frame ownership in input checks and keyboard layout",
+"key": "windows-input--store-app-frame-host-ownership",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows owned_by() compares the raw HWND pid, so Store (UWP) apps hosted in ApplicationFrameHost fail Private+Drive input with off_target_window, and keyboard layout is read from the frame host thread.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1333",
+"group": "pr-1333",
+"area": "clients/windows",
+"title": "Windows: keep lost-hook state fail-safe after drain and join monitor thread on drop",
+"key": "windows-input-monitor--lost-hook-flag-cleared-on-drain",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows hook monitor drain() clears LOST via swap(false), so user_input_count() stops returning u64::MAX after the first drain even though hooks are gone; Drop also does not join the hook thread.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1438",
+"group": "pr-1438",
+"area": "clients/windows",
+"title": "windows: map delete and del to forward delete with the extended flag",
+"key": "windows-keys--delete-key-mapping",
+"category": "bug",
+"platform": "windows",
+"finding": "Claims Windows maps key name `delete` to VK_BACK (backspace) instead of forward delete and lacks `del`.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-640",
+"group": "pr-640",
+"area": "clients/windows",
+"title": "fix(windows): support rightctrl, rightalt, and rightwin modifier aliases",
+"key": "windows-keys--missing-right-modifier-aliases",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Rust client key table lacks rightwin/rightctrl/rightalt aliases that the brain accepts; the brain forwards the raw line, so 'press rightctrl' is rejected by the client.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-727",
+"group": "pr-727",
+"area": "clients/windows",
+"title": "fix(windows-client): send VK_RETURN and VK_TAB for newlines and tabs when typing",
+"key": "windows-keys--newline-tab-sent-as-unicode",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows client typed \\n/\\t as raw UTF-16 units instead of VK_RETURN/VK_TAB, so newlines and tabs were ignored.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1655",
+"group": "pr-1655",
+"area": "clients/windows",
+"title": "fix(windows): let a held drag go where it began when a typed line is stopped",
+"key": "windows-keys--stopped-drag-released-at-current-pointer",
+"category": "bug",
+"platform": "windows",
+"finding": "keys::drive stop paths (typing watch stop, batch cut short) use release_records, releasing a held drag button at the current pointer instead of moving back to where it went down (let_go_records), dropping a drag on whatever is under the pointer.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2191",
+"group": "pr-2191",
+"area": "clients/windows",
+"title": "Windows launcher: identify a possible App Control block on exit 1073751882",
+"key": "windows-launcher--app-control-block-unexplained",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows launcher shows a generic error when App Control/Smart App Control blocks the client (exit 1073751882); PR adds a specific policy-block hint.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2555",
+"group": "issue-2555",
+"area": "clients/windows",
+"title": "Windows: freefall.cmd ignores run options, so the offline demo can't run",
+"key": "windows-launcher--ignores-cli-arguments",
+"category": "bug",
+"platform": "windows",
+"finding": "Start menu freefall.cmd silently ignores run/doctor arguments (prompts for a task with default provider), and screen sharing starts before a missing-key check.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1048"
+]
+},
+{
+"id": "pr-1869",
+"group": "pr-1869",
+"area": "clients/windows",
+"title": "Windows launcher: stop when port 8765 is held instead of starting a second brain",
+"key": "windows-launcher--port-8765-held-starts-second-brain",
+"category": "bug",
+"platform": "windows",
+"finding": "When port 8765 is held by a non-brain program the Windows launcher starts a second brain that exits immediately, waits a minute, and points at a closed window.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-803",
+"group": "pr-803",
+"area": "clients/windows",
+"title": "fix(windows): fail safe on unexpected hook exit and clean up monitor thread",
+"key": "windows-monitor--unexpected-quit-disarms-kill-switch",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows input monitor: an unexpected WM_QUIT ends the hook loop without setting LOST, silently disarming Esc-twice/takeover; global LOST flag can leak to next monitor; Drop does not join hook thread.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1644"
+]
+},
+{
+"id": "pr-811",
+"group": "pr-811",
+"area": "clients/windows",
+"title": "fix(windows): run MSI bundled brain Python in isolated mode (-I -B)",
+"key": "windows-msi--brain-python-not-isolated",
+"category": "security",
+"platform": "windows",
+"finding": "MSI freefall-brain.cmd ran bundled Python without -I, letting cwd/PYTHONPATH/user site hijack the brain.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1265",
+"group": "pr-1265",
+"area": "clients/windows",
+"title": "Let another batch file run freefall-brain.cmd by its quoted name",
+"key": "windows-msi--brain-shim-dp0-quoted-call",
+"category": "bug",
+"platform": "windows",
+"finding": "bin\\freefall-brain.cmd shim uses %~dp0 at top level; when another batch file calls it by quoted bare name, cmd expands %~dp0 to the caller's folder and the brain fails to start.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1131",
+"issue-1105"
+]
+},
+{
+"id": "issue-1626",
+"group": "issue-1626",
+"area": "clients/windows",
+"title": "Windows MSI: bundled Python 3.13.17 is the last 3.13 build python.org ships for Windows",
+"key": "windows-msi--bundled-python-3-13-eol-binaries",
+"category": "question-support",
+"platform": "windows",
+"finding": "Windows MSI bundles Python 3.13.17, the last 3.13 Windows binary from python.org, so it cannot receive later 3.13 security fixes; asks about moving to 3.14.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2497"
+]
+},
+{
+"id": "issue-2393",
+"group": "issue-2393",
+"area": "clients/windows",
+"title": "Windows Installation Process Is Slow and Lacks Clear System Requirements",
+"key": "windows-msi--install-docs-and-requirements",
+"category": "docs",
+"platform": "windows",
+"finding": "Windows install lacks documented system requirements, guidance for security warnings, and is slow.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-920",
+"issue-925"
+]
+},
+{
+"id": "issue-2357",
+"group": "issue-2357",
+"area": "clients/windows",
+"title": "Windows MSI installer has no option to choose the installation directory",
+"key": "windows-msi--no-install-dir-picker",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows MSI uses WixUI_Minimal so users cannot choose the install directory.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2368"
+]
+},
+{
+"id": "pr-2368",
+"group": "issue-2357",
+"area": "clients/windows",
+"title": "windows msi: add install directory picker and preserve folder on upgrade",
+"key": "windows-msi--no-install-dir-picker",
+"category": "feature",
+"platform": "windows",
+"finding": "Switches the MSI to WixUI_InstallDir with a folder picker and persists the chosen folder for upgrades.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2357"
+]
+},
+{
+"id": "issue-1578",
+"group": "issue-1578",
+"area": "clients/windows",
+"title": "Windows Version installed but its Not in Apps? Is this Malware? Sorry i am really confused now",
+"key": "windows-msi--no-start-menu-entry-v020",
+"category": "question-support",
+"platform": "windows",
+"finding": "v0.2.0 MSI installed but no Start menu/app entry, user confused.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1190",
+"issue-1213"
+]
+},
+{
+"id": "issue-1190",
+"group": "issue-1578",
+"area": "clients/windows",
+"title": "windows version is not even opening",
+"key": "windows-msi--no-start-menu-entry-v020",
+"category": "question-support",
+"platform": "windows",
+"finding": "Windows MSI 'not even opening' after install; reporter's file checks false, possibly 32-bit PowerShell path false negative or install rollback.",
+"local_status": "n/a",
+"related": [
+"issue-1578",
+"issue-1213"
+]
+},
+{
+"id": "issue-925",
+"group": "issue-925",
+"area": "clients/windows",
+"title": "Windows installer is not working",
+"key": "windows-msi--silent-install-no-start-menu",
+"category": "question-support",
+"platform": "windows",
+"finding": "User reports Windows installer 'is not working' with no details (v0.2.0 silent MSI with no Start menu entry).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-920",
+"pr-1002"
+]
+},
+{
+"id": "issue-920",
+"group": "issue-925",
+"area": "clients/windows",
+"title": "Windows Installer Not Working",
+"key": "windows-msi--silent-install-no-start-menu",
+"category": "question-support",
+"platform": "windows",
+"finding": "User reports Windows installer 'nothing happens, doesn't install' (v0.2.0 MSI had no UI or Start menu entry).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-925",
+"pr-1002"
+]
+},
+{
+"id": "pr-2126",
+"group": "pr-2126",
+"area": "clients/windows",
+"title": "Windows: Read Start menu tasks directly in the Rust client",
+"key": "windows-msi--start-menu-prompt-cmd-quoting",
+"category": "bug",
+"platform": "windows",
+"finding": "MSI Start-menu launcher reads tasks with `set /p` and passes them through cmd quoting, so long lines (>1023 chars) and quotes/backslashes/metacharacters are truncated or mangled (#1061, #1292); PR moves the prompt into the Rust client.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1002",
+"group": "pr-1002",
+"area": "clients/windows",
+"title": "Windows MSI: drop the duplicate ARPNOMODIFY that stops the build",
+"key": "windows-msi-build--duplicate-arpnomodify",
+"category": "build-ci",
+"platform": "windows",
+"finding": "MSI build failed with WIX0091 duplicate ARPNOMODIFY because WixUI_Minimal already declares it.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-920",
+"issue-925"
+]
+},
+{
+"id": "pr-1319",
+"group": "pr-1319",
+"area": "clients/windows",
+"title": "Give back the caller's pip settings after a Windows MSI build",
+"key": "windows-msi-build--pip-env-not-restored",
+"category": "build-ci",
+"platform": "windows",
+"finding": "build-msi.ps1 removes all PIP_* variables and sets PIP_CONFIG_FILE=nul/PIP_NO_INPUT=1 in the caller's PowerShell session without restoring them.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-514",
+"group": "pr-514",
+"area": "clients/windows",
+"title": "Keep the Windows MSI WiX cache separate by version",
+"key": "windows-msi-build--wix-cache-not-versioned",
+"category": "build-ci",
+"platform": "windows",
+"finding": "Cached out\\tools\\wix.exe was reused even when -WixVersion changed.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1386",
+"group": "pr-1386",
+"area": "clients/windows",
+"title": "Give Start menu tasks a 180-second client timeout on Windows",
+"key": "windows-msi-launcher--client-timeout-shorter-than-brain",
+"category": "bug",
+"platform": "windows",
+"finding": "Start-menu launcher runs tasks with the client's 30 s default while the brain allows 120 s, so the client disconnects while the brain is still working.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1083",
+"group": "pr-1083",
+"area": "clients/windows",
+"title": "fix(windows): preserve trailing backslashes and skip blank inputs in freefall.cmd (#1061)",
+"key": "windows-msi-launcher--task-quoting-trailing-backslash-blank",
+"category": "bug",
+"platform": "windows",
+"finding": "MSI Start-menu launcher freefall.cmd: a task ending in a backslash escapes the closing quote of --text and quote-only/blank input runs the client with an empty task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1061",
+"pr-1066"
+]
+},
+{
+"id": "issue-1292",
+"group": "pr-1083",
+"area": "clients/windows",
+"title": "Windows launcher: set /p splits task lines longer than 1023 characters",
+"key": "windows-launcher--set-p-task-input-handling",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows launcher reads tasks with `set /p`, which splits console lines over 1023 chars into two separate tasks.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1326",
+"issue-1061",
+"pr-1066"
+]
+},
+{
+"id": "issue-1061",
+"group": "pr-1083",
+"area": "clients/windows",
+"title": "Windows MSI launcher (freefall.cmd): trailing backslashes corrupt --text and quote-only or blank inputs fail",
+"key": "windows-launcher--set-p-task-input-handling",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows launcher passes `--text \"!TASK!\"` so a trailing backslash escapes the closing quote (open C:\\ -> open C:\"), and quote-only/space-only input calls the client with an empty --text and fails.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1066",
+"pr-1326",
+"issue-1292"
+]
+},
+{
+"id": "pr-1066",
+"group": "pr-1083",
+"area": "clients/windows",
+"title": "Windows MSI launcher: preserve trailing backslashes and skip blank tasks",
+"key": "windows-launcher--set-p-task-input-handling",
+"category": "bug",
+"platform": "windows",
+"finding": "Fixes launcher trailing-backslash corruption of --text and re-prompts on blank/quote-only tasks.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1061",
+"pr-1326",
+"issue-1292"
+]
+},
+{
+"id": "pr-1326",
+"group": "pr-1083",
+"area": "clients/windows",
+"title": "Windows MSI launcher: read full console lines without set /p 1023-char split",
+"key": "windows-launcher--set-p-task-input-handling",
+"category": "bug",
+"platform": "windows",
+"finding": "Replaces launcher `set /p` loop with a bundled-Python prompt that reads full lines and passes argv exactly (fixes 1023-char split, trailing backslashes, blank tasks).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1292",
+"issue-1061",
+"pr-1066"
+]
+},
+{
+"id": "pr-1332",
+"group": "pr-1332",
+"area": "clients/windows",
+"title": "Auto update",
+"key": "windows-packaging--auto-update",
+"category": "feature",
+"platform": "windows",
+"finding": "Auto-update for Windows (WiX bundle, update manifest, signing keys) from a separate freefall-windows fork, empty PR template.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1826",
+"group": "issue-1826",
+"area": "clients/windows",
+"title": "Windows v0.3.0: Start menu entry fails with exit code 1073751882 because Smart App Control blocks the unsigned freefall-",
+"key": "windows-packaging--unsigned-client-blocked-by-smart-app-control",
+"category": "bug",
+"platform": "windows",
+"finding": "Smart App Control blocks the unsigned freefall-windows.exe and the Start menu launcher reports only a generic exit code.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2190",
+"issue-1213"
+]
+}
+]

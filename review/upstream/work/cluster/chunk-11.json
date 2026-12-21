@@ -1,0 +1,1885 @@
+[
+{
+"id": "pr-1144",
+"group": "pr-1144",
+"area": "clients/linux",
+"title": "Escape what redirected Windows output cannot encode, for every command",
+"key": "cli--windows-redirected-output-unicode-encode-error",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, redirected stdout/stderr use the ANSI code page and any unencodable character (non-Latin home path, note text) crashes freefall commands with UnicodeEncodeError; fix sets errors=backslashreplace at process entry.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-977",
+"group": "pr-977",
+"area": "clients/linux",
+"title": "Let Windows and Linux clients select a display before full-screen capture",
+"key": "clients-runner--full-screen-display-selection",
+"category": "feature",
+"platform": "all",
+"finding": "Adds --display N to the shared Rust runner so Windows/Linux full-screen capture can pick a monitor instead of always display 1.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1572",
+"group": "pr-1572",
+"area": "clients/linux",
+"title": "Correct typo in e2e.sh comment",
+"key": "junk--typo-introduced-in-comment",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Changes 'display' to 'disply' in a comment in clients/linux/scripts/e2e.sh (introduces a typo rather than fixing one).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-916",
+"group": "pr-916",
+"area": "clients/linux",
+"title": "Linux: held-input safety, Wayland Private fail-closed, shallow frame fix, AppImage Exec",
+"key": "linux--bundle-split-into-989-992",
+"category": "bug",
+"platform": "linux",
+"finding": "Bundle of four Linux fixes (held-input safety, Wayland Private fail-closed, shallow-frame fit_width, AppImage Exec) later split into #989-#992.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-990",
+"pr-991"
+]
+},
+{
+"id": "pr-1396",
+"group": "pr-1396",
+"area": "clients/linux",
+"title": "Linux: run `open` for sites and apps; fix pt-BR risky words, \"+\"/\".\" key chords and repeated dry-run plans",
+"key": "linux--ptbr-safety-instant-chords-open-bundle",
+"category": "bug",
+"platform": "all",
+"finding": "Bundle: missing pt-BR risky words, 'press cmd++'/'cmd+.' instant chords pressing only the modifier, repeated dry-run plans, and Linux 'open' unsupported.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-833",
+"group": "issue-833",
+"area": "clients/linux",
+"title": "Linux AppImage starts brain but native client exits without opening GUI",
+"key": "linux-appimage--bare-launch-no-usage",
+"category": "question-support",
+"platform": "linux",
+"finding": "Bare AppImage launch starts the brain, runs a connection check and exits 0 with no GUI, which users read as broken; the Linux client is terminal-only.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-530"
+]
+},
+{
+"id": "pr-887",
+"group": "issue-833",
+"area": "clients/linux",
+"title": "linux: say how to use the AppImage when it is launched with no arguments (#833)",
+"key": "linux-appimage--bare-launch-no-usage",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AppImage launched with no arguments starts the brain, captures once and exits 0, looking like a crash; PR prints usage instead.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1579"
+]
+},
+{
+"id": "pr-587",
+"group": "pr-587",
+"area": "clients/linux",
+"title": "fix(appimage): reject unknown and extra build arguments",
+"key": "linux-appimage--build-script-arg-validation",
+"category": "build-ci",
+"platform": "linux",
+"finding": "build-appimage.sh ignores unknown/extra arguments (a typo starts a full build) and has no --help.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1494",
+"group": "pr-1494",
+"area": "clients/linux",
+"title": "Keep the AppImage launcher working with closed stdin",
+"key": "linux-appimage--closed-stdin-fd",
+"category": "bug",
+"platform": "linux",
+"finding": "AppImage AppRun aborts with 'Bad file descriptor' when launched with stdin (fd 0) closed because of the `3<&0` stdin-save redirection.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-530",
+"group": "pr-530",
+"area": "clients/linux",
+"title": "fix(appimage): show client help without starting the brain",
+"key": "linux-appimage--help-starts-brain",
+"category": "bug",
+"platform": "linux",
+"finding": "`Freefall.AppImage --help` starts the bundled brain before forwarding to the client instead of printing usage offline.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-833"
+]
+},
+{
+"id": "issue-2114",
+"group": "issue-2114",
+"area": "clients/linux",
+"title": "[Linux packaging] build-appimage.sh path-leak check fails when building as root (/root matches /org/a11y/atspi/accessibl",
+"key": "linux-appimage--path-leak-check-matches-atspi-root",
+"category": "bug",
+"platform": "linux",
+"finding": "build-appimage.sh path-leak check greps for $HOME as a substring, so building as root (HOME=/root) matches the AT-SPI object path /org/a11y/atspi/accessible/root and fails the build.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2118",
+"pr-1122"
+]
+},
+{
+"id": "pr-2118",
+"group": "issue-2114",
+"area": "clients/linux",
+"title": "AppImage path check: match the home directory with a trailing slash",
+"key": "linux-appimage--path-leak-check-matches-atspi-root",
+"category": "bug",
+"platform": "linux",
+"finding": "Fixes the AppImage path-leak check by matching ${HOME%/}/ with a trailing slash so HOME=/root no longer matches the AT-SPI root object path.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2114",
+"pr-1122"
+]
+},
+{
+"id": "pr-1122",
+"group": "issue-2114",
+"area": "clients/linux",
+"title": "Avoid an AT-SPI path false positive in root AppImage builds",
+"key": "linux-appimage--path-leak-check-matches-atspi-root",
+"category": "bug",
+"platform": "linux",
+"finding": "Fixes the root AppImage build false positive by matching /root/ and bare /root only at a path boundary, keeping literal matching for non-root homes, with offline packaging tests.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2114",
+"pr-2118"
+]
+},
+{
+"id": "pr-525",
+"group": "pr-525",
+"area": "clients/linux",
+"title": "fix(appimage): preserve spaces in Cargo path remaps",
+"key": "linux-appimage--rustflags-word-splitting-on-spaces",
+"category": "build-ci",
+"platform": "linux",
+"finding": "build-appimage.sh exports RUSTFLAGS as one space-joined string, so --remap-path-prefix args split when the checkout/HOME/CARGO_HOME path contains spaces.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1211",
+"group": "pr-1211",
+"area": "clients/linux",
+"title": "Stop owned AppImage processes on launcher signals",
+"key": "linux-appimage--signals-not-forwarded-to-children",
+"category": "bug",
+"platform": "linux",
+"finding": "AppRun ran the client in the foreground, so TERM/INT to AppRun left the brain and client running with port 8765 open.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1985",
+"group": "pr-1985",
+"area": "clients/linux",
+"title": "Linux: refuse an AT-SPI action when two objects match the same control",
+"key": "linux-atspi--ambiguous-element-match-acts-on-first",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI action lookup picks the first object matching role/title/label/rect, so with two identical controls pressing #2 acts on the first.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2597"
+]
+},
+{
+"id": "issue-2112",
+"group": "issue-2112",
+"area": "clients/linux",
+"title": "[Linux] Background mode cannot type into Chrome web pages: `EditableText.InsertText` is UnknownMethod",
+"key": "linux-atspi--chrome-insert-text-unsupported",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Background mode 'type #N' into Chrome web text fields fails because the client only uses AT-SPI EditableText.InsertText, which Chrome does not implement, and the failure stops the task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2113"
+]
+},
+{
+"id": "pr-2287",
+"group": "pr-2287",
+"area": "clients/linux",
+"title": "fix(linux): press Chromium and Electron elements by their doDefault action",
+"key": "linux-atspi--chromium-press-action-names",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux background press refuses all Chromium/Electron elements because their click action is named doDefault, which is not in PRESS_ACTIONS.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2606"
+]
+},
+{
+"id": "pr-2606",
+"group": "pr-2287",
+"area": "clients/linux",
+"title": "fix(linux): press Chromium check boxes and radio buttons by check or uncheck",
+"key": "linux-atspi--chromium-press-action-names",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux background press refuses Chromium check boxes/radios/switches whose only actions are check/uncheck.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2287"
+]
+},
+{
+"id": "pr-1258",
+"group": "pr-1258",
+"area": "clients/linux",
+"title": "Linux: --stay, element ids in freefall_observe, GTK 4 text boxes",
+"key": "linux-atspi--gtk4-text-box-role-unmapped",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds --stay client mode, element ids in freefall_observe, and maps GTK 4 AT-SPI role 'text box' to a field (missing role hides GTK4 text areas from the element table).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-820"
+]
+},
+{
+"id": "pr-1261",
+"group": "pr-1258",
+"area": "clients/linux",
+"title": "Recognize GTK 4 multiline text fields on Linux",
+"key": "linux-atspi--gtk4-text-box-role-unmapped",
+"category": "bug",
+"platform": "linux",
+"finding": "GTK 4 multiline editors report AT-SPI role 'text box', which Linux maps to group, so they are missing from the numbered element table.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1980",
+"group": "pr-1980",
+"area": "clients/linux",
+"title": "Linux: type #N into an element without EditableText is refused, not reported as typed",
+"key": "linux-atspi--insert-without-editabletext-false-success",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Background 'type #N' calls InsertText on elements without EditableText; Qt returns true, so the client reports ok/ax-insert though nothing was typed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2004"
+]
+},
+{
+"id": "pr-2004",
+"group": "pr-2004",
+"area": "clients/linux",
+"title": "Linux: send AT-SPI InsertText lengths each toolkit expects",
+"key": "linux-atspi--inserttext-length-unit-mismatch",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI InsertText is passed a Unicode scalar count as length, so GTK truncates non-ASCII text (cafe-acute becomes caf) and Qt truncates emoji; PR sends UTF-8 bytes for GTK and UTF-16 units for Qt.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1980"
+]
+},
+{
+"id": "pr-953",
+"group": "pr-953",
+"area": "clients/linux",
+"title": "Linux: fix AT-SPI Unicode typing and verify GTK and Qt on Xvfb",
+"key": "linux-atspi--inserttext-length-units",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI InsertText passes a character count as length; GTK expects UTF-8 bytes and Qt UTF-16 units, so non-ASCII typed text is truncated or gets a trailing NUL while reporting success.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1143"
+]
+},
+{
+"id": "issue-1142",
+"group": "issue-1142",
+"area": "clients/linux",
+"title": "Linux: Background mode can't press GTK buttons under a non-English locale",
+"key": "linux-atspi--localized-action-names",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Background mode cannot press GTK buttons under a non-English locale because AT-SPI GetActions names are localized.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1143"
+]
+},
+{
+"id": "pr-1143",
+"group": "issue-1142",
+"area": "clients/linux",
+"title": "Linux: match AT-SPI actions by their untranslated name",
+"key": "linux-atspi--localized-action-names",
+"category": "bug",
+"platform": "linux",
+"finding": "Match AT-SPI press actions via untranslated GetName instead of localized GetActions names.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1142"
+]
+},
+{
+"id": "pr-1334",
+"group": "issue-1142",
+"area": "clients/linux",
+"title": "Use canonical AT-SPI action names",
+"key": "linux-atspi--localized-action-names",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI press-action selection compared localized GetActions labels to English names, rejecting translated desktops; PR uses canonical GetName.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1214",
+"group": "pr-1214",
+"area": "clients/linux",
+"title": "linux(private): wait for the target app to register on the AT-SPI bus",
+"key": "linux-atspi--private-target-resolve-before-registration",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland --private NAME looks up AT-SPI candidates before apps register after IsEnabled is switched on, so the first run after login fails.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2597",
+"group": "pr-2597",
+"area": "clients/linux",
+"title": "Linux: list AT-SPI switches and document roles",
+"key": "linux-atspi--role-map-missing-switch-document",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI role map drops GTK4 'switch' and document roles to 'group', so they never reach the element table.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2418"
+]
+},
+{
+"id": "pr-2036",
+"group": "pr-2036",
+"area": "clients/linux",
+"title": "fix(linux): replace selected text when typing into an AT-SPI field",
+"key": "linux-atspi--typing-ignores-selection",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux AT-SPI `type #N` inserts at the caret instead of replacing a selected span (selected text survives), unlike the macOS executor.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1982"
+]
+},
+{
+"id": "pr-1525",
+"group": "pr-1525",
+"area": "clients/linux",
+"title": "Preserve edge pixels when downscaling frames",
+"key": "linux-capture--downscale-drops-edge-blocks",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux fit_width uses floor division for output size, dropping partial right/bottom blocks and turning very shallow frames (e.g. 3840x1) into zero-height images that fail JPEG encoding.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1736",
+"pr-694"
+]
+},
+{
+"id": "pr-694",
+"group": "pr-694",
+"area": "clients/linux",
+"title": "Speed up 2\u00d72 averaging for Linux screen frames",
+"key": "linux-capture--downscale-performance",
+"category": "perf",
+"platform": "linux",
+"finding": "Faster 2x2 box-average path for Linux frame downscaling (16-bit sums, in-place rows).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-671",
+"pr-1525",
+"pr-1736"
+]
+},
+{
+"id": "pr-1677",
+"group": "pr-1677",
+"area": "clients/linux",
+"title": "Linux: allow smaller screenshots for local vision models",
+"key": "linux-capture--frame-max-width-config",
+"category": "feature",
+"platform": "linux",
+"finding": "Linux client could not cap screenshot width below 1920 px for slow local vision models (issue #1225).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-990"
+]
+},
+{
+"id": "pr-671",
+"group": "pr-671",
+"area": "clients/linux",
+"title": "Speed up BGRX and RGBX conversion in Linux capture frames",
+"key": "linux-capture--pixel-conversion-performance",
+"category": "perf",
+"platform": "linux",
+"finding": "Faster BGRX/RGBX to RGB conversion in Linux capture by copying bytes directly.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-694"
+]
+},
+{
+"id": "pr-415",
+"group": "pr-415",
+"area": "clients/linux",
+"title": "ci(linux): run Wayland capture end to end on headless Sway",
+"key": "linux-ci--no-wayland-capture-e2e",
+"category": "build-ci",
+"platform": "linux",
+"finding": "Adds a headless Sway + PipeWire Wayland end-to-end CI job for the Linux client (depends on #398/#399 capture fixes).",
+"local_status": "n/a",
+"related": [
+"pr-398",
+"pr-399"
+]
+},
+{
+"id": "pr-1204",
+"group": "pr-1204",
+"area": "clients/linux",
+"title": "feat(linux): ask Freefall about your screen from the app menu, no terminal needed",
+"key": "linux-client--app-menu-prompt-window",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds a GTK4 prompt window launched from the Linux app menu that starts its own owner-verified brain and handles consent in-window.",
+"local_status": "n/a",
+"related": [
+"pr-799",
+"pr-1762"
+]
+},
+{
+"id": "pr-1489",
+"group": "pr-1489",
+"area": "clients/linux",
+"title": "linux: say how to start a brain when the client cannot reach one",
+"key": "linux-client--brain-unreachable-start-hint",
+"category": "feature",
+"platform": "linux",
+"finding": "Linux client prints only 'cannot reach the brain' without telling the user how to start one (Windows already adds a hint).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2353",
+"group": "issue-2353",
+"area": "clients/linux",
+"title": "Linux preview: local model (Ollama) times out on non-instant commands; no GUI/app visible",
+"key": "linux-client--default-30s-task-deadline",
+"category": "question-support",
+"platform": "linux",
+"finding": "Linux AppImage user reports no GUI and 'timed out before the task ended' with local Ollama text models; community traced it to the client's 30 s default --seconds and non-vision models.",
+"local_status": "n/a",
+"related": [
+"issue-1225",
+"pr-2405"
+]
+},
+{
+"id": "pr-799",
+"group": "pr-799",
+"area": "clients/linux",
+"title": "feat(linux): add Arch/Hyprland desktop GUI, drawing overlay, drive mode, and voice",
+"key": "linux-client--desktop-gui-drive-overlay",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds an Arch/Hyprland GTK4 desktop GUI, drawing overlay, ydotool/wtype drive mode and voice for Linux (7.9k lines).",
+"local_status": "n/a",
+"related": [
+"pr-1762",
+"pr-2506",
+"pr-1204"
+]
+},
+{
+"id": "pr-2506",
+"group": "pr-2506",
+"area": "clients/linux",
+"title": "feat(linux): add Drive mode, opt-in wlroots Wayland backend, evdev monitor, and opener",
+"key": "linux-client--drive-mode-wlroots-backend",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds Linux Drive mode, opt-in wlroots Wayland capture/input backend, evdev stop monitor and opener, and raises KEEP_FRAMES 16->256.",
+"local_status": "n/a",
+"related": [
+"pr-799",
+"pr-1358"
+]
+},
+{
+"id": "pr-2439",
+"group": "pr-2439",
+"area": "clients/core",
+"title": "Linux Background: report an empty first element table",
+"key": "linux-client--empty-first-element-table-diagnostic",
+"category": "feature",
+"platform": "linux",
+"finding": "Linux Background gives no diagnostic when the first filtered element table is empty (#2418).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2418"
+]
+},
+{
+"id": "issue-2418",
+"group": "pr-2439",
+"area": "clients/linux",
+"title": "Linux: background mode gets an empty element table for GTK4 apps (gnome-calculator) on X11",
+"key": "linux-atspi--gtk4-screen-extents-zero-origin",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Background/Private mode sends an empty element table for GTK4 apps on X11 because GTK4 reports AT-SPI screen extents at origin (0,0), so every element falls outside the frame and is dropped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2364",
+"pr-2597"
+]
+},
+{
+"id": "pr-2364",
+"group": "pr-2439",
+"area": "clients/linux",
+"title": "Linux: list GTK 4 elements where they are drawn",
+"key": "linux-atspi--gtk4-screen-extents-zero-origin",
+"category": "bug",
+"platform": "linux",
+"finding": "Read GTK4 window-relative AT-SPI positions and place them via the X11 window list so GTK4 elements are listed where drawn.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2418"
+]
+},
+{
+"id": "pr-1958",
+"group": "pr-1958",
+"area": "clients/linux",
+"title": "feat(linux): Live mode for the Linux client (freefall-linux --live)",
+"key": "linux-client--live-mode-support",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds Live mode (mic + screen streaming to the brain's Live agent) to the headless Linux client via freefall-linux --live.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1762",
+"group": "pr-1762",
+"area": "clients/linux",
+"title": "feat(linux): add PyQt6 X11 desktop client with frosted UI & TTS (ref #63)",
+"key": "linux-client--pyqt-desktop-app",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds a separate PyQt6 X11 desktop client for Linux with overlay, TTS/STT and xdotool control (7.7k lines).",
+"local_status": "n/a",
+"related": [
+"pr-799",
+"pr-1204"
+]
+},
+{
+"id": "pr-2641",
+"group": "pr-2641",
+"area": "clients/linux",
+"title": "linux: add a --version flag to the Linux client",
+"key": "linux-client--version-flag-missing",
+"category": "feature",
+"platform": "linux",
+"finding": "Add a --version flag to the Linux client.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1916",
+"group": "pr-1916",
+"area": "clients/linux",
+"title": "Linux KDE client: spoken requests act end to end (open apps, web search, Linux Live prompt)",
+"key": "linux-desktop-app--native-gui-client",
+"category": "feature",
+"platform": "linux",
+"finding": "Large KDE Linux native client (tray, settings UI, voice, open capability, Linux prompt changes, 'Permissao total' toggle disabling confirmations) across Rust, Python brain and protocol.",
+"local_status": "n/a",
+"related": [
+"pr-2603",
+"pr-2405",
+"pr-2120"
+]
+},
+{
+"id": "pr-2603",
+"group": "pr-1916",
+"area": "clients/linux",
+"title": "Linux preview: a GTK 3 front-end for the headless client",
+"key": "linux-desktop-app--native-gui-client",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds a GTK 3 Python front-end wrapping the headless Linux client; reviewer found its save_config loses settings on BOM-prefixed config.",
+"local_status": "n/a",
+"related": [
+"pr-1916",
+"pr-2405",
+"pr-2120"
+]
+},
+{
+"id": "pr-2405",
+"group": "pr-1916",
+"area": "clients/linux",
+"title": "Linux: a desktop app with the Mac app's panel, Drop and first run",
+"key": "linux-desktop-app--native-gui-client",
+"category": "feature",
+"platform": "linux",
+"finding": "Native Linux desktop app (Python/GTK4 tray, panel, Drop, onboarding) mirroring the Mac app, plus core consent/ui changes and AppImage packaging.",
+"local_status": "n/a",
+"related": [
+"pr-1916",
+"pr-2603",
+"pr-2120",
+"issue-2353"
+]
+},
+{
+"id": "pr-2120",
+"group": "pr-1916",
+"area": "clients/linux",
+"title": "Linux: Add native source installation, improve X11 and Wayland support, and introduce voice input and GTK UI",
+"key": "linux-desktop-app--native-gui-client",
+"category": "feature",
+"platform": "linux",
+"finding": "Large Linux-first PR: native source install script, X11/Wayland changes, voice input, GTK UI, CI and Python brain edits.",
+"local_status": "n/a",
+"related": [
+"pr-1916",
+"pr-2603",
+"pr-2405"
+]
+},
+{
+"id": "pr-1347",
+"group": "pr-1347",
+"area": "clients/linux",
+"title": "Keep Linux drive input on the bound window and let go of held keys",
+"key": "linux-drive--input-not-bound-to-target-held-keys",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux drive input (XTest/portal) ignores the bound private target (clicks/typing can land on other windows) and does not release held keys/buttons on Esc or partial failure.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1169",
+"group": "pr-1169",
+"area": "clients/linux",
+"title": "test(linux): start private AT-SPI registry in Xvfb E2E",
+"key": "linux-e2e--atspi-registry-not-started",
+"category": "build-ci",
+"platform": "linux",
+"finding": "Linux Xvfb e2e script relies on D-Bus activation of the AT-SPI registry, which fails with NameHasNoOwner inside dbus-run-session without systemd (Fedora).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2226",
+"group": "pr-2226",
+"area": "clients/linux",
+"title": "Linux: build the pipewire feature in the Xvfb end-to-end script",
+"key": "linux-e2e--script-feature-and-x11-env",
+"category": "build-ci",
+"platform": "linux",
+"finding": "Linux Xvfb e2e script builds without --features pipewire and lets WAYLAND_DISPLAY leak so fixtures open on the host desktop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-953"
+]
+},
+{
+"id": "pr-542",
+"group": "pr-542",
+"area": "clients/linux",
+"title": "Keep the Linux Xvfb end-to-end test off a Wayland desktop",
+"key": "linux-e2e--wayland-env-leaks-into-xvfb",
+"category": "tests-only",
+"platform": "linux",
+"finding": "make e2e-linux run from a Wayland desktop leaks WAYLAND_DISPLAY/XDG_SESSION_TYPE so fixtures open on the real desktop and the client picks the Wayland portal (hang).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-504",
+"pr-2381"
+]
+},
+{
+"id": "pr-504",
+"group": "pr-504",
+"area": "clients/linux",
+"title": "Isolate concurrent Xvfb integration test runs",
+"key": "linux-e2e--xvfb-concurrent-isolation",
+"category": "tests-only",
+"platform": "linux",
+"finding": "Concurrent Xvfb e2e runs collide on a fixed display number and shared fixture/state files.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-542"
+]
+},
+{
+"id": "pr-207",
+"group": "pr-207",
+"area": "clients/linux",
+"title": "Linux client: add Hyprland IPC for displays, windows and target resolution",
+"key": "linux-hyprland--ipc-window-target-resolution",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds a Hyprland IPC client for displays, windows and --private target resolution on the Linux client (first slice of a Hyprland lane).",
+"local_status": "n/a",
+"related": [
+"pr-431"
+]
+},
+{
+"id": "pr-1466",
+"group": "pr-1466",
+"area": "clients/linux",
+"title": "linux: type CRLF and lone CR as Return",
+"key": "linux-input--cr-crlf-not-mapped-to-return",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Unicode input mapper rejects CR ('control character in text'), so CRLF or lone CR text fails instead of typing Return.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-992",
+"group": "pr-992",
+"area": "clients/linux",
+"title": "Linux: track held keys/buttons and release on partial failure or shutdown",
+"key": "linux-input--held-keys-not-tracked-or-released",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux XTestInput and RemoteInput do not track held keys/buttons, so a mid-batch failure, release_all or drop can leave keys or buttons stuck down.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1579",
+"pr-2224"
+]
+},
+{
+"id": "pr-1579",
+"group": "pr-992",
+"area": "clients/linux",
+"title": "Linux: Wayland/PipeWire and input fixes",
+"key": "linux-input--held-keys-not-tracked-or-released",
+"category": "bug",
+"platform": "linux",
+"finding": "Bundle of Linux Wayland/PipeWire and input fixes: private origin for RemoteInput motion, fail-closed source_type check, StreamState::Error handling, held-input tracking, --help in AppRun, private_display for linux.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-992",
+"pr-887"
+]
+},
+{
+"id": "pr-635",
+"group": "pr-635",
+"area": "clients/linux",
+"title": "linux(wayland): track and release held portal input",
+"key": "linux-input--held-keys-not-tracked-released",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland RemoteInput does not track held keys/buttons, so release_all/let_go never release agent-held input on Esc twice, takeover, failed post or exit.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-608"
+]
+},
+{
+"id": "pr-608",
+"group": "pr-635",
+"area": "clients/linux",
+"title": "linux(x11): track and release held drive input",
+"key": "linux-input--held-keys-not-tracked-released",
+"category": "bug",
+"platform": "linux",
+"finding": "X11 XTestInput does not track held input: agent's own held ctrl trips the user-modifier guard and held keys/buttons are never released on stop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-635"
+]
+},
+{
+"id": "pr-2160",
+"group": "pr-2160",
+"area": "clients/linux",
+"title": "fix(linux): map shared key aliases to keysyms",
+"key": "linux-keys--shared-key-aliases-unmapped",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux keysyms table lacks shared key-grammar aliases (pgup, ret, bksp, del, minus, arrowup, opt, ctl, command, rightwin, punctuation names), so `press` with them fails 'unsupported Linux key'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-642"
+]
+},
+{
+"id": "pr-642",
+"group": "pr-2160",
+"area": "clients/linux",
+"title": "fix(linux): support rightctrl, rightalt, and rightwin modifier aliases",
+"key": "linux-keys--shared-key-aliases-unmapped",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux keysyms lack rightctrl/rightalt/rightwin aliases that Python key grammar accepts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2160"
+]
+},
+{
+"id": "pr-1416",
+"group": "pr-1416",
+"area": "clients/linux",
+"title": "linux: accept the del key alias as forward delete",
+"key": "linux-keysyms--del-alias-missing",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux keysyms has no 'del' alias, so a model line 'press del' (which the prompt recommends) fails with unsupported Linux key before any input.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2182",
+"group": "pr-2182",
+"area": "clients/linux",
+"title": "Linux: test Background stop and monitor loss during a queued wait",
+"key": "linux-monitor--stop-during-queued-wait-tests",
+"category": "tests-only",
+"platform": "linux",
+"finding": "Adds Linux tests that a Background stop or monitor loss during a queued wait cancels the wait and its queued click.",
+"local_status": "n/a",
+"related": [
+"pr-2452"
+]
+},
+{
+"id": "pr-2452",
+"group": "pr-2452",
+"area": "clients/linux",
+"title": "Report a stop followed by monitor disconnect once",
+"key": "linux-monitor--stop-then-disconnect-reported-twice",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux ChannelMonitor::drain reports a Stop followed by sender disconnect in the same drain as two Esc-twice stops (4 Escape events).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2182"
+]
+},
+{
+"id": "pr-1705",
+"group": "pr-1705",
+"area": "clients/linux",
+"title": "fix(linux): negotiate PipeWire buffer types, handle stream disconnect\u2026",
+"key": "linux-pipewire--buffer-negotiation-and-frame-validation",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux PipeWire backend: negotiate SPA_PARAM_Buffers (MemFd/MemPtr), dequeue before format, validate SHM chunks, raise framerate ceiling to 120, fail fast on Paused/Unconnected and pin one frame per capture cycle.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1080",
+"pr-1999",
+"issue-2179"
+]
+},
+{
+"id": "pr-2277",
+"group": "pr-2277",
+"area": "clients/linux",
+"title": "Linux: honor PipeWire DMA-BUF mapping offsets",
+"key": "linux-pipewire--dmabuf-mapoffset-ignored",
+"category": "bug",
+"platform": "linux",
+"finding": "PipeWire DMA-BUF reader maps from offset 0 and ignores spa_data.mapoffset, copying wrong bytes or rejecting frames when mapoffset is nonzero.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1676",
+"pr-2170"
+]
+},
+{
+"id": "pr-1496",
+"group": "pr-1496",
+"area": "clients/linux",
+"title": "fix(linux): advertise a DRM modifier and read linear DMA-BUF frames on Wayland (niri)",
+"key": "linux-pipewire--dmabuf-modifier-negotiation",
+"category": "bug",
+"platform": "linux",
+"finding": "On niri the compositor requires a DRM modifier and delivers DMA-BUFs; the client offered no modifier and could not read DMA-BUF frames, so no frame ever arrived.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1259",
+"pr-2005",
+"pr-1857"
+]
+},
+{
+"id": "pr-2005",
+"group": "pr-1496",
+"area": "clients/linux",
+"title": "fix(linux): bound a DMA-BUF read by the descriptor's size, not maxsize (niri still times out on v0.3.0)",
+"key": "linux-pipewire--dmabuf-maxsize-bound-drops-frames",
+"category": "bug",
+"platform": "linux",
+"finding": "read_dmabuf rejects every frame because niri reports spa_data.maxsize=1 for DMA-BUFs and the code treats maxsize as the buffer bound; fix bounds by lseek(fd, SEEK_END).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1857",
+"pr-1496",
+"issue-1259"
+]
+},
+{
+"id": "pr-1857",
+"group": "pr-1496",
+"area": "clients/linux",
+"title": "fix(linux): ignore PipeWire maxsize for DMA-BUF frames",
+"key": "linux-pipewire--dmabuf-maxsize-bound-drops-frames",
+"category": "bug",
+"platform": "linux",
+"finding": "Same as #2005: PipeWire maxsize (1 on niri) used as DMA-BUF bound drops every frame; this variant removes the bound and relies on mmap failure.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2005",
+"pr-1496"
+]
+},
+{
+"id": "issue-1259",
+"group": "pr-1496",
+"area": "clients/linux",
+"title": "Linux AppImage: no screen capture on Hyprland (Wayland DMA-BUF frames not handled)",
+"key": "linux-pipewire--dmabuf-modifier-negotiation",
+"category": "bug",
+"platform": "linux",
+"finding": "Hyprland delivers DMA-BUF frames that the client neither negotiated (no modifier) nor read, so capture times out.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1496",
+"pr-2005",
+"pr-1857"
+]
+},
+{
+"id": "issue-1853",
+"group": "pr-1496",
+"area": "clients/linux",
+"title": "Linux Wayland (niri): 0.3.0 drops every DMA-BUF frame because it treats maxsize as the buffer size",
+"key": "linux-pipewire--dmabuf-maxsize-rejects-frames",
+"category": "bug",
+"platform": "linux",
+"finding": "niri sets spa_data.maxsize=1 for DMA-BUFs, and read_dmabuf rejects map_len > maxsize, so every frame is dropped and capture times out.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1495"
+]
+},
+{
+"id": "issue-1495",
+"group": "pr-1496",
+"area": "clients/linux",
+"title": "Linux Wayland (niri): link fails with \"no more input formats\" because the format offer has no Video:modifier; DMA-BUF fr",
+"key": "linux-pipewire--dmabuf-maxsize-rejects-frames",
+"category": "bug",
+"platform": "linux",
+"finding": "niri: format offer lacked Video:modifier and DMA-BUF frames were unreadable; after v0.3.0 negotiation works but frames are still refused by the maxsize check.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1853",
+"pr-2181"
+]
+},
+{
+"id": "pr-2175",
+"group": "pr-2175",
+"area": "clients/linux",
+"title": "Linux: test the PipeWire reader with a real kernel DMA-BUF on request",
+"key": "linux-pipewire--dmabuf-reader-maxsize",
+"category": "tests-only",
+"platform": "linux",
+"finding": "Adds an opt-in Linux test exercising the PipeWire DMA-BUF reader with a real /dev/udmabuf buffer (adds libc dev-dependency).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2170",
+"group": "pr-2170",
+"area": "clients/linux",
+"title": "Linux: report PipeWire first-frame timing and buffer type on request",
+"key": "linux-pipewire--first-frame-diagnostics",
+"category": "feature",
+"platform": "linux",
+"finding": "Opt-in FREEFALL_PIPEWIRE_DIAGNOSTICS stderr summary of first-frame timing and buffer type.",
+"local_status": "n/a",
+"related": [
+"pr-2277"
+]
+},
+{
+"id": "issue-967",
+"group": "issue-967",
+"area": "clients/linux",
+"title": "Linux Wayland (Hyprland): AppImage exits with \"error: no frame from the compositor yet\" after selecting full screen",
+"key": "linux-pipewire--first-frame-race-before-capture",
+"category": "bug",
+"platform": "linux",
+"finding": "Hyprland Wayland: Linux client exits 'no frame from the compositor yet' because it captured before PipeWire delivered the first frame.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1024",
+"pr-1153",
+"pr-398",
+"issue-1853"
+]
+},
+{
+"id": "pr-1153",
+"group": "issue-967",
+"area": "clients/linux",
+"title": "Linux Wayland: capture reliable PipeWire frames on Hyprland and fail closed in Private mode",
+"key": "linux-pipewire--first-frame-race-before-capture",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland PipeWire capture: wait for first frame, negotiate SPA_PARAM_Buffers MemFd|MemPtr, drop MAP_BUFFERS, fail closed in Private mode on Hyprland.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-967",
+"pr-1024",
+"pr-398",
+"pr-399"
+]
+},
+{
+"id": "pr-1024",
+"group": "issue-967",
+"area": "clients/linux",
+"title": "Linux Wayland: wait for the first PipeWire frame before the first grab (#967)",
+"key": "linux-pipewire--first-frame-race-before-capture",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland client grabs before the first PipeWire frame arrives; wait up to 5 s for it.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-967",
+"pr-1153",
+"pr-398"
+]
+},
+{
+"id": "pr-398",
+"group": "issue-967",
+"area": "clients/linux",
+"title": "linux(portal): wait for the first PipeWire frame before the session starts",
+"key": "linux-pipewire--first-frame-race-before-capture",
+"category": "bug",
+"platform": "linux",
+"finding": "PipeWireFrames::start returns before any frame, so every Wayland session fails 'no frame from the compositor yet'; KDE window streams report 0x0 size.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-967",
+"pr-1024",
+"pr-1153"
+]
+},
+{
+"id": "pr-1080",
+"group": "pr-1080",
+"area": "clients/linux",
+"title": "fix(linux): negotiate PipeWire MemFd buffers and wait for first Wayland frame",
+"key": "linux-pipewire--first-frame-readiness",
+"category": "bug",
+"platform": "linux",
+"finding": "KDE Wayland 'no frame from the compositor yet': client did not negotiate MemFd buffers and did not wait for the first frame.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-801",
+"pr-1705",
+"issue-2179"
+]
+},
+{
+"id": "pr-801",
+"group": "pr-1080",
+"area": "clients/linux",
+"title": "fix(linux): signal Wayland capture readiness on the first usable PipeWire frame",
+"key": "linux-pipewire--first-frame-readiness",
+"category": "bug",
+"platform": "linux",
+"finding": "KDE Wayland capture reported ready before the first PipeWire buffer and portal may omit window size, causing 'unknown display' on first capture.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1080"
+]
+},
+{
+"id": "issue-2179",
+"group": "pr-1080",
+"area": "clients/linux",
+"title": "Kwin Wayland no frame from compositor",
+"key": "linux-pipewire--first-frame-readiness",
+"category": "bug",
+"platform": "linux",
+"finding": "KDE (CachyOS) Wayland: client dies with 'no frame from compositor yet' after picking a screen; reporter on pre-0.3.0 AppImage.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1080",
+"pr-801",
+"pr-1705"
+]
+},
+{
+"id": "pr-1999",
+"group": "pr-1999",
+"area": "clients/linux",
+"title": "fix(linux): accept COSMIC fixed 60/1 PipeWire framerate and harden frame validation",
+"key": "linux-pipewire--framerate-range-excludes-compositor-rate",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux PipeWire EnumFormat caps VideoFramerate at 30/1 so COSMIC's fixed 60/1 ScreenCast fails negotiation with 'no more output formats'; portal::stream_failed only recognises 'no more input formats'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1977",
+"pr-1705"
+]
+},
+{
+"id": "issue-1977",
+"group": "pr-1999",
+"area": "clients/linux",
+"title": "Freefall v0.3.0: PipeWire capture fails on Pop!_OS COSMIC Wayland with \"no more output formats\"",
+"key": "linux-pipewire--framerate-range-excludes-compositor-rate",
+"category": "bug",
+"platform": "linux",
+"finding": "COSMIC Wayland capture fails 'no more output formats' because the client's 0..30 fps range excludes COSMIC's fixed 60/1.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1999",
+"pr-1705"
+]
+},
+{
+"id": "pr-2181",
+"group": "pr-1999",
+"area": "clients/linux",
+"title": "Linux capture on COSMIC: reach its fixed 60/1 frame rate and fall back to SHM when linear DMA-BUF frames are blank",
+"key": "linux-pipewire--fixed-framerate-above-30-rejected",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux PipeWire capture on COSMIC fails negotiation because the client's framerate range tops out at 30/1 while COSMIC offers fixed 60/1; afterwards linear DMA-BUF MemFd frames arrive blank and need an SHM renegotiation fallback.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1003",
+"issue-1495"
+]
+},
+{
+"id": "pr-1003",
+"group": "pr-1999",
+"area": "clients/linux",
+"title": "Linux: accept a fixed PipeWire frame rate above 30/1 (COSMIC offers 60/1)",
+"key": "linux-pipewire--fixed-framerate-above-30-rejected",
+"category": "bug",
+"platform": "linux",
+"finding": "COSMIC ScreenCast offers a fixed 60/1 framerate, outside the client's 0/1..30/1 range, so PipeWire negotiation fails and no frame arrives.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2181"
+]
+},
+{
+"id": "pr-400",
+"group": "pr-400",
+"area": "clients/linux",
+"title": "linux(pw): crop GNOME window streams to the VideoCrop region",
+"key": "linux-pipewire--gnome-window-stream-videocrop-ignored",
+"category": "bug",
+"platform": "linux",
+"finding": "GNOME window streams deliver a monitor-sized buffer with VideoCrop metadata; client sends the whole buffer and reports wrong display size in Private mode.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-431"
+]
+},
+{
+"id": "pr-399",
+"group": "pr-399",
+"area": "clients/linux",
+"title": "linux(pw): read memfd buffers with a read-only mmap (fixes SIGSEGV on wlroots)",
+"key": "linux-pipewire--memfd-map-buffers-sigsegv",
+"category": "bug",
+"platform": "linux",
+"finding": "wlroots portals send memfd buffers mappable but not readable; MAP_BUFFERS then segfaults on copy; PR maps memfd read-only itself.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1153"
+]
+},
+{
+"id": "pr-1676",
+"group": "pr-1676",
+"area": "clients/linux",
+"title": "Linux: keep PipeWire captures consistent across resize and disconnect",
+"key": "linux-pipewire--stale-frame-after-disconnect",
+"category": "bug",
+"platform": "linux",
+"finding": "PipeWire capture keeps serving the last cached frame after the source disconnects/pauses or the server exits, and resize can mix bounds and pixels from different frames.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2277"
+]
+},
+{
+"id": "issue-1185",
+"group": "issue-1185",
+"area": "clients/linux",
+"title": "Linux (Wayland): ScreenCast links by the portal's node id in a fresh PipeWire connection; with a webcam attached the str",
+"key": "linux-pipewire--stream-links-wrong-node-id",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux client linked the PipeWire stream by the portal's node id in a fresh connection, which can name a different node (webcam), so no frame arrived.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1496"
+]
+},
+{
+"id": "pr-1222",
+"group": "issue-1185",
+"area": "clients/linux",
+"title": "Linux Wayland: link capture by the portal's PipeWire serial, not its node id",
+"key": "linux-pipewire--portal-node-id-vs-serial-link",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland capture linked the portal's node id in a different PipeWire connection, which can name another node (e.g. webcam); should link by pipewire-serial via target.object.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1729",
+"group": "issue-1729",
+"area": "clients/linux",
+"title": "Linux: --max-width 7680 can leave the brain without a frame on a 7680\u00d72160 display",
+"key": "linux-pixels--fit-width-ignores-brain-pixel-limit",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Canvas::fit_width only bounds width, so --max-width 7680 on a 7680x2160 (or portrait) display sends frames over the brain's 16,000,000-pixel limit and every frame is rejected.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1225"
+]
+},
+{
+"id": "pr-1736",
+"group": "issue-1729",
+"area": "clients/linux",
+"title": "Linux: scale frames to the brain pixel limit, not just the width (#1729)",
+"key": "linux-capture--downscale-ignores-brain-pixel-limit",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Canvas::fit_width only caps width, so a large --max-width on an ultrawide display sends a frame over the brain's 16,000,000-pixel limit and the brain rejects it ('frame too large').",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1525",
+"pr-694"
+]
+},
+{
+"id": "pr-990",
+"group": "pr-990",
+"area": "clients/linux",
+"title": "Linux: fix Canvas::fit_width panic on shallow ultra-wide frames",
+"key": "linux-pixels--fit-width-zero-height-shallow-frame",
+"category": "bug",
+"platform": "linux",
+"finding": "Canvas::fit_width yields a 0-height canvas for shallow ultra-wide frames (e.g. 3840x1), producing an empty/unencodable frame.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-916",
+"pr-1677"
+]
+},
+{
+"id": "issue-820",
+"group": "issue-820",
+"area": "clients/linux",
+"title": "Linux GNOME Wayland: background mode never starts, the GlobalShortcuts portal says \"An app id is required\"",
+"key": "linux-portal--globalshortcuts-missing-app-id",
+"category": "bug",
+"platform": "linux",
+"finding": "On GNOME Wayland the GlobalShortcuts portal refuses an unregistered app id, so background mode never gets a stop shortcut and the error was swallowed.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1258",
+"pr-2405"
+]
+},
+{
+"id": "pr-1666",
+"group": "issue-820",
+"area": "clients/linux",
+"title": "linux: install a hidden desktop file so GNOME accepts the portal app id",
+"key": "linux-portal--app-id-has-no-installed-desktop-file",
+"category": "bug",
+"platform": "linux",
+"finding": "GNOME portal Registry rejects app id ai.freefall.app because no matching .desktop is installed, so GlobalShortcuts refuses and Background mode cannot start; PR auto-writes a hidden desktop file.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1640",
+"pr-906"
+]
+},
+{
+"id": "pr-1640",
+"group": "issue-820",
+"area": "clients/linux",
+"title": "linux: register the portal app id freefall to match the shipped desktop file",
+"key": "linux-portal--app-id-has-no-installed-desktop-file",
+"category": "bug",
+"platform": "linux",
+"finding": "Default Linux portal app id ai.freefall.app does not match the shipped freefall.desktop, so GNOME registration fails and BindShortcuts says 'An app id is required'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1666",
+"pr-906"
+]
+},
+{
+"id": "pr-906",
+"group": "issue-820",
+"area": "clients/linux",
+"title": "linux: register a portal app id before binding the stop shortcut",
+"key": "linux-portal--app-id-has-no-installed-desktop-file",
+"category": "bug",
+"platform": "linux",
+"finding": "GNOME GlobalShortcuts BindShortcuts fails with 'An app id is required' because no portal app id is registered first.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1640",
+"pr-1666"
+]
+},
+{
+"id": "pr-432",
+"group": "pr-432",
+"area": "clients/linux",
+"title": "linux(portal): keep ScreenCast and RemoteDesktop grants with restore tokens",
+"key": "linux-portal--no-restore-token-persist",
+"category": "feature",
+"platform": "linux",
+"finding": "Persist ScreenCast/RemoteDesktop grants with portal restore tokens so the share dialog does not appear every Wayland run.",
+"local_status": "n/a",
+"related": [
+"pr-398"
+]
+},
+{
+"id": "pr-1988",
+"group": "pr-1988",
+"area": "clients/linux",
+"title": "Linux: bound AT-SPI discovery and release rejected portal requests",
+"key": "linux-portal--response-waiter-thread-leaks-connection",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux startup can hang/leak: AT-SPI launcher GetAddress on the session bus has no call timeout, and a portal Request waiter thread is spawned before the method call so a rejected call leaves a thread holding the D-Bus connection.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2282",
+"pr-1486"
+]
+},
+{
+"id": "pr-2282",
+"group": "pr-1988",
+"area": "clients/linux",
+"title": "Linux: release portal connection after a response timeout",
+"key": "linux-portal--response-waiter-thread-leaks-connection",
+"category": "bug",
+"platform": "linux",
+"finding": "After a 120 s portal Response timeout the waiter thread keeps the D-Bus connection (and portal session) alive.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1988"
+]
+},
+{
+"id": "issue-2608",
+"group": "issue-2608",
+"area": "clients/linux",
+"title": "Linux (KDE Wayland): ScreenCast permission dialog repeats every run because restore_token/persist_mode is never used",
+"key": "linux-portal--screencast-consent-not-persisted",
+"category": "bug",
+"platform": "linux",
+"finding": "KDE Wayland ScreenCast consent dialog reappears every run because the client never sends persist_mode nor reuses restore_token.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2381",
+"group": "pr-2381",
+"area": "clients/linux",
+"title": "fix(linux): Wayland portal error handling, Linux doctor checks, and Xvfb e2e isolation",
+"key": "linux-portal--selectsources-retry-and-linux-doctor",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux: SelectSources failure (incl. user cancel) retried on a closed session masking the real error; GlobalShortcuts monitor started in dry-run/guide and after the ScreenCast picker; freefall doctor imports Quartz/prints macOS advice on Linux; Xvfb e2e inherits Wayland env.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-542"
+]
+},
+{
+"id": "pr-1486",
+"group": "pr-1486",
+"area": "clients/linux",
+"title": "linux: do not reopen the portal picker after the user cancels",
+"key": "linux-portal--selectsources-retry-on-user-cancel",
+"category": "bug",
+"platform": "linux",
+"finding": "Wayland portal SelectSources retries without cursor_mode on any error, including user cancel, losing the cancellation reason (retry on invalidated session).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1988"
+]
+},
+{
+"id": "pr-1478",
+"group": "pr-1478",
+"area": "clients/linux",
+"title": "linux: keep X11 Private mode working without AT-SPI",
+"key": "linux-private--atspi-required-before-display-check",
+"category": "bug",
+"platform": "linux",
+"finding": "X11 Private mode fails at startup when the AT-SPI bus is missing even though X11 capture/matching does not need it, and the AT-SPI error masks the 'no graphical session' error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2063",
+"group": "pr-2063",
+"area": "clients/linux",
+"title": "Linux: keep Private mode working when a process name ends mid-character",
+"key": "linux-proc--stat-read-as-utf8-string",
+"category": "bug",
+"platform": "linux",
+"finding": "Reading /proc/PID/stat as UTF-8 string fails when the kernel truncates a process name mid-character, so Private mode cannot bind the app even by PID.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2222"
+]
+},
+{
+"id": "issue-2392",
+"group": "issue-2392",
+"area": "clients/linux",
+"title": "[Linux/Hyprland] Background mode: Hyprland ignores preferred_trigger, stop-shortcut never binds (root cause confirmed, h",
+"key": "linux-wayland--hyprland-stop-shortcut-unbound",
+"category": "bug",
+"platform": "linux",
+"finding": "On Hyprland, xdg-desktop-portal-hyprland ignores preferred_trigger, so the stop shortcut binds no keys and Background mode refuses to start.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1358",
+"issue-2297",
+"issue-2417"
+]
+},
+{
+"id": "pr-1358",
+"group": "issue-2392",
+"area": "clients/linux",
+"title": "feat(linux): --check reports which modes run, and Background mode runs on Hyprland",
+"key": "linux-wayland--hyprland-stop-shortcut-unbound",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds freefall-linux --check mode diagnostics and a Hyprland Background-mode fallback (one confirming stop-shortcut press) since Hyprland binds no keys for preferred_trigger.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2392",
+"issue-2297",
+"issue-2113"
+]
+},
+{
+"id": "pr-2403",
+"group": "pr-2403",
+"area": "clients/linux",
+"title": "Linux: fail before the portal when built without the pipewire feature",
+"key": "linux-wayland--no-pipewire-check-after-portal-dialog",
+"category": "bug",
+"platform": "linux",
+"finding": "Default (no-pipewire) Linux build opens the Wayland screen-share portal dialog before failing with 'no PipeWire support'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2297",
+"group": "issue-2297",
+"area": "clients/linux",
+"title": "[Linux/Wayland] Background mode fails on Hyprland: An app id is required",
+"key": "linux-wayland--portal-app-id-desktop-file-missing",
+"category": "bug",
+"platform": "linux",
+"finding": "Linux Background mode on Wayland fails with portal NotAllowed 'An app id is required' because no ai.freefall.app.desktop file is installed for the registered app id.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2417",
+"issue-2392",
+"pr-1358"
+]
+},
+{
+"id": "issue-2417",
+"group": "issue-2297",
+"area": "clients/linux",
+"title": "[Linux/Wayland] Background mode fails on Ubuntu GNOME (no Xorg session): \"An app id is required\"",
+"key": "linux-wayland--portal-app-id-desktop-file-missing",
+"category": "bug",
+"platform": "linux",
+"finding": "Ubuntu GNOME Wayland (no Xorg) Background mode fails with 'An app id is required' at stop-shortcut binding, leaving no way to use Background mode.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2297",
+"issue-2392"
+]
+},
+{
+"id": "issue-848",
+"group": "issue-848",
+"area": "clients/linux",
+"title": "Linux: screen capture fails on Kali GNOME Wayland with \u201cno frame from the compositor yet.....",
+"key": "linux-wayland-capture--first-frame-not-awaited",
+"category": "bug",
+"platform": "linux",
+"finding": "GNOME Wayland capture fails with 'no frame from the compositor yet' because the client took the first screenshot before PipeWire delivered a frame.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-991",
+"group": "pr-991",
+"area": "clients/linux",
+"title": "Linux: fail closed in Wayland Private mode when ownership cannot be verified",
+"key": "linux-wayland-private--ownership-unverifiable",
+"category": "security",
+"platform": "linux",
+"finding": "Proposes refusing --private on Wayland because the portal cannot prove which process owns the picked window.",
+"local_status": "n/a",
+"related": [
+"pr-916",
+"pr-2222"
+]
+},
+{
+"id": "pr-431",
+"group": "pr-431",
+"area": "clients/linux",
+"title": "linux(portal): check the picked window before Private mode sends a Wayland frame",
+"key": "linux-wayland-private--picked-window-not-verified",
+"category": "security",
+"platform": "linux",
+"finding": "Wayland Private mode trusts the portal window pick, so picking the wrong window sends another app's pixels as the target's; PR adds AT-SPI size verification.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-207",
+"pr-400"
+]
+},
+{
+"id": "pr-2222",
+"group": "pr-2222",
+"area": "clients/linux",
+"title": "Linux: resolve Wayland --private pid:N from /proc when there is no AT-SPI candidate",
+"key": "linux-wayland-private--pid-candidate-from-proc",
+"category": "feature",
+"platform": "linux",
+"finding": "Wayland --private pid:N cannot bind an app that has a window but no AT-SPI tree because candidates come only from AT-SPI.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-991",
+"pr-2063"
+]
+},
+{
+"id": "pr-318",
+"group": "pr-318",
+"area": "clients/linux",
+"title": "feat(linux): add X11 window discovery and process identity",
+"key": "linux-x11--window-discovery-pid-identity",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds X11 window discovery reporting window ids, PIDs and process start times for the Linux client.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-84",
+"group": "pr-84",
+"area": "clients/linux",
+"title": "List X11 windows and verify their owning processes on Linux",
+"key": "linux-x11--window-owner-trusts-net-wm-pid",
+"category": "security",
+"platform": "linux",
+"finding": "Linux X11 window listing trusts the self-declared _NET_WM_PID, so another process can label its window with the Private-mode target's PID and have it treated as the target's window; PR verifies ownership with XRes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-246"
+]
+},
+{
+"id": "pr-2224",
+"group": "pr-2224",
+"area": "clients/linux",
+"title": "Linux: treat AltGr (ISO_Level3_Shift / Mode_switch) as a held modifier in X11 drive mode",
+"key": "linux-x11-input--altgr-not-in-modifier-guard",
+"category": "bug",
+"platform": "linux",
+"finding": "X11 drive-mode modifier guard ignores AltGr (ISO_Level3_Shift / Mode_switch), so input is posted while the user holds AltGr and produces altered keysyms.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-992"
+]
+},
+{
+"id": "pr-1120",
+"group": "pr-1120",
+"area": "clients/linux",
+"title": "Linux client: Private mode shows a window only once its app drew all of it",
+"key": "linux-x11-private--damage-bbox-counts-unpainted-window",
+"category": "security",
+"platform": "linux",
+"finding": "X11 Private mode treats Damage.Create's initial whole-window report and a union bounding box of damage as a full repaint, so frames can contain pixels of other windows stacked over the target.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1422",
+"group": "pr-1422",
+"area": "clients/linux",
+"title": "linux: clip each Private-mode window to its own area",
+"key": "linux-x11-private--window-clip-from-first-contained-keep-rect",
+"category": "bug",
+"platform": "linux",
+"finding": "X11 Private mode pastes each target window using the first keep-rect contained in it, so a larger window above a smaller same-app window is clipped to the small rect and mostly black.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1986"
+]
+},
+{
+"id": "pr-1986",
+"group": "pr-1422",
+"area": "clients/linux",
+"title": "Linux: preserve overlapping target windows in X11 Private mode",
+"key": "linux-x11-private--window-clip-from-first-contained-keep-rect",
+"category": "bug",
+"platform": "linux",
+"finding": "X11 Private capture drops the top of two identically-sized same-app windows and lets a larger window inherit a smaller window's clip.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1422"
+]
+},
+{
+"id": "pr-1428",
+"group": "pr-1428",
+"area": "clients/linux",
+"title": "linux: restore temporary XTest keycodes after typing non-keyboard characters",
+"key": "linux-x11-xtest--spare-keycode-not-restored",
+"category": "bug",
+"platform": "linux",
+"finding": "XTest typing of off-keymap characters never unmaps the borrowed spare keycode on release, so after ~19 distinct characters typing fails with 'no free keycode'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1147",
+"group": "issue-1147",
+"area": "clients/linux",
+"title": "Release for Linux",
+"key": "release--linux-build",
+"category": "feature",
+"platform": "linux",
+"finding": "Request to release Freefall for Linux.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1793",
+"group": "pr-1793",
+"area": "clients/linux",
+"title": "Clients: reject port 0 before connecting or starting the bundled brain",
+"key": "rust-client--brain-url-port-zero-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "Rust clients accept a brain URL with port 0, so Windows may start a bundled brain then wait on port 0 and Linux may open the Wayland share dialog before the bad destination is rejected.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-322",
+"group": "pr-322",
+"area": "clients/linux",
+"title": "Convert scroll pixels to signed wheel lines in the Rust clients",
+"key": "rust-client--scroll-pixels-not-converted-to-lines",
+"category": "bug",
+"platform": "windows",
+"finding": "Rust clients passed scroll screenshot pixels directly as wheel lines, producing oversized/wrong-direction Windows wheel deltas.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2569",
+"group": "pr-2569",
+"area": "clients/linux",
+"title": "Rust clients: report invalid Unicode arguments without panicking",
+"key": "rust-clients--env-args-panics-on-invalid-unicode",
+"category": "bug",
+"platform": "all",
+"finding": "Rust Linux/Windows clients panic (exit 101, echoing the argument) on non-Unicode OS arguments because they use std::env::args().",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-626",
+"group": "pr-626",
+"area": "clients/linux",
+"title": "Report the current Windows and Linux release in session.create",
+"key": "rust-clients--session-create-stale-version",
+"category": "bug",
+"platform": "all",
+"finding": "Windows and Linux Rust clients announced themselves as /0.1 in session.create; PR derives major.minor from Cargo version.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-246",
+"group": "pr-246",
+"area": "clients/linux-app",
+"title": "Linux client: X11 and Wayland backends, AT-SPI, tray app, and Linux in the brain",
+"key": "linux-client--initial-implementation",
+"category": "feature",
+"platform": "linux",
+"finding": "Large early Linux client (X11/Wayland backends, AT-SPI, tray app, brain Linux support), ~13.9k lines.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-84"
+]
+},
+{
+"id": "pr-2149",
+"group": "pr-2149",
+"area": "clients/linux-companion",
+"title": "Freefall Round 1 QA Fixes (P1-P5 + dark3 conditions)",
+"key": "junk--omarchy-companion-dump",
+"category": "junk-spam",
+"platform": "linux",
+"finding": "Omarchy-specific Linux companion and rust-agent dump (63k-line diff, QA artifacts, assets) unrelated to fork architecture.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "pr-2102",
+"group": "pr-2102",
+"area": "clients/linux-desk",
+"title": "Linux desk: a GNOME window whose agent works on a desktop of its own",
+"key": "linux-desk--headless-agent-desktop",
+"category": "feature",
+"platform": "linux",
+"finding": "New GNOME 'Linux desk' app where the agent works in a headless second GNOME Shell shown picture-in-picture.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2464",
+"group": "pr-2464",
+"area": "clients/protocol",
+"title": "Require JSON objects for Rust protocol envelopes in both directions",
+"key": "rust-protocol--serde-accepts-array-as-struct",
+"category": "bug",
+"platform": "all",
+"finding": "Rust protocol decoders accept a positional JSON array as the outer envelope (e.g. [\"live.stop\",null,null,0,{}]) though the v1 schema requires an object.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2455",
+"pr-2619"
+]
+},
+{
+"id": "pr-2455",
+"group": "pr-2464",
+"area": "clients/protocol",
+"title": "Require object data for client events in the Rust brain",
+"key": "rust-protocol--serde-accepts-array-as-struct",
+"category": "bug",
+"platform": "all",
+"finding": "Rust brain accepts array data for client events (live.stop with data [], media.frame.meta with [seq]) because serde reads structs from arrays.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2464",
+"pr-2619"
+]
+},
+{
+"id": "pr-2619",
+"group": "pr-2464",
+"area": "clients/protocol",
+"title": "Rust clients: require object data for known events from the brain",
+"key": "rust-protocol--serde-accepts-array-as-struct",
+"category": "bug",
+"platform": "all",
+"finding": "Rust clients accept array data for known brain-to-client events (e.g. computer.label.updated data [\"Working\"]).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2464",
+"pr-2455"
+]
+}
+]

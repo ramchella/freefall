@@ -1,0 +1,345 @@
+[
+ {
+  "cid": "C03-006",
+  "title": "Brain _small_change multiplies unchecked changed_rect values, crashing replan watcher",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2267",
+    "category": "bug",
+    "finding": "_small_change multiplies changed_rect elements without type checks, so a client sending string/None values crashes the replan watcher task silently for the turn.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #1377",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:2142-2149 checks list and len only before rect[2]*rect[3]; session.py:764 copies changed_rect unvalidated"
+   },
+   {
+    "id": "pr-1377",
+    "category": "bug",
+    "finding": "_small_change multiplies changed_rect entries without checking they are numbers, so a malformed client rect raises TypeError inside the replan watch.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2143-2150 checks len(rect)!=4 only, then rect[2]*rect[3]; server/session.py:764 copies changed_rect from client unvalidated; _already_changing (2104) does check numbers"
+   }
+  ]
+ },
+ {
+  "cid": "C03-007",
+  "title": "brain/brain: build_context keeps only confirmed[-12:], so wait-heavy runs evict earlier real actions (e.g. press ctrl+c) from the planner's confirmed history.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1843",
+    "category": "bug",
+    "finding": "build_context keeps only confirmed[-12:], so wait-heavy runs evict earlier real actions (e.g. press ctrl+c) from the planner's confirmed history.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/prompt.py:362 'confirmed[-12:]' unchanged"
+   }
+  ]
+ },
+ {
+  "cid": "C03-012",
+  "title": "brain/brain: A reply that inspects A, B, A uploads the identical crop A twice in the next planner request.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2614",
+    "category": "perf",
+    "finding": "A reply that inspects A, B, A uploads the identical crop A twice in the next planner request.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "diff applies cleanly; no dedup of self.extra_images before crop numbering in brain/loop.py"
+   }
+  ]
+ },
+ {
+  "cid": "C03-013",
+  "title": "brain/brain: When the planner stream fails after commands were dispatched, RunResult.commands and run_done.commands omit that turn's command count.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1637",
+    "category": "bug",
+    "finding": "When the planner stream fails after commands were dispatched, RunResult.commands and run_done.commands omit that turn's command count.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #1670/#1680/#1686 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:2503 result.commands += n only on normal return; error path at ~2490 breaks without adding _turn_commands"
+   },
+   {
+    "id": "pr-1686",
+    "category": "bug",
+    "finding": "When a planner stream fails after dispatching lines, _run's exception branch never adds _turn_commands, so RunResult.commands and run_done undercount executed commands.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #1637)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2452-2495 except branch breaks without result.commands += self._turn_commands; only success path at ~2497 does result.commands += n"
+   },
+   {
+    "id": "pr-1680",
+    "category": "bug",
+    "finding": "Same as #1686: a failed planner stream drops the turn's accepted-command count from the run result and run_done log.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; duplicate of #1670/#1686 for #1637",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2452-2495 exception branch never adds self._turn_commands to result.commands"
+   },
+   {
+    "id": "pr-1670",
+    "category": "bug",
+    "finding": "Brain._run drops the turn's accepted command count from RunResult.commands and run_done when the planner stream raises ProviderError mid-turn after lines were already dispatched.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (community re-verified)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/loop.py:2490-2501 except-branch breaks without result.commands += self._turn_commands; only success path adds n at :2503"
+   }
+  ]
+ },
+ {
+  "cid": "C03-015",
+  "title": "brain/brain: Gemini planner sometimes emits literal newlines inside quoted answer text / multiple commands per line; PR adds a Gemini-only formatting reminder to the system prompt.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2390",
+    "category": "bug",
+    "finding": "Gemini planner sometimes emits literal newlines inside quoted answer text / multiple commands per line; PR adds a Gemini-only formatting reminder to the system prompt.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewer asked to gate answer advice on cfg.draw (done)",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no gemini-specific prompt text in src/freefall/brain/*.py; prompt-only mitigation, model behaviour not reproducible offline"
+   }
+  ]
+ },
+ {
+  "cid": "C03-016",
+  "title": "brain/brain: In Guide mode the brain starts a gate risk assessment (sending the full screenshot to the decider) for streamed clicks that dispatch will refuse anyway.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2678",
+    "category": "perf",
+    "finding": "In Guide mode the brain starts a gate risk assessment (sending the full screenshot to the decider) for streamed clicks that dispatch will refuse anyway.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:1891-1894 creates gate.assess task for every parsed command without a GUIDE_VERBS check"
+   }
+  ]
+ },
+ {
+  "cid": "C03-018",
+  "title": "brain/brain: _inspect never downscales crops whose long side exceeds 640 because of the `if scale > 1` guard.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2020",
+    "category": "bug",
+    "finding": "_inspect never downscales crops whose long side exceeds 640 because of the `if scale > 1` guard.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, author retracted direction in comment (would shrink Dock strips) and opened #2083",
+    "finding_valid": "likely-invalid",
+    "local_status": "n/a",
+    "evidence": "loop.py:1651-1652 unchanged scale=min(4,640/max) with scale>1 guard; author's own data shows downscaling hurts localization"
+   },
+   {
+    "id": "pr-2083",
+    "category": "bug",
+    "finding": "_inspect picks zoom scale from the long side, so thin strips like the Dock are not enlarged; PR scales by short side (min 100px) capped at frame width.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer (Theskr142) says full-width strip already preserved on main and squares lose detail, asked for comparisons",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "loop.py:1651-1652 long-side rule unchanged; benefit is a model-accuracy tuning claim, not a defect reproducible offline"
+   }
+  ]
+ },
+ {
+  "cid": "C03-033",
+  "title": "brain/brain: A planner can request the same inspect box repeatedly with no new information (repeat guard covers mutating lines only), looping to max_turns; PR adds same-box/same-pixels detection.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2230",
+    "category": "bug",
+    "finding": "A planner can request the same inspect box repeatedly with no new information (repeat guard covers mutating lines only), looping to max_turns; PR adds same-box/same-pixels detection.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer found feedback coordinate-numbering conflict and Guide-mode wording issue",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no _last_inspect/_inspect_streak in loop.py; repeat guard only for MUTATING verbs (loop.py:1099,2016)"
+   }
+  ]
+ },
+ {
+  "cid": "C03-037",
+  "title": "brain/brain: Read-only planner turns (inspect, wait) re-run _settle on the previous dispatch, so one click can incur the full app_response_timeout several times.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-717",
+    "category": "perf",
+    "finding": "Read-only planner turns (inspect, wait) re-run _settle on the previous dispatch, so one click can incur the full app_response_timeout several times.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:2161-2164 _settle waits on _last_dispatch_t whenever set, no per-turn dispatched flag"
+   }
+  ]
+ },
+ {
+  "cid": "C03-046",
+  "title": "brain/brain: `freefall run --live` has no overlay, but the planner is told it can draw and box/circle/point lines are reported as (ok).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-937",
+    "category": "bug",
+    "finding": "`freefall run --live` has no overlay, but the planner is told it can draw and box/circle/point lines are reported as (ok).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py passes no draw= to BrainConfig (default draw=True at loop.py:207); loop.py:758-761 refuses only via _draw_refusal"
+   }
+  ]
+ },
+ {
+  "cid": "C03-048",
+  "title": "brain/brain: When the dispatcher (input backend, e.g. Windows SendInput refused by UIPI) raises, the CLI prints 'provider error:' and logs provider_error although the model did not fail.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1471",
+    "category": "bug",
+    "finding": "When the dispatcher (input backend, e.g. Windows SendInput refused by UIPI) raises, the CLI prints 'provider error:' and logs provider_error although the model did not fail.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1959-1963 computes `failed` but always prints 'provider error' and logs provider_error; result fields already correct"
+   }
+  ]
+ },
+ {
+  "cid": "C03-052",
+  "title": "brain/brain: When no first frame arrives, the error always suggests the macOS Screen Recording permission, even for Windows/Linux clients.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-409",
+    "category": "bug",
+    "finding": "When no first frame arrives, the error always suggests the macOS Screen Recording permission, even for Windows/Linux clients.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2372-2377 fixed 'Screen Recording permission?' message regardless of cfg.platform"
+   }
+  ]
+ },
+ {
+  "cid": "C03-053",
+  "title": "brain/brain: With no recorder, the planner still builds a second log-only context and serializes timings each turn.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-685",
+    "category": "perf",
+    "finding": "With no recorder, the planner still builds a second log-only context and serializes timings each turn.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no log_turn gating in loop.py; loop.py:1781-1783 always builds log parts; perf-only, no user-visible bug"
+   }
+  ]
+ },
+ {
+  "cid": "C03-059",
+  "title": "brain/brain: The unreadable-reply retry in Brain.run does not restore feedback_before (unlike the blip retry), so the retried turn loses the previous turn's feedback.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2450",
+    "category": "bug",
+    "finding": "The unreadable-reply retry in Brain.run does not restore feedback_before (unlike the blip retry), so the retried turn loses the previous turn's feedback.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2455-2466 unreadable branch appends note without restoring feedback_before; blip branch at 2486 restores it; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C03-061",
+  "title": "brain/brain: When a session has no element store (Background mode, no target app), the planner context gives no signal that #N element commands cannot exist, so the model may reference elements that never arrive.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1858",
+    "category": "bug",
+    "finding": "When a session has no element store (Background mode, no target app), the planner context gives no signal that #N element commands cannot exist, so the model may reference elements that never arrive.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (contributor review only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no elements_source / 'Element references ... unavailable' in src/freefall/brain/prompt.py or loop.py; loop.py:1732 table=None silently when self.elements is None"
+   }
+  ]
+ },
+ {
+  "cid": "C03-065",
+  "title": "brain/brain: _watch_app_response calls ring.wait_change_after without the client's post time, so the app/fb timing columns and clock.report can attribute a pre-click frame as the response or miss the real one.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2168",
+    "category": "bug",
+    "finding": "_watch_app_response calls ring.wait_change_after without the client's post time, so the app/fb timing columns and clock.report can attribute a pre-click frame as the response or miss the real one.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1676 wait_change_after(timing.dispatched_t, timeout) without client_t, while _settle at 2163 passes client_t; affects telemetry only"
+   }
+  ]
+ }
+]

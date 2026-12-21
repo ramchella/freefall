@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "0fd3f810", "decision": "accept", "final_sha": "0fd3f810", "reason": "Real gap: normalize() dropped only a fixed list, so Cf chars like U+E0041 hid Delete/Password from the floor and fast path. The fix drops category Cf after NFKC in normalize(), which only the risk and credential readings use. It is minimal and adds no dependency. Its test passes."},
+  {"original_sha": "c12d053d", "decision": "accept", "final_sha": "c12d053d", "reason": "\\b fails between Han/Kana/Hangul and Latin, and readings() did not treat '_' as a space the way risky() does. The fix takes upstream separate_cjk and reads underscores as spaces. MILD, CHAT_LIKE and TERMINAL_LIKE are all case-insensitive, so the added normalize() is safe. Tests in the commit cover benign lookalikes (Sender, Payload, Keynote) and pass."},
+  {"original_sha": "9074cf09", "decision": "accept", "final_sha": "9074cf09", "reason": "camelCase names (sendButton, apiKey) escaped the floor and fast path. Only element names are split; task and typed text are not, so PayPal in a task does not score as pay. The fix only tightens checks: the worst case is one extra decider call. Tests pass. The Rust gate port is not updated (Python is stricter); that parity gap is pending, not a regression."},
+  {"original_sha": "c25c2e32", "decision": "accept-with-fixup", "final_sha": "35e50ff0", "reason": "Valid: a score-triggered ask dropped the floor's target name, so a pixel click on Send showed as 'click 19 68'. Nothing else parses the reason prefix, and dispatch strips '; risk'. Side effect: tests/test_gate_focus_holds.py::test_return_in_a_compose_box_asks_in_a_send_task_when_the_decider_fails failed, because the ask now names the textarea, the same wording the floor-only path uses. Verified it passes at c25c2e32^. Fixup 35e50ff0 updates that test's expected summary; the line is still asked about and not run. 15 other gate/server/routine test files pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "35e50ff0"
+}

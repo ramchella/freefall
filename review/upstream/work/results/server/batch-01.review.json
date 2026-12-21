@@ -1,0 +1,9 @@
+{
+ "verdicts": [
+  {"original_sha": "2ffc962c", "decision": "accept", "final_sha": "2ffc962c", "reason": "Real: Hub.control awaited Session.call(act) without watching the connection. Fix scoped to op=act; cancelling the wrapper cancels Session.job and waits for it (gather), so held input is released before the next act. No client half-closes the control socket (no write_eof/shutdown in src, scripts, clients, app), so normal callers are unaffected. Tests pass."},
+  {"original_sha": "a714dcbd", "decision": "accept", "final_sha": "a714dcbd", "reason": "Real KeyError('mouse_left') in release_all from raw copy of client held names at both sync points. sync_held routes mouse_<button> into the button slot, canonicalises keys via existing normalize_key and drops unknown names; keeps prior behaviour of not clearing the tracked button. Minimal, no dependency. Tests pass."},
+  {"original_sha": "0da00905", "decision": "accept", "final_sha": "0da00905", "reason": "Real: run_task(mode=...) and start_instant left Session.mode changed permanently. Restore in the job's finally plus a done callback for pre-start cancellation; never restores Drive after consent revocation. The app sets mode only at session.create and MCP set_mode requires idle, so restoring cannot clobber a user mode change mid-task; Live delegation passes no mode. Tests pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "0da00905"
+}

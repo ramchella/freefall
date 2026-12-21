@@ -1,0 +1,40 @@
+{
+  "items": [
+    {"id": "pr-1633", "cid": "C06-002", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/live/resolve.py words() stemmed before STOP filtering: words('this')==['thi'], 'click this' matched Think at 1.0. Fixed by leaving STOP words unstemmed; tests/test_live.py::test_this_stays_a_stop_word_in_ax_matching fails at 1e7e209c and passes after.",
+     "fix_commit": "50208e6930e70bfdcc6e1a508dfa77d1bdce1f86"},
+    {"id": "pr-2308", "cid": "C06-002", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same root cause as #1633 (resolve.py words()). Same test covers 'click this' vs Think and 'this button' == 'that button'.",
+     "fix_commit": "50208e6930e70bfdcc6e1a508dfa77d1bdce1f86"},
+    {"id": "pr-789", "cid": "C06-009", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "match_ax scored 'Save As' and 'Save' both 1.0 for 'Save button' and picked the higher one (no grounder), or returned None under require_unique (with a grounder), so the lookup went to vision. Fix: among tied winners in the same layer, keep those whose title/label/placeholder exactly equals the spoken name (id/value excluded). This is a tie-break inside winners rather than #789's candidate pre-filter, so the fork's layer priority stays as it was. Tests in tests/test_live.py (test_the_full_visible_name_beats_a_tied_partial_name, test_an_identifier_or_value_is_not_a_visible_name, test_full_name_preference_keeps_layer_and_duplicate_rules, test_resolver_finds_the_full_name_through_ax_with_a_grounder) fail before and pass after.",
+     "fix_commit": "c92e96d719216e32c1756dabc870e9885dcba1e8"},
+    {"id": "pr-1056", "cid": "C06-009", "finding_valid": "valid", "disposition": "feature-or-intentional",
+     "evidence": "The tied exact-vs-partial case (Save vs Save As, Reply vs Reply All on screen together) is fixed in c92e96d7. The rest of #1056 is a product change: asking for clarification ({clarify:true}) instead of acting when the only match is partial ('Reply button' with only Reply All, still score 1.0), or when identical names tie, plus re-validating saved refs. A product decision is needed on whether a partial name should ask the user rather than act. That trades off fuzzy matching such as 'Share button' -> 'Share Link'. In the fork, identical ties already return None under require_unique when a grounder is configured (the default, resolve.py match_ax), and each Live action needs its own confirmation.",
+     "fix_commit": ""},
+    {"id": "pr-2438", "cid": "C06-028", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/live/agent.py tool_act only checked str/len: ['press tab', None] sent Tab and then raised AttributeError on None.strip(), and a dict ran its keys as commands. Fix: refuse a non-list/tuple container or any non-string item before taking the turn. The parametrised test tests/test_live_act_limit.py::test_a_malformed_act_batch_is_refused_before_any_line_is_sent (4 cases) fails before and passes after.",
+     "fix_commit": "b82f9624c432a20075d0abe89dc89c575d44535d"},
+    {"id": "pr-1125", "cid": "C06-049", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "gemini_computer_use.py maps scroll_document without x/y to 'scroll <centre> ...'. ProviderGrounder.locate accepted any POINTER verb (commands.py POINTER includes scroll), so find returned the screen centre. Fix: locate returns None at a scroll. The extended tests/test_live.py::test_grounder_follows_the_provider_coordinate_space returned (500, 400) before and None after.",
+     "fix_commit": "02264471e18bda06c84c82423b5126a3ff410a91"}
+  ],
+  "commits": [
+    {"sha": "50208e6930e70bfdcc6e1a508dfa77d1bdce1f86", "cids": ["C06-002"], "upstream_refs": ["#1633", "#2308"],
+     "user_symptom": "Saying 'click this' or 'this button' in Live could click an unrelated control such as 'Think' or 'Third Party'.",
+     "tests_run": "tests/test_live.py, test_transient_targets.py, test_live_agent_refs.py, test_bench_live.py, test_elements.py; full suite except the known-baseline test_voice_e2e.py and tests/bench passed; ruff check clean",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "c92e96d719216e32c1756dabc870e9885dcba1e8", "cids": ["C06-009"], "upstream_refs": ["#789", "#1056"],
+     "user_symptom": "'Save button' clicked 'Save As' (or 'Reply' clicked 'Reply All') when both were on screen and the partial name was higher. With a grounder, the AX tier gave up and a slower vision lookup ran.",
+     "tests_run": "tests/test_live*.py, test_transient_targets.py, test_bench_live.py, test_elements.py, test_stream_repeats.py, the dispatch/named_click tests; full suite except the known baseline passed; ruff check + format clean on resolve.py",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "b82f9624c432a20075d0abe89dc89c575d44535d", "cids": ["C06-028"], "upstream_refs": ["#2438"],
+     "user_symptom": "A malformed Live act call pressed keys and then failed without reporting them, so a retry repeated them. An object argument ran its keys as commands.",
+     "tests_run": "tests/test_live_act_limit.py, tests/test_live*.py, test_stream_repeats.py, test_transient_targets.py; full suite except the known baseline passed",
+     "fail_before_pass_after": true, "pending_verification": ""},
+    {"sha": "02264471e18bda06c84c82423b5126a3ff410a91", "cids": ["C06-049"], "upstream_refs": ["#1125"],
+     "user_symptom": "When the vision grounder answered with a page scroll, Live used the screen centre as the target and could click an unrelated control.",
+     "tests_run": "tests/test_live*.py, test_transient_targets.py, test_gemini*.py, test_bench_live.py; full suite except the known baseline passed",
+     "fail_before_pass_after": true, "pending_verification": ""}
+  ]
+}

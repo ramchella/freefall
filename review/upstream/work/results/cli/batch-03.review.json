@@ -1,0 +1,14 @@
+{
+ "verdicts": [
+  {"original_sha": "3815344c", "decision": "accept", "final_sha": "3815344c", "reason": "Real: MSI installs brain\\python beside freefall-brain.cmd (clients/windows/packaging/freefall-brain.cmd, check-msi.ps1), interpreter_line had no such case. Fix is in the right function, guarded by prefix==base_prefix and is_file(); Mac/AppImage/venv unchanged. 7 tests pass. Windows runtime pending."},
+  {"original_sha": "c758723f", "decision": "accept", "final_sha": "c758723f", "reason": "Real crash on -n<1 (unbound img) and upper-middle median. Validation sits before config/capture; statistics.median is stdlib. Minimal."},
+  {"original_sha": "d136c35c", "decision": "accept", "final_sha": "d136c35c", "reason": "_ping ok flag was discarded so all-failed probes exited 0; blank --provider silently skipped. Exit-code-only change for the CLI bench; app does not invoke bench capture. Minimal."},
+  {"original_sha": "e3cb1828", "decision": "accept", "final_sha": "e3cb1828", "reason": "One-line platform guard (win32 -> != darwin); bench live needs the macOS app. No effect on macOS."},
+  {"original_sha": "be3af27a", "decision": "accept", "final_sha": "be3af27a", "reason": "doctor counted null/id-less rows as models; now counts dict rows with nonblank string id, matching what a provider spec can name. Doctor-only, minimal."},
+  {"original_sha": "ec9c6cbc", "decision": "accept", "final_sha": "ec9c6cbc", "reason": "Hard-coded rest indents (32/20) were shorter than the first-column prefixes (35/21); dropping them uses print_report's len(first) default. Cosmetic, minimal, test covers it."},
+  {"original_sha": "f656580b", "decision": "accept", "final_sha": "f656580b", "reason": "pick_display uses 1-based list position, doctor printed device IDs only; now prints the --display position from the same list_displays order. Text-only doctor change; app does not parse it."},
+  {"original_sha": "c457410c", "decision": "accept", "final_sha": "c457410c", "reason": "models --json left stdout empty on config/catalog error. Only the Boolean --json triggers JSON (bench live --json PATH excluded); exit codes unchanged; app only uses notes/update --json, which are unaffected (notes already handles ConfigError itself, update reads no config)."}
+ ],
+ "item_updates": [],
+ "lane_head": "c457410c"
+}

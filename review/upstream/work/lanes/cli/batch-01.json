@@ -1,0 +1,136 @@
+[
+ {
+  "cid": "C04-057",
+  "title": "doctor: report an unusable STT URL instead of tracebacking",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-861",
+    "category": "bug",
+    "finding": "doctor voice_check calls cfg.base_url(vendor) unguarded for hosted STT, so a refused base URL (cleartext http to non-loopback) raises ValueError and doctor tracebacks instead of reporting MISCONFIGURED.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:691 where = 'sent to ' + (cfg.base_url(vendor) ...) unguarded; Config().base_url('openai') with FREEFALL_OPENAI_BASE_URL=http://example.com/v1 raises ValueError locally"
+   }
+  ]
+ },
+ {
+  "cid": "C04-008",
+  "title": "serve binds non-loopback --host without explicit opt-in",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1037",
+    "category": "security",
+    "finding": "freefall serve accepts a non-loopback --host, exposing the unauthenticated (non-owner) WebSocket that receives frames and can drive the executor to the network.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (linked to private advisory GHSA-9v39-w655-xmrv)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1547 --host default 127.0.0.1 with no loopback check in cmd_serve; server/__init__.py:95-97 a brain started without a token serves any client. Requiring --allow-remote is a product decision."
+   },
+   {
+    "id": "pr-615",
+    "category": "security",
+    "finding": "freefall serve --host binds the WebSocket session endpoint to any address (0.0.0.0/LAN) with no opt-in guard; the owner token is optional when started from a terminal.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked to align with #1037/#1470 (--allow-remote flag); no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1547 --host default 127.0.0.1 but cmd_serve (1806-1852) and server.serve (server/__init__.py:288) have no loopback check; owner token is None without FREEFALL_OWNER_TOKEN (server/__init__.py:60-62,289). Requires product decision on opt-in name"
+   }
+  ]
+ },
+ {
+  "cid": "C04-061",
+  "title": "Scrub doctor ping failures before they are printed",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1340",
+    "category": "security",
+    "finding": "doctor --ping prints raw str(exc) for provider failures, which can echo a proxy password or key, instead of the shared error_text scrubber.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:306-307 returns f\"FAIL {type(exc).__name__}: {str(exc)[:160]}\"; redact.error_text exists at redact.py:322."
+   }
+  ]
+ },
+ {
+  "cid": "C04-004",
+  "title": "doctor on Linux runs macOS permission checks (Quartz error, Accessibility MISSING)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1045",
+    "category": "bug",
+    "finding": "On Linux, doctor's _perm_checks falls through to the macOS check and prints a Quartz import error and macOS TCC instructions.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:271-274 non-win32 -> _perm_checks_macos(); no _perm_checks_linux"
+   },
+   {
+    "id": "pr-405",
+    "category": "bug",
+    "finding": "local_platform() returns 'macos' on Linux so `freefall doctor` on a Linux brain runs macOS checks (Quartz error, Accessibility MISSING).",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer iterations, no merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "platforms.py:17-19 return 'windows' if win32 else 'macos'"
+   }
+  ]
+ },
+ {
+  "cid": "C04-040",
+  "title": "Explain why doctor skips the Codex CLI lookup on Windows",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-291",
+    "category": "bug",
+    "finding": "doctor reported 'Codex CLI not found' on Windows even though find_codex skipped the lookup because ownership checks are unavailable.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed; equivalent wording taken into upstream main",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/cli.py:726-729 chatgpt.ownership_issue() -> 'Codex CLI lookup skipped (file ownership checks unavailable on this platform)'"
+   },
+   {
+    "id": "pr-633",
+    "category": "feature",
+    "finding": "Windows ACL ownership check and PATHEXT lookup so the chatgpt: provider can find and trust codex.exe/.cmd on Windows.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, conflicts with main; several community Windows test reports",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:251 find_codex returns None when ownership_issue(); no _win_safe_owner/PATHEXT code; 753-line security-sensitive ctypes change needs deep review + Windows verification"
+   },
+   {
+    "id": "issue-282",
+    "category": "bug",
+    "finding": "The chatgpt: provider is always refused on Windows because ownership_issue() returns early without os.getuid and find_codex does not try PATHEXT names.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer: stays refused on Windows until #633 ACL check is reviewed (not fixed in v0.3.0)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:187-189 `if not hasattr(os, \"getuid\")` returns early; intentional fail-closed pending a Windows ACL trust check (product/security decision)"
+   }
+  ]
+ }
+]

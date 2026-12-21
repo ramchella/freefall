@@ -1,0 +1,85 @@
+[
+ {
+  "cid": "C05-089",
+  "title": "instant press chord: literal '+' key dropped, bare modifier pressed",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1161",
+    "category": "bug",
+    "finding": "Instant press path does chord.replace('+',' ').split(), so 'press cmd++' presses bare cmd instead of cmd and '+'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer found side effect with spaces in key names",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/instant.py:382 words = chord.replace('+',' ').split(); venv match('press cmd++') -> keys=('cmd',)"
+   },
+   {
+    "id": "pr-2293",
+    "category": "bug",
+    "finding": "Instant 'press cmd +' / 'press cmd++' drops the plus key and posts a bare modifier (on Windows a lone Win key opens Start).",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "closed by author in favour of #1396 (still open)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('press cmd +') -> keys=('cmd',), 'press cmd++' -> ('cmd',), 'press ctrl +' -> ('control',)"
+   }
+  ]
+ },
+ {
+  "cid": "C05-092",
+  "title": "instant type: first/last quote pairing misparses multi-step",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-869",
+    "category": "bug",
+    "finding": "Instant type treats first and last quote as one pair, so 'type \"Ada\" then press Tab and type \"Lovelace\"' types the literal 'Ada\" then press Tab and type \"Lovelace' and reports success.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer comments only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('type \"Ada\" into \"First Name\"').text='Ada\" into \"First Name'; same for the then-press-Tab example"
+   }
+  ]
+ },
+ {
+  "cid": "C05-093",
+  "title": "instant: re.I Unicode casefold flips actions (dotless i)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1675",
+    "category": "bug",
+    "finding": "Instant patterns compiled with re.I let dotless \u0131/long \u017f match, so 'r\u0131ght click' left-clicks, 'zoom \u0131n' zooms out and 'scroll up f\u0131ve pages' raises ValueError.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local: match('r\u0131ght click') -> button=left; match('zoom \u0131n') -> keys=('cmd','-'); match('scroll up f\u0131ve pages') -> ValueError int('f\u0131ve')"
+   }
+  ]
+ },
+ {
+  "cid": "C06-091",
+  "title": "open: a file name ending in .zip or .mov is never a website",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1816",
+    "category": "security",
+    "finding": "Instant open turns file names ending in .zip/.mov (real TLDs) into https links, opening a registrable domain instead of the requested file with no model in the loop.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "open_links.py:28 local-suffix list lacks .zip/.mov; local run: instant_link('invoice.zip') -> 'https://invoice.zip', 'clip.mov' -> 'https://clip.mov', link_error None"
+   }
+  ]
+ }
+]

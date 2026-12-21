@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C10-040",
+  "title": "clients/brain: PowerShell 7 double-dash switches (--enc, --encodedcommand, --Command) bypass the encoded-command/command deny.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1304",
+    "category": "security",
+    "finding": "PowerShell 7 double-dash switches (--enc, --encodedcommand, --Command) bypass the encoded-command/command deny.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 6 failed (incl. its test_safety_tasks_capture cases); windows text_rules('pwsh --enc SQBFAFgA') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-041",
+  "title": "clients/brain: Remove-ItemProperty and alias rp (registry value delete) are not denied.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1516",
+    "category": "security",
+    "finding": "Remove-ItemProperty and alias rp (registry value delete) are not denied.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules(\"Remove-ItemProperty -Path 'HKCU:\\\\Software\\\\X' -Name Y\") -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-042",
+  "title": "clients/brain: Stop-Process aliases spps and (Windows) kill are not denied though Stop-Process is.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1302",
+    "category": "security",
+    "finding": "Stop-Process aliases spps and (Windows) kill are not denied though Stop-Process is.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('spps -Name notepad') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-043",
+  "title": "clients/brain: mke2fs/mkdosfs/mkntfs/mkswap/wipefs/blkdiscard and diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk are not hard-denied.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1301",
+    "category": "security",
+    "finding": "mke2fs/mkdosfs/mkntfs/mkswap/wipefs/blkdiscard and diskutil secureErase/zeroDisk/randomDisk/reformat/partitionDisk are not hard-denied.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 2 failed; text_rules('mke2fs -F /tmp/p'), ('wipefs -a /dev/sdb'), ('diskutil secureErase 0 /dev/disk2') -> None."
+   }
+  ]
+ }
+]

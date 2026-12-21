@@ -1,0 +1,113 @@
+{
+ "items": [
+  {
+   "id": "pr-253",
+   "cid": "C07-065",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "openai_compatible.py stream tested `\"error\" in ev`, so `\"error\": null` raised 'error: None'; a usage chunk with a null count overwrote the earlier count. Fixed both; new cases in tests/test_provider_sse.py fail before and pass after. The trailing-slash part was not taken: config.py:335 already strips base_url with rstrip('/'), and openrouter.list_models has no caller.",
+   "fix_commit": "97c9dd9e"
+  },
+  {
+   "id": "pr-1921",
+   "cid": "C07-066",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "openai_responses.py raised ProviderError for every response.incomplete, including max_output_tokens, so the task failed instead of taking the loop's truncated cut-reply path (loop.py:1946). Now that reason sets timing.truncated and records usage; other reasons are still errors. tests/test_openai_responses_stream.py fails before and passes after.",
+   "fix_commit": "821f4d57"
+  },
+  {
+   "id": "issue-2049",
+   "cid": "C07-072",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "base._network matched only httpx exceptions; anyio re-raises a non-EOF ssl.SSLError raw. A raw ssl.SSLError other than SSLCertVerificationError is now a blip. tests/test_model_blip_retry.py bad-record-MAC and SSLEOF cases through Brain.run fail before and pass after. Took a narrower approach than upstream #2068's action-acknowledged warning.",
+   "fix_commit": "7ba7923d"
+  },
+  {
+   "id": "pr-2623",
+   "cid": "C07-078",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "BLIP_STATUS lacked 529. The Anthropic overloaded_error, Gemini code 503 and Chat Completions code 5xx in-stream errors were raised with no status, so they were not retried. Added 529 plus stream_status(). The adapters now pass the status of a 5xx. 4xx and string codes are unchanged. Adapted the upstream patch without its code attribute or message matching. The 4 new adapter-level cases in tests/test_model_blip_retry.py fail before and pass after.",
+   "fix_commit": "8a6cdade"
+  },
+  {
+   "id": "pr-963",
+   "cid": "C07-084",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "chatgpt._safe_owner accepted group write only for gids 0 and 80, so a UPG/umask-0002 home install was refused. Added _own_private_group, which requires the primary gid, a group named after the user, no other gr_mem, and (stricter than upstream) no other user with that primary gid. The mocked tests in tests/test_chatgpt_provider.py fail before and pass after. Linux runtime verification pending.",
+   "fix_commit": "ec214d8f"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "97c9dd9e",
+   "cids": [
+    "C07-065"
+   ],
+   "upstream_refs": [
+    "#253"
+   ],
+   "user_symptom": "Chat Completions servers that send \"error\": null fail every turn with 'error: None'; token counts lost on split usage chunks",
+   "tests_run": "tests/test_provider_sse.py tests/test_openai_adapters.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "821f4d57",
+   "cids": [
+    "C07-066"
+   ],
+   "upstream_refs": [
+    "#1921"
+   ],
+   "user_symptom": "OpenAI Responses reply hitting max_output_tokens fails the task instead of running finished lines",
+   "tests_run": "tests/test_openai_responses_stream.py tests/test_reply_cut.py tests/test_openai_adapters.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "7ba7923d",
+   "cids": [
+    "C07-072"
+   ],
+   "upstream_refs": [
+    "#2049",
+    "#2051",
+    "#2068"
+   ],
+   "user_symptom": "A transient TLS bad-record-MAC error ends the task with no retry",
+   "tests_run": "tests/test_model_blip_retry.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "8a6cdade",
+   "cids": [
+    "C07-078"
+   ],
+   "upstream_refs": [
+    "#2623"
+   ],
+   "user_symptom": "Anthropic overloaded (529 or in-stream) and in-stream 5xx from Gemini/OpenRouter end the task with no retry",
+   "tests_run": "tests/test_model_blip_retry.py tests/test_provider_sse.py tests/test_gemini_providers.py tests/test_providers.py",
+   "fail_before_pass_after": true,
+   "pending_verification": ""
+  },
+  {
+   "sha": "ec214d8f",
+   "cids": [
+    "C07-084"
+   ],
+   "upstream_refs": [
+    "#963"
+   ],
+   "user_symptom": "On Linux with umask 0002, chatgpt: never finds a home-installed Codex CLI",
+   "tests_run": "tests/test_chatgpt_provider.py",
+   "fail_before_pass_after": true,
+   "pending_verification": "Linux runtime verification pending (tests mock pwd/grp on macOS)"
+  }
+ ]
+}

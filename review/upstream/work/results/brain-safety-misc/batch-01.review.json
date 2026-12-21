@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {"original_sha": "705393f1", "decision": "accept", "final_sha": "705393f1",
+     "reason": "Real crash: Session.ax_query passes client JSON window lists to FrameGuard.learn, and _rects compared r[2] > 0 before type checks (TypeError on string/null sizes). Fix drops malformed rects (fail closed), refuses bad boxes by name; privacy.py only, no deps, fork behaviour intact. Sanity: test_privacy_inputs + test_privacy pass. Nit (not blocking): NaN/inf rects would still raise in int(); the fork's Swift client cannot emit them."},
+    {"original_sha": "9f00db99", "decision": "accept", "final_sha": "9f00db99",
+     "reason": "Real fail-open: learn() ignored windows=[] so a frame size kept stale rects after the target's windows went away. Fix stores the empty list so that size is held, refreshed via refresh_guard, and trips after max_held_s, which is the guard's documented fail-closed behaviour. Minimal (privacy.py), right stage. Sanity tests pass."},
+    {"original_sha": "1435404b", "decision": "accept", "final_sha": "1435404b",
+     "reason": "Real hang: asyncio.timeout around to_thread(input) left the read running, eating the next answer and blocking asyncio.run's executor join. Deadline moved into ask_line (the stage that reads), only for the timeout path; ask_line without timeout (cli.py 'live' prompt) remains input(). Fork's visible_controls escaping preserved; no deps. Failure modes fail closed (refused). PTY-based tests pass. Windows console/pipe paths verified only against fakes: Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "1435404b113e698e7a5bd03115f91766f17a9851"
+}

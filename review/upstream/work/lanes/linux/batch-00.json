@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C11-035",
+  "title": "Linux: refuse an AT-SPI action when two objects match the same control",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1985",
+    "category": "bug",
+    "finding": "Linux AT-SPI action lookup picks the first object matching role/title/label/rect, so with two identical controls pressing #2 acts on the first.",
+    "severity": "wrong-target-action",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response; tested by commenter",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:369-380 find() uses .iter().find, no ambiguity check; ax.rs:43-52"
+   }
+  ]
+ },
+ {
+  "cid": "C11-026",
+  "title": "Escape what redirected Windows output cannot encode, for every command",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1144",
+    "category": "bug",
+    "finding": "On Windows, redirected stdout/stderr use the ANSI code page and any unencodable character (non-Latin home path, note text) crashes freefall commands with UnicodeEncodeError; fix sets errors=backslashreplace at process entry.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/__main__.py calls main() directly; pyproject.toml:103 freefall=freefall.cli:main; only cmd_replay (cli.py:1293-1299) escapes; no stream reconfigure"
+   }
+  ]
+ },
+ {
+  "cid": "C11-061",
+  "title": "linux(pw): read memfd buffers with a read-only mmap (fixes SIGSEGV on wlroots)",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-399",
+    "category": "bug",
+    "finding": "wlroots portals send memfd buffers mappable but not readable; MAP_BUFFERS then segfaults on copy; PR maps memfd read-only itself.",
+    "severity": "crash",
+    "platform": "linux",
+    "upstream_outcome": "open; author reports the Sway crash no longer reproduces on 0.3.0",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "pw.rs:358 still uses StreamFlags::MAP_BUFFERS; author's own retest says plain 0.3.0 main passes headless Sway. Needs Linux/wlroots run."
+   }
+  ]
+ },
+ {
+  "cid": "C11-075",
+  "title": "Rust clients: report invalid Unicode arguments without panicking",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-2569",
+    "category": "bug",
+    "finding": "Rust Linux/Windows clients panic (exit 101, echoing the argument) on non-Unicode OS arguments because they use std::env::args().",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:126, clients/linux/src/lib.rs:173, clients/windows/src/lib.rs:63 use std::env::args() (panics on invalid Unicode)"
+   }
+  ]
+ }
+]

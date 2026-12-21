@@ -1,0 +1,2416 @@
+[
+{
+"id": "pr-553",
+"group": "pr-553",
+"area": "mac-app",
+"title": "feat(app): add Simplified Chinese (zh-Hans) localization for macOS app",
+"key": "mac-app--ui-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese localization for the macOS app.",
+"local_status": "n/a",
+"related": [
+"pr-288",
+"pr-2594",
+"issue-159"
+]
+},
+{
+"id": "pr-2594",
+"group": "pr-553",
+"area": "mac-app",
+"title": "feat(i18n): add multilingual UI for macOS, Windows and Linux",
+"key": "mac-app--ui-localization",
+"category": "feature",
+"platform": "all",
+"finding": "Multilingual UI for macOS, Windows and Linux (13 locales).",
+"local_status": "n/a",
+"related": [
+"issue-159",
+"pr-553",
+"pr-288"
+]
+},
+{
+"id": "pr-288",
+"group": "pr-553",
+"area": "mac-app",
+"title": "Localize the Mac app in Simplified and Traditional Chinese",
+"key": "mac-app--ui-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Localizes the Mac app UI into Simplified and Traditional Chinese with String Catalogs and a build step.",
+"local_status": "n/a",
+"related": [
+"pr-2007"
+]
+},
+{
+"id": "pr-2007",
+"group": "pr-553",
+"area": "mac-app",
+"title": "Mac app in Japanese: every visible string localized, English stays the source",
+"key": "mac-app--ui-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Localizes the Mac app UI into Japanese with .lproj strings and String(localized:) lookups.",
+"local_status": "n/a",
+"related": [
+"pr-288"
+]
+},
+{
+"id": "issue-159",
+"group": "pr-553",
+"area": "mac-app",
+"title": "Translate the Mac app's interface (String Catalog), starting with a few languages",
+"key": "mac-app--ui-localization-string-catalog",
+"category": "feature",
+"platform": "macos",
+"finding": "Request to localize the Mac app UI via a String Catalog with at least two languages and a missing-translation test.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2541",
+"group": "pr-2541",
+"area": "mac-app",
+"title": "macOS: return an unsent Ask to the field after a failed connection",
+"key": "mac-app--unsent-ask-lost-on-connect-failure",
+"category": "bug",
+"platform": "macos",
+"finding": "A typed Ask submitted while disconnected is cleared from the field and lost if the connection/brain start fails before the session opens.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1732",
+"pr-1756",
+"pr-815"
+]
+},
+{
+"id": "pr-1179",
+"group": "pr-1179",
+"area": "mac-app",
+"title": "fix(app): allow update install and rollback while connected and idle",
+"key": "mac-app--update-install-blocked-by-task-running-gate",
+"category": "bug",
+"platform": "macos",
+"finding": "UpdateController.taskRunning checked labels the brain never emits, so update install/rollback were refused forever while connected ('Stop the current task first').",
+"local_status": "present-in-local-main",
+"related": [
+"pr-108"
+]
+},
+{
+"id": "pr-2556",
+"group": "pr-2556",
+"area": "mac-app",
+"title": "macOS: let the main queue run while an update prompt is open",
+"key": "mac-app--update-modal-inside-main-queue-block",
+"category": "bug",
+"platform": "macos",
+"finding": "UpdateController runs NSAlert.runModal() inside DispatchQueue.main.async blocks, so other main-queue work (menu/state updates) is starved until the update prompt is dismissed.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2090",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add multi-language (i18n) architecture and Simplified Chinese (zh-Hans) UI",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Proposes a general i18n architecture with Localizable.strings.",
+"local_status": "n/a",
+"related": [
+"pr-2562",
+"pr-2158",
+"pr-874",
+"pr-798",
+"pr-682",
+"pr-2027"
+]
+},
+{
+"id": "pr-2562",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add Simplified Chinese localization and clarify macOS permission and Live status",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Also adds permission-pane recheck and Live failure hints; fork already rechecks permissions on didBecomeActive (SettingsView.swift:294, OnboardingView.swift:85).",
+"local_status": "n/a",
+"related": [
+"pr-2090",
+"pr-2158",
+"pr-874",
+"pr-798",
+"pr-682",
+"pr-2027"
+]
+},
+{
+"id": "pr-2158",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add Simplified Chinese localization for the macOS app",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI.",
+"local_status": "n/a",
+"related": [
+"pr-2090",
+"pr-2562",
+"pr-874",
+"pr-798",
+"pr-682",
+"pr-2027"
+]
+},
+{
+"id": "pr-874",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add Simplified Chinese localization for the macOS app UI",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Large mass edit of Swift UI strings (51 files).",
+"local_status": "n/a",
+"related": [
+"pr-2090",
+"pr-2562",
+"pr-2158",
+"pr-798",
+"pr-682",
+"pr-2027"
+]
+},
+{
+"id": "pr-798",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add Simplified Chinese localization, owner-only local key file (no Keychain), and DeepSeek default",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Also bundles an owner-only key file replacing Keychain and a DeepSeek default (product decisions, security-relevant).",
+"local_status": "n/a",
+"related": [
+"pr-2090",
+"pr-2562",
+"pr-2158",
+"pr-874",
+"pr-682",
+"pr-2027"
+]
+},
+{
+"id": "pr-682",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add Simplified Chinese UI and Volcengine Ark provider",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Also adds a Volcengine Ark provider.",
+"local_status": "n/a",
+"related": [
+"pr-2090",
+"pr-2562",
+"pr-2158",
+"pr-874",
+"pr-798",
+"pr-2027"
+]
+},
+{
+"id": "pr-2027",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "Add switchable English / Simplified Chinese app interface",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese (zh-Hans) localization of the macOS app UI. Runtime-switchable English/Chinese UI.",
+"local_status": "n/a",
+"related": [
+"pr-2090",
+"pr-2562",
+"pr-2158",
+"pr-874",
+"pr-798",
+"pr-682"
+]
+},
+{
+"id": "pr-2332",
+"group": "pr-2090",
+"area": "mac-app",
+"title": "macOS: add Simplified Chinese localization with language selection",
+"key": "mac-app--zh-hans-localization",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds Simplified Chinese localization and an interface-language selector to the macOS app.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2564",
+"group": "pr-2564",
+"area": "mac-app",
+"title": "macOS: keep input 1 audible for unmapped discrete channel descriptions",
+"key": "mac-audio--discrete-multichannel-input-silent",
+"category": "bug",
+"platform": "macos",
+"finding": "Multichannel inputs whose layout uses UseChannelDescriptions with all-discrete labels get a mono channel map [-1], producing silent audio; PR maps input 1.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-713"
+]
+},
+{
+"id": "pr-713",
+"group": "pr-2564",
+"area": "mac-app",
+"title": "macOS: keep microphone audio from going silent on discrete inputs",
+"key": "mac-audio--discrete-multichannel-input-silent",
+"category": "bug",
+"platform": "macos",
+"finding": "Discrete-in-order multichannel microphones converted to 24 kHz mono produced all zeros; fix maps the first input channel.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-2564"
+]
+},
+{
+"id": "pr-451",
+"group": "pr-451",
+"area": "mac-app",
+"title": "macOS: check microphone permission before showing a listening state",
+"key": "mac-audio--live-starts-without-mic-permission-check",
+"category": "bug",
+"platform": "macos",
+"finding": "Live mode opens the microphone without checking microphone authorization, showing a listening state with no usable input when permission is missing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2522",
+"pr-434"
+]
+},
+{
+"id": "pr-199",
+"group": "pr-199",
+"area": "mac-app",
+"title": "fix(app): release mic on stop, yield focus on confirm, clamp popover, unique Hotkey IDs",
+"key": "mac-audio--mic-engine-not-released-on-stop",
+"category": "bug",
+"platform": "macos",
+"finding": "Bundle: mic stays held after push-to-talk stop, Freefall keeps focus after approving a confirmation, popover can spawn off-screen near the notch, hotkey IDs collide.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-77",
+"pr-1832"
+]
+},
+{
+"id": "pr-2522",
+"group": "pr-2522",
+"area": "mac-app",
+"title": "fix(mac): stop AVAudioEngine before removing tap in MicStreamer (#2285)",
+"key": "mac-audio--micstreamer-stop-tap-order-race",
+"category": "bug",
+"platform": "macos",
+"finding": "MicStreamer.stop() removes the input tap before stopping AVAudioEngine and shares running/converter/chunker unsynchronized with the tap thread, claimed to cause a Core Audio SIGSEGV (#2285).",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2285",
+"pr-2367"
+]
+},
+{
+"id": "pr-772",
+"group": "pr-772",
+"area": "mac-app",
+"title": "Copy macOS microphone samples into each PCM chunk in one pass",
+"key": "mac-audio--pcm-chunker-per-byte-append",
+"category": "perf",
+"platform": "macos",
+"finding": "Mac mic PCMChunker appends each byte of each sample separately (48k Data.append per second); copy samples in one pass.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2367",
+"group": "pr-2367",
+"area": "mac-app",
+"title": "macOS \u2014 drain the microphone resampler on push-to-talk release",
+"key": "mac-audio--resampler-tail-not-drained-on-stop",
+"category": "bug",
+"platform": "macos",
+"finding": "MicStreamer.stop() never signals end-of-stream to AVAudioConverter, so resampler-held samples (up to ~15 ms at 48 kHz) at the end of a push-to-talk recording are dropped.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-434",
+"group": "pr-434",
+"area": "mac-app",
+"title": "Remove the microphone tap when the audio engine fails to start",
+"key": "mac-audio--tap-left-after-engine-start-failure",
+"category": "bug",
+"platform": "macos",
+"finding": "MicStreamer.start leaves its input tap installed when engine.start() throws, so the next push-to-talk installs a second tap and AVAudioEngine raises an uncaught exception (crash).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-940",
+"group": "pr-940",
+"area": "mac-app",
+"title": "perf(macos): batch AX tree reads and fresh element checks",
+"key": "mac-ax--per-attribute-reads-slow",
+"category": "perf",
+"platform": "macos",
+"finding": "macOS AX element walk reads attributes one by one; PR batches attribute reads with fallback.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1499",
+"group": "pr-1499",
+"area": "mac-app",
+"title": "fix(macos): select AX rows in Background and keep step refusal reasons (#1297)",
+"key": "mac-background--ax-row-selection-sidebar",
+"category": "bug",
+"platform": "macos",
+"finding": "Background clicks on outline/table rows (e.g. System Settings sidebar) fail because rows lack AXPress and no AXSelected/AXSelectedRows path exists; failed step reasons are not kept in History.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1297",
+"pr-250",
+"issue-214"
+]
+},
+{
+"id": "issue-1297",
+"group": "pr-1499",
+"area": "mac-app",
+"title": "macOS, Private mode on System Settings: a sidebar click does nothing in Background (reported ok), is refused in Drive (n",
+"key": "mac-executor--background-pid-click-reported-ok-unverified",
+"category": "bug",
+"platform": "macos",
+"finding": "Background click on a System Settings sidebar row falls back to pid-posted mouse events that SwiftUI ignores, yet is reported ok and the task ends 'done'; in Drive the refusal stops the task with no reason shown.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-928"
+]
+},
+{
+"id": "pr-1849",
+"group": "pr-1499",
+"area": "mac-app",
+"title": "Surface the refusal reason a refused step carried (#1297)",
+"key": "brain-dispatch--refusal-reason-not-surfaced",
+"category": "bug",
+"platform": "all",
+"finding": "A client Drive refusal that exhausts recovery ends the task with a generic 'command failed or denied' note, and the app drops ExecOutcome.error so History/popover never show which line was refused or why.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2091",
+"group": "issue-2091",
+"area": "mac-app",
+"title": "Every task fails in ~1\u20132 s with 0 actions, brain never receives it (macOS 27.0.1)",
+"key": "mac-background--key-target-retargeted-to-frontmost-app",
+"category": "question-support",
+"platform": "macos",
+"finding": "Reporter's tasks failed in 1-2 s with 0 actions (later explained by user input interrupting and model returning no text/max_turns); a residual report that Background mode typed into the frontmost app (Claude chat) instead of the already-running Notes remains unexplained.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2094"
+]
+},
+{
+"id": "issue-2137",
+"group": "issue-2137",
+"area": "mac-app",
+"title": "macOS Background click is recorded at target but page does not navigate",
+"key": "mac-background--pid-posted-events-ignored-by-chromium",
+"category": "bug",
+"platform": "macos",
+"finding": "In macOS Background mode a click is recorded at the correct target in Chrome but the page does not navigate (posted events acknowledged but ignored).",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2673",
+"issue-2526"
+]
+},
+{
+"id": "pr-625",
+"group": "pr-625",
+"area": "mac-app",
+"title": "fix(macos): improve Background-mode Return delivery for web browsers",
+"key": "mac-background--return-key-delivery-browsers",
+"category": "bug",
+"platform": "macos",
+"finding": "Background-mode Return in browser address bars/web inputs (notably Firefox) often fails because kAXConfirmAction lives on the parent AXComboBox and pid-posted Return events carry no unicode '\\r'.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-2673",
+"group": "issue-2673",
+"area": "mac-app",
+"title": "macOS Background: a scroll posted to the app's process never moves the page (Safari, TextEdit, Chrome); an Accessibility",
+"key": "mac-background--scroll-posted-to-pid-ignored",
+"category": "bug",
+"platform": "macos",
+"finding": "In macOS Background mode scroll is posted to the process with postToPid and never moves the page in Safari/TextEdit/Chrome; an Accessibility scroll does.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2137"
+]
+},
+{
+"id": "pr-330",
+"group": "pr-330",
+"area": "mac-app",
+"title": "fix(macOS): preserve brain logs across restarts",
+"key": "mac-brain--brain-log-overwritten-on-restart",
+"category": "bug",
+"platform": "macos",
+"finding": "Brain log was truncated on every restart, losing the previous run's diagnostics.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-119"
+]
+},
+{
+"id": "pr-1647",
+"group": "pr-1647",
+"area": "mac-app",
+"title": "fix(macos): detect non-Freefall listeners on the local brain port",
+"key": "mac-brain--foreign-listener-on-brain-port",
+"category": "bug",
+"platform": "macos",
+"finding": "When a non-Freefall program listens on the brain port, the Mac app treated a raw TCP connect as an already-running brain and showed a misleading 'Using the brain already running' status.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1068",
+"group": "pr-1068",
+"area": "mac-app",
+"title": "fix(macos): probe IPv6 brain listeners at the configured address",
+"key": "mac-brain--ipv6-loopback-probe-uses-ipv4",
+"category": "bug",
+"platform": "macos",
+"finding": "BrainProcess.listening probes 127.0.0.1 over IPv4 when the configured brain URL is [::1], missing an IPv6-only brain and misreading an IPv4 listener as IPv6 readiness.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-804"
+]
+},
+{
+"id": "pr-29",
+"group": "pr-29",
+"area": "mac-app",
+"title": "fix: stop the app's brain when Freefall.app exits, also after a crash",
+"key": "mac-brain--orphan-brain-after-app-crash",
+"category": "bug",
+"platform": "macos",
+"finding": "After Freefall.app crashes, the brain it started keeps running holding the port, so new provider/key settings never take effect.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-22"
+]
+},
+{
+"id": "pr-1337",
+"group": "pr-1337",
+"area": "mac-app",
+"title": "Reap the brain child after stopping it",
+"key": "mac-brain-process--child-not-reaped",
+"category": "bug",
+"platform": "macos",
+"finding": "BrainProcess.stopNow drops the Process after terminate/SIGKILL without waitUntilExit, claimed to leave a zombie brain per settings restart.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-1926",
+"group": "pr-1926",
+"area": "mac-app",
+"title": "macOS: bypass system proxies for loopback brain sockets and invalidate URLSession on close",
+"key": "mac-brainconnection--loopback-via-system-proxy-and-urlsession-leak",
+"category": "bug",
+"platform": "macos",
+"finding": "BrainConnection uses a plain ephemeral URLSession so loopback ws:// brain traffic goes through system HTTP/SOCKS proxies, and close() never invalidates the session (delegate retain cycle, leak per reconnect, stale callbacks).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1600"
+]
+},
+{
+"id": "pr-2084",
+"group": "pr-2084",
+"area": "mac-app",
+"title": "macOS: allow an optional Ollama gateway key for the app-managed brain",
+"key": "mac-brainlaunch--no-ollama-gateway-key-for-app-brain",
+"category": "bug",
+"platform": "macos",
+"finding": "An app-launched brain using the Local (Ollama) provider cannot get OLLAMA_API_KEY, so an authenticated Ollama gateway returns 401 even though the terminal-launched brain works.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1276",
+"pr-2377",
+"pr-1631"
+]
+},
+{
+"id": "pr-74",
+"group": "pr-74",
+"area": "mac-app",
+"title": "Add make app-stable: sign local builds so rebuilds keep macOS permissions",
+"key": "mac-build--adhoc-signing-loses-tcc-grants",
+"category": "build-ci",
+"platform": "macos",
+"finding": "make app signs ad-hoc so each rebuild gets a new signature and macOS TCC grants (Screen Recording, Accessibility, Mic) stop applying; adds opt-in stable self-signed local identity (make app-stable).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-177",
+"group": "pr-177",
+"area": "mac-app",
+"title": "Fix Swift test setup with full Xcode and Command Line Tools installed",
+"key": "mac-build--clt-testing-framework-search-path",
+"category": "build-ci",
+"platform": "macos",
+"finding": "With full Xcode selected but CLT installed, Package.swift added CLT Testing.framework paths, breaking swift test with Swift 6.4.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-60"
+]
+},
+{
+"id": "pr-903",
+"group": "pr-903",
+"area": "mac-app",
+"title": "app: find the TestingMacros plugin under the Command Line Tools",
+"key": "mac-build--clt-testingmacros-plugin-path",
+"category": "build-ci",
+"platform": "macos",
+"finding": "app/scripts/test.sh on the macOS 27 Command Line Tools fails with 'plugin for module TestingMacros not found' because the plugin lives in usr/lib/swift/host/plugins/testing; adds -plugin-path.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-119"
+]
+},
+{
+"id": "pr-1480",
+"group": "pr-1480",
+"area": "mac-app",
+"title": "Build and run from source on macOS 13",
+"key": "mac-build--macos13-swift58-support",
+"category": "feature",
+"platform": "macos",
+"finding": "Port the source build to macOS 13 / Swift 5.8 with compatibility fallbacks.",
+"local_status": "n/a",
+"related": [
+"issue-1479"
+]
+},
+{
+"id": "issue-1479",
+"group": "pr-1480",
+"area": "mac-app",
+"title": "Source builds on macOS 13 (Swift 5.8 Command Line Tools)",
+"key": "build--macos13-swift58-support",
+"category": "feature",
+"platform": "macos",
+"finding": "Request to support source builds on macOS 13 with Swift 5.8 Command Line Tools (Package.swift, Swift 5.9+ constructs, newer SDK APIs, SCScreenshotManager fallback).",
+"local_status": "n/a",
+"related": [
+"pr-1480",
+"pr-1233",
+"pr-1860"
+]
+},
+{
+"id": "pr-1860",
+"group": "pr-1860",
+"area": "mac-app",
+"title": "Mac: build with Xcode 16.2 / Swift 6.0 again (macOS 15.4 API behind #if compiler(>=6.1))",
+"key": "mac-build--macos154-api-without-compiler-guard",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Mac app fails to compile with Xcode 16.2/Swift 6.0 because Bundle.localizedString(...localizations:) (macOS 15.4 SDK) is only guarded by #available, not #if compiler(>=6.1).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-362",
+"group": "pr-362",
+"area": "mac-app",
+"title": "Fix build on Command Line Tools without Xcode (SwiftUIMacros plugin missing)",
+"key": "mac-build--swiftui-state-macro-missing-in-clt",
+"category": "build-ci",
+"platform": "macos",
+"finding": "Building with Command Line Tools only on macOS 27 SDK fails because @State is a macro whose SwiftUIMacros plugin ships only with Xcode.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-2575",
+"group": "issue-2575",
+"area": "mac-app",
+"title": "macOS: capture turns on AXManualAccessibility in the Electron app in front and leaves it on for the whole session",
+"key": "mac-capture--electron-manual-accessibility-held-for-session",
+"category": "perf",
+"platform": "macos",
+"finding": "Capture turns on AXManualAccessibility in any frontmost Electron/Chromium app and only restores it when the session closes or Freefall quits, possibly slowing large Electron apps for the whole session.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2632"
+]
+},
+{
+"id": "pr-2092",
+"group": "pr-2092",
+"area": "mac-app",
+"title": "macOS: include changed pixels in small frame rectangles and skip row interiors",
+"key": "mac-capture--frame-change-rect-misses-pixels-small-crops",
+"category": "bug",
+"platform": "macos",
+"finding": "FrameGate changed_rect miscomputes bounds on small crops (e.g. width 0 or offset rect missing the changed pixel) because cell edges are truncated grid coordinates.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-681",
+"group": "pr-681",
+"area": "mac-app",
+"title": "Retry missed Mac frame changes after a failed JPEG",
+"key": "mac-capture--frame-gate-advances-before-failed-encode",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac FrameGate advances its reference grid before JPEG encoding, so if emit fails the change is lost and the next identical frame is skipped until a heartbeat with an empty changed-rect.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-11",
+"group": "pr-11",
+"area": "mac-app",
+"title": "fix(capture): detect gradual updates across idle frames",
+"key": "mac-capture--framegate-gradual-drift-missed",
+"category": "bug",
+"platform": "macos",
+"finding": "FrameGate compared each idle frame only to the previous one, so gradual changes never crossed the change threshold.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2632",
+"group": "pr-2632",
+"area": "mac-app",
+"title": "macOS: set manual accessibility back for idle apps",
+"key": "mac-capture--manual-accessibility-left-on-idle-apps",
+"category": "perf",
+"platform": "macos",
+"finding": "Capture turns AXManualAccessibility on in Electron/Chromium apps and leaves it on until session close, costing those apps CPU/memory after capture left them.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2575"
+]
+},
+{
+"id": "pr-2035",
+"group": "pr-2035",
+"area": "mac-app",
+"title": "macOS: add an opt-in multi-display overview and adaptive zoom for local models",
+"key": "mac-capture--multi-display-overview-adaptive-zoom",
+"category": "feature",
+"platform": "macos",
+"finding": "Opt-in multi-display combined overview capture with adaptive zoom and verified window-close for local models.",
+"local_status": "n/a",
+"related": [
+"issue-126"
+]
+},
+{
+"id": "pr-657",
+"group": "pr-657",
+"area": "mac-app",
+"title": "Share all displays on macOS with display-aware capture and disclosure",
+"key": "mac-capture--multi-display-sharing",
+"category": "feature",
+"platform": "macos",
+"finding": "Share all displays on macOS with per-display capture, mapping and disclosure (stacked on #651).",
+"local_status": "n/a",
+"related": [
+"issue-126",
+"pr-651"
+]
+},
+{
+"id": "pr-1847",
+"group": "pr-1847",
+"area": "mac-app",
+"title": "Restart screen capture after the system stops it",
+"key": "mac-capture--no-restart-after-system-stopped-stream",
+"category": "bug",
+"platform": "macos",
+"finding": "When ScreenCaptureKit stops a stream (display sleep/unplug/lid stand-in display), ScreenCapturer only reports onError and ClientSession just logs it, so capture never restarts and the brain keeps acting on a stale frame.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1369",
+"pr-1698"
+]
+},
+{
+"id": "pr-1280",
+"group": "pr-1280",
+"area": "mac-app",
+"title": "macOS: scan Freefall\u2019s own windows on the main thread to avoid stalled capture",
+"key": "mac-capture--own-window-ax-scan-main-thread-stall",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS secure-field mask walked Freefall's own SwiftUI AX tree on a worker thread, deadlocking with main and stalling capture with 'may be a password field'.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-867",
+"group": "pr-867",
+"area": "mac-app",
+"title": "Burst macOS screen capture after UI actions",
+"key": "mac-capture--post-action-frame-latency",
+"category": "perf",
+"platform": "macos",
+"finding": "Burst macOS screen capture to 12 fps for 500 ms after UI actions to give the planner a fresher frame.",
+"local_status": "n/a",
+"related": [
+"issue-72",
+"pr-549"
+]
+},
+{
+"id": "pr-852",
+"group": "pr-852",
+"area": "mac-app",
+"title": "macOS: resume single-app capture after a window moves between displays",
+"key": "mac-capture--private-stream-not-following-display-move",
+"category": "bug",
+"platform": "macos",
+"finding": "Moving a Private (single-app) shared window fully to another display stopped frames until reconnect.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-844",
+"issue-126"
+]
+},
+{
+"id": "pr-1344",
+"group": "pr-1344",
+"area": "mac-app",
+"title": "macOS: keep single-app capture current on quiet displays",
+"key": "mac-capture--quiet-display-stream-stalls",
+"category": "bug",
+"platform": "macos",
+"finding": "Single-app capture stops delivering frames on a quiet external display, so a stationary window looks disconnected; fix requests a fresh screenshot when the stream goes quiet.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1307",
+"group": "pr-1344",
+"area": "mac-app",
+"title": "macOS: single-app frame heartbeats stall on a quiet external display without moving the window",
+"key": "mac-capture--quiet-stream-heartbeat-stall",
+"category": "bug",
+"platform": "macos",
+"finding": "Single-app capture heartbeat stalls on a quiet 1x external display; original silent-stream case fixed by quietTick, but residual case: pixel-less idle callbacks advance lastCallback so the fallback snapshot never fires.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-844",
+"pr-1344",
+"pr-1480",
+"issue-2351"
+]
+},
+{
+"id": "pr-1124",
+"group": "pr-1124",
+"area": "mac-app",
+"title": "fix(macos): stop sessions after Screen Recording permission failure",
+"key": "mac-capture--screen-recording-loss-leaves-session-recording",
+"category": "bug",
+"platform": "macos",
+"finding": "An asynchronous ScreenCaptureKit failure (Screen Recording revoked) leaves the Mac app connected with voice input still recording into the session.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-831",
+"pr-814"
+]
+},
+{
+"id": "issue-2671",
+"group": "issue-2671",
+"area": "mac-app",
+"title": "Accessibility check fails intermittently with per-app control; screen not sent",
+"key": "mac-capture--secure-field-mask-ax-hold-intermittent",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS app intermittently holds frames with the 'needs Accessibility access to hide password fields' error (or 'no frames captured') although doctor reports Accessibility ok, under per-app System & App Protection Override; also reports a blind task once marked successful without any screenshot.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1595",
+"issue-155",
+"pr-2682"
+]
+},
+{
+"id": "issue-844",
+"group": "issue-844",
+"area": "mac-app",
+"title": "macOS: single-app capture stops updating after moving the window to another display",
+"key": "mac-capture--single-app-display-move-stall",
+"category": "bug",
+"platform": "macos",
+"finding": "Single-app capture stopped updating after the shared window moved to another display because the stream stayed on the original display.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-852",
+"pr-1071",
+"pr-2240",
+"issue-1307"
+]
+},
+{
+"id": "pr-436",
+"group": "pr-436",
+"area": "mac-app",
+"title": "macOS: show why screen capture could not start",
+"key": "mac-capture--start-error-not-surfaced",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS capture start failure (e.g. stale Screen Recording grant after rebuild) went only to the log, so the session silently had no frames.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2385",
+"group": "pr-2385",
+"area": "mac-app",
+"title": "Mac capture starts again after the system stops it (#2351)",
+"key": "mac-capture--system-stopped-stream-not-restarted",
+"category": "bug",
+"platform": "macos",
+"finding": "When ScreenCaptureKit stops the stream itself (screen lock), stream(_:didStopWithError:) only logs it, so the lock-screen frame stays newest and actions wait for a fresh frame forever.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2351",
+"pr-1847"
+]
+},
+{
+"id": "issue-2351",
+"group": "pr-2385",
+"area": "mac-app",
+"title": "macOS: screen picture stays frozen after locking and unlocking the Mac",
+"key": "mac-capture--stream-stop-not-restarted",
+"category": "bug",
+"platform": "macos",
+"finding": "After lock/unlock or display sleep/wake the macOS capture stays frozen on the old picture (same seq) because didStopWithError only logs and nothing restarts the SCStream.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1847",
+"pr-2385",
+"issue-1307"
+]
+},
+{
+"id": "issue-70",
+"group": "issue-70",
+"area": "mac-app",
+"title": "macOS: let approved clicks run while the companion animates",
+"key": "mac-client--action-dispatch-waits-for-companion-flight",
+"category": "perf",
+"platform": "macos",
+"finding": "Approved pointer/AX actions waited for the companion flight to land (0.6-1.25 s) before dispatching.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-157",
+"pr-124",
+"pr-2213",
+"pr-2558"
+]
+},
+{
+"id": "pr-157",
+"group": "issue-70",
+"area": "mac-app",
+"title": "macOS: run approved actions while the companion flies to them",
+"key": "mac-client--action-dispatch-waits-for-companion-flight",
+"category": "perf",
+"platform": "macos",
+"finding": "Dispatch approved pointer/AX actions immediately while the companion flies instead of from the landing callback.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-70",
+"pr-124"
+]
+},
+{
+"id": "pr-124",
+"group": "issue-70",
+"area": "mac-app",
+"title": "Run an approved pointer action without waiting for the companion to land",
+"key": "mac-overlay--action-waits-for-companion-flight",
+"category": "bug",
+"platform": "macos",
+"finding": "Approved pointer and element actions waited for the companion flight to land (0.6-1.25 s) before dispatch; should run immediately alongside the animation.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-70",
+"pr-157"
+]
+},
+{
+"id": "pr-2284",
+"group": "pr-2284",
+"area": "mac-app",
+"title": "Answer ax.query from the session target only",
+"key": "mac-client--ax-query-honours-query-app",
+"category": "security",
+"platform": "macos",
+"finding": "ClientSession.answerAX uses 'config.targetApp ?? q.app', so in a session without a target an ax.query naming another app reads that app's accessibility tree, contradicting the comment/schema that the query's app is ignored.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2274"
+]
+},
+{
+"id": "issue-2274",
+"group": "pr-2284",
+"area": "mac-app",
+"title": "ax.query honours the brain's `app` in a session without a target, which its own comment and the schema both say it does ",
+"key": "mac-client--ax-query-honours-brain-app-without-target",
+"category": "security",
+"platform": "macos",
+"finding": "ClientSession.answerAX uses q.app when the session has no target, so a brain-sent ax.query could read the AX tree of any named app, contradicting the comment and schema.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2284"
+]
+},
+{
+"id": "pr-2491",
+"group": "pr-2491",
+"area": "mac-app",
+"title": "macOS: refuse Background input and AX writes to Freefall itself",
+"key": "mac-client--background-input-targets-own-process",
+"category": "bug",
+"platform": "macos",
+"finding": "A Background open of Freefall itself leaves lastPID = own process, so later keys/AX writes target Freefall's own controls on freefall.exec and can deadlock with Stop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2488",
+"pr-2254"
+]
+},
+{
+"id": "pr-2510",
+"group": "pr-2510",
+"area": "mac-app",
+"title": "Background on the whole screen follows an app opened behind other windows",
+"key": "mac-client--background-open-app-behind-front-window-wrong-target",
+"category": "bug",
+"platform": "macos",
+"finding": "Background mode whole-screen capture: an app opened behind the front window is not captured, and pixel clicks meant for it land on the front window.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1726"
+]
+},
+{
+"id": "pr-812",
+"group": "pr-812",
+"area": "mac-app",
+"title": "Fix background key routing after opening Safari on macOS",
+"key": "mac-client--background-open-target-pid-symlink-mismatch",
+"category": "bug",
+"platform": "macos",
+"finding": "After Background `open \"Safari\"`, runningPID compares standardizedFileURL so /Applications/Safari.app (symlink into Cryptex) never matches the running bundleURL, and the next key press is refused with no_target_app.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-582"
+]
+},
+{
+"id": "pr-1445",
+"group": "pr-1445",
+"area": "mac-app",
+"title": "Fix Mac display tracking, Live replies and interrupted Drive sessions",
+"key": "mac-client--capture-display-not-following-front-window",
+"category": "bug",
+"platform": "macos",
+"finding": "Whole-screen capture stays on the display where the session started instead of following the front window across monitors; also Live reply rendering, Live planner routing, retire tasks on session end, signing reuse.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-2086",
+"group": "pr-2086",
+"area": "mac-app",
+"title": "macOS: encode typed client events directly in the WebSocket envelope",
+"key": "mac-client--double-json-encode-envelope",
+"category": "perf",
+"platform": "macos",
+"finding": "Mac client encodes each typed payload to JSONValue then re-encodes it in the envelope; double encoding costs ~2 ms for a 150-row ax.elements table.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2379",
+"group": "issue-2379",
+"area": "mac-app",
+"title": "Drive mode unavailable on macOS 26/27 \u2014 CGPreflightPostEventAccess() stays false (app never calls CGRequestPostEventAcce",
+"key": "mac-client--drive-post-event-access-gate",
+"category": "bug",
+"platform": "macos",
+"finding": "Claim: Drive unavailable on macOS 26/27 because app only calls CGPreflightPostEventAccess and never CGRequestPostEventAccess.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2427",
+"pr-2672",
+"pr-5"
+]
+},
+{
+"id": "pr-2625",
+"group": "pr-2625",
+"area": "mac-app",
+"title": "macOS: recheck a numbered control's dialog before acting",
+"key": "mac-client--element-snapshot-ignores-dialog-text",
+"category": "bug",
+"platform": "macos",
+"finding": "The Mac executor's element snapshot drops the listed dialog text, so a numbered OK button whose dialog question changed (same name/pid/frame) still passes the stale check and is pressed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2609",
+"pr-611",
+"pr-1852"
+]
+},
+{
+"id": "pr-2079",
+"group": "pr-2079",
+"area": "mac-app",
+"title": "Mac: republish the element table when only its truncation changes",
+"key": "mac-client--element-table-reuse-ignores-truncated-flag",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac element-table publisher reuses the previous table id ('unchanged') when only the truncation flag changes (150<->151 controls), so the brain keeps a stale 'more not listed' state.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2034",
+"pr-410"
+]
+},
+{
+"id": "issue-2034",
+"group": "pr-2079",
+"area": "mac-app",
+"title": "macOS can reuse an element table after the list changes from complete to truncated",
+"key": "mac-client--element-table-reuse-ignores-truncated-flag",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac client can send an 'unchanged' element-table reference after the list changes between complete and truncated, leaving the prompt's 'more not listed' state wrong.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2079",
+"pr-410"
+]
+},
+{
+"id": "pr-948",
+"group": "pr-948",
+"area": "mac-app",
+"title": "ClientSession: let an embedding app refuse a command before it runs",
+"key": "mac-client--embedder-command-approval-hook",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds ClientSession.approve hook so an embedding app can refuse a command before it runs.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2350",
+"group": "issue-2350",
+"area": "mac-app",
+"title": "macOS: no way back from \"Stopped\" after Esc twice except talking or typing a request",
+"key": "mac-client--esc-stopped-state-no-resume-hint",
+"category": "bug",
+"platform": "macos",
+"finding": "After Esc twice the pill shows only 'Stopped' and every later command (incl. MCP) is refused until the user talks or types, with no on-screen hint how to resume.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2360"
+]
+},
+{
+"id": "pr-2360",
+"group": "issue-2350",
+"area": "mac-app",
+"title": "Show how to start a new request after pressing Esc twice on Mac",
+"key": "mac-overlay--stopped-state-no-resume-hint",
+"category": "bug",
+"platform": "macos",
+"finding": "After double Esc the Mac pill gives no hint how to start a new request (shows Paused); PR shows 'Stopped. Talk or type a new request.' and announces it once.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2350",
+"pr-2503"
+]
+},
+{
+"id": "pr-497",
+"group": "pr-497",
+"area": "mac-app",
+"title": "Count a modifier event as a takeover only when it adds a held modifier",
+"key": "mac-client--flagschanged-repost-counted-as-takeover",
+"category": "bug",
+"platform": "macos",
+"finding": "Karabiner re-posts untagged flagsChanged events on app switch, which the InputArbiter treated as user takeover and stopped Drive tasks.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-371"
+]
+},
+{
+"id": "issue-371",
+"group": "pr-497",
+"area": "misc",
+"title": "Drive mode stops itself when Karabiner-Elements is running and the task switches apps",
+"key": "mac-app--remapper-flagschanged-false-takeover",
+"category": "bug",
+"platform": "macos",
+"finding": "Drive mode treats untagged flagsChanged events re-posted by Karabiner on app switch as user takeover and stops the task.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2546",
+"group": "pr-2546",
+"area": "mac-app",
+"title": "macOS: send one fresh text-field focus report after the settling interval",
+"key": "mac-client--focus-report-inside-settle-window-ignored",
+"category": "bug",
+"platform": "macos",
+"finding": "A text-field focus report sent inside the server's 1.2 s FOCUS_REPORT_LAG_S settling window is ignored and never re-sent (coarse state unchanged), so the brain treats focus as unknown.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-2539",
+"pr-2146"
+]
+},
+{
+"id": "pr-319",
+"group": "pr-319",
+"area": "mac-app",
+"title": "Keep frame sequence numbers increasing when capture restarts",
+"key": "mac-client--frame-seq-resets-on-capture-restart",
+"category": "bug",
+"platform": "macos",
+"finding": "After a capture restart (Private mode target relaunch) frame seq restarts at 1 and the brain rejects frames until the count catches up.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-584",
+"group": "pr-584",
+"area": "mac-app",
+"title": "feat(macOS): request a graceful app quit without taking focus",
+"key": "mac-client--graceful-quit-app-command",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a `quit \"Name\"` command to gracefully terminate a named macOS app without focus/keystrokes.",
+"local_status": "n/a",
+"related": [
+"pr-582"
+]
+},
+{
+"id": "pr-1698",
+"group": "pr-1698",
+"area": "mac-app",
+"title": "macOS: pause screen capture and state polling between requests",
+"key": "mac-client--idle-capture-and-state-polling-power",
+"category": "perf",
+"platform": "macos",
+"finding": "Mac app keeps ScreenCaptureKit streaming and polls client state every 0.5 s even when idle; PR adds capture.on-demand protocol negotiation to pause between requests.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1682"
+]
+},
+{
+"id": "pr-376",
+"group": "pr-376",
+"area": "mac-app",
+"title": "macOS: prefer the main period key when Pinyin only maps keypad decimal",
+"key": "mac-client--keyboard-layout-keypad-period-wins-over-main",
+"category": "bug",
+"platform": "macos",
+"finding": "With Pinyin active, the ASCII fallback merge only fills missing keys, so '.' resolves to keypad decimal (65) instead of main period (47), sending the wrong key for shortcuts like cmd+period.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1933",
+"group": "pr-1933",
+"area": "mac-app",
+"title": "fix(client): log privacy-safe takeover trigger on NACK",
+"key": "mac-client--nack-log-missing-input-trigger",
+"category": "feature",
+"platform": "macos",
+"finding": "Takeover NACK log line lacks the triggering input kind, making unexpected user-input aborts undiagnosable; PR adds a keyCode-free trigger summary.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-266",
+"group": "pr-266",
+"area": "mac-app",
+"title": "feat(privacy): never-touch apps blackout and input refusal (#150)",
+"key": "mac-client--never-touch-app-blocklist",
+"category": "feature",
+"platform": "macos",
+"finding": "User-configured Never-touch app list: black out listed apps in frames, skip AX reads, and refuse input/open targeting them.",
+"local_status": "n/a",
+"related": [
+"issue-150"
+]
+},
+{
+"id": "issue-150",
+"group": "pr-266",
+"area": "misc",
+"title": "Never-touch apps: black out chosen apps in every frame and refuse to act in them",
+"key": "mac-capture--never-touch-apps",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap: never-touch app list that blacks out chosen apps in frames and refuses input to them.",
+"local_status": "n/a",
+"related": [
+"pr-266",
+"issue-165"
+]
+},
+{
+"id": "pr-582",
+"group": "pr-582",
+"area": "mac-app",
+"title": "feat(macOS): resolve apps by localized bundle names",
+"key": "mac-client--open-app-localized-name-resolution",
+"category": "feature",
+"platform": "macos",
+"finding": "Resolve apps by localized bundle display names when the normal lookup misses, rejecting ambiguous matches.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-584"
+]
+},
+{
+"id": "issue-2488",
+"group": "issue-2488",
+"area": "mac-app",
+"title": "macOS: Freefall crashes while acting on its own settings in Background mode",
+"key": "mac-client--own-process-ax-calls-off-main-thread",
+"category": "bug",
+"platform": "macos",
+"finding": "Acting on Freefall's own UI (open settings / Cmd+, / AX press or set on its own window) crashes the app with a dispatch-queue assertion because AX perform/set on its own process runs on the freefall.exec queue.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1945"
+]
+},
+{
+"id": "pr-1945",
+"group": "issue-2488",
+"area": "mac-app",
+"title": "macOS: keep remaining own-process AX reads off main with a deadline",
+"key": "mac-client--own-process-ax-calls-off-main-thread",
+"category": "bug",
+"platform": "macos",
+"finding": "Remaining own-process AX reads (checkRememberedPage, scanSecure/SecureFields.rects for own pid, enableManualAccessibility) run off the main thread and can race AppKit/SwiftUI layout.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2488"
+]
+},
+{
+"id": "pr-1852",
+"group": "pr-1852",
+"area": "mac-app",
+"title": "client: scaled clicks, select, VAD-confirmed speech and protocol version negotiation",
+"key": "mac-client--perception-hardening-bundle",
+"category": "feature",
+"platform": "macos",
+"finding": "Large draft: scaled clicks, select, vendored WebRTC VAD, protocol version negotiation.",
+"local_status": "n/a",
+"related": [
+"pr-1057"
+]
+},
+{
+"id": "pr-614",
+"group": "pr-614",
+"area": "mac-app",
+"title": "Stop Drive keyboard input when the shared Mac app loses focus",
+"key": "mac-client--private-drive-keys-after-target-loses-focus",
+"category": "bug",
+"platform": "macos",
+"finding": "In macOS Private Drive, keyboard input could keep posting (and report success) after the shared app lost focus mid-command, typing into another app.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1929",
+"group": "pr-1929",
+"area": "mac-app",
+"title": "macOS: keep Executor and ClientSession bound to the Private target process",
+"key": "mac-client--private-target-resolved-by-name-not-bound-pid",
+"category": "bug",
+"platform": "macos",
+"finding": "Executor/ClientSession resolve the Private target by name (Apps.find) instead of the bound ProcessIdentity, so with two same-name instances or after the bound app exits, input/element checks can target an unbound instance; numeric PID targets fail.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2121",
+"group": "pr-2121",
+"area": "mac-app",
+"title": "Background: match a linked app bundle (Safari) to its running copy",
+"key": "mac-client--running-app-match-ignores-symlinked-bundle",
+"category": "bug",
+"platform": "macos",
+"finding": "Background open \"Safari\" then key lines fail with no_target_app on macOS 26+ because /Applications/Safari.app is a symlink into the cryptex and runningPID compares standardizedFileURL without resolving links.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-648",
+"group": "pr-648",
+"area": "mac-app",
+"title": "Fill saved Keychain logins with always-on confirmation",
+"key": "mac-client--saved-keychain-login-fill",
+"category": "feature",
+"platform": "macos",
+"finding": "`fill login \"name\"` fills username/password from Keychain via AX with always-on confirmation (part 2 of #151).",
+"local_status": "n/a",
+"related": [
+"pr-646",
+"issue-151"
+]
+},
+{
+"id": "pr-481",
+"group": "pr-481",
+"area": "mac-app",
+"title": "Tell a remote brain that the Mac app uses macOS shortcuts",
+"key": "mac-client--session-create-missing-platform",
+"category": "bug",
+"platform": "macos",
+"finding": "The Mac app omits `platform` from session.create, so a brain on Windows/Linux plans ctrl shortcuts (press control+=) for the Mac client instead of cmd.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1338",
+"group": "pr-1338",
+"area": "mac-app",
+"title": "Release held input from a queue, not from a signal handler",
+"key": "mac-client--signal-handler-not-async-signal-safe",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac client SIGINT/SIGTERM/SIGHUP handler calls Swift executor.releaseAll() (posts CGEvents) directly inside a C signal handler, which is not async-signal-safe and can deadlock/crash on quit with held keys.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2535",
+"group": "pr-2535",
+"area": "mac-app",
+"title": "macOS: release stale click regions after clearing or replacing drawings",
+"key": "mac-client--stale-drawing-click-regions",
+"category": "bug",
+"platform": "macos",
+"finding": "Replacing a named card or clearing drawings leaves stale card rects / click-taking panels, so Drive keeps refusing clicks at the old drawing location.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2526"
+]
+},
+{
+"id": "pr-2218",
+"group": "pr-2218",
+"area": "mac-app",
+"title": "Stale-click check: look at the cells that changed, not their bounding box",
+"key": "mac-client--stale-target-check-uses-change-bounding-box",
+"category": "bug",
+"platform": "macos",
+"finding": "FrameHistory.isStale tests a click target against one bounding rect of all changes, so two small unrelated changes (spinner + clock) make the rect the whole screen and every click older than 1.5 s is refused as stale_target.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2254",
+"group": "pr-2254",
+"area": "mac-app",
+"title": "macOS: keep status reports from blocking on a Background app launch",
+"key": "mac-client--status-report-blocks-on-pending-launch-pid-wait",
+"category": "bug",
+"platform": "macos",
+"finding": "ClientSession.publishState (0.5 s status tick, main thread) calls executor.targetPID(at:nil), which blocks in waitRunning() for a pending Background app launch, freezing the main thread ~2 s per tick.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2121",
+"pr-2491"
+]
+},
+{
+"id": "pr-541",
+"group": "pr-541",
+"area": "mac-app",
+"title": "macOS: let the user take over before the first command arrives",
+"key": "mac-client--takeover-ignored-before-first-command",
+"category": "bug",
+"platform": "macos",
+"finding": "In Drive, user pointer takeover while the first model response was pending did not stop the task (input tap treated agent as idle, no command IDs to cancel).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "issue-1051",
+"group": "issue-1051",
+"area": "mac-app",
+"title": "macOS: planner loops on open \"App\" + shortcut when target window is occluded (Background) or on a secondary display (Dri",
+"key": "mac-client--target-window-not-in-captured-frame-unreported",
+"category": "bug",
+"platform": "macos",
+"finding": "When the target app window is occluded (Background) or on a non-captured display (Drive/Guide), the planner never sees it and loops open/press or draws a guessed box and reports done.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1071",
+"pr-1082",
+"pr-1158",
+"pr-1297",
+"pr-2109",
+"pr-2230",
+"pr-2582",
+"issue-126"
+]
+},
+{
+"id": "pr-1082",
+"group": "issue-1051",
+"area": "mac-app",
+"title": "macOS: stop the open-and-shortcut loop when the target app can't be seen (#1051)",
+"key": "mac-executor--occluded-target-open-shortcut-loop",
+"category": "bug",
+"platform": "macos",
+"finding": "When the target app window is not visible (covered in Background, other Space/display), open and shortcuts report ok but change nothing, so the planner loops open/wait/shortcut; background key equivalents are ignored by non-frontmost apps.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1051"
+]
+},
+{
+"id": "pr-1071",
+"group": "issue-1051",
+"area": "mac-app",
+"title": "Tell the planner when open cannot show the app's window",
+"key": "mac-client--open-ok-when-window-not-visible",
+"category": "bug",
+"platform": "macos",
+"finding": "In whole-screen capture `open \"App\"` returns ok even when the app's window is covered or on another display, so the planner loops open/wait/shortcut for many turns (#1051).",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "pr-622",
+"group": "pr-622",
+"area": "mac-app",
+"title": "Match spoken window titles against open windows on macOS",
+"key": "mac-client--window-title-focus",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds instant 'switch to the <title> window' handling that matches spoken window titles against open windows via a new window.focus capability.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-447",
+"group": "pr-447",
+"area": "mac-app",
+"title": "Press menu items by path: menu \"File > Export\u2026\" and inspect menu",
+"key": "mac-commands--menu-by-path",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds menu \"File > Export\u2026\" command and `inspect menu` to press menu items by path via AXMenuBar.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"issue-130"
+]
+},
+{
+"id": "issue-130",
+"group": "pr-447",
+"area": "mac-app",
+"title": "Run app menu commands by path: menu \"File > Export\u2026\"",
+"key": "commands--menu-path-command",
+"category": "feature",
+"platform": "macos",
+"finding": "Proposed new menu \"File > Export...\" command that presses app menu items via AXMenuBar by path.",
+"local_status": "n/a",
+"related": [
+"pr-165",
+"pr-447",
+"pr-584"
+]
+},
+{
+"id": "pr-1682",
+"group": "pr-1682",
+"area": "mac-app",
+"title": "macOS: add an option to show the companion pointer only during tasks",
+"key": "mac-companion--pointer-only-during-tasks-option",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds a Settings option to show the companion pointer only while a task runs.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2508",
+"group": "pr-2508",
+"area": "mac-app",
+"title": "macOS: tell VoiceOver users that unanswered confirmations cancel",
+"key": "mac-confirm--voiceover-countdown-implies-auto-approve",
+"category": "bug",
+"platform": "macos",
+"finding": "VoiceOver confirmation announcement 'Freefall wants to press send in 3 seconds' sounds like a scheduled action, while the timer actually cancels.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-2500",
+"pr-288",
+"pr-1805",
+"pr-2332"
+]
+},
+{
+"id": "pr-1882",
+"group": "pr-1882",
+"area": "mac-app",
+"title": "Read CRLF lines in the config and brain logs: a remote Ollama is named, a task summary stays out of the report",
+"key": "mac-core--crlf-line-split-privacy",
+"category": "security",
+"platform": "macos",
+"finding": "Swift splits on \"\\n\" which never splits CRLF (a single Character), so a CRLF config.toml hides a remote Ollama from the disclosure and a CRLF brain log leaks task summaries into 'Copy a report'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1930"
+]
+},
+{
+"id": "pr-2032",
+"group": "pr-2032",
+"area": "mac-app",
+"title": "macOS: sort compact keys when numbering accessibility elements",
+"key": "mac-core--element-ordering-sort-cost",
+"category": "perf",
+"platform": "macos",
+"finding": "ElementOrdering.numbered sorts full ElementEntry values (recomputing tuple keys per comparison) before truncating, costing ~1 ms per call at 450 candidates.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1252",
+"group": "pr-1252",
+"area": "mac-app",
+"title": "Test KeyPresence at exact expiry and after a clock rollback on macOS",
+"key": "mac-core--keypresence-ttl-clock-boundaries",
+"category": "tests-only",
+"platform": "macos",
+"finding": "Adds KeyPresence cache tests at exact TTL expiry and after a clock rollback (#1167 production fix already on main).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2087",
+"group": "pr-2087",
+"area": "mac-app",
+"title": "macOS: preserve unreadable or newer memory files when recording tasks",
+"key": "mac-core--memory-store-overwrites-unreadable-file",
+"category": "bug",
+"platform": "macos",
+"finding": "MemoryStore.load() returns empty Contents on any read/decode failure, so the next recorded task overwrites a corrupt or newer-version memory.json with a single entry.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1615",
+"pr-592"
+]
+},
+{
+"id": "pr-1978",
+"group": "pr-1978",
+"area": "mac-app",
+"title": "Report run log failures on Mac without copying local paths",
+"key": "mac-diagnostic-report--run-log-warning-leaks-path",
+"category": "bug",
+"platform": "macos",
+"finding": "Copy a report should replace run-log write/close warnings (with paths and OS errors) by a fixed hint; depends on #1930 emitting those warnings from the Python brain.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1930",
+"pr-1882",
+"pr-1956"
+]
+},
+{
+"id": "issue-2045",
+"group": "issue-2045",
+"area": "mac-app",
+"title": "macOS shows the same sharing message for cloud planning and cloud transcription alone",
+"key": "mac-disclosure--indicator-merges-planner-and-stt-roles",
+"category": "bug",
+"platform": "macos",
+"finding": "Connected-Mac sharing indicator says 'Sending your screen, voice and app text to OpenAI' both when OpenAI plans and when OpenAI only transcribes speech, because it receives a merged recipient list.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2119"
+]
+},
+{
+"id": "pr-2380",
+"group": "pr-2380",
+"area": "mac-app",
+"title": "Show xAI once for a connected brain reporting xai and grok on Mac",
+"key": "mac-disclosure--xai-vendor-alias",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac disclosure shows raw vendor ids 'xai' and 'grok' as two recipients for an attached brain using an xAI provider.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1901",
+"pr-2365"
+]
+},
+{
+"id": "issue-2670",
+"group": "issue-2670",
+"area": "mac-app",
+"title": "MacOS \u0130ntel",
+"key": "mac-dist--no-intel-mac-build",
+"category": "feature",
+"platform": "macos",
+"finding": "Request for an Intel-Mac (x86_64) macOS build/DMG of Freefall.",
+"local_status": "n/a",
+"related": [
+"issue-1238",
+"pr-1233"
+]
+},
+{
+"id": "pr-2016",
+"group": "pr-2016",
+"area": "mac-app",
+"title": "macOS: keep Guide arrows on screen for full-width and full-height controls",
+"key": "mac-draw--element-arrow-offscreen-fallback",
+"category": "bug",
+"platform": "macos",
+"finding": "Guide 'arrow #N' for a full-width/full-height control falls back to an upper-left start that lies off screen when no corner fits.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-683",
+"group": "pr-683",
+"area": "mac-app",
+"title": "Stop publishing identical frames for settled Mac drawings",
+"key": "mac-draw-overlay--republish-every-tick-when-settled",
+"category": "perf",
+"platform": "macos",
+"finding": "A settled drawing overlay republishes DrawingStore.now and the board on every 60 Hz tick, causing needless Combine notifications/redraws.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1662",
+"group": "issue-1662",
+"area": "mac-app",
+"title": "macOS: Drive clicks in scoped Chrome fail with \"command failed or denied\"",
+"key": "mac-drive--scoped-app-click-refused",
+"category": "bug",
+"platform": "macos",
+"finding": "Drive-mode clicks into a scoped (Private) Chrome window stop with generic 'command failed or denied' with no specific reason.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-2595"
+]
+},
+{
+"id": "issue-2595",
+"group": "issue-1662",
+"area": "mac-app",
+"title": "macOS: Freefall cannot enter metadata into Adobe Lightroom in Background or Drive mode",
+"key": "mac-drive--scoped-app-click-refused",
+"category": "bug",
+"platform": "macos",
+"finding": "Freefall cannot enter a title into Adobe Lightroom's metadata field: Background clicks report success with no type row, Drive clicks fail with 'command failed or denied'.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1662"
+]
+},
+{
+"id": "pr-1368",
+"group": "pr-1368",
+"area": "mac-app",
+"title": "Drive: verify keyboard focus before typing",
+"key": "mac-drive--type-without-verifying-keyboard-focus",
+"category": "bug",
+"platform": "macos",
+"finding": "In Drive mode a plain `type` is posted as HID key events without verifying an editable input has keyboard focus, so text lands in the wrong field (e.g. browser address bar) when the preceding click missed, yet reports success; brain also lacks verified focus so type+Return hits the 'focused element ",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2048"
+]
+},
+{
+"id": "pr-611",
+"group": "pr-611",
+"area": "mac-app",
+"title": "Read text on screen when an app exposes few accessibility controls",
+"key": "mac-elements--ocr-text-rows",
+"category": "feature",
+"platform": "macos",
+"finding": "On-device Vision text recognition adds source:text element rows when an app exposes few AX elements.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"issue-123"
+]
+},
+{
+"id": "issue-123",
+"group": "pr-611",
+"area": "mac-app",
+"title": "Read text on screen when an app has poor accessibility (on-device text recognition)",
+"key": "mac-elements--ocr-text-rows",
+"category": "feature",
+"platform": "macos",
+"finding": "Request: read on-screen text via on-device OCR when an app has poor accessibility.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-611"
+]
+},
+{
+"id": "pr-817",
+"group": "pr-817",
+"area": "mac-app",
+"title": "Refresh macOS element references when a shared window moves",
+"key": "mac-elements--table-reuse-ignores-global-frame",
+"category": "bug",
+"platform": "macos",
+"finding": "Private mode: when the shared window moves but crop-relative rects stay equal, the Mac client reuses the old element table with stale global snapshots, so press #N fails with stale_target.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-410",
+"pr-2195"
+]
+},
+{
+"id": "pr-1820",
+"group": "pr-1820",
+"area": "mac-app",
+"title": "Whole screen: element tables for the app being worked in",
+"key": "mac-elements--whole-screen-no-element-table",
+"category": "feature",
+"platform": "macos",
+"finding": "Send ax.elements tables (with an app name) from whole-screen clients for the app Freefall is working in, plus Electron AXManualAccessibility and Safari bundle-id runningPID fallback.",
+"local_status": "n/a",
+"related": [
+"pr-1822"
+]
+},
+{
+"id": "pr-90",
+"group": "pr-90",
+"area": "mac-app",
+"title": "fix(app): prevent duplicate and leading-newline insertion in axType",
+"key": "mac-executor--axtype-electron-duplicate-insert",
+"category": "bug",
+"platform": "macos",
+"finding": "Background axType into Electron contenteditable duplicated text (stale AXValue triggered pid-events fallback) and inserted a leading newline on empty fields.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1822",
+"group": "pr-1822",
+"area": "mac-app",
+"title": "Whole screen: optionally bring apps Freefall opens to the front",
+"key": "mac-executor--background-open-stays-behind",
+"category": "feature",
+"platform": "macos",
+"finding": "Opt-in setting to raise apps Freefall opens in whole-screen Background so the screenshot shows them (observed.raised).",
+"local_status": "n/a",
+"related": [
+"pr-1820"
+]
+},
+{
+"id": "pr-216",
+"group": "pr-216",
+"area": "mac-app",
+"title": "fix(app): verify background type landed before reporting success",
+"key": "mac-executor--background-type-pid-events-unverified-ok",
+"category": "bug",
+"platform": "macos",
+"finding": "Background 'type' falling back to pid-events returns ok:true without verifying the text arrived, so History/planner report success on an empty field.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-214",
+"pr-250"
+]
+},
+{
+"id": "pr-250",
+"group": "pr-216",
+"area": "mac-app",
+"title": "fix(client): verify background type fallback delivery and keep step errors",
+"key": "mac-background--pid-events-type-delivery-unverified",
+"category": "bug",
+"platform": "macos",
+"finding": "In Background mode, when axType fails the executor falls back to pid-targeted key events and reports ok via=pid-events without verifying the text arrived; commandDone also drops ExecOutcome.error so History cannot show why a step failed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-214",
+"pr-216",
+"pr-1499",
+"pr-189"
+]
+},
+{
+"id": "issue-214",
+"group": "pr-216",
+"area": "misc",
+"title": "Background `type` can report ok while nothing was typed",
+"key": "mac-executor--background-pid-events-ok-without-verification",
+"category": "bug",
+"platform": "macos",
+"finding": "Background `type` falls back to per-process key events and reports ok (via pid-events) without checking the text arrived, so a step shows done while nothing was typed.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2526",
+"pr-216",
+"pr-250",
+"pr-540",
+"pr-1057",
+"pr-1297"
+]
+},
+{
+"id": "issue-2526",
+"group": "pr-216",
+"area": "misc",
+"title": "Clicks reported as \"Clicked\" but never reach Chrome (Background mode, and Drive mode after `box`)",
+"key": "mac-executor--background-pid-events-ok-without-verification",
+"category": "bug",
+"platform": "macos",
+"finding": "Background clicks into Chrome web content are posted via postToPid (or AXPress) and reported ok 'Clicked' though Chrome ignores them; Drive mode after box also loses clicks.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-214",
+"pr-2535",
+"pr-2673",
+"pr-1849"
+]
+},
+{
+"id": "pr-2640",
+"group": "pr-2640",
+"area": "mac-app",
+"title": "fix(app): open a web link in the browser in front",
+"key": "mac-executor--web-link-ignores-task-opened-browser",
+"category": "bug",
+"platform": "macos",
+"finding": "In Drive, 'open Safari' then 'open <https url>' sends the page to the default browser instead of the browser the task just opened.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2612"
+]
+},
+{
+"id": "pr-2612",
+"group": "pr-2640",
+"area": "mac-app",
+"title": "fix(app): open a web link in the browser in front",
+"key": "mac-executor--web-link-ignores-task-opened-browser",
+"category": "bug",
+"platform": "macos",
+"finding": "Same as #2640: web link opens in default browser rather than the browser opened earlier in the task.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2640"
+]
+},
+{
+"id": "pr-540",
+"group": "pr-540",
+"area": "mac-app",
+"title": "macOS: complete Background Select All support for WebKit fields",
+"key": "mac-executor--webkit-selectedtext-noop-on-select-all-replace",
+"category": "bug",
+"platform": "macos",
+"finding": "Background Select-All replacement writes AXSelectedText first; WebKit fields accept that write as a no-op so the replacement fails as replacement_unverified instead of using the AXValue whole-value write.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-214"
+]
+},
+{
+"id": "pr-2633",
+"group": "pr-2633",
+"area": "mac-app",
+"title": "Start a headless preview when its first state report is ready",
+"key": "mac-headless-client--fixed-initial-text-delay",
+"category": "perf",
+"platform": "macos",
+"finding": "Headless `freefall-client connect --text` always waits a fixed 1.5 s before sending the text even when the first state report (focus + frame + table) is already ready.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2094",
+"group": "pr-2094",
+"area": "mac-app",
+"title": "macOS: copy a task summary when History has no actions to log",
+"key": "mac-history--copy-log-empty-for-zero-action-task",
+"category": "bug",
+"platform": "macos",
+"finding": "History 'Copy log' copies an empty string for tasks with zero actions; PR offers a 'Copy summary' instead.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-8",
+"group": "pr-8",
+"area": "mac-app",
+"title": "fix(app): keep history details in sync with search",
+"key": "mac-history--detail-not-following-search-filter",
+"category": "bug",
+"platform": "macos",
+"finding": "History detail pane kept showing a task hidden by the search filter, offering Copy/Replay for it.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-536"
+]
+},
+{
+"id": "pr-1894",
+"group": "pr-1894",
+"area": "mac-app",
+"title": "Dry run steps say what was planned",
+"key": "mac-history--dry-run-steps-worded-as-performed",
+"category": "bug",
+"platform": "macos",
+"finding": "History steps for a Dry-run task say 'Clicked'/'Typed' and the final summary can claim a click happened, because Step.words reads only the command line and ignores the dry-run mode/route.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1889"
+]
+},
+{
+"id": "issue-1889",
+"group": "pr-1894",
+"area": "misc",
+"title": "Dry run: steps and summary say \"Clicked\" / \"I clicked\" though nothing was clicked",
+"key": "mac-app--dry-run-step-text-past-tense",
+"category": "bug",
+"platform": "macos",
+"finding": "In Dry-run the step text says 'Clicked'/'Typed' and the model's past-tense done summary is shown as is, misleading users into thinking actions ran.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-499",
+"group": "pr-499",
+"area": "mac-app",
+"title": "Export task receipts from Mac History with private text and thumbnails off by default",
+"key": "mac-history--export-task-receipts",
+"category": "feature",
+"platform": "macos",
+"finding": "Adds exportable offline HTML task receipts from Mac History with optional frame thumbnails and private-text opt-in.",
+"local_status": "n/a",
+"related": [
+"issue-144",
+"pr-2572"
+]
+},
+{
+"id": "issue-2567",
+"group": "issue-2567",
+"area": "mac-app",
+"title": "macOS: History sidebar clips section headers and row icons on the left edge",
+"key": "mac-history--fixed-width-step-label-overflows-window",
+"category": "bug",
+"platform": "macos",
+"finding": "History window sidebar is clipped on the left (section headers, row icons, selection) once the selected task has actions, because a fixed 170 pt action label widens the split view past the window.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2579"
+]
+},
+{
+"id": "pr-2579",
+"group": "issue-2567",
+"area": "mac-app",
+"title": "macOS: keep History inside its window when a task has actions",
+"key": "mac-history--fixed-width-step-label-overflows-window",
+"category": "bug",
+"platform": "macos",
+"finding": "Fixed 170 pt step description width pushes the History split view past its 780 pt window when the selected task has actions; PR lets it shrink (maxWidth 170).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2567"
+]
+},
+{
+"id": "pr-2583",
+"group": "issue-2567",
+"area": "mac-app",
+"title": "macOS: make History timing bars adaptive and window resizable",
+"key": "mac-app--history-window-fixed-width-overflow",
+"category": "bug",
+"platform": "macos",
+"finding": "History window is fixed 780pt wide while action rows use fixed 230pt timing bar + 170pt label + 230pt sidebar, so the NavigationSplitView overflows and clips the sidebar and detail edges.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2567",
+"pr-2579",
+"pr-880"
+]
+},
+{
+"id": "pr-716",
+"group": "pr-716",
+"area": "mac-app",
+"title": "Reuse filtered Mac History rows and group tasks by local day once",
+"key": "mac-history--repeated-filter-and-day-grouping",
+"category": "perf",
+"platform": "macos",
+"finding": "Mac History view filters tasks separately for sidebar and detail and queries the calendar per row; PR filters once and groups by local day.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-697",
+"pr-739"
+]
+},
+{
+"id": "pr-89",
+"group": "pr-89",
+"area": "mac-app",
+"title": "Keep runs apart in History, launch apps with open in Background mode, check done after open",
+"key": "mac-history--runs-merged-across-sessions",
+"category": "bug",
+"platform": "macos",
+"finding": "History merged runs across brain restarts (task ids restart at 1), Background mode used Spotlight/cmd+tab instead of open, and done was not checked after open.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-86"
+]
+},
+{
+"id": "pr-536",
+"group": "pr-536",
+"area": "mac-app",
+"title": "fix(app): ignore outer whitespace in history searches",
+"key": "mac-history--search-query-not-trimmed",
+"category": "bug",
+"platform": "macos",
+"finding": "History search did not trim pasted outer whitespace/newlines, so pasted queries matched nothing and all-whitespace query was not treated as empty.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-8"
+]
+},
+{
+"id": "pr-235",
+"group": "pr-235",
+"area": "mac-app",
+"title": "fix(app): mark unfinished tasks interrupted when loading history",
+"key": "mac-history--stale-unfinished-tasks-shown-active",
+"category": "bug",
+"platform": "macos",
+"finding": "After relaunch, active/queued tasks from an earlier session load as still in progress (spinner glyph and ever-growing duration in History).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-533",
+"pr-599"
+]
+},
+{
+"id": "pr-1022",
+"group": "pr-1022",
+"area": "mac-app",
+"title": "perf(mac): coalesce history clock writes and flush on exit",
+"key": "mac-history--synchronous-full-rewrite-per-update",
+"category": "perf",
+"platform": "macos",
+"finding": "Each clock report re-encodes and atomically writes the whole history.json on the main thread; PR coalesces writes (250 ms) on a serial writer and flushes on exit.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-924"
+]
+},
+{
+"id": "pr-599",
+"group": "pr-599",
+"area": "mac-app",
+"title": "fix(app): identify queued and stopped tasks in History",
+"key": "mac-history--task-status-glyph-misclassifies-queued",
+"category": "bug",
+"platform": "macos",
+"finding": "History and Recent show queued tasks with the failed glyph (anything not active/landed = failed) and VoiceOver gets no task status.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-235"
+]
+},
+{
+"id": "pr-49",
+"group": "pr-49",
+"area": "mac-app",
+"title": "fix(client): resolve shifted and Option punctuation on ISO layouts",
+"key": "mac-keys--iso-layout-shifted-option-punctuation",
+"category": "bug",
+"platform": "macos",
+"finding": "Native client could not post shifted/Option punctuation (e.g. '+', '[') on ISO layouts such as Italian-Pro because KeyboardLayout only scanned the unshifted layer.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-48"
+]
+},
+{
+"id": "pr-2177",
+"group": "pr-2177",
+"area": "mac-app",
+"title": "mac: accept right-side modifier spellings the shared grammar sends (#2161)",
+"key": "mac-keys--right-modifier-aliases-missing",
+"category": "bug",
+"platform": "macos",
+"finding": "Mac Keys.aliases lacks rightctrl/rightalt/rightwin that the Python grammar accepts and the server forwards, so 'press rightctrl+j' is rejected as an unknown key on macOS.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2161"
+]
+},
+{
+"id": "issue-2161",
+"group": "pr-2177",
+"area": "misc",
+"title": "Mac command parser rejects rightctrl, rightalt and rightwin accepted by the shared grammar",
+"key": "mac-keys--missing-right-modifier-aliases",
+"category": "bug",
+"platform": "macos",
+"finding": "Swift CommandParser lacks the rightctrl/rightalt/rightwin aliases the Python grammar accepts, so planner lines like `press rightctrl+j` are rejected on macOS.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2177",
+"issue-640",
+"issue-642",
+"issue-1575",
+"issue-2160"
+]
+},
+{
+"id": "pr-2060",
+"group": "pr-2060",
+"area": "mac-app",
+"title": "Show why Live turns straight back off",
+"key": "mac-live--failed-start-reason-cleared",
+"category": "bug",
+"platform": "macos",
+"finding": "A failed Live start reports the reason via live.state but endLive clears liveDetail, so the popover Live row snaps back to the idle text with no reason.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-119"
+]
+},
+{
+"id": "pr-1928",
+"group": "pr-1928",
+"area": "mac-app",
+"title": "Show missing microphone audio in the Mac menu and accessibility label",
+"key": "mac-menubar--listening-label-ignores-mic-stall",
+"category": "bug",
+"platform": "macos",
+"finding": "With the companion hidden the Mac menu bar and accessibility label keep saying 'Listening' after the mic watchdog detects missing audio.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1156",
+"pr-1177",
+"pr-1830"
+]
+},
+{
+"id": "pr-1582",
+"group": "pr-1582",
+"area": "mac-app",
+"title": "Explain where the Accessibility button leads on macOS 27",
+"key": "mac-onboarding--accessibility-permission-renamed-on-macos-27",
+"category": "bug",
+"platform": "macos",
+"finding": "On macOS 27.x the Accessibility settings link opens a page with a different name ('Device Control and Data Access' on 27.2, 'System & App Protection Override' on 27.3+), but the app/VoiceOver hint still says 'Accessibility', confusing users.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1508",
+"pr-814"
+]
+},
+{
+"id": "pr-1909",
+"group": "pr-1909",
+"area": "mac-app",
+"title": "macOS: allow first-look demo to run before disclosure and clear demo decider",
+"key": "mac-onboarding--first-look-blocked-by-disclosure-guard",
+"category": "bug",
+"platform": "macos",
+"finding": "'See it work first' onboarding demo never runs on a fresh install because the connected handler closes any session unless disclosure was accepted, and endFirstLook leaves the demo brain's reported decider/specs/voice_local behind for the disclosure screen.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-61",
+"group": "pr-61",
+"area": "mac-app",
+"title": "fix(app): show \u201cNext\u201d for granted onboarding permissions",
+"key": "mac-onboarding--granted-permission-shows-not-now",
+"category": "bug",
+"platform": "macos",
+"finding": "Granted onboarding permission page showed 'Done' status but still offered 'Not now', reading as skipping.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-24"
+]
+},
+{
+"id": "pr-846",
+"group": "pr-846",
+"area": "mac-app",
+"title": "Keep macOS onboarding key checks tied to the current draft",
+"key": "mac-onboarding--key-check-stuck-on-edit",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding key check: editing the key during validation leaves the form stuck on Checking, and a verified key shows success even if the Keychain write fails.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-845"
+]
+},
+{
+"id": "issue-845",
+"group": "pr-846",
+"area": "mac-app",
+"title": "macOS onboarding can get stuck on Checking after editing an API key and report a failed save as successful",
+"key": "mac-onboarding--key-check-stale-completion-stuck-checking",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding manual key form: editing the key while a check is in flight leaves the button stuck on Checking (stale completion returns without resetting phase), and a failed Keychain write is shown alongside a 'saved' message.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-846",
+"pr-912"
+]
+},
+{
+"id": "pr-912",
+"group": "pr-846",
+"area": "mac-app",
+"title": "onboarding: retire stale key checks and report failed saves alone",
+"key": "mac-onboarding--stale-key-check-stuck-checking",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding key check: editing the key while a check is in flight leaves the button stuck on 'Checking'; 'Save without checking' can report saved based on a previously stored key after a failed Keychain write.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-845",
+"pr-846"
+]
+},
+{
+"id": "pr-114",
+"group": "pr-114",
+"area": "mac-app",
+"title": "feat(app): guide each permission with a drag-in card over System Settings",
+"key": "mac-onboarding--permission-drag-guide",
+"category": "feature",
+"platform": "macos",
+"finding": "Shows a drag-in card over System Settings to guide granting each permission.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-24",
+"group": "pr-24",
+"area": "mac-app",
+"title": "fix(app): ask macOS for each permission before opening System Settings",
+"key": "mac-onboarding--permission-not-requested-before-settings",
+"category": "bug",
+"platform": "macos",
+"finding": "Onboarding 'Open System Settings' only opened the privacy pane without first asking macOS, so Freefall was never listed for Microphone/Screen Recording/Accessibility on a fresh Mac.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-15",
+"pr-61"
+]
+},
+{
+"id": "pr-1614",
+"group": "pr-1614",
+"area": "mac-app",
+"title": "Let users retry an interrupted onboarding dry run on macOS",
+"key": "mac-onboarding--practice-run-stuck-after-stop",
+"category": "bug",
+"platform": "macos",
+"finding": "Stopping the onboarding dry run while the brain is starting drops the queued request but leaves demo == .running, so the practice button stays disabled with no way to retry.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1058",
+"pr-912"
+]
+},
+{
+"id": "pr-1201",
+"group": "pr-1201",
+"area": "mac-app",
+"title": "Onboarding and Settings: link to where to get each provider's key",
+"key": "mac-onboarding--provider-key-link-not-clickable",
+"category": "feature",
+"platform": "macos",
+"finding": "Onboarding/Settings show the provider key URL (keyHint) as plain non-clickable text; PR adds a 'Get a <provider> key' link.",
+"local_status": "not-applicable-to-fork",
+"related": []
+}
+]

@@ -1,0 +1,190 @@
+[
+ {
+  "cid": "C03-035",
+  "title": "brain/brain: In Drive/Background, `type \"youtube.com\"` then `press return` in one reply asks for confirmation (focused element unknown) because typing marks the client focus report stale and the address bar...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2146",
+    "category": "bug",
+    "finding": "In Drive/Background, `type \"youtube.com\"` then `press return` in one reply asks for confirmation (focused element unknown) because typing marks the client focus report stale and the address bar focus is not carried.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewer found several safety edge cases, author iterated",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:_plan 945-959: moves_focus(type) sets _client_stale=True; type keeps self._focus (None unless planned) so _focused() returns [] -> gate asks; no carried-focus logic"
+   },
+   {
+    "id": "issue-2048",
+    "category": "bug",
+    "finding": "A `press return` following a `type` line in the same reply asks for confirmation as 'focused element is unknown' even when the client reports Chrome's address bar, so URL/search tasks stall on confirmation.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; fix PRs #2146/#2152 open, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py _plan ~L948: moves_focus(type) sets _client_stale=True and keeps only brain-planned _focus (None if only client reported), so _focused() returns [] -> gate.py:2201 'the focused element is unknown'"
+   }
+  ]
+ },
+ {
+  "cid": "C03-038",
+  "title": "brain/brain: In CLI voice mode, an early step_done verdict computed for a partial transcript is accepted even after the final transcript extends the request, ending the run before the rest is done.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-950",
+    "category": "bug",
+    "finding": "In CLI voice mode, an early step_done verdict computed for a partial transcript is accepted even after the final transcript extends the request, ending the run before the rest is done.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for test fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:573-580 add_utterance swaps self.task mid-run; _early_done (2281) and _verify_done do not re-check task identity after decide; only reached via cli.py:1157 task_from_partial"
+   }
+  ]
+ },
+ {
+  "cid": "C03-042",
+  "title": "brain/brain: StreamGuard.feed treats an empty Delta as a repeat or stores it as pending at a future offset, so a later real chunk at that offset falsely diverges and stops the stream.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2477",
+    "category": "bug",
+    "finding": "StreamGuard.feed treats an empty Delta as a repeat or stores it as pending at a future offset, so a later real chunk at that offset falsely diverges and stops the stream.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewers note late-empty from old attempt still counts a repeat",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/stream_guard.py:63-78 no empty-chunk short-circuit: end<=have -> repeats+=1; o>have -> _pending[o]='' then differing chunk -> _stop"
+   },
+   {
+    "id": "issue-2476",
+    "category": "bug",
+    "finding": "StreamGuard.feed treats empty Delta chunks as pending text or repeats, causing false 'different text' divergence ahead of a gap and inflated repeat counters.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; PRs #2477/#2496 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/stream_guard.py:63-82 has no len(s)==0 early return; o>have stores _pending[o]='' then real chunk at o hits _pending.get(o,s)!=s stop"
+   }
+  ]
+ },
+ {
+  "cid": "C03-044",
+  "title": "brain/brain: max_seconds is only checked between turns, so a slow first token, a long stream, settle or final verify can run and act past the planner time limit.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-304",
+    "category": "bug",
+    "finding": "max_seconds is only checked between turns, so a slow first token, a long stream, settle or final verify can run and act past the planner time limit.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; large (+555) change, gitguardian flagged test fixtures",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2389 is the only max_seconds check in _run; no deadline inside _turn/_dispatch"
+   }
+  ]
+ },
+ {
+  "cid": "C03-045",
+  "title": "brain/brain: A planner whose replies contain no parseable/runnable line (prose only, all lines rejected) never trips the stuck stop and burns every turn to max_turns.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2030",
+    "category": "bug",
+    "finding": "A planner whose replies contain no parseable/runnable line (prose only, all lines rejected) never trips the stuck stop and burns every turn to max_turns.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "brain/loop.py:2031-2041 only _refused_turn increments _refused_streak; a turn with no actions and no refusal returns False"
+   }
+  ]
+ },
+ {
+  "cid": "C03-056",
+  "title": "brain/brain: The repeat guard exempts turns that changed the screen, so an identical `type` into an appending field changes the screen every time and is retyped until max_turns.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1313",
+    "category": "bug",
+    "finding": "The repeat guard exempts turns that changed the screen, so an identical `type` into an appending field changes the screen every time and is retyped until max_turns.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (contributor replay confirms)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2045-2047 `acts == prev and not moved` exempts any moved turn; no _types_text helper. Behaviour change trades off legitimate identical retype"
+   }
+  ]
+ },
+ {
+  "cid": "C03-063",
+  "title": "brain/brain: `task activate N`/`task done N` for a nonexistent task only adds 'not found' feedback; queued lines (note, type, return) still run and a note lands on the previously active task.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-547",
+    "category": "bug",
+    "finding": "`task activate N`/`task done N` for a nonexistent task only adds 'not found' feedback; queued lines (note, type, return) still run and a note lands on the previously active task.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1626-1633 _task_cmd appends 'not found' but does not refuse the turn or stop later lines; no existence check before dispatch"
+   }
+  ]
+ },
+ {
+  "cid": "C03-067",
+  "title": "brain/brain: An instant scroll can be reported done on a changed frame captured before the scroll was posted when frame metadata lags >50 ms, evicted frames count as moves, and grace is keyed by reusable...",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2133",
+    "category": "bug",
+    "finding": "An instant scroll can be reported done on a changed frame captured before the scroll was posted when frame metadata lags >50 ms, evicted frames count as moves, and grace is keyed by reusable id(frame).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewers found Windows timer and post-eviction metadata follow-ups",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "capture/ring.py:13 META_GRACE_S=0.05, :143 seen.setdefault(id(f)...), :159-163 shows_after falls back to arrival f.t>t; no ts<at early-envelope or sends_meta"
+   },
+   {
+    "id": "pr-2135",
+    "category": "bug",
+    "finding": "wait_change_after can accept a changed frame captured before the input when its media.frame.meta arrives after the 50 ms grace, so an instant scroll reports done on a pre-input frame (#2082).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes issue #2082)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/ring.py:137-163 unchanged: after META_GRACE_S falls back to arrival time; shows_after (:159) ignores client_ts envelope. Fork's Live scroll verification (4ec19d8) may route differently; confirm with the #2082 repro"
+   },
+   {
+    "id": "issue-2082",
+    "category": "bug",
+    "finding": "Instant scroll verification can accept a changed frame captured before the scroll when its media.frame.meta (captured) arrives after the 50 ms META_GRACE_S, reporting done falsely; the brain fallback _moved_since_mutation has the same gap.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; linked PRs #2133, #2135, #2152 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/ring.py:13 META_GRACE_S=0.05; shows() at :136-148 returns True after grace without captured; shows_after falls back to arrival time f.t > t"
+   }
+  ]
+ }
+]

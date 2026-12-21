@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "id": "pr-2408",
+      "cid": "C10-029",
+      "finding_valid": "valid",
+      "disposition": "confirmed-fixed",
+      "evidence": "Fork had no can_type anywhere; clients/linux/src/atspi.rs walk built field/combobox rows without regard to EditableText, and clients/linux/src/ax.rs AxAction::Insert calls EditableText.InsertText (atspi_dbus.rs:207), which fails on Chromium fields exposing only Text. Upstream patch applied cleanly; optional wire field mirrors the existing `enabled` pattern, backward compatible. Tests: tests/test_elements.py + tests/test_protocol_spec.py 44 passed; cargo test -p freefall-lines -p freefall-client-core -p freefall-protocol -p freefall-linux all pass (incl. new Linux walk test); make check-windows passes. Swift build not run (one optional Codable field). Linux live AT-SPI and Windows runtime verification pending. READ_ONLY-state refinement from PR comment not included (feature follow-up).",
+      "fix_commit": "292cc3e2"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "292cc3e2",
+      "cids": ["C10-029"],
+      "upstream_refs": ["#2408"],
+      "user_symptom": "On Linux, the planner tried `type #N` on Chromium search boxes that expose Text but not EditableText; InsertText failed and the step was lost.",
+      "tests_run": "pytest tests/test_elements.py tests/test_protocol_spec.py (44 passed); cargo test -p freefall-lines -p freefall-client-core -p freefall-protocol -p freefall-linux (pass); make check-windows (pass)",
+      "fail_before_pass_after": false,
+      "pending_verification": "Linux runtime on a live AT-SPI bus with Chromium; Windows runtime; Swift ProtocolSpecTests build not run"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C12-078",
+  "title": "Windows client: stop acting while Esc twice cannot be heard",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1081",
+    "category": "security",
+    "finding": "Non-elevated Windows client's low-level hooks cannot see input to higher-integrity windows or the secure desktop, so Esc twice is unheard while the agent keeps acting in background mode; PR treats such foreground as a takeover.",
+    "severity": "failed-stop",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep for integrity/TokenIntegrityLevel/blind_focus in clients/windows/src finds nothing"
+   }
+  ]
+ },
+ {
+  "cid": "C12-080",
+  "title": "Windows client: a program that hangs no longer delays Esc twice",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1782",
+    "category": "bug",
+    "finding": "Windows client session reads target UI Automation synchronously on the session thread, so a hung target app delays Esc-twice stop, takeover and held-key release.",
+    "severity": "failed-stop",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no clients/core/src/offthread.rs; no thread/recv_timeout around UIA reads in clients/core/src/session.rs or clients/windows/src/win/ax.rs"
+   }
+  ]
+ },
+ {
+  "cid": "C12-007",
+  "title": "Windows capture COM/WinRT apartment: crash (c0000005) when a second thread uses WinRT after the first COM thread exits",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1512",
+    "category": "bug",
+    "finding": "Windows capture crashes (c0000005) when IsSupported is called on a second thread via windows-rs FactoryCache and when GraphicsCapture.dll unloads; also acting lock fails right after a prior process exits.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; reviewer verified on Win11",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/capture.rs:266 GraphicsCaptureSession::IsSupported() (cached factory), no LoadLibraryExW pin; src/freefall/safety/acting.py:71-76 msvcrt.locking without retry."
+   },
+   {
+    "id": "pr-1279",
+    "category": "bug",
+    "finding": "Windows backends crash (0xc0000005) when built on a second thread after the first COM-initializing thread exits; PR holds the MTA with CoIncrementMTAUsage.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/mod.rs:20-29 only CoInitializeEx(COINIT_MULTITHREADED) per thread, no CoIncrementMTAUsage. Overlaps pr-1512 root cause."
+   },
+   {
+    "id": "pr-381",
+    "category": "bug",
+    "finding": "win::init sets up COM MTA per thread, so a later thread crashes with an access violation in WinRT factories once the first thread exits. The PR also says the first capture after a burst returned a stale frame and a grown window was not captured whole.",
+    "severity": "crash",
+    "platform": "windows",
+    "upstream_outcome": "open; verified by two community testers, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "clients/windows/src/win/mod.rs:20-25 still calls only CoInitializeEx, with no CoIncrementMTAUsage, so the threading cause remains; CI avoids it with one process per test. Stream::latest now drains to the newest frame and rebuilds on resize (capture.rs:156-185), so the freshness parts may be fixed. Windows runtime check needed."
+   }
+  ]
+ },
+ {
+  "cid": "C12-075",
+  "title": "Windows client: stopping the brain cannot hang on a process it started",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1559",
+    "category": "bug",
+    "finding": "StartedBrain::stop waits unbounded for child exit and joins output readers; a grandchild inheriting stdout/stderr keeps pipes open so the Windows client hangs on quit/Drop.",
+    "severity": "hang",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (author revised tests)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/brain.rs:140-145 child.wait() then reader.join() with no deadline"
+   }
+  ]
+ }
+]

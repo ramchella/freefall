@@ -1,0 +1,1047 @@
+[
+{
+"id": "issue-2210",
+"group": "issue-2210",
+"area": "misc",
+"title": "Started to draw",
+"key": "agent--off-task-action-unreproduced",
+"category": "question-support",
+"platform": "windows",
+"finding": "User says Freefall started drawing a boat in Paint while asked to download a file from handelsregister.de.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-2234",
+"group": "issue-2234",
+"area": "misc",
+"title": "Option to force background mode to bring recognized terminal apps to the front and refuse input unless the terminal is f",
+"key": "background-mode--terminal-input-restriction",
+"category": "feature",
+"platform": "macos",
+"finding": "Proposal to refuse Background-mode input to terminal apps unless the terminal is frontmost and visible.",
+"local_status": "n/a",
+"related": [
+"issue-2231",
+"pr-2384"
+]
+},
+{
+"id": "issue-2315",
+"group": "issue-2315",
+"area": "misc",
+"title": "Everyday requests can score an unfinished calculation as correct",
+"key": "bench--calculator-score-ignores-pending-input",
+"category": "tests-only",
+"platform": "all",
+"finding": "Everyday-requests bench scores open-calculator-and-add as passing when the display shows 4 from a pending (2+4) or failed (-4=) expression.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-141",
+"group": "issue-141",
+"area": "misc",
+"title": "Watch for something on screen and tell me (or act) when it happens",
+"key": "brain--screen-watch-triggers",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap feature: watch the screen for a condition and notify or act when it happens.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "issue-135",
+"group": "issue-135",
+"area": "misc",
+"title": "Browser lane: act on web pages through the browser's DevTools protocol (opt-in)",
+"key": "brain-act--cdp-browser-lane",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in browser lane that reads and acts on page elements through the Chrome DevTools protocol.",
+"local_status": "n/a",
+"related": [
+"pr-10",
+"pr-2112",
+"pr-728",
+"pr-742"
+]
+},
+{
+"id": "issue-1981",
+"group": "issue-1981",
+"area": "misc",
+"title": "Background can report \u201cnothing ran\u201d after an acknowledged action, and count refusals across a wait",
+"key": "brain-loop--refused-stuck-message-ignores-prior-actions",
+"category": "bug",
+"platform": "all",
+"finding": "The refused-turns stop message says 'nothing ran' even when an earlier action was acknowledged, and a wait between refusals does not reset the refusal streak.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1226",
+"pr-2030",
+"pr-2103"
+]
+},
+{
+"id": "pr-2407",
+"group": "pr-2407",
+"area": "misc",
+"title": "Reject invalid task IDs before changing task state or querying SQLite",
+"key": "brain-session--task-id-int-truncation-and-sqlite-overflow",
+"category": "bug",
+"platform": "all",
+"finding": "Session task.activate/dismiss/finish call int() on task_id so a fractional ID (12345.75) acts on task 12345, and task_status with id >= 2**63 raises SQLite OverflowError; PR adds strict _lookup_task validation.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2406"
+]
+},
+{
+"id": "issue-2406",
+"group": "pr-2407",
+"area": "misc",
+"title": "Task events can finish the wrong task by truncating fractional IDs, and oversized IDs reach SQLite",
+"key": "brain-session--task-id-int-truncation-and-sqlite-overflow",
+"category": "bug",
+"platform": "all",
+"finding": "task.finish/dismiss with fractional task_id acts on the truncated integer task, and task_status with id>=2**63 raises OverflowError from SQLite.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2407"
+]
+},
+{
+"id": "issue-126",
+"group": "issue-126",
+"area": "misc",
+"title": "See every display in one turn, with the pointer's display marked as the main one",
+"key": "capture--multi-display-frames",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap feature: capture every display per turn with the pointer display marked main.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "issue-2629",
+"group": "issue-2629",
+"area": "misc",
+"title": "Fake repo freefall-desktop/freefall is spreading malware under the Freefall name",
+"key": "docs--official-download-source-warning",
+"category": "security",
+"platform": "n/a",
+"finding": "Report that a fake GitHub repo freefall-desktop/freefall distributed malware under the Freefall name; suggests a README pointer to official releases.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "issue-1796",
+"group": "issue-1796",
+"area": "misc",
+"title": "Question: Should Python release_all report failed input releases?",
+"key": "executor--release-all-swallows-failed-release",
+"category": "bug",
+"platform": "all",
+"finding": "Python Executor.release_all clears HeldState before posting releases and swallows backend.post exceptions, so a failed release leaves a key/button held with no report and no retry.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1850",
+"pr-992"
+]
+},
+{
+"id": "issue-144",
+"group": "issue-144",
+"area": "misc",
+"title": "Run receipt: what was asked, what ran, before and after",
+"key": "history--run-receipts",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap feature: per-task run receipt with before/after frames and redacted export.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "issue-1994",
+"group": "issue-1994",
+"area": "misc",
+"title": "italian",
+"key": "i18n--italian-language-support",
+"category": "feature",
+"platform": "all",
+"finding": "Request to add Italian (UI and/or speech).",
+"local_status": "n/a",
+"related": [
+"pr-2574"
+]
+},
+{
+"id": "issue-1776",
+"group": "issue-1776",
+"area": "misc",
+"title": "install.sh verifies a checksum fetched from the same release, then strips Gatekeeper quarantine",
+"key": "installer--quarantine-strip-without-provenance",
+"category": "security",
+"platform": "macos",
+"finding": "docs/install.sh verifies the DMG only against a SHA256SUMS fetched from the same release, then unconditionally strips com.apple.quarantine, so a compromised release bypasses Gatekeeper.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1867",
+"issue-883"
+]
+},
+{
+"id": "issue-2180",
+"group": "issue-2180",
+"area": "misc",
+"title": "o7",
+"key": "junk--abusive-non-report",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Abusive Turkish message with no technical content.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-411",
+"group": "pr-411",
+"area": "misc",
+"title": "Closed",
+"key": "junk--accidental-pr",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Streaming-intent experiment directory (12k lines of data/results) opened by mistake and closed two minutes later.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2585",
+"group": "issue-2585",
+"area": "misc",
+"title": "Free fall",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Empty issue titled 'Free fall'.",
+"local_status": "n/a",
+"related": [
+"issue-2387",
+"issue-984"
+]
+},
+{
+"id": "issue-2387",
+"group": "issue-2585",
+"area": "misc",
+"title": "Freefall",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Empty issue titled 'Freefall'.",
+"local_status": "n/a",
+"related": [
+"issue-2585",
+"issue-984"
+]
+},
+{
+"id": "issue-984",
+"group": "issue-2585",
+"area": "misc",
+"title": "freefall",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Issue 'freefall' with body 'To try', no report.",
+"local_status": "n/a",
+"related": [
+"issue-2585",
+"issue-2387"
+]
+},
+{
+"id": "issue-2611",
+"group": "issue-2585",
+"area": "misc",
+"title": "IA Mac",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Empty issue titled 'IA Mac' with no body or reproduction.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2361",
+"group": "issue-2585",
+"area": "misc",
+"title": "open",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Empty issue titled 'open'.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2516",
+"group": "issue-2585",
+"area": "misc",
+"title": "saxifani pasta rusher",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Empty issue with nonsense title.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2165",
+"group": "issue-2585",
+"area": "misc",
+"title": "svgs",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Issue titled 'svgs' with body 'gvxvx'.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1851",
+"group": "issue-2585",
+"area": "misc",
+"title": "Wo",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Empty issue titled 'Wo' with no body or comments.",
+"local_status": "n/a",
+"related": [
+"issue-1620"
+]
+},
+{
+"id": "issue-1620",
+"group": "issue-2585",
+"area": "misc",
+"title": "\u524d\u6392\u56f4\u89c2",
+"key": "junk--empty-issue",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Chinese 'front row spectating' comment with no report.",
+"local_status": "n/a",
+"related": [
+"issue-1851"
+]
+},
+{
+"id": "issue-1688",
+"group": "issue-1688",
+"area": "misc",
+"title": "Open sky dive in rust!",
+"key": "junk--external-project-promo",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Promotion of a separate Rust project, not a defect.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2599",
+"group": "issue-2599",
+"area": "misc",
+"title": "The major drawbacks of this freellm",
+"key": "junk--generic-llm-limitations",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "Generic list of LLM chat limitations (web search, media generation) unrelated to Freefall.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2501",
+"group": "pr-2501",
+"area": "misc",
+"title": "Solved all issues",
+"key": "junk--mass-solutions-dump",
+"category": "junk-spam",
+"platform": "n/a",
+"finding": "'Solved all issues' PR adding 484 files, mostly solutions/ISSUE-*.md write-ups plus scattered unrelated edits, empty template body.",
+"local_status": "n/a",
+"related": [
+"issue-1112"
+]
+},
+{
+"id": "pr-1294",
+"group": "pr-1294",
+"area": "misc",
+"title": "Linux: a desktop app for X11, and Claude Code as a planner",
+"key": "linux-app--x11-desktop-app-and-claude-code-provider",
+"category": "feature",
+"platform": "linux",
+"finding": "Large Linux X11 GTK desktop app + claude-code: provider; also bundles small fixes (draw lines not treated as stale, Codex trust check accepting user-private group-writable dirs on Debian).",
+"local_status": "needs-deep-check",
+"related": [
+"issue-833",
+"issue-1147"
+]
+},
+{
+"id": "issue-2371",
+"group": "issue-2371",
+"area": "misc",
+"title": "Free Fall not working for Catchyos niri",
+"key": "linux-client--dmabuf-maxsize-rejects-frames",
+"category": "bug",
+"platform": "linux",
+"finding": "On niri (CachyOS) the Linux client times out waiting for the first PipeWire frame after the portal shares; likely the DMA-BUF read rejects frames because niri reports spa_data.maxsize=1.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-2513",
+"group": "issue-2513",
+"area": "misc",
+"title": "Gate silent audio in LiveAgent._audio() with existing EnergyVAD",
+"key": "live--forward-silent-audio",
+"category": "perf",
+"platform": "all",
+"finding": "Proposal to gate silent PCM in LiveAgent._audio() with EnergyVAD instead of forwarding all audio to the Live backend.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1079",
+"group": "issue-1079",
+"area": "misc",
+"title": "You can\u2019t open the application \u201cFreefall\u201d because it is not responding.",
+"key": "mac-app--launch-hangs-at-dyld-start-from-applications",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS reports 'Freefall is not responding' on launch; one reporter sampled the process stuck at _dyld_start (no Freefall code ran) from /Applications, fixed by moving the app to ~/Applications.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-158",
+"pr-2504"
+]
+},
+{
+"id": "issue-2593",
+"group": "issue-2593",
+"area": "misc",
+"title": "screen recording setting",
+"key": "mac-app--screen-recording-permission-not-detected",
+"category": "question-support",
+"platform": "macos",
+"finding": "User reports macOS app keeps asking for Screen Recording permission although it is enabled in System Settings.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-1617",
+"group": "issue-1617",
+"area": "misc",
+"title": "mac \u684c\u9762 ui \u663e\u793a\u6709\u95ee\u9898",
+"key": "mac-app--ui-display-unspecified",
+"category": "question-support",
+"platform": "macos",
+"finding": "Empty Chinese report of Mac desktop UI display problem; likely popover offset fixed in v0.3.0 (#853) or settings overlap (#2100).",
+"local_status": "n/a",
+"related": [
+"issue-853",
+"issue-2100"
+]
+},
+{
+"id": "issue-2106",
+"group": "issue-2106",
+"area": "misc",
+"title": "\u53ef\u4ee5\u52a0\u5165\u4e2d\u6587\u7b80\u4f53\u7684\u6c49\u5316\u5417,\u5b8c\u5168\u770b\u4e0d\u61c2\u754c\u9762\u4e0a\u7684\u610f\u601d",
+"key": "mac-app--ui-localization-zh-hans",
+"category": "feature",
+"platform": "all",
+"finding": "Request for a Simplified Chinese UI localization.",
+"local_status": "n/a",
+"related": [
+"issue-159",
+"pr-2090"
+]
+},
+{
+"id": "issue-2648",
+"group": "issue-2648",
+"area": "misc",
+"title": "Freefall response",
+"key": "mac-app--vague-accuracy-latency-report",
+"category": "question-support",
+"platform": "macos",
+"finding": "Vague user report: Safari URL typed twice and needs Enter, 'focused element is unknown' message, wrong app opened, ~7 s latency.",
+"local_status": "needs-deep-check",
+"related": [
+"issue-1528"
+]
+},
+{
+"id": "issue-2331",
+"group": "issue-2331",
+"area": "misc",
+"title": "Not opening",
+"key": "mac-packaging--not-notarized-gatekeeper",
+"category": "question-support",
+"platform": "macos",
+"finding": "Gatekeeper 'cannot verify' dialog on first open of the ad-hoc-signed app.",
+"local_status": "n/a",
+"related": [
+"issue-883"
+]
+},
+{
+"id": "issue-1508",
+"group": "issue-1508",
+"area": "misc",
+"title": "Mac Permission",
+"key": "mac-permissions--app-protection-override-naming",
+"category": "question-support",
+"platform": "macos",
+"finding": "macOS 27 Accessibility button lands on 'System & App Protection Override'; user asks if it is required.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1582",
+"pr-1595",
+"pr-1914"
+]
+},
+{
+"id": "issue-883",
+"group": "issue-883",
+"area": "misc",
+"title": "Apple not able to verify",
+"key": "mac-release--dmg-not-notarized",
+"category": "question-support",
+"platform": "macos",
+"finding": "macOS Gatekeeper says Apple cannot verify the downloaded app because the DMG is not notarized.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1775",
+"pr-1776"
+]
+},
+{
+"id": "issue-1449",
+"group": "issue-1449",
+"area": "misc",
+"title": "Volunteer offer: turn Freefall bug reports into offline regression tests",
+"key": "meta--volunteer-offer",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Volunteer offer to turn bug reports into offline regression tests.",
+"local_status": "n/a",
+"related": [
+"issue-1456"
+]
+},
+{
+"id": "issue-1456",
+"group": "issue-1449",
+"area": "misc",
+"title": "Volunteer offer: turn recurring Freefall reports into reproducible tests",
+"key": "meta--volunteer-offer",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Volunteer offer to group recurring reports into reproducible tests.",
+"local_status": "n/a",
+"related": [
+"issue-1449"
+]
+},
+{
+"id": "issue-134",
+"group": "issue-134",
+"area": "misc",
+"title": "Open web links and new mail drafts with `open`",
+"key": "open-command--web-and-mailto-links",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap: `open` should accept http/https/mailto links, with instant 'open example.com'.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1229",
+"pr-543",
+"pr-63",
+"pr-2612",
+"issue-165"
+]
+},
+{
+"id": "issue-1876",
+"group": "issue-1876",
+"area": "misc",
+"title": "Intel-compatible build for mac",
+"key": "packaging--no-intel-mac-build",
+"category": "question-support",
+"platform": "macos",
+"finding": "User asks for an Intel-compatible macOS build; release DMG is arm64 only.",
+"local_status": "n/a",
+"related": [
+"pr-1233",
+"pr-1238",
+"issue-941"
+]
+},
+{
+"id": "issue-1117",
+"group": "issue-1117",
+"area": "misc",
+"title": "please make for window and android also.",
+"key": "platforms--windows-android-request",
+"category": "feature",
+"platform": "n/a",
+"finding": "Request for Windows and Android versions.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1528",
+"group": "issue-1528",
+"area": "misc",
+"title": "Feedback and Feature Suggestions for Freefall",
+"key": "product--general-feedback",
+"category": "question-support",
+"platform": "macos",
+"finding": "General feedback comparing Freefall speed/intelligence to OpenAI's product and asking for a bundled local model.",
+"local_status": "n/a",
+"related": [
+"issue-2648"
+]
+},
+{
+"id": "issue-762",
+"group": "issue-762",
+"area": "misc",
+"title": "Have you considered making an iOS version for mobile phones?",
+"key": "product--ios-port-question",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Asks whether an iOS version is planned.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1421",
+"group": "pr-1421",
+"area": "misc",
+"title": "protocol: document every error code the clients and the brain answer",
+"key": "protocol--undocumented-error-codes",
+"category": "docs",
+"platform": "all",
+"finding": "Protocol spec x-client-errors omits codes the clients/brain actually return (off_target_app, open_not_found, etc.); adds list and guard test.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-825",
+"group": "issue-825",
+"area": "misc",
+"title": "Doubao Seed on Volcengine Ark for screen planning and push to talk",
+"key": "providers--ark-doubao-provider",
+"category": "feature",
+"platform": "all",
+"finding": "Coordination/feature request for Doubao Seed (Volcengine Ark) provider for planning and push-to-talk transcription.",
+"local_status": "n/a",
+"related": [
+"issue-145"
+]
+},
+{
+"id": "issue-2067",
+"group": "issue-2067",
+"area": "misc",
+"title": "\u80fd\u4e0d\u80fd\u652f\u6301\u81ea\u5b9a\u4e49API\u6765\u6e90",
+"key": "providers--custom-openai-compatible-endpoint-ui",
+"category": "feature",
+"platform": "all",
+"finding": "Request to support custom API endpoint/key/format for non-standard model providers.",
+"local_status": "n/a",
+"related": [
+"pr-2096",
+"pr-2125",
+"pr-2127",
+"pr-1871",
+"pr-1813"
+]
+},
+{
+"id": "issue-2365",
+"group": "issue-2365",
+"area": "misc",
+"title": "Use the Grok subscription the way ChatGPT plan works",
+"key": "providers--grok-subscription-signin",
+"category": "feature",
+"platform": "all",
+"finding": "Request a 'Use my Grok plan' subscription sign-in like the ChatGPT plan path, or document that none exists.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-776",
+"group": "issue-776",
+"area": "misc",
+"title": "CASK: brew install not working, attempts non-existing repository",
+"key": "release--homebrew-tap-missing",
+"category": "docs",
+"platform": "macos",
+"finding": "README's brew install command fails because the walidboulanouar/homebrew-freefall tap does not exist.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1106",
+"group": "pr-1106",
+"area": "misc",
+"title": "Check out LF on Windows too, so ruff format --check passes there",
+"key": "repo--missing-gitattributes-crlf-on-windows",
+"category": "build-ci",
+"platform": "windows",
+"finding": "Without .gitattributes, Git for Windows autocrlf checks out CRLF and ruff format --check fails on nearly every file; adds `* text=auto eol=lf` with CRLF for .cmd/.bat.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1029",
+"group": "issue-1029",
+"area": "misc",
+"title": "Attribution/license issue: 0X-42/open-skydive removes \"Freefall contributors\" from LICENSE",
+"key": "repo--third-party-license-attribution",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Reports a third-party fork (open-skydive) that removed Freefall attribution from LICENSE.",
+"local_status": "not-applicable-to-fork",
+"related": []
+},
+{
+"id": "issue-309",
+"group": "issue-309",
+"area": "misc",
+"title": "Would a short PR template and a few triage labels help with reviews?",
+"key": "repo-process--pr-template-and-triage-labels",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Contributor proposes a PR template, triage labels and expanded CI checks to ease review.",
+"local_status": "n/a",
+"related": [
+"pr-720"
+]
+},
+{
+"id": "issue-165",
+"group": "issue-165",
+"area": "misc",
+"title": "Roadmap: features contributors can build",
+"key": "roadmap--tracking-issue",
+"category": "feature",
+"platform": "n/a",
+"finding": "Maintainer roadmap tracking issue listing contributor-buildable features.",
+"local_status": "n/a",
+"related": [
+"issue-126",
+"issue-128",
+"issue-139",
+"issue-140",
+"issue-141",
+"issue-144",
+"issue-149",
+"issue-152"
+]
+},
+{
+"id": "issue-774",
+"group": "issue-774",
+"area": "misc",
+"title": "Resume interrupted saved routines without repeating acknowledged actions",
+"key": "routines--resume-interrupted-run",
+"category": "feature",
+"platform": "all",
+"finding": "Proposal for an opt-in Resume path for interrupted saved routines that does not repeat acknowledged steps.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-139",
+"group": "issue-139",
+"area": "misc",
+"title": "Teach by showing: record your own clicks and keys and turn them into a routine",
+"key": "routines--teach-by-demonstration-recording",
+"category": "feature",
+"platform": "macos",
+"finding": "Roadmap feature: record user's own clicks and keys and convert them to a replayable routine.",
+"local_status": "n/a",
+"related": [
+"issue-165"
+]
+},
+{
+"id": "pr-1472",
+"group": "pr-1472",
+"area": "misc",
+"title": "feat: 100% Rust port \u2014 rust/ workspace (11 crates mirroring the Python brain + Swift app)",
+"key": "rust--alternate-port-proposal",
+"category": "feature",
+"platform": "n/a",
+"finding": "Claims a full Rust port but only adds 7 provider stub files under a new rust/ tree.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-2011"
+]
+},
+{
+"id": "issue-1884",
+"group": "issue-1884",
+"area": "misc",
+"title": "clients/core: use freefall-lines instead of a duplicate command parser",
+"key": "rust-clients--duplicate-command-parser",
+"category": "refactor",
+"platform": "all",
+"finding": "clients/core keeps its own copy of the command-line parser instead of using freefall-lines, so client and brain grammars can drift.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1893"
+]
+},
+{
+"id": "pr-2634",
+"group": "pr-2634",
+"area": "misc",
+"title": "Add optional TinyASR transcription for macOS source builds",
+"key": "speech--tinyasr-local-model",
+"category": "feature",
+"platform": "macos",
+"finding": "Optional TinyASR local speech helper (GPL Rust binary) for macOS source builds.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1679",
+"group": "issue-1679",
+"area": "misc",
+"title": "lagging",
+"key": "support--vague-latency-report",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Vague report that the model is laggy/unresponsive, no environment or timings.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-142",
+"group": "issue-142",
+"area": "misc",
+"title": "Queue several requests and run them one after another",
+"key": "tasks--request-queue",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap: queue several requests and run them in order.",
+"local_status": "n/a",
+"related": [
+"pr-138",
+"pr-145",
+"pr-338",
+"pr-347",
+"pr-359",
+"issue-165"
+]
+},
+{
+"id": "issue-2253",
+"group": "issue-2253",
+"area": "misc",
+"title": "test_gate_backtracking: the 10 ms absolute cap fails on commodity hardware while every linearity check passes",
+"key": "tests--gate-backtracking-absolute-time-cap-flaky",
+"category": "tests-only",
+"platform": "all",
+"finding": "tests/test_gate_backtracking.py absolute 10 ms cap fails on slower hardware or under full-suite load even though linearity checks pass.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2316",
+"group": "issue-2253",
+"area": "tests",
+"title": "Calibrate the backtracking sweep cap to the host",
+"key": "tests-gate-backtracking--fixed-absolute-time-cap-flaky",
+"category": "tests-only",
+"platform": "all",
+"finding": "tests/test_gate_backtracking.py linearity sweep uses a fixed 10 ms absolute cap that fails on slower or loaded hosts even when growth is linear; PR calibrates cap to a per-host linear reference.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2253"
+]
+},
+{
+"id": "issue-2231",
+"group": "issue-2231",
+"area": "misc",
+"title": "Option to change delay between typed characters, add recommended superhuman but safe option",
+"key": "typing--configurable-delay-and-pre-type-pause",
+"category": "feature",
+"platform": "all",
+"finding": "Request for configurable (slower) per-character typing delay / pre-typing pause so a user can stop a rogue agent.",
+"local_status": "n/a",
+"related": [
+"issue-2234",
+"pr-2383"
+]
+},
+{
+"id": "issue-1565",
+"group": "issue-1565",
+"area": "misc",
+"title": "Contributor coordination: how do we avoid duplicate PRs?",
+"key": "upstream-process--duplicate-prs",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Upstream contributor-coordination proposal to reduce duplicate PRs (CONTRIBUTING rules, claim labels, bots).",
+"local_status": "not-applicable-to-fork",
+"related": [
+"issue-2279"
+]
+},
+{
+"id": "issue-2279",
+"group": "issue-2279",
+"area": "misc",
+"title": "Consider adding more collaborators to help review PRs",
+"key": "upstream-process--review-capacity",
+"category": "question-support",
+"platform": "n/a",
+"finding": "Suggestion to add more collaborators/community reviewers upstream.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"issue-1565"
+]
+},
+{
+"id": "issue-145",
+"group": "issue-145",
+"area": "misc",
+"title": "Hands-free mode: talk without holding a key (opt-in)",
+"key": "voice--hands-free-mode-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Roadmap feature: opt-in hands-free mode with VAD, wake word, addressed-to-agent check and auto-off.",
+"local_status": "n/a",
+"related": [
+"issue-1017",
+"issue-825"
+]
+},
+{
+"id": "issue-2552",
+"group": "issue-2552",
+"area": "misc",
+"title": "Super super hard to use",
+"key": "voice--slow-response-after-transcription",
+"category": "question-support",
+"platform": "n/a",
+"finding": "User says response after speech recognition is extremely slow; no details.",
+"local_status": "needs-deep-check",
+"related": []
+},
+{
+"id": "issue-264",
+"group": "issue-264",
+"area": "misc",
+"title": "Push-to-talk reports \u201cinvalid event or busy session\u201d",
+"key": "voice-ptt--invalid-event-busy-session",
+"category": "bug",
+"platform": "macos",
+"finding": "Push-to-talk reports 'Invalid event or busy session' (short tap / overlapping talk / no STT key).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-200",
+"pr-292"
+]
+},
+{
+"id": "pr-2011",
+"group": "pr-2011",
+"area": "misc",
+"title": "feat(windows): add Windows client and modern model workbench",
+"key": "windows--alternate-client-port",
+"category": "feature",
+"platform": "windows",
+"finding": "Large draft Windows port + 'model workbench' (26k lines) touching core, protocol, brain and adding review artifacts.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-1472"
+]
+},
+{
+"id": "pr-2434",
+"group": "pr-2434",
+"area": "misc",
+"title": "Proposal: Windows Notch companion",
+"key": "windows--notch-companion-contrib",
+"category": "feature",
+"platform": "windows",
+"finding": "Imports an unintegrated standalone Windows WPF 'Notch' companion under contrib/.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-2398",
+"group": "issue-2398",
+"area": "misc",
+"title": "free fall",
+"key": "windows--voice-input-support-question",
+"category": "question-support",
+"platform": "windows",
+"finding": "User asks how to control Windows by voice; Windows client has no push-to-talk.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "issue-1654",
+"group": "issue-1654",
+"area": "misc",
+"title": "The error popup when I run the command in CMD",
+"key": "windows-client--task-stopped-hides-brain-error",
+"category": "question-support",
+"platform": "windows",
+"finding": "Windows user got 'error: task stopped' because OpenRouter key was missing; the Rust client hides the brain's preceding error message when a task stops.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "issue-1712",
+"group": "issue-1712",
+"area": "misc",
+"title": "main issue",
+"key": "windows-client--terminal-only-preview",
+"category": "question-support",
+"platform": "windows",
+"finding": "Windows install opens a terminal instead of a GUI.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1321",
+"group": "pr-1321",
+"area": "misc",
+"title": "Windows: a desktop app, with a second safety check before every action (early, for feedback)",
+"key": "windows-desktop--electron-app-and-client-safety-floor",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds a Windows Electron desktop app ('Tiller'), a host mode for freefall-windows and a second client-side safety floor before input; author says first Windows CI run failed and it is not ready to merge.",
+"local_status": "n/a",
+"related": []
+}
+]

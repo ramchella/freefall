@@ -1,0 +1,14 @@
+{
+ "verdicts": [
+  {"original_sha": "3973c52d", "decision": "accept", "final_sha": "3973c52d",
+   "reason": "Real defect: Executor had no own-pid guard in background()/AX writes/executeElement and own-process AX reads ran off main. Source change matches upstream #2491 line for line (adapted only for the fork's mapping parameter) plus #1945's bounded main hop that fails closed (no unbounded wait, so no Stop deadlock). Keeps target_changed release ordering; no deps. InstantClientTests+SecureFieldMaskTests pass."},
+  {"original_sha": "bd037d21", "decision": "accept", "final_sha": "bd037d21",
+   "reason": "Real defect: didStopWithError only logged, nothing restarted SCStream. Source diff is identical to upstream #1847; restart is bounded (1-30 s backoff, report after ~1 min), guarded against closed sessions and replaced capturers, resets on a sent frame. CaptureRestartTests pass."},
+  {"original_sha": "9dc62596", "decision": "accept", "final_sha": "9dc62596",
+   "reason": "Real defect: C signal handler called Swift releaseAll (not async-signal-safe). Replaced with SIG_IGN + GCD signal sources on a dedicated non-main queue, installed once, release serialized on freefall.exec with a 1 s bound, then SIG_DFL re-raise so the process still exits. Minimal, addresses the #1338 review request. SignalReleaseTests pass."}
+ ],
+ "item_updates": [],
+ "lane_head": "9dc62596",
+ "sanity_test": "app/scripts/test.sh --filter 'SignalReleaseTests|CaptureRestartTests|SecureFieldMaskTests|InstantClientTests': 49 tests in 4 suites passed",
+ "notes": "pr-2522 left unconfirmed as the author reported (no hardware repro of #2285; the proposed reorder has a demonstrated audio-loss regression). Hardware lock/unlock, own-settings crash and quit-with-held-key not re-run."
+}

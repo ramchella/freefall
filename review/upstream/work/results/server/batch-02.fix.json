@@ -1,0 +1,35 @@
+{
+ "items": [
+  {"id": "pr-2489", "cid": "C08-030", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "get_provider raised a plain ConfigError for a bare vendor spec (providers/__init__.py), which Hub.websocket reported as generic bad_event and Session.listen as 'audio'; runner.rs REFUSED_REQUEST lacked it so the CLI waited for its timeout. Applied PR #2489 (MissingModel, missing_model code in hub, listen and runner; README note); test_server.py conflict resolved keeping both sides. tests/test_server.py (4 new missing_model cases incl. spoken and retry) and client-core a_refused_request_ends_at_once_with_the_brains_words pass. Windows runtime verification pending.",
+   "fix_commit": "b1943817"},
+  {"id": "issue-2487", "cid": "C08-030", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Root cause reproduced upstream by a commenter with the v0.3.0 MSI: FREEFALL_PROVIDER=gemini with no model -> bad_event and timeout, zero HTTP requests; gemini:<model> works. Same code path in this fork; fixed by the missing_model report. The generic bad_event masking of other exceptions remains (separate concern, not this report's cause). Windows runtime verification pending.",
+   "fix_commit": "b1943817"},
+  {"id": "pr-2089", "cid": "C08-031", "finding_valid": "valid", "disposition": "confirmed-unfixed",
+   "evidence": "Still present: session.py plan/run_instant wrap in asyncio.timeout(cfg.max_seconds) (lines ~1319, ~1463) and loop.py:2389 checks elapsed, both including confirm.request answer waits (60 s each), so two slow answers end as 'Task exceeded its time limit' (with a slow-local-model hint). Not taken: the PR (+352, does not apply) adds a pausable UserWait timeout threaded through gate, dispatch, session and loop, and its author flags excluding user answer time as a maintainer policy decision; cross-cutting timing change interacting with the fork's Live per-action confirmations. Needs a product decision on the time-limit policy.",
+   "fix_commit": ""},
+  {"id": "pr-2540", "cid": "C08-037", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "SessionBrain.act finally -> _let_go_bounded swallows BaseException (loop.py _let_go_bounded), then returned self.confirmed, so Stop during move-back/release reported success. Applied PR #2540 (re-raise CancelledError only for a cancellation that arrived during cleanup). tests/test_live_stop_cleanup.py fails on parent (move_back, release_send) and passes after; tests/test_live.py passes.",
+   "fix_commit": "9aeaceed"},
+  {"id": "pr-1539", "cid": "C08-041", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "WireSink.execute returned error 'no acknowledgement' (dispatch.py) shown as failed; SessionBrain stopped with 'command failed or denied'. Adapted PR #1539: NO_ACKNOWLEDGEMENT outcome in loop.py, 'may have run' status/feedback/stop reason, non-mapping reply is a refusal. Its Session.close() pending-resolution part not taken: close() awaits stop() which cancels the job owning those waits (see pr-1545, batch-01). tests/test_unacknowledged_command.py, test_unacknowledged_planned_click.py (minus disconnect case), test_task_note_ack.py, test_routines.py, test_server.py, test_live.py pass.",
+   "fix_commit": "d1438865"},
+  {"id": "pr-1992", "cid": "C08-045", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Session.start ran instant.match for every platform/mode; clients/linux/src/input.rs:97 refuses all pointer/key input in Background (BACKGROUND_REFUSAL). Applied PR #1992 routing (non-open intents go to the planner in Linux Background). New tests/test_instant.py case fails on parent, file passes after. Linux runtime verification pending.",
+   "fix_commit": "1b5930aa"},
+  {"id": "issue-1982", "cid": "C08-045", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as pr-1992 (instant path unconditional at session.py instant.match; Linux client refuses pointer/keys in Background). Fixed by routing non-open instant commands to the planner. Linux runtime verification pending.",
+   "fix_commit": "1b5930aa"},
+  {"id": "pr-1962", "cid": "C08-051", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Session.call built the local Capturer without on_capture_lost (session.py), while capturer.py _run stops after a failed grab only reporting via on_capture_lost; observe/act/decide then used the last good frame. Applied PR #1962 cleanly (hold frames with 'screen capture failed', backoff retry 0.5-5 s, first new frame clears the hold, close cancels the retry). tests/test_local_capture_lost.py, test_server.py, test_mcp_decide_label.py, test_live.py, test_privacy.py pass.",
+   "fix_commit": "1fa2777e"}
+ ],
+ "commits": [
+  {"sha": "b1943817", "cids": ["C08-030"], "upstream_refs": ["#2487", "#2489"], "user_symptom": "With a provider set to a bare vendor (e.g. gemini) every task failed with 'bad_event: Invalid event or busy session' (spoken: 'Task did not start') and the Windows/Linux CLI hung until its timeout.", "tests_run": "pytest tests/test_server.py; cargo test -p freefall-client-core --lib a_refused_request", "fail_before_pass_after": false, "pending_verification": "Windows runtime verification pending"},
+  {"sha": "9aeaceed", "cids": ["C08-037"], "upstream_refs": ["#2540"], "user_symptom": "Pressing Stop while a Live/MCP direct command was moving the pointer back or releasing the mouse was ignored and Live reported the command succeeded.", "tests_run": "pytest tests/test_live_stop_cleanup.py tests/test_live.py", "fail_before_pass_after": true, "pending_verification": ""},
+  {"sha": "d1438865", "cids": ["C08-041"], "upstream_refs": ["#1539"], "user_symptom": "A command the app never acknowledged was reported as failed ('command failed or denied'), inviting the planner or user to repeat a click that may have run.", "tests_run": "pytest tests/test_unacknowledged_command.py tests/test_unacknowledged_planned_click.py tests/test_task_note_ack.py tests/test_routines.py tests/test_server.py tests/test_live.py", "fail_before_pass_after": false, "pending_verification": ""},
+  {"sha": "1b5930aa", "cids": ["C08-045"], "upstream_refs": ["#1982", "#1992"], "user_symptom": "On Linux in Background mode, 'type hello', 'scroll down', 'next tab' always failed with a bad_command refusal and stopped the task.", "tests_run": "pytest tests/test_instant.py", "fail_before_pass_after": true, "pending_verification": "Linux runtime verification pending"},
+  {"sha": "1fa2777e", "cids": ["C08-051"], "upstream_refs": ["#1962"], "user_symptom": "In a local MCP session (no app), after the screen grab started failing (lock screen, UAC, lost display), observe/act/decide kept treating the last good frame as the current screen.", "tests_run": "pytest tests/test_local_capture_lost.py tests/test_server.py tests/test_mcp_decide_label.py tests/test_live.py tests/test_privacy.py", "fail_before_pass_after": false, "pending_verification": "Windows lock-screen/UAC runtime verification pending"}
+ ]
+}

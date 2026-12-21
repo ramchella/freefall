@@ -1,0 +1,2074 @@
+[
+{
+"id": "pr-987",
+"group": "pr-987",
+"area": "brain/capture",
+"title": "Make capture shutdown safe inside callbacks and across restarts",
+"key": "capture--capturer-stop-lifecycle",
+"category": "bug",
+"platform": "all",
+"finding": "Capturer.stop() called from a frame callback joins its own thread; after a join timeout the slow worker handle is dropped, the stop event is never reset for restart, and a late grab can still publish after stop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-317"
+]
+},
+{
+"id": "pr-2505",
+"group": "pr-2505",
+"area": "brain/capture",
+"title": "capture/gate: detect control-sized changes and preserve change baseline across heartbeats",
+"key": "capture--change-gate-misses-small-and-gradual-changes",
+"category": "bug",
+"platform": "all",
+"finding": "Python ChangeGate whole-frame mean on a 96x60 thumbnail misses control-sized changes, and heartbeat keeps reset the baseline so slow changes never register; _settle then tells the model a working click changed nothing.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2375",
+"pr-786",
+"issue-2298"
+]
+},
+{
+"id": "pr-786",
+"group": "pr-2505",
+"area": "brain/capture",
+"title": "Detect small controls before the Python capture heartbeat",
+"key": "capture--change-gate-misses-small-and-gradual-changes",
+"category": "bug",
+"platform": "all",
+"finding": "ChangeGate whole-screen mean misses small controls (e.g. 56x24 button) so changed=False even at heartbeat; adds net lightening/darkening histogram check.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2505",
+"pr-2375",
+"issue-2298"
+]
+},
+{
+"id": "pr-2375",
+"group": "pr-2505",
+"area": "brain/capture",
+"title": "fix(capture): detect localized control changes and keep changed baseline",
+"key": "capture--change-gate-misses-small-and-gradual-changes",
+"category": "bug",
+"platform": "all",
+"finding": "ChangeGate misses localized control changes and heartbeat keeps erase slow gradual changes; adds windowed tile max-diff and a separate changed baseline.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2505",
+"pr-786",
+"issue-2298"
+]
+},
+{
+"id": "issue-2298",
+"group": "pr-2505",
+"area": "misc",
+"title": "Change gate: a control-sized change is never reported, so a click that worked is fed back as doing nothing",
+"key": "capture-gate--thumbnail-too-coarse-for-control-changes",
+"category": "bug",
+"platform": "all",
+"finding": "ChangeGate's 96x60 thumbnail mean-diff with threshold 1.5 cannot see control-sized changes on large screens, so a working click is fed back as 'no visible change' and a following done is refused.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-2375",
+"pr-2505"
+]
+},
+{
+"id": "pr-2151",
+"group": "pr-2151",
+"area": "brain/capture",
+"title": "fix(capture): treat an explicitly empty display snapshot as real",
+"key": "capture--display-at-empty-snapshot-reenumerates",
+"category": "bug",
+"platform": "all",
+"finding": "display_at(x,y,[]) treats an explicit empty display snapshot as 'not given' and re-enumerates displays.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1491",
+"group": "pr-1491",
+"area": "brain/capture",
+"title": "capture: one contract for backend selection, refusals and frame shape",
+"key": "capture--exclude-app-silently-falls-back-to-mss",
+"category": "bug",
+"platform": "macos",
+"finding": "Capture backend contract: on macOS --exclude-app silently falls back to mss which captures excluded apps; SCK selected on macOS 12/13 where SCScreenshotManager is missing; raw driver errors escape as non-CaptureError; clipped mss frames accepted; Linux accepts sck.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-316",
+"pr-1623"
+]
+},
+{
+"id": "pr-1623",
+"group": "pr-1491",
+"area": "brain/capture",
+"title": "fix(capture): refuse --exclude-app instead of silently capturing excluded apps",
+"key": "capture--exclude-app-silently-falls-back-to-mss",
+"category": "security",
+"platform": "macos",
+"finding": "On macOS --capture-backend mss or an auto->mss fallback ignores --exclude-app and captures excluded apps (e.g. password manager) to send to the model.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-316",
+"pr-1491"
+]
+},
+{
+"id": "pr-316",
+"group": "pr-1491",
+"area": "brain/capture",
+"title": "Refuse mss capture when apps are excluded with --exclude-app",
+"key": "capture--exclude-app-silently-falls-back-to-mss",
+"category": "security",
+"platform": "macos",
+"finding": "make_backend refuses --exclude-app on Windows but on macOS mss (explicit or auto fallback) silently captures excluded apps.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1623",
+"pr-1491"
+]
+},
+{
+"id": "pr-1406",
+"group": "pr-1406",
+"area": "brain/capture",
+"title": "capture: fit_size never returns a zero edge",
+"key": "capture--fit-size-degenerate-dimensions",
+"category": "bug",
+"platform": "all",
+"finding": "fit_size returns zero/negative edges unchanged for degenerate display sizes or max_edge<=0, which PIL/SCK then reject inside the capture loop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-662"
+]
+},
+{
+"id": "pr-662",
+"group": "pr-1406",
+"area": "brain/capture",
+"title": "fix(capture): reject non-positive dimensions and max_edge in fit_size",
+"key": "capture--fit-size-degenerate-dimensions",
+"category": "bug",
+"platform": "all",
+"finding": "fit_size accepts non-positive width/height/max_edge; PR makes it raise ValueError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1406"
+]
+},
+{
+"id": "pr-663",
+"group": "pr-663",
+"area": "brain/capture",
+"title": "fix(capture): reject non-positive FrameRing buffer size",
+"key": "capture--frame-ring-zero-size",
+"category": "bug",
+"platform": "all",
+"finding": "FrameRing(size=0) silently drops every frame; PR raises ValueError for size<=0.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-317",
+"group": "pr-317",
+"area": "brain/capture",
+"title": "Retry a changed screen after JPEG encoding fails",
+"key": "capture--gate-advances-before-frame-stored",
+"category": "bug",
+"platform": "all",
+"finding": "ChangeGate advances its reference before JPEG encode/push, so if encoding fails the next identical capture marks the old (different) stored frame as freshly verified.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-987"
+]
+},
+{
+"id": "pr-2420",
+"group": "pr-2420",
+"area": "brain/capture",
+"title": "Add a headless capture backend (simulated / file-fed screen) for CLI and MCP",
+"key": "capture--headless-simulated-backend",
+"category": "feature",
+"platform": "linux",
+"finding": "Adds a headless 'glimpse' capture backend (synthetic or file-fed frames) for CLI and MCP on hosts without a display.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2080",
+"group": "pr-2080",
+"area": "brain/capture",
+"title": "Fix macOS ScreenCaptureKit memory leak and stop idle local MCP capture",
+"key": "capture--local-mcp-capture-never-idles-and-sck-autorelease-leak",
+"category": "bug",
+"platform": "macos",
+"finding": "Local MCP Capturer never stops when idle (4 fps forever) and SCK grabs on a plain Python thread have no autorelease pool, reportedly leaking ~2.4 GB/hour on macOS.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-771",
+"group": "pr-771",
+"area": "brain/capture",
+"title": "Reject local MCP screen questions when capture fails",
+"key": "capture--local-mcp-stale-frame-after-grab-failure",
+"category": "bug",
+"platform": "all",
+"finding": "Local MCP freefall_decide keeps sending the last good screenshot as the current screen after later grabs fail, instead of reporting capture failure.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1429"
+]
+},
+{
+"id": "pr-669",
+"group": "pr-669",
+"area": "brain/capture",
+"title": "Avoid a full-screen buffer copy on every MSS capture",
+"key": "capture--mss-extra-buffer-copy",
+"category": "perf",
+"platform": "all",
+"finding": "MSSBackend read ScreenShot.bgra, making an extra full-frame copy per grab; decode raw BGRX directly.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1910",
+"pr-1569"
+]
+},
+{
+"id": "pr-1569",
+"group": "pr-1569",
+"area": "brain/capture",
+"title": "Reuse one MSS capture instance per capture thread",
+"key": "capture--mss-instance-per-grab",
+"category": "perf",
+"platform": "windows",
+"finding": "MSSBackend creates a new mss.MSS() per grab; reuse one instance per capture thread and close it on stop.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-669"
+]
+},
+{
+"id": "pr-1563",
+"group": "pr-1563",
+"area": "brain/capture",
+"title": "displays: refuse a display that does not exist and name every failure",
+"key": "capture--pick-display-out-of-range-index-clamped",
+"category": "bug",
+"platform": "all",
+"finding": "pick_display clamps an out-of-range --display index to the last display and treats negative indexes as 'under cursor', capturing (and in live mode clicking on) a screen the user did not choose; display-layer failures are not CaptureError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-306"
+]
+},
+{
+"id": "pr-1910",
+"group": "pr-1910",
+"area": "brain/capture",
+"title": "Decode ScreenCaptureKit frames directly into RGB",
+"key": "capture--sck-extra-buffer-copy",
+"category": "perf",
+"platform": "macos",
+"finding": "SCK _cgimage_to_pil copies the Quartz buffer to Python bytes and decodes RGBA then drops alpha; decode BGRX directly to save a full-frame copy.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-669"
+]
+},
+{
+"id": "pr-1429",
+"group": "pr-1429",
+"area": "brain/capture",
+"title": "Report a stalled screen grab as capture loss so the CLI stops and releases held input",
+"key": "capture--stalled-grab-not-reported-as-capture-loss",
+"category": "bug",
+"platform": "windows",
+"finding": "A screen grab that blocks forever (mss has no timeout) is never reported as capture loss, so the CLI keeps planning on an old frame and held keys stay down.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-771"
+]
+},
+{
+"id": "pr-672",
+"group": "pr-672",
+"area": "brain/capture",
+"title": "Wake frame readers when a capture arrives",
+"key": "capture-ring--poll-instead-of-wake",
+"category": "perf",
+"platform": "all",
+"finding": "Frame readers polled the ring every 15 ms; register waiters and wake them on push.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-3"
+]
+},
+{
+"id": "pr-3",
+"group": "pr-3",
+"area": "brain/capture",
+"title": "fix: bound frame polling by the remaining wait time",
+"key": "capture-ring--wait-overruns-deadline",
+"category": "bug",
+"platform": "all",
+"finding": "FrameRing polling slept a full poll interval past the deadline, so short waits overran their budget.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-672"
+]
+},
+{
+"id": "pr-36",
+"group": "pr-36",
+"area": "brain/capture",
+"title": "feat(win): display enumeration, mss capture and Windows doctor output",
+"key": "windows--display-enumeration-and-capture",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows display enumeration, mss capture and Windows doctor output.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1431",
+"group": "pr-1431",
+"area": "brain/capture",
+"title": "Stop Windows capture when the picked display moved or was disconnected",
+"key": "windows-capture--stale-display-rect-after-layout-change",
+"category": "bug",
+"platform": "windows",
+"finding": "Python CLI on Windows keeps grabbing the start-time display rectangle after that monitor is moved, resized or unplugged, so frames are wrong and clicks map off-screen onto another monitor.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-306",
+"group": "pr-306",
+"area": "brain/capture",
+"title": "Stop Windows capture when the monitor list is incomplete",
+"key": "windows-displays--failed-monitor-info-skipped",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows list_displays silently skips a monitor whose GetMonitorInfoW fails, renumbering the rest so --display N or cursor selection picks the wrong monitor.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1563"
+]
+},
+{
+"id": "pr-2461",
+"group": "pr-2461",
+"area": "brain/capture",
+"title": "Keep Windows display IDs distinct when device names lack a number",
+"key": "windows-displays--fallback-id-collides",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows display ids fall back to enumeration index when the device name has no number, so e.g. 'Remote' before DISPLAY1 gives two displays id 1.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-538",
+"group": "pr-538",
+"area": "brain/catalog",
+"title": "fix(catalog): ignore cached model lists with invalid dates",
+"key": "catalog--cache-fetched-at-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "A cached catalog with NaN/inf/out-of-range fetched_at is accepted by _read_cache and Catalog.date then raises ValueError (e.g. on the stale-cache path during an outage).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-557"
+]
+},
+{
+"id": "pr-557",
+"group": "pr-557",
+"area": "brain/catalog",
+"title": "Refresh damaged model lists before filtering by capability",
+"key": "catalog--cached-rows-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "Cached catalog rows with wrong types (\"vision\": \"false\", array id) were trusted, recommending wrong models or crashing.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-538"
+]
+},
+{
+"id": "pr-1895",
+"group": "pr-1895",
+"area": "brain/catalog",
+"title": "fix(catalog): only lists of names can turn a model capability on",
+"key": "catalog--capability-membership-on-non-list-fields",
+"category": "bug",
+"platform": "all",
+"finding": "Catalog capability checks use 'in' on fields that may be dicts/strings, so {'image': false} or 'no-tools' marks a model as vision/tools capable and it is cached.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-508"
+]
+},
+{
+"id": "pr-1387",
+"group": "pr-1387",
+"area": "brain/catalog",
+"title": "catalog: an empty answer is not a catalog, and the size cap holds while reading",
+"key": "catalog--empty-answer-cached-and-unbounded-read",
+"category": "bug",
+"platform": "all",
+"finding": "A 200 with an empty model list is cached for 24 h (model picker empty all day), and the MAX_BYTES cap is checked only after the full body is in memory.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2296"
+]
+},
+{
+"id": "pr-1376",
+"group": "pr-1376",
+"area": "brain/catalog",
+"title": "catalog: refuse a model list past the cap while it arrives",
+"key": "catalog--fetch-buffers-body-before-size-cap",
+"category": "bug",
+"platform": "all",
+"finding": "catalog.fetch reads the whole HTTP body (c.get + len(resp.content)) before applying the 16 MB MAX_BYTES cap, so an oversized model list is fully buffered in memory.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2302",
+"pr-2185",
+"pr-524",
+"pr-2138",
+"pr-1387",
+"issue-2072"
+]
+},
+{
+"id": "pr-2302",
+"group": "pr-1376",
+"area": "brain/catalog",
+"title": "catalog: stop reading the body at MAX_BYTES, not after it",
+"key": "catalog--fetch-buffers-body-before-size-cap",
+"category": "bug",
+"platform": "all",
+"finding": "catalog.fetch buffers the entire body (also for >=400 statuses) before the MAX_BYTES check; fix streams and stops at the cap.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1376",
+"pr-2185",
+"pr-524",
+"pr-2138",
+"issue-2072"
+]
+},
+{
+"id": "pr-2185",
+"group": "pr-1376",
+"area": "brain/catalog",
+"title": "Enforce the catalog size limit while streaming downloads (#2072)",
+"key": "catalog--fetch-buffers-body-before-size-cap",
+"category": "bug",
+"platform": "all",
+"finding": "Enforce catalog 16 MB limit while streaming (Content-Length precheck + per-chunk count) instead of after full download.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1376",
+"pr-2302",
+"pr-524",
+"pr-2138",
+"issue-2072"
+]
+},
+{
+"id": "pr-524",
+"group": "pr-1376",
+"area": "brain/catalog",
+"title": "fix(catalog): stop reading when model lists exceed the size limit",
+"key": "catalog--fetch-buffers-body-before-size-cap",
+"category": "bug",
+"platform": "all",
+"finding": "Stop reading the model catalog once the body exceeds MAX_BYTES instead of after buffering it.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1376",
+"pr-2302",
+"pr-2185",
+"pr-2138",
+"issue-2072"
+]
+},
+{
+"id": "pr-2138",
+"group": "pr-1376",
+"area": "brain/catalog",
+"title": "fix(catalog): stream responses and enforce 16 MB size limit before buffering (#2072)",
+"key": "catalog--fetch-buffers-body-before-size-cap",
+"category": "bug",
+"platform": "all",
+"finding": "Stream catalog responses, reject >=400 and oversized Content-Length before reading body, abort on first chunk over 16 MB.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1376",
+"pr-2302",
+"pr-2185",
+"pr-524",
+"issue-2072"
+]
+},
+{
+"id": "pr-2172",
+"group": "pr-2172",
+"area": "brain/catalog",
+"title": "fix(catalog): keep the last good cache when a refresh parses to nothing",
+"key": "catalog--malformed-refresh-overwrites-good-cache",
+"category": "bug",
+"platform": "all",
+"finding": "A refresh whose every entry is malformed parses to [] and overwrites the last good cache file with an empty list (PR's claim that _read_cache then rejects it is wrong: all([]) is True, the cache just becomes empty).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-508",
+"pr-1152"
+]
+},
+{
+"id": "pr-508",
+"group": "pr-2172",
+"area": "brain/catalog",
+"title": "Keep valid model rows and the last good catalog on malformed refreshes",
+"key": "catalog--malformed-refresh-overwrites-good-cache",
+"category": "bug",
+"platform": "all",
+"finding": "One row with a non-object architecture/modalities makes catalog.parse raise AttributeError (uncaught, crashes freefall models) and an all-invalid refresh replaces the good cache.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2172",
+"pr-1152",
+"pr-1895"
+]
+},
+{
+"id": "pr-1152",
+"group": "pr-1152",
+"area": "brain/catalog",
+"title": "fix(catalog): drop blank model ids where the cache reader does",
+"key": "catalog--parse-and-cache-validator-disagree-on-blank-id",
+"category": "bug",
+"platform": "all",
+"finding": "catalog.parse keeps whitespace-only model ids (truthiness check) that _valid_cached_model rejects with strip(), so the written cache is rejected on every read and never used.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2172",
+"pr-508",
+"pr-557"
+]
+},
+{
+"id": "pr-603",
+"group": "pr-603",
+"area": "brain/catalog",
+"title": "fix(catalog): tolerate invalid tested-model metadata",
+"key": "catalog--tested-metadata-not-type-checked",
+"category": "bug",
+"platform": "all",
+"finding": "Malformed tested_models.json metadata could hide catalog rows or mislabel ids as tested.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2296",
+"group": "pr-2296",
+"area": "brain/catalog",
+"title": "catalog: a cached date that cannot be printed is not a usable cache",
+"key": "catalog--unvalidated-cached-fetched-at",
+"category": "bug",
+"platform": "all",
+"finding": "catalog._read_cache accepts a fetched_at of NaN/inf/huge ms timestamp, and Catalog.date then raises (OverflowError/ValueError/OSError) as a traceback in 'freefall models'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1387"
+]
+},
+{
+"id": "pr-2205",
+"group": "pr-2205",
+"area": "brain/catalog",
+"title": "fix(fs): the data folder and its stores stay private (0700/0600)",
+"key": "datadir--task-db-and-data-folder-not-owner-only",
+"category": "security",
+"platform": "macos",
+"finding": "tasks.sqlite is created 0644 and the data folder (and catalog dir) can be created 0755 by a catalog refresh/Codex workdir before serve tightens it, exposing typed/spoken task text to other local users.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1761",
+"issue-1760"
+]
+},
+{
+"id": "pr-1761",
+"group": "pr-2205",
+"area": "brain/catalog",
+"title": "fix(tasks): keep the task database and the data folder owner-only",
+"key": "datadir--task-db-and-data-folder-not-owner-only",
+"category": "security",
+"platform": "macos",
+"finding": "Same as #2205: task database and data folder not kept owner-only (0600/0700); catalog cache and Codex workdir can create the folder 0755.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2205",
+"issue-1760"
+]
+},
+{
+"id": "issue-1760",
+"group": "pr-2205",
+"area": "misc",
+"title": "tasks.sqlite is world-readable, and the data folder can start out as 0755",
+"key": "brain-storage--data-dir-and-tasks-db-permissions",
+"category": "security",
+"platform": "macos",
+"finding": "tasks.sqlite is created 0644 under default umask and the data dir can be created 0755 by catalog refresh/run before serve tightens it, exposing typed/spoken task text to other local users.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1433",
+"group": "pr-1433",
+"area": "brain/catalog",
+"title": "state files: flush the bytes, then the name, wherever a file is replaced",
+"key": "statefile--atomic-replace-without-fsync",
+"category": "bug",
+"platform": "all",
+"finding": "Catalog cache and Windows control-endpoint files are replaced via temp+rename with no fsync of file or directory, so a crash can leave an empty state file.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1719",
+"group": "pr-1719",
+"area": "brain/cli",
+"title": "Config early_done: let the planner write its answer before step_done ends a task",
+"key": "brain--early-done-ends-before-answer",
+"category": "feature",
+"platform": "all",
+"finding": "Add early_done config switch because step_done early completion can end a question-type task before the planner writes its answer.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-291",
+"group": "pr-291",
+"area": "brain/cli",
+"title": "Explain why doctor skips the Codex CLI lookup on Windows",
+"key": "chatgpt-provider--windows-codex-ownership-lookup",
+"category": "bug",
+"platform": "windows",
+"finding": "doctor reported 'Codex CLI not found' on Windows even though find_codex skipped the lookup because ownership checks are unavailable.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-633",
+"issue-282"
+]
+},
+{
+"id": "pr-633",
+"group": "pr-291",
+"area": "brain/cli",
+"title": "fix(chatgpt): add Windows ACL trust check and PATHEXT lookup",
+"key": "chatgpt-provider--windows-codex-ownership-lookup",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows ACL ownership check and PATHEXT lookup so the chatgpt: provider can find and trust codex.exe/.cmd on Windows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-282",
+"pr-291",
+"pr-1324"
+]
+},
+{
+"id": "issue-282",
+"group": "pr-291",
+"area": "clients/windows",
+"title": "Windows: the chatgpt: provider refuses every Codex install (trust check is POSIX-only); doctor says \"not found\"",
+"key": "chatgpt-provider--windows-codex-trust-check-posix-only",
+"category": "bug",
+"platform": "windows",
+"finding": "The chatgpt: provider is always refused on Windows because ownership_issue() returns early without os.getuid and find_codex does not try PATHEXT names.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1310"
+]
+},
+{
+"id": "pr-562",
+"group": "pr-562",
+"area": "brain/cli",
+"title": "cli: decode argv as UTF-8 regardless of locale",
+"key": "cli--argv-decoded-with-locale-encoding",
+"category": "bug",
+"platform": "linux",
+"finding": "CLI argv decoded with the locale encoding, so UTF-8 notes under a Latin-1 locale become mojibake or are rejected.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-515"
+]
+},
+{
+"id": "pr-1087",
+"group": "pr-1087",
+"area": "brain/cli",
+"title": "fix(cli): escape unencodable error messages on stderr",
+"key": "cli--console-stream-unencodable-output",
+"category": "bug",
+"platform": "windows",
+"finding": "cli.main prints ConfigError to stderr unguarded, so a non-ASCII message on a cp1252 redirected stderr raises UnicodeEncodeError.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1468"
+]
+},
+{
+"id": "pr-1468",
+"group": "pr-1087",
+"area": "brain/cli",
+"title": "fix(cli): printed output survives the terminal it is printed to",
+"key": "cli--console-stream-unencodable-output",
+"category": "bug",
+"platform": "windows",
+"finding": "CLI prints can traceback on unencodable characters (cp1252), broken pipes (doctor | head) and Ctrl-C; also affects brain log lines in serve.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1087",
+"pr-1692"
+]
+},
+{
+"id": "pr-320",
+"group": "pr-320",
+"area": "brain/cli",
+"title": "Make double Esc stop the CLI even when the planner stops streaming",
+"key": "cli--double-esc-not-waking-stalled-planner",
+"category": "bug",
+"platform": "all",
+"finding": "Double Esc in the CLI does not wake a planner that stopped streaming; it keeps waiting and a streamed held key (shift) stays down.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-286"
+]
+},
+{
+"id": "pr-1095",
+"group": "pr-1095",
+"area": "brain/cli",
+"title": "fix(cli): warn on unset keychain service, TERM_PROGRAM and invalid ex\u2026",
+"key": "cli--env-var-warnings",
+"category": "refactor",
+"platform": "macos",
+"finding": "Adds warnings for an empty FREEFALL_KEYCHAIN_SERVICE, unknown TERM_PROGRAM, and FREEFALL_EXIT_WITH_APP values other than 0/1.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1121",
+"group": "pr-1121",
+"area": "brain/cli",
+"title": "Name the Windows MSI's bundled Python in the brain's startup line",
+"key": "cli--interpreter-line-msi-not-bundled",
+"category": "bug",
+"platform": "windows",
+"finding": "The brain startup line reports the Windows MSI's embedded Python as 'not bundled'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2598",
+"group": "pr-2598",
+"area": "brain/cli",
+"title": "fix(brain): name the Windows MSI Python as bundled in the startup line",
+"key": "cli--interpreter-line-windows-msi-layout",
+"category": "bug",
+"platform": "windows",
+"finding": "interpreter_line labels the Windows MSI's bundled brain Python as 'not bundled' because it only recognises the Mac app and AppImage layouts.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-2590",
+"pr-1121"
+]
+},
+{
+"id": "issue-2590",
+"group": "pr-2598",
+"area": "clients/windows",
+"title": "Windows MSI: the brain says its bundled Python is \"not bundled\"",
+"key": "cli--interpreter-line-msi-layout-not-bundled",
+"category": "bug",
+"platform": "windows",
+"finding": "cli.interpreter_line labels the MSI's bundled brain Python as 'not bundled' because it only recognises the Mac app and AppImage layouts.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1692",
+"group": "pr-1692",
+"area": "brain/cli",
+"title": "fix(cli): a --json command answers a failure in JSON, not empty stdout",
+"key": "cli--json-flag-errors-not-json",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall models --json` prints nothing on stdout when config load or catalog fetch fails, so scripts get no JSON error object.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1468"
+]
+},
+{
+"id": "pr-2654",
+"group": "pr-2654",
+"area": "brain/cli",
+"title": "cli: let subcommands report the version with --version",
+"key": "cli--subcommand-version-flag",
+"category": "feature",
+"platform": "all",
+"finding": "Let every subcommand accept --version (e.g. `freefall serve --version`) for launchers.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-931",
+"group": "pr-931",
+"area": "brain/cli",
+"title": "Keep listing models when a redirected Windows stream cannot encode a model ID",
+"key": "cli--windows-redirected-stdout-unicode-encode-error",
+"category": "bug",
+"platform": "windows",
+"finding": "freefall models redirected to a cp1252 stream raises UnicodeEncodeError on a non-ASCII model ID and drops remaining rows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-466",
+"pr-389",
+"pr-303"
+]
+},
+{
+"id": "pr-466",
+"group": "pr-931",
+"area": "brain/cli",
+"title": "Keep redirected model lists and benchmark pings readable on Windows",
+"key": "cli--windows-redirected-stdout-unicode-encode-error",
+"category": "bug",
+"platform": "windows",
+"finding": "Redirected freefall models and bench capture pings crash with UnicodeEncodeError on narrow Windows code pages.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-931",
+"pr-389",
+"pr-303"
+]
+},
+{
+"id": "pr-389",
+"group": "pr-931",
+"area": "brain/cli",
+"title": "Keep redirected Windows doctor reports readable with Unicode model names",
+"key": "cli--windows-redirected-stdout-unicode-encode-error",
+"category": "bug",
+"platform": "windows",
+"finding": "freefall doctor redirected to CP1252 crashes with UnicodeEncodeError on a Unicode model name or ping reply, losing the rest of the report.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-931",
+"pr-466",
+"pr-303"
+]
+},
+{
+"id": "pr-303",
+"group": "pr-931",
+"area": "brain/cli",
+"title": "Keep Unicode from crashing replay on redirected Windows output",
+"key": "cli--windows-redirected-stdout-unicode-encode-error",
+"category": "bug",
+"platform": "windows",
+"finding": "replay redirected to a CP1252 pipe crashed with UnicodeEncodeError on non-ASCII log text.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-931",
+"pr-466",
+"pr-389"
+]
+},
+{
+"id": "pr-1875",
+"group": "pr-1875",
+"area": "brain/cli",
+"title": "fix(bench): reject -n below 1 instead of crashing",
+"key": "cli-bench--capture-sample-count-validation",
+"category": "bug",
+"platform": "all",
+"finding": "freefall bench -n 0 (or negative) captures nothing then crashes with UnboundLocalError on img / IndexError in median.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-227"
+]
+},
+{
+"id": "pr-227",
+"group": "pr-1875",
+"area": "brain/cli",
+"title": "fix(bench): report true capture medians and reject empty samples",
+"key": "cli-bench--capture-sample-count-validation",
+"category": "bug",
+"platform": "all",
+"finding": "bench capture median takes the upper middle sample for even n, and nonpositive -n is not rejected.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1875"
+]
+},
+{
+"id": "pr-1393",
+"group": "pr-1393",
+"area": "brain/cli",
+"title": "Explain the Live benchmark\u2019s macOS requirement on Linux",
+"key": "cli-bench--live-platform-check-win32-only",
+"category": "bug",
+"platform": "linux",
+"finding": "freefall bench live only refuses on win32; on Linux it proceeds into config/fixture setup and reports a missing macOS build.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1395",
+"group": "pr-1395",
+"area": "brain/cli",
+"title": "Reject empty capture and provider latency benchmarks",
+"key": "cli-bench--nonpositive-sample-counts-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "freefall bench -n 0/negative crashes with an unbound img after opening capture, and --provider-n 0 silently skips the requested probe.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1273"
+]
+},
+{
+"id": "pr-1273",
+"group": "pr-1273",
+"area": "brain/cli",
+"title": "Report failure when every benchmark provider probe fails",
+"key": "cli-bench--provider-probe-failures-exit-zero",
+"category": "bug",
+"platform": "all",
+"finding": "bench capture --provider exits 0 even when every provider probe fails, and a blank --provider silently skips probes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1235",
+"pr-1395",
+"pr-2586"
+]
+},
+{
+"id": "pr-1531",
+"group": "pr-1531",
+"area": "brain/cli",
+"title": "doctor: show what is in the data folder and which store cannot be read",
+"key": "cli-doctor--data-folder-report",
+"category": "feature",
+"platform": "all",
+"finding": "doctor gains a data-folder section listing stores, privacy/writability and unreadable stores.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2467",
+"group": "pr-2467",
+"area": "brain/cli",
+"title": "Show the --display argument beside each device ID in doctor",
+"key": "cli-doctor--display-id-vs-index-mismatch",
+"category": "bug",
+"platform": "all",
+"finding": "doctor lists display IDs but run --display takes a 1-based list position, so copying an ID can select the wrong monitor.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1563",
+"pr-2461"
+]
+},
+{
+"id": "pr-1045",
+"group": "pr-1045",
+"area": "brain/cli",
+"title": "fix(cli): report Linux permission rows in freefall doctor",
+"key": "cli-doctor--linux-permission-rows",
+"category": "bug",
+"platform": "linux",
+"finding": "On Linux, doctor's _perm_checks falls through to the macOS check and prints a Quartz import error and macOS TCC instructions.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1001",
+"group": "pr-1001",
+"area": "brain/cli",
+"title": "fix(doctor): count only local model rows with a nonblank ID",
+"key": "cli-doctor--local-model-count-malformed-rows",
+"category": "bug",
+"platform": "all",
+"finding": "doctor counts every entry in a local server's model list, so null/blank/non-object rows make it report reachable with N models and 'All good'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1000",
+"pr-1149",
+"pr-1501"
+]
+},
+{
+"id": "pr-1501",
+"group": "pr-1001",
+"area": "brain/cli",
+"title": "fix(doctor): count only usable local model rows (#1000)",
+"key": "cli-doctor--local-model-count-malformed-rows",
+"category": "bug",
+"platform": "all",
+"finding": "doctor counts malformed local model rows as usable models (same as #1000).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1000",
+"pr-1001",
+"pr-1149"
+]
+},
+{
+"id": "pr-1149",
+"group": "pr-1001",
+"area": "brain/cli",
+"title": "fix(doctor): count only usable local models",
+"key": "cli-doctor--local-model-count-malformed-rows",
+"category": "bug",
+"platform": "all",
+"finding": "doctor counts malformed local model rows as usable models (same as #1000).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1000",
+"pr-1001",
+"pr-1501"
+]
+},
+{
+"id": "issue-1000",
+"group": "pr-1001",
+"area": "brain/providers",
+"title": "doctor reports \u201cAll good\u201d when a local model list has no usable IDs",
+"key": "doctor--local-model-list-counts-invalid-ids",
+"category": "bug",
+"platform": "all",
+"finding": "doctor counts len(data) from a local server's /models list, so entries with no usable string id still count and doctor reports All good.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1001",
+"pr-1094",
+"pr-1149",
+"pr-1501",
+"pr-1887"
+]
+},
+{
+"id": "pr-1401",
+"group": "pr-1401",
+"area": "brain/cli",
+"title": "doctor: report a local-server client that cannot be built",
+"key": "cli-doctor--local-server-client-construction-unguarded",
+"category": "bug",
+"platform": "all",
+"finding": "freefall doctor builds its httpx clients in _local_servers outside any try, so a bad SSL_CERT_FILE/SSL_CERT_DIR raises FileNotFoundError and doctor tracebacks at the local-servers heading.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1839"
+]
+},
+{
+"id": "pr-1839",
+"group": "pr-1839",
+"area": "brain/cli",
+"title": "fix(doctor): allow 5s read timeout when probing local model servers",
+"key": "cli-doctor--local-server-probe-timeout",
+"category": "bug",
+"platform": "all",
+"finding": "doctor probes local model servers with a flat 0.5 s timeout, so a slow /v1/models (large Ollama libraries) is reported as 'not running'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1838",
+"pr-1401"
+]
+},
+{
+"id": "issue-1838",
+"group": "pr-1839",
+"area": "clients/windows",
+"title": "doctor: 0.5s probe timeout falsely reports Ollama as not running on large model libraries (+ Windows localhost IPv6 dela",
+"key": "doctor--local-server-probe-timeout-too-short",
+"category": "bug",
+"platform": "all",
+"finding": "freefall doctor's 0.5 s total probe timeout reports a healthy Ollama with a large model library (or slow localhost IPv6 fallback on Windows) as 'not running'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1839",
+"pr-2232",
+"pr-2429"
+]
+},
+{
+"id": "pr-1239",
+"group": "pr-1239",
+"area": "brain/cli",
+"title": "fix(cli): retry _ping with 512-token budget for reasoning models",
+"key": "cli-doctor--ping-token-budget-reasoning-models",
+"category": "bug",
+"platform": "all",
+"finding": "doctor/bench ping uses max_tokens=20, so reasoning models spend the budget on reasoning_content and the ping reports FAIL for a healthy provider.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1235",
+"pr-1248",
+"pr-1273"
+]
+},
+{
+"id": "issue-1235",
+"group": "pr-1239",
+"area": "brain/providers",
+"title": "bench --provider reports FAIL for reasoning models: the 20-token ping leaves content empty",
+"key": "cli--ping-token-budget-reasoning-models",
+"category": "bug",
+"platform": "all",
+"finding": "bench --provider / doctor ping reports FAIL for reasoning models because the 20-token ping budget is consumed by reasoning and content stays empty.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1881",
+"group": "pr-1881",
+"area": "brain/cli",
+"title": "doctor: wrap permission and key rows under their own text",
+"key": "cli-doctor--report-row-continuation-indent",
+"category": "bug",
+"platform": "all",
+"finding": "doctor permission/key/local-server rows pass hard-coded rest= indents (32/20) shorter than their first-column prefix (35/21), so wrapped text lands left of its column on narrow terminals.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1534"
+]
+},
+{
+"id": "pr-1534",
+"group": "pr-1534",
+"area": "brain/cli",
+"title": "fix(cli): doctor's report fits the terminal it is printed to",
+"key": "cli-doctor--report-terminal-width",
+"category": "bug",
+"platform": "all",
+"finding": "doctor report did not wrap to terminal width, misaligning fixes and rows on narrow terminals.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1881"
+]
+},
+{
+"id": "pr-269",
+"group": "pr-269",
+"area": "brain/cli",
+"title": "fix(doctor): flag unavailable selected local providers",
+"key": "cli-doctor--selected-local-provider-unavailable",
+"category": "bug",
+"platform": "all",
+"finding": "doctor did not flag a selected local provider (ollama/lmstudio/vllm) whose server is down or has no models.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-113",
+"pr-1401"
+]
+},
+{
+"id": "pr-993",
+"group": "pr-993",
+"area": "brain/cli",
+"title": "doctor: say \"this computer\" instead of \"this Mac\" on Windows and Linux",
+"key": "cli-doctor--this-mac-wording-off-macos",
+"category": "bug",
+"platform": "windows",
+"finding": "doctor output says 'this Mac' (voice check messages and Agent CLIs heading) when run on Windows/Linux.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-898",
+"pr-2196"
+]
+},
+{
+"id": "pr-2196",
+"group": "pr-993",
+"area": "brain/cli",
+"title": "fix(cli): use 'this computer' in doctor Agent CLIs heading off macOS",
+"key": "cli-doctor--this-mac-wording-off-macos",
+"category": "bug",
+"platform": "windows",
+"finding": "doctor's 'Agent CLIs signed in on this Mac' heading is printed on Windows and Linux.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-898",
+"pr-993"
+]
+},
+{
+"id": "pr-861",
+"group": "pr-861",
+"area": "brain/cli",
+"title": "doctor: report an unusable STT URL instead of tracebacking",
+"key": "cli-doctor--voice-check-base-url-valueerror",
+"category": "bug",
+"platform": "all",
+"finding": "doctor voice_check calls cfg.base_url(vendor) unguarded for hosted STT, so a refused base URL (cleartext http to non-loopback) raises ValueError and doctor tracebacks instead of reporting MISCONFIGURED.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-724",
+"group": "pr-724",
+"area": "brain/cli",
+"title": "fix(doctor): check on-device speech models locally",
+"key": "cli-doctor--voice-check-on-device-models",
+"category": "bug",
+"platform": "all",
+"finding": "doctor treated on-device speech models (parakeet, whisper) as remote and skipped checking local runtime/weights.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1413",
+"group": "pr-1413",
+"area": "brain/cli",
+"title": "cli: notes takes --json and --config after the subcommand too",
+"key": "cli-notes--flags-only-accepted-before-subcommand",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall notes <sub> --json/--config` fails with unrecognized arguments because the flags are only declared on the notes parser, not its subcommands.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-573",
+"group": "pr-573",
+"area": "brain/cli",
+"title": "Return a notes JSON error for an invalid speech language setting",
+"key": "cli-notes-json--config-error-not-json",
+"category": "bug",
+"platform": "all",
+"finding": "An invalid stt_language in config/env makes 'notes --json' exit via SystemExit with plain text instead of the JSON error the app parses.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1391"
+]
+},
+{
+"id": "pr-1391",
+"group": "pr-1391",
+"area": "brain/cli",
+"title": "Return a usable error when notes cannot be changed",
+"key": "cli-notes-json--oserror-not-caught",
+"category": "bug",
+"platform": "all",
+"finding": "An OSError opening the notes lock file (e.g. path is a directory, permissions) tracebacks instead of returning the JSON/text error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-573"
+]
+},
+{
+"id": "pr-1340",
+"group": "pr-1340",
+"area": "brain/cli",
+"title": "Scrub doctor ping failures before they are printed",
+"key": "cli-ping--failure-text-not-redacted",
+"category": "security",
+"platform": "all",
+"finding": "doctor --ping prints raw str(exc) for provider failures, which can echo a proxy password or key, instead of the shared error_text scrubber.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2586"
+]
+},
+{
+"id": "pr-2586",
+"group": "pr-2586",
+"area": "brain/cli",
+"title": "Release keep-alive connections between doctor and bench provider probes",
+"key": "cli-ping--http-pool-not-closed-per-loop",
+"category": "perf",
+"platform": "all",
+"finding": "doctor --ping and bench --provider run each _ping in its own asyncio.run without closing pooled httpx clients, so a kept-alive connection can delay the next probe on single-connection servers.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1273",
+"pr-1340"
+]
+},
+{
+"id": "pr-567",
+"group": "pr-567",
+"area": "brain/cli",
+"title": "Use the configured run history when replay has no path",
+"key": "cli-replay--ignores-configured-runs-dir",
+"category": "bug",
+"platform": "all",
+"finding": "freefall replay with no path ignores configured runs_dir/FREEFALL_RUNS_DIR and reads ./runs; an empty path replays the current folder.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-385",
+"group": "pr-385",
+"area": "brain/cli",
+"title": "Reject empty CLI tasks before starting capture",
+"key": "cli-run--empty-task-starts-capture",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run with no/blank --text started capture and input monitor before reporting nothing to do.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1592",
+"group": "pr-1592",
+"area": "brain/cli",
+"title": "Return exit code 1 when a live CLI run runs out of turns",
+"key": "cli-run--live-max-turns-exits-zero",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run --live that hits max_turns with the task unfinished exits 0.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-572",
+"group": "pr-572",
+"area": "brain/cli",
+"title": "Reject an empty turn budget before a CLI run starts",
+"key": "cli-run--nonpositive-max-turns-accepted",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run --max-turns 0 (or negative) started capture, ran no turns and exited 0.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1444",
+"group": "pr-1444",
+"area": "brain/cli",
+"title": "cli: report a bad run configuration as an error, and answer a config error in JSON when --json was asked for",
+"key": "cli-run--provider-setup-error-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run tracebacks (exit 1) on an unknown/incomplete provider spec or uncreatable runs dir, and --json commands answer a ConfigError in prose instead of JSON.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-348"
+]
+},
+{
+"id": "pr-348",
+"group": "pr-1444",
+"area": "brain/cli",
+"title": "cli: report an unusable provider instead of a traceback",
+"key": "cli-run--provider-setup-error-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run builds provider/decider with no handler, so an unknown vendor or unusable provider exits with a raw traceback after the run log opened.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1444"
+]
+},
+{
+"id": "pr-2037",
+"group": "pr-2037",
+"area": "brain/cli",
+"title": "run: a request stopped or never started is not left active for the next run",
+"key": "cli-run--stopped-request-left-active-in-task-store",
+"category": "bug",
+"platform": "all",
+"finding": "A CLI run stopped by Esc/Ctrl+C or failing before any action leaves its request active in tasks.sqlite, so later runs show it to the planner as queued work.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-390",
+"group": "pr-390",
+"area": "brain/cli",
+"title": "Check task storage before starting CLI capture",
+"key": "cli-run--task-store-opened-after-capture-start",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run opens the task SQLite store after capturer.start(), so a broken task DB path raises after capture has started and the worker keeps grabbing frames; failed schema init leaks the connection.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2008"
+]
+},
+{
+"id": "pr-286",
+"group": "pr-286",
+"area": "brain/cli",
+"title": "Honor double Esc and preserve the first request during CLI voice startup",
+"key": "cli-voice--double-esc-ignored-before-first-request",
+"category": "bug",
+"platform": "all",
+"finding": "During run --voice startup, double Esc prints stopping but the mic/capture loop keeps running until speech arrives, and a late transcript can still start a task; a second utterance can replace the first request.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-320"
+]
+},
+{
+"id": "pr-59",
+"group": "pr-59",
+"area": "brain/cli",
+"title": "Report voice source failures instead of hanging silently",
+"key": "cli-voice--source-failure-hangs-start",
+"category": "bug",
+"platform": "all",
+"finding": "run --voice hung silently when the mic source raised (e.g. voice extra missing) inside the background pipeline task.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-10"
+]
+},
+{
+"id": "pr-10",
+"group": "pr-10",
+"area": "brain/cli",
+"title": "fix(cli): finish voice startup when input fails or is cancelled",
+"key": "cli-voice--startup-hang-on-input-failure",
+"category": "bug",
+"platform": "all",
+"finding": "Voice startup hung waiting for the first transcript when audio input failed, and left its reader task running on cancel.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1877",
+"group": "pr-1877",
+"area": "brain/cli",
+"title": "Voice off: name the real reason instead of always blaming a local model",
+"key": "cli-voice--stt-off-reason-misreported",
+"category": "bug",
+"platform": "all",
+"finding": "doctor and run --voice explain stt=off as 'your model runs on this computer' even when the user chose off or serve disabled it for a missing key.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1046",
+"group": "pr-1046",
+"area": "brain/cli",
+"title": "feat(cli): add freefall config check validation command",
+"key": "config--check-subcommand",
+"category": "feature",
+"platform": "all",
+"finding": "Adds `freefall config check` to report unknown keys, untrusted cwd keys and invalid values without starting the brain.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1411",
+"group": "pr-1411",
+"area": "brain/cli",
+"title": "config: dry_run is a floor, so --live cannot ignore it",
+"key": "config--dry-run-setting-never-read",
+"category": "bug",
+"platform": "all",
+"finding": "Config.dry_run (toml/FREEFALL_DRY_RUN) is write-only: nothing reads it, so dry_run=true does not stop `freefall run --live` from injecting input.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1475"
+]
+},
+{
+"id": "pr-5",
+"group": "pr-5",
+"area": "brain/cli",
+"title": "fix(cli): fail clearly for invalid explicit config files",
+"key": "config--explicit-config-file-errors",
+"category": "bug",
+"platform": "all",
+"finding": "An explicit --config path that was missing/unreadable/invalid TOML was silently ignored.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1475",
+"group": "pr-1475",
+"area": "brain/cli",
+"title": "config: one name and one range per setting, across flag, environment and file",
+"key": "config--settings-names-and-ranges-unvalidated",
+"category": "bug",
+"platform": "all",
+"finding": "Config settings drift: capture_backend is flag-only (serve session hard-codes 'auto'), exclude_app TOML key ignored, risk_threshold/risk_check etc. not range-validated (risk_threshold=2 disables confirmations).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1411",
+"pr-1414"
+]
+},
+{
+"id": "pr-1414",
+"group": "pr-1414",
+"area": "brain/cli",
+"title": "doctor: answer the capture flags it accepts",
+"key": "doctor--ignores-capture-backend-flag",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall doctor` accepts --capture-backend/--exclude-app but ignores them and never reports which capture backend would be used or why it is unavailable.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-564",
+"pr-1475"
+]
+},
+{
+"id": "pr-486",
+"group": "pr-486",
+"area": "brain/cli",
+"title": "Have doctor flag missing model names and unknown providers",
+"key": "doctor--invalid-provider-spec-not-flagged",
+"category": "bug",
+"platform": "all",
+"finding": "doctor reports All good for a provider spec with no model (ollama:) and gives key advice for a misspelled vendor, while run rejects both.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-52",
+"group": "pr-52",
+"area": "brain/cli",
+"title": "fix(doctor): require 200 OpenAI models JSON and skip proxy on loopback",
+"key": "doctor--local-server-probe-false-reachable",
+"category": "bug",
+"platform": "all",
+"finding": "doctor reported a local OpenAI-compatible server reachable on any HTTP answer (e.g. proxy 403) and routed loopback probes through HTTP_PROXY.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-120"
+]
+},
+{
+"id": "pr-2232",
+"group": "pr-2232",
+"area": "brain/cli",
+"title": "Doctor: check local model servers concurrently and keep report order",
+"key": "doctor--local-server-probes-sequential",
+"category": "perf",
+"platform": "all",
+"finding": "doctor probes Ollama, LM Studio and vLLM sequentially, so slow servers' 0.5 s timeouts add up.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-439",
+"group": "pr-439",
+"area": "brain/cli",
+"title": "Have doctor check that the selected on-device speech model is ready",
+"key": "doctor--local-stt-readiness",
+"category": "bug",
+"platform": "all",
+"finding": "doctor --stt whisper:small said All good even when the on-device model or runtime was missing.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-2462",
+"group": "pr-2462",
+"area": "brain/cli",
+"title": "freefall doctor: probe a configured keyless openai-compatible server",
+"key": "doctor--openai-compatible-server-not-probed",
+"category": "bug",
+"platform": "all",
+"finding": "doctor never probes or pings a configured keyless openai-compatible server, so it reports 'No model is reachable' even though runs work.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1345"
+]
+},
+{
+"id": "pr-429",
+"group": "pr-429",
+"area": "brain/cli",
+"title": "Keep the configured OpenAI Responses decider when its key is available",
+"key": "doctor--openai-responses-key-alias",
+"category": "bug",
+"platform": "all",
+"finding": "doctor reported a missing key for openai-responses: and serve fell back to the local decider despite an OpenAI key.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-120",
+"group": "pr-120",
+"area": "brain/cli",
+"title": "Make doctor flag the selected local provider when it cannot serve a model",
+"key": "doctor--selected-local-provider-not-serving",
+"category": "bug",
+"platform": "all",
+"finding": "doctor said All good when the selected local provider was down or listed no models but another local server answered.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-113",
+"pr-52"
+]
+},
+{
+"id": "pr-121",
+"group": "pr-121",
+"area": "brain/cli",
+"title": "doctor: flag the selected local model server when it is down or has no models",
+"key": "doctor--selected-local-server-down-not-flagged",
+"category": "bug",
+"platform": "all",
+"finding": "doctor said 'All good' when the selected local model server (ollama/lmstudio/vllm) was down or listed no models, if any other server or cloud key existed.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-113",
+"pr-120"
+]
+},
+{
+"id": "pr-195",
+"group": "pr-195",
+"area": "brain/cli",
+"title": "Make doctor say its permission results are for the terminal, not Freefall.app",
+"key": "doctor--terminal-vs-app-permissions-wording",
+"category": "bug",
+"platform": "macos",
+"finding": "doctor permission results describe the terminal app, not Freefall.app, without saying so, misleading users into granting the terminal.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-564",
+"group": "pr-564",
+"area": "brain/cli",
+"title": "Check that Windows screen capture can load mss in doctor",
+"key": "doctor--windows-capture-dependency-not-checked",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, doctor reports screen capture 'ok' unconditionally without checking that mss imports/works.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1414"
+]
+},
+{
+"id": "pr-92",
+"group": "pr-92",
+"area": "brain/cli",
+"title": "Keep doctor working on Windows when Codex ownership checks are unavailable",
+"key": "doctor--windows-getuid-codex-check",
+"category": "bug",
+"platform": "windows",
+"finding": "doctor on Windows raised AttributeError from os.getuid() in the Codex ownership check.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1199",
+"group": "pr-1199",
+"area": "brain/cli",
+"title": "Qualify the doctor summary when the Windows microphone check fails or times out",
+"key": "doctor--windows-mic-unavailable-still-all-good",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, doctor ends with 'All good' even when the microphone check reports unavailable or timed out.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1415",
+"group": "pr-1415",
+"area": "brain/cli",
+"title": "mcp: report a bad --http address or a missing token as an error",
+"key": "mcp--http-config-errors-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "freefall mcp --http with a bad address/port or missing FREEFALL_MCP_TOKEN ends in a ValueError/OverflowError traceback instead of a CLI error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-240"
+]
+},
+{
+"id": "pr-240",
+"group": "pr-1415",
+"area": "brain/cli",
+"title": "mcp: report configuration errors instead of tracebacks",
+"key": "mcp--http-config-errors-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "freefall mcp --http configuration errors escape as raw tracebacks.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1415"
+]
+},
+{
+"id": "pr-30",
+"group": "pr-30",
+"area": "brain/cli",
+"title": "Fix three small bugs: server risk_check config, serve pointer off/none, lit_outside share",
+"key": "misc--risk-check-pointer-off-lit-outside",
+"category": "bug",
+"platform": "all",
+"finding": "WireGate ignored risk_check='off', serve rejected pointer off/none, and lit_outside used an off-by-one denominator.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1283",
+"group": "pr-1283",
+"area": "brain/cli",
+"title": "Ollama: support optional OLLAMA_API_KEY for Bearer auth",
+"key": "ollama--api-key-bearer",
+"category": "feature",
+"platform": "all",
+"finding": "OLLAMA_API_KEY was ignored so Bearer-authenticated Ollama-compatible gateways returned 401 and doctor reported HTTP 401.",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1276"
+]
+},
+{
+"id": "issue-1276",
+"group": "pr-1283",
+"area": "brain/providers",
+"title": "Add `OLLAMA_API_KEY` support: Bearer auth is implemented but not wired to the `ollama` vendor",
+"key": "providers--ollama-api-key-not-wired",
+"category": "bug",
+"platform": "macos",
+"finding": "ollama vendor did not read OLLAMA_API_KEY so Bearer-authenticated Ollama gateways got 401; remaining app-side gap: the macOS app's Local provider has no keyAccount so an app-started brain never gets the key.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-405",
+"group": "pr-405",
+"area": "brain/cli",
+"title": "brain: Linux doctor and serve messages; local_platform() returns linux on Linux",
+"key": "platforms--local-platform-reports-macos-on-linux",
+"category": "bug",
+"platform": "linux",
+"finding": "local_platform() returns 'macos' on Linux so `freefall doctor` on a Linux brain runs macOS checks (Quartz error, Accessibility MISSING).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1329",
+"group": "pr-1329",
+"area": "brain/cli",
+"title": "fix(local): loopback read timeout and .env autoload for local multimodal servers",
+"key": "providers--loopback-read-timeout-too-short",
+"category": "bug",
+"platform": "all",
+"finding": "60s read timeout aborts slow local multimodal prefill on loopback servers; also proposed autoloading repo .env from the app.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-9",
+"group": "pr-9",
+"area": "brain/cli",
+"title": "fix(replay): select the latest session by modification time",
+"key": "replay--latest-log-selection",
+"category": "bug",
+"platform": "all",
+"finding": "replay of a directory picked the latest log by name (UUID) rather than modification time and could pick a .jsonl directory.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-493"
+]
+},
+{
+"id": "pr-493",
+"group": "pr-493",
+"area": "brain/cli",
+"title": "Handle missing and inaccessible logs when replaying a directory",
+"key": "replay--latest-log-selection-race",
+"category": "bug",
+"platform": "all",
+"finding": "Replaying a directory can traceback if a log vanishes between glob and stat (TOCTOU) or a stat is denied.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-9"
+]
+},
+{
+"id": "pr-1856",
+"group": "pr-1856",
+"area": "brain/cli",
+"title": "fix(replay): skip malformed run-log records instead of crashing",
+"key": "replay--malformed-record-keyerror",
+"category": "bug",
+"platform": "all",
+"finding": "replay crashes with KeyError/TypeError on a valid-JSON record missing or mistyping fields (e.g. run_done without status).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1810"
+]
+},
+{
+"id": "pr-1554",
+"group": "pr-1554",
+"area": "brain/cli",
+"title": "fix(replay): refuse a run log path that is not a regular file",
+"key": "replay--non-regular-file-path",
+"category": "bug",
+"platform": "macos",
+"finding": "freefall replay on /dev/zero or a FIFO exhausts memory or blocks instead of refusing a non-regular file.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1810",
+"group": "pr-1810",
+"area": "brain/cli",
+"title": "fix(replay): show run_done error when summary is empty",
+"key": "replay--run-done-error-not-shown",
+"category": "bug",
+"platform": "all",
+"finding": "replay prints 'error:' with nothing after it for a failed run whose summary is empty, ignoring run_done.error.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1808",
+"pr-1856"
+]
+},
+{
+"id": "issue-1808",
+"group": "pr-1810",
+"area": "misc",
+"title": "freefall replay prints a blank error even when the log has the failure reason",
+"key": "cli--replay-ignores-run-error",
+"category": "bug",
+"platform": "all",
+"finding": "`freefall replay` prints a blank 'error:' for a failed run because it only prints run_done.summary and ignores run_done.error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-47",
+"group": "pr-47",
+"area": "brain/cli",
+"title": "fix(replay): retain timings before an interrupted log write",
+"key": "replay--truncated-final-record",
+"category": "bug",
+"platform": "all",
+"finding": "An interrupted final JSONL write made replay abort before showing earlier timings.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1751",
+"group": "pr-1751",
+"area": "brain/cli",
+"title": "serve: report a busy port only for a busy port (Linux/macOS)",
+"key": "serve--busy-port-errno-none-match",
+"category": "bug",
+"platform": "all",
+"finding": "On macOS/Linux serve reports 'port already in use' for any OSError without errno (e.g. PermissionError on ~/.freefall), because getattr(errno,'WSAEADDRINUSE',None) puts None in the match tuple.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1750",
+"pr-563"
+]
+},
+{
+"id": "pr-1890",
+"group": "pr-1890",
+"area": "brain/cli",
+"title": "serve: report empty or overlong host labels before starting the listener",
+"key": "serve--invalid-host-label-unicodeerror",
+"category": "bug",
+"platform": "all",
+"finding": "serve --host with an empty/overlong DNS label (127..0.1) prints listening then tracebacks with UnicodeError, which is not caught as gaierror.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-563"
+]
+},
+{
+"id": "pr-563",
+"group": "pr-563",
+"area": "brain/cli",
+"title": "Report Windows bind failures before announcing that the brain is listening",
+"key": "serve--listening-announced-before-bind",
+"category": "bug",
+"platform": "all",
+"finding": "freefall serve prints 'brain listening' before bind succeeds; Windows WinError 10013/10049 then raise tracebacks after a success message.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1055",
+"pr-1505",
+"pr-1751",
+"pr-1890"
+]
+},
+{
+"id": "pr-312",
+"group": "pr-312",
+"area": "brain/cli",
+"title": "Show PowerShell setup guidance for missing model keys in freefall serve",
+"key": "serve--missing-key-note-unix-export-on-windows",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, serve's missing-key note suggested a Unix 'export' command.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1037",
+"group": "pr-1037",
+"area": "brain/cli",
+"title": "serve: refuse non-loopback --host unless --allow-remote is passed",
+"key": "serve--non-loopback-host-allowed",
+"category": "security",
+"platform": "all",
+"finding": "freefall serve accepts a non-loopback --host, exposing the unauthenticated (non-owner) WebSocket that receives frames and can drive the executor to the network.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1412",
+"group": "pr-1412",
+"area": "brain/cli",
+"title": "serve: refuse a port outside 0-65535 instead of reaching bind()",
+"key": "serve--port-range-not-validated",
+"category": "bug",
+"platform": "all",
+"finding": "serve --port outside 0-65535 reached bind() and tracebacked with OverflowError.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1934",
+"group": "pr-1934",
+"area": "brain/cli",
+"title": "Shut the brain down cleanly on SIGTERM and remove its control socket (#1931)",
+"key": "serve--sigterm-no-graceful-shutdown-socket-left",
+"category": "bug",
+"platform": "macos",
+"finding": "freefall serve has no SIGTERM handler, so the app's stop kills the brain without closing sessions and leaves ~/.freefall/control-<port>.sock behind.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1931"
+]
+},
+{
+"id": "issue-1931",
+"group": "pr-1934",
+"area": "mac-app",
+"title": "macOS: quitting or restarting the app kills the brain with SIGTERM before it cleans up",
+"key": "brain--sigterm-skips-serve-cleanup",
+"category": "bug",
+"platform": "macos",
+"finding": "App quit/restart sends SIGTERM to the brain first; freefall serve has no SIGTERM handler, so Session.close()/task settlement/telemetry close are skipped and control-<port>.sock is left behind.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1934",
+"pr-1476",
+"pr-808"
+]
+},
+{
+"id": "pr-354",
+"group": "pr-354",
+"area": "brain/cli",
+"title": "Use Gemini for voice when it's the only key",
+"key": "serve--stt-default-without-key-planner-fallback",
+"category": "feature",
+"platform": "all",
+"finding": "With only a Gemini key, push-to-talk defaulted to OpenAI STT and failed; PR proposes using the planner's own Gemini STT.",
+"local_status": "n/a",
+"related": [
+"issue-423",
+"pr-254"
+]
+},
+{
+"id": "pr-615",
+"group": "pr-615",
+"area": "brain/cli",
+"title": "fix(server): refuse non-loopback serve binds without explicit opt-in",
+"key": "server--serve-non-loopback-bind-without-optin",
+"category": "security",
+"platform": "all",
+"finding": "freefall serve --host binds the WebSocket session endpoint to any address (0.0.0.0/LAN) with no opt-in guard; the owner token is optional when started from a terminal.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-39",
+"group": "pr-39",
+"area": "brain/cli",
+"title": "feat(win): loopback token control channel for serve and MCP",
+"key": "server--windows-control-channel",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows loopback-TCP token control channel for serve and MCP instead of POSIX unix sockets.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1490",
+"group": "pr-1490",
+"area": "brain/cli",
+"title": "fix(telemetry): name a run-log folder that cannot be used instead of a traceback",
+"key": "telemetry--unusable-runs-dir-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "A runs dir that is a file, under a file, or not creatable makes freefall run end in a Python traceback from Telemetry.__init__ mkdir.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1151"
+]
+},
+{
+"id": "pr-1151",
+"group": "pr-1490",
+"area": "brain/cli",
+"title": "freefall run: say so when the run log folder cannot be written",
+"key": "telemetry--unusable-runs-dir-traceback",
+"category": "bug",
+"platform": "all",
+"finding": "freefall run started in an unwritable folder (e.g. Program Files, /) dies with a PermissionError traceback creating runs/.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1490"
+]
+},
+{
+"id": "pr-67",
+"group": "pr-67",
+"area": "brain/client",
+"title": "Windows client: capture only the target app's windows, in dry-run",
+"key": "windows-client--target-app-capture",
+"category": "feature",
+"platform": "windows",
+"finding": "Python Windows dry-run client capturing only the target app's windows.",
+"local_status": "not-applicable-to-fork",
+"related": [
+"pr-88"
+]
+}
+]

@@ -1,0 +1,17 @@
+{
+  "lane": "rust-core",
+  "batch": "batch-01",
+  "lane_head": "8158b42a3eea35677ede59704014965d55506a3b",
+  "sanity_test": "cargo test --locked -p freefall-client-core: 63+10+46+4 passed, 0 failed",
+  "verdicts": [
+    {"original_sha": "26a62dd4", "decision": "accept", "final_sha": "26a62dd40d47052ee2c53af81d4968f1bdfc9649",
+     "reason": "Real failed-stop defect: Commands handler ran run_queue() even with a pending (possibly expired) wait, posting input before a buffered Paused/Listening. Fix is minimal (queue + poll_user while wake is pending; pump resumes only on empty inbox), right stage, no deps. Transport test is test-only."},
+    {"original_sha": "f1795cb6", "decision": "accept", "final_sha": "f1795cb625248878ec800357ab86f01b70581296",
+     "reason": "Real wrong-target defect: on plan_capture Err / guard trip, old frames and element tables stayed valid. retire_private_input marks frames <= seq stale, clears tables, releases held input; commands on retired frames get stale_target. Small, fail-safe (refusal), fork dialog/row checks untouched."},
+    {"original_sha": "5c6a5380", "decision": "accept", "final_sha": "5c6a5380fec5cc848868ca0b36c7bd7b66a39b75",
+     "reason": "Real wrong-target defect: pointer lines mapped through a frame's region with no check the display had not moved. Adds per-frame bounds kept in lockstep with frames and a live refresh (same refresh/display_bounds path capture_once uses; Windows refresh is EnumDisplayMonitors) before pointer posts only; refuses with stale_target. Small core change; rest is tests. Inert on Linux (no-op refresh)."},
+    {"original_sha": "8158b42a", "decision": "accept", "final_sha": "8158b42a3eea35677ede59704014965d55506a3b",
+     "reason": "Real wrong-target defect: run_element and uia::locate took the first of indistinguishable twins. Core change is ~8 lines and fails safe (off_target_element). The Windows drop_nested_windows de-dup is required so owned-dialog buttons listed under both owner and own root are not refused as twins; it is conservative (only same nonzero HWND with control-by-control coverage, keeps nested copy when in doubt, so the worst case is a refusal, never a wrong click). Largest change in the batch and Windows runtime (live UIA) verification is pending: specifically confirm a Save-As dialog button press still succeeds on Windows."}
+  ],
+  "item_updates": []
+}

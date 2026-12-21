@@ -1,0 +1,15 @@
+{
+  "verdicts": [
+    {"original_sha": "8352242a", "decision": "accept", "final_sha": "8352242a",
+     "reason": "Real defect: the stream handler's `if rejected:` skipped a later `release` line although the refusal path already exempts releases via _lets_go, leaving shift/mouse held into the next turn. Fix reuses the existing _lets_go predicate plus _planned_held for a not-yet-run hold mouse; idle release still skipped. Minimal, no dependency or pin change; tests/test_brain.py passes."},
+    {"original_sha": "32d27cff", "decision": "accept", "final_sha": "32d27cff",
+     "reason": "Prompt-only change: shared `type` line and `type #N` now document \\\\ for a backslash on every platform (Windows tip kept). Parser escapes left unchanged, which keeps brain/Swift/Rust parsers in sync. Low risk; tests/test_commands.py passes. Live prompt (#1937) not covered."},
+    {"original_sha": "0b2f2feb", "decision": "accept", "final_sha": "0b2f2feb",
+     "reason": "Real defect: _already_changing recorded every first changed rect before the decider answered, so an area that forced a replan later suppressed checks of a pixel-only dialog. Fix records the area only after a conclusive p<0.6 answer; matches upstream #1126, small and contained to the replan watch. tests/test_replan_ax.py passes."},
+    {"original_sha": "fb2ed2d2", "decision": "accept", "final_sha": "fb2ed2d2",
+     "reason": "Focused adaptation of #781 instead of the +365 upstream rework: switches to the newer frame only when the arrived table is that frame's read, fits its size and capture is not held (respects fork capture-hold behaviour); the replan watch starts from the shown frame instead of ring.newest()/request_t. Worst side effect is an extra needs_replan question for a change during the <=300 ms wait (still filtered by the 1 s post-dispatch window). tests/test_planner_frames.py and tests/test_replan_ax.py pass. Live desktop timing remains unverified."}
+  ],
+  "item_updates": [],
+  "lane_head": "fb2ed2d2",
+  "sanity_test": "tests/test_brain.py tests/test_commands.py tests/test_replan_ax.py tests/test_planner_frames.py: all passed; worktree clean"
+}

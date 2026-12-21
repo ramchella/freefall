@@ -1,0 +1,107 @@
+[
+ {
+  "cid": "C03-019",
+  "title": "brain/brain: Interrupt recovery is reason-blind and turn-boundary only: idle wait for user has no deadline, a client-rejected line is reported to the model as 'The user interrupted', a takeover on the last...",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1460",
+    "category": "bug",
+    "finding": "Interrupt recovery is reason-blind and turn-boundary only: idle wait for user has no deadline, a client-rejected line is reported to the model as 'The user interrupted', a takeover on the last turn is dropped, and _wait_frames ignores interrupts so a stop during a frame hold becomes a capture error.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2392-2401 inline recovery loops on user_idle()<1.5 with no max_seconds check and always appends 'The user interrupted'; dispatch.py:570,614 interrupt('command rejected'); loop.py:1697-1713 _wait_frames checks only killswitch, and _run:2402 maps its return to error 'the app stopped sending the screen'"
+   }
+  ]
+ },
+ {
+  "cid": "C03-108",
+  "title": "brain/brain: On Windows live the y/N confirmation can only be answered when the terminal has focus, which the agent's first command takes away; PR lets the input hook answer with F8/F9.",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-2394",
+    "category": "bug",
+    "finding": "On Windows live the y/N confirmation can only be answered when the terminal has focus, which the agent's first command takes away; PR lets the input hook answer with F8/F9.",
+    "severity": "hang",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response; reviewer flagged prompt hint mismatch",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1128 _ask_terminal uses the terminal confirm callback only; no CONFIRM_YES_VK/F8 path in loop.py or cli.py. Windows runtime verification pending"
+   },
+   {
+    "id": "issue-2551",
+    "category": "feature",
+    "finding": "CLI live confirmation uses a stdin y/N prompt that needs terminal focus on Windows; request F8/F9 hotkeys.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, PR #2394 proposed",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "src/freefall/safety/gate.py:2349 still input() '[y/N]'; adding global hotkey confirmation is a product/safety decision; Windows-only verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C03-028",
+  "title": "brain/brain: build_context inserts task, transcript, notes, feedback and hints raw, so text containing role tags/code fences/chat-template tokens can look like prompt structure; only app notes go through...",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1044",
+    "category": "security",
+    "finding": "build_context inserts task, transcript, notes, feedback and hints raw, so text containing role tags/code fences/chat-template tokens can look like prompt structure; only app notes go through plain_note.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, one community approval, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "prompt.py:326-332 task/transcript/tasks/notes appended raw; plain_note only applied at :335-338; feedback/hints raw at :363-366"
+   }
+  ]
+ },
+ {
+  "cid": "C03-051",
+  "title": "Decider exception text (str(exc)) logged and printed unredacted, leaking API keys",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1341",
+    "category": "security",
+    "finding": "A decider call failure prints and logs str(exc) unredacted (decision_error), so a proxy password or API key in the exception text can reach the terminal and run log.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:600-602 uses str(exc)[:120]/[:300] instead of redact.error_text (redact.py:322)"
+   },
+   {
+    "id": "pr-2265",
+    "category": "security",
+    "finding": "decision_error log and terminal print use str(exc), so an httpx error whose URL path carries an API key is written to the run log unredacted.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:601-602 print/_log use str(exc)[:300]; telemetry.py:38-43 writes json without redact; error_text exists in redact.py:322"
+   },
+   {
+    "id": "pr-571",
+    "category": "bug",
+    "finding": "Three fixes: keys leak via str(exc) in decision errors/doctor/Live/voice/run log and whitespace-padded keys escape redaction; Windows/Linux background sessions get no background hint; offline decider misses navigation imperatives.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; listed in 736c8378 port list but code not present",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "736c8378 is ancestor yet: loop.py:602 still str(exc); telemetry.py:42 no redact; redact.py:129 configured_secrets has no .strip() form; session.py:1051 background hint only for macos; decide/local.py:94-101 lacks navigation words"
+   }
+  ]
+ }
+]

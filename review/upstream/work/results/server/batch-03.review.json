@@ -1,0 +1,16 @@
+{
+  "verdicts": [
+    {"original_sha": "530c598c", "decision": "accept", "final_sha": "530c598c7e4de33a40afd0fa0ad647130b931cdc",
+     "reason": "Real defect: fork media() only dropped the buffer on odd PCM and not on a bad timestamp/short header, with no flag, so later chunks appended and input.audio.end acted on a fragment. Fix is at the right stage (push-to-talk ingest), mirrors the existing audio_overflow pattern, clears the flag on Esc/stop and Live start, leaves Live audio unchanged, no deps. Header byte 0 is kind (>BdI), so the truncated-header check is sound. tests/test_server.py passes."},
+    {"original_sha": "18a69071", "decision": "accept", "final_sha": "18a69071cee6dfe25e873c049779dd85baa07d28",
+     "reason": "Real race: stop() closed and labelled Paused whatever self.current was after awaiting, and a CancelledError skipped the close. Capturing (current, job) at entry and closing only that run is minimal; act() requires idle() so no same-task job swap can defeat the identity check; _cancelled_job still defers to stopping. Upstream's wider stop-gate model not taken (good). tests/test_overlapping_stops.py and test_server.py pass."},
+    {"original_sha": "4243e77f", "decision": "accept", "final_sha": "4243e77f33a6a09edb0c54854dcec4951777a0d4",
+     "reason": "Real: a recoverable refusal that posted nothing moved _last_dispatch_t and made the next _settle wait/credit a change to it. Restoring the three clocks only on the recoverable-refusal branch, skipping settle only when no earlier mutating action awaits, and not watching app response for refused lines is narrow; safety, retry cap and stale-target paths untouched; _skip_settle reset each turn. tests/test_background_recovery.py passes."},
+    {"original_sha": "a29d19a4", "decision": "accept", "final_sha": "a29d19a4e074d286ee732a8081ec514f4b7489cc",
+     "reason": "Real: parse_line accepts non-ASCII digits but clients parse only 0-9, so accepted lines failed client-side. wire_line only rewrites non-ASCII wait and COORD_VERBS lines via the existing format_command (element lines are already canonical and not in COORD_VERBS); ASCII and text lines unchanged; logs keep raw. tests/test_wire_line_ascii.py passes."},
+    {"original_sha": "7d52818e", "decision": "accept", "final_sha": "7d52818e817abd6bc39f0d8010a78a0204b0704c",
+     "reason": "Real: unplanned lines reported net/inf/line as 0.0 instead of null. ActionTiming.unplanned sets only request_t/line_done_t, keeping observation/dispatch/total measured; no other code does arithmetic on headers_t/line_start_t (session.py instant telemetry already nulls them). tests/test_unplanned_timing.py and test_instant.py pass."}
+  ],
+  "item_updates": [],
+  "lane_head": "7d52818e817abd6bc39f0d8010a78a0204b0704c"
+}

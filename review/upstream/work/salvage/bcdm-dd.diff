@@ -1,0 +1,15 @@
+diff --git a/src/freefall/datadir.py b/src/freefall/datadir.py
+index 63aaf423..925e38c6 100644
+--- a/src/freefall/datadir.py
++++ b/src/freefall/datadir.py
+@@ -143,7 +143,9 @@ def _tasks_problem(path: Path) -> str:
+     if not path.exists():
+         return ""
+     try:
+-        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
++        # as_uri() percent-encodes the path: a raw "#", "?" or "%" in the
++        # folder name would open (and create) a different file read-write.
++        db = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)
+     except sqlite3.Error as exc:
+         return f"cannot be opened ({exc})"
+     try:

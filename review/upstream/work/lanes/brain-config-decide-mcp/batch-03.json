@@ -1,0 +1,129 @@
+[
+ {
+  "cid": "C05-049",
+  "title": "decide/local: camelCase element names not split, risk words missed",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2276",
+    "category": "security",
+    "finding": "The local decider does not split camelCase element names, so sendButton/deleteAll/apiKey miss the risky and sensitive word lists and take the fast path without asking.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, community reviewer suggested dedupe of readings",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "decide/local.py:184-213 readings()/risky() normalize and replace '_' only; no case-change splitting"
+   },
+   {
+    "id": "issue-2252",
+    "category": "security",
+    "finding": "decide/local.py RISKY and SENSITIVE_FIELD are word-boundary anchored and do not split camelCase, so element names like apiKey, sendButton, deleteAll get the fast-path allow with no risk check.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; linked PR #2276 open; reporter frames it as a maintainer design decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Local risky(): apiKey/sshKey/myPin/sendButton/deleteAll/ssh_key -> False; 'api key'/'send button' -> True. Fix needs a product decision on camelCase splitting false positives."
+   }
+  ]
+ },
+ {
+  "cid": "C05-050",
+  "title": "decide/local normalize(): Unicode Cf format chars not stripped, hiding risk words",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-629",
+    "category": "security",
+    "finding": "decide/local.normalize() strips only a hand-picked list of invisible chars, so other Unicode Cf format chars (e.g. TAG U+E0041) inside a risk word like 'Send' make the offline risk check score it 0.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local.py:113 _INVISIBLE fixed list; reproduced: risk_level('Se\\U000E0041nd')=0.0 vs risk_level('Send')=4.0; normalize('De\\U000E0041lete') keeps the tag char"
+   },
+   {
+    "id": "pr-2237",
+    "category": "security",
+    "finding": "normalize() leaves 141 of 170 Unicode Cf characters, so an element name like 'De<U+E0041>lete' silences the SafetyGate name floor and lets 'Pas<tag>sword' fields reach the no-confirm fast typing path.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local.py:163-168 normalize uses only _INVISIBLE list + NFKC; reproduced normalize('De\\U000E0041lete') -> 'de\\U000e0041lete', risk_level 0.0"
+   }
+  ]
+ },
+ {
+  "cid": "C05-062",
+  "title": "safety: \\b word boundaries / '_' handling miss risk and sensitive-field words (CJK-adjacent, ssh_key)",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1892",
+    "category": "security",
+    "finding": "Python \\b word boundaries fail next to CJK/Kana/Hangul letters, so RISKY/MILD (decide/local.py) miss labels like '\u786e\u8ba4Send' and SENSITIVE_FIELD/CHAT_LIKE/TERMINAL_LIKE (safety/gate.py) miss '\u586b\u5199PIN', '\u8f93\u5165Key', letting credential fields take the gate fast path and risky presses score 0.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "worktree venv: risky('\u786e\u8ba4Send')=False, risky('\u70b9Delete')=False; fast_name_ok('\u586b\u5199PIN')=True, fast_name_ok('\u8f93\u5165Key')=True (should be False); no separate_cjk in decide/local.py"
+   },
+   {
+    "id": "pr-2250",
+    "category": "security",
+    "finding": "readings() used for SENSITIVE_FIELD does not read '_' as a space (risky() does), so fast_name_ok('ssh_key'/'pin_entry'/'customer_id') is True and the gate types into those fields with no decider call; routines also save requests naming ssh_key.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/decide/local.py:184 readings() lacks replace('_',' ') (risky at :206 has it); venv: fast_name_ok('ssh key')=False but fast_name_ok('ssh_key')=True, fast_name_ok('pin_entry')=True"
+   }
+  ]
+ },
+ {
+  "cid": "C06-088",
+  "title": "Direct commands (`act` / MCP `freefall_act`) press Send and Confirm without asking when the decider is `local`",
+  "severity": "security",
+  "members": [
+   {
+    "id": "issue-1573",
+    "category": "security",
+    "finding": "Direct commands (MCP freefall_act / control act) with the local decider clicked Send and Confirm without asking, since the task text is 'Direct commands' and the gate had no element names for pixel clicks.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; fix present in upstream main (code cites public #1573)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/server/dispatch.py:716-726 raw() reads the element table per line so the gate names pixel-click targets, comment cites public #1573"
+   },
+   {
+    "id": "pr-1669",
+    "category": "bug",
+    "finding": "When both the name floor and a high risk score fire, the gate's confirm reason is only 'risk X >= T', so the confirmation summary drops the target element name (e.g. button \"Send\").",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; author says upstream main already covers the element-table wait in raw(), PR reduced to the reason residual",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:728 already waits for the element table per line (main part present); gate.py assess() returns Verdict('confirm', f'risk {score:.2f} >= ...') before the floor branch, so the floor reason is dropped; dispatch.py:176 strips only 'target is '."
+   },
+   {
+    "id": "pr-1576",
+    "category": "security",
+    "finding": "Direct commands did not keep the element table on the brain, so a pixel click on Send scored as ordinary and ran without asking.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; upstream implemented equivalent in 0.3.0 (8fc22dd)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "server/dispatch.py:719-728 per-line `self.table = await self.elements.wait_for(newest.seq...)` with comment citing public #1573"
+   }
+  ]
+ }
+]

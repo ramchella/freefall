@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "3acb2f21", "decision": "accept", "final_sha": "3acb2f21", "reason": "Real (latent) defect: answerAX used `config.targetApp ?? q.app`, contradicting its own comment; shipped brain sends only query_id (session.py:1616, dispatch.py:662), so dropping q.app changes no fork behaviour. One-line fix at the right stage."},
+  {"original_sha": "645335a9", "decision": "accept", "final_sha": "645335a9", "reason": "Real hang: publishState on main called targetPID(at:nil) which waits in waitRunning for a list updated on the main run loop. Adds a non-waiting overload used only by the state report; input paths keep waiting and consuming the launch. Test reportingStateLeavesTheLaunchForTheNextKey passes."},
+  {"original_sha": "5823ad85", "decision": "accept", "final_sha": "5823ad85", "reason": "Real privacy defect: act/ax.py read AXValue of secure fields and label() fell back to it into model hints; Swift description/Probe.read exposed them. Minimal guard by role/subrole; new AXElement field appended last so positional constructors are unaffected. pytest test_act_ax.py+test_brain.py and Swift secureFieldsOmitValueInDescription pass."},
+  {"original_sha": "327228bc", "decision": "accept", "final_sha": "327228bc", "reason": "Own-process focused-field probe now hops to main bounded by focusWait and fails closed to .unknown (consistent with existing onMain own-pid hops from 3973c52); stale active/queued records are stopped at load (nothing live) and for other sessions on Stop, current session untouched. Tests ourOwnTreeIsProbedOnMainOnly, anUnfinishedRecordOfAnotherSessionIsStoppedLocally, atLoadEveryUnfinishedRecordIsStale pass. Deadlock itself not reproduced; manual Now check after a mid-task quit remains pending."}
+ ],
+ "item_updates": [],
+ "lane_head": "327228bc3d805a39dfb90175ae973abbd55de88a"
+}

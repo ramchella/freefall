@@ -1,0 +1,367 @@
+[
+ {
+  "cid": "C05-005",
+  "title": "brain/commands+instant: smart-quote normalization alters punctuation inside typed text",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-300",
+    "category": "bug",
+    "finding": "Dictated text loses typographic apostrophes/quotes: instant.match replaces \u2019 with ' before the type path and commands._clean translates all smart quotes in the whole line, so `type I\u2019m reading \u201cThe Moon\u201d` types altered punctuation.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (reviewer notes link-routing side effect of widening _quoted)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/instant.py:277 request.replace('\u2019',\"'\") before type branch at :303; commands.py:224 _SMART + :262 _clean translates whole line"
+   }
+  ]
+ },
+ {
+  "cid": "C05-008",
+  "title": "brain act batch: no size cap or type check outside Live (SessionBrain.raw/MCP act)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1560",
+    "category": "bug",
+    "finding": "The 12-line act batch cap lives only in the Live agent; SessionBrain.raw (MCP freefall_act and other callers) accepts unbounded batches and non-string lines crash with AttributeError instead of an invalid-batch error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/dispatch.py:691-712 raw() has no length/type check; live/agent.py:62 ACT_LINE_LIMIT=12 local only; mcp/__init__.py:174 freefall_act passes lines through"
+   },
+   {
+    "id": "pr-1558",
+    "category": "security",
+    "finding": "The act call accepts unbounded command batches and a non-string element raises AttributeError from the parser instead of being refused as an invalid batch.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author as superseded by an app-core MAX_ACT_LINES design",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1844-1852 'act' passes args['lines'] straight to brain().raw with no length/type check; no MAX_ACT_LINES in src/; MCP freefall_act types list[str] but control socket does not"
+   }
+  ]
+ },
+ {
+  "cid": "C05-063",
+  "title": "draw: answer prose backslashes not escaped",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1632",
+    "category": "bug",
+    "finding": "Lowercase unquoted 'answer' prose is wrapped in quotes without escaping backslashes, so _unquote turns 'C:\\temp\\new' into tab/newline characters.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for matching Rust parser change",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/draw.py:318 body = rest...replace('\"','\\\\\"') only, no backslash escape; Rust parity also needed per review comment"
+   }
+  ]
+ },
+ {
+  "cid": "C05-071",
+  "title": "dispatch.stale(): exact pixel compare + bundled instant commands",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-181",
+    "category": "perf",
+    "finding": "Bundle: OpenRouter throughput provider sort, mean-pixel-diff tolerance in dispatch.stale() to avoid JPEG-jitter stale_target rejections, and many new instant commands (close tab, copy, paste, switch to app).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer (dahani9091) found the mean-diff stale check hides real small changes",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "dispatch.py:110 still exact crop bytes compare; openrouter.py has no provider.sort; match('close tab')/'copy' -> None. Proposed stale patch weakens a safety check; do not take as-is"
+   }
+  ]
+ },
+ {
+  "cid": "C05-080",
+  "title": "instant is_browser(): browser names (Tor/Mullvad, Linux executable names) not recognized",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1085",
+    "category": "bug",
+    "finding": "is_browser does not recognise compact client-reported names 'torbrowser'/'mullvadbrowser', so browser-only shortcuts fall through to the model there.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; narrowed after review, reviewer acknowledged",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "instant.py:114-115 has 'tor browser','mullvad browser' only; venv is_browser('torbrowser')=False; unclear whether any client actually reports the compact name"
+   },
+   {
+    "id": "issue-1084",
+    "category": "bug",
+    "finding": "instant.is_browser() did not recognise Tor Browser / Mullvad Browser, so browser-only shortcuts fell through to the planner there.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "fixed by maintainer in 8fc22dd (v0.3.0)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/instant.py:114-115 '\"tor browser\"', '\"mullvad browser\"' in _BROWSER_NAMES"
+   },
+   {
+    "id": "pr-2465",
+    "category": "bug",
+    "finding": "Linux clients report browser targets by executable/class names (google-chrome, firefox-esr, chromium-browser...), which is_browser() does not recognise, so browser shortcuts go to the planner.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local is_browser('google-chrome')=False, 'chromium-browser'=False, 'firefox-esr'=False, 'microsoft-edge'=False; Linux runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C05-086",
+  "title": "instant: open \"Quoted App\" never matches",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1251",
+    "category": "bug",
+    "finding": "Instant 'open \"Safari\"' (quoted app/folder name) never matches and goes to the planner while 'open Safari' runs instantly.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('open \"Safari\"') -> None; match('open Safari') -> Intent open"
+   }
+  ]
+ },
+ {
+  "cid": "C05-088",
+  "title": "instant pointer_in_frame: accepts non-finite geometry",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-660",
+    "category": "bug",
+    "finding": "pointer_in_frame accepts bool or non-finite region/display geometry (inf width), mapping a pointer to bogus coordinates instead of None.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked for more tests",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/instant.py:466-475 region check isinstance(v,(int,float)) without isfinite/bool reject; display float(...) values not checked for inf; only gx/gy finite-checked. Inputs come from the client so impact is malformed-client only"
+   }
+  ]
+ },
+ {
+  "cid": "C05-091",
+  "title": "instant: 'scroll N lines' treated as notches",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1651",
+    "category": "bug",
+    "finding": "Instant 'scroll down N lines' scrolls N notches (120 px each) instead of N lines (40 px), and 'scroll down 1 line' falls to the planner.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('scroll down 2 lines') -> dy=240; 'scroll down 1 line' -> None; instant.py:60-62 unit group non-capturing, :344 always NOTCH_PX"
+   }
+  ]
+ },
+ {
+  "cid": "C06-096",
+  "title": "Send the client platform in the Dexter pointer handshake",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2605",
+    "category": "bug",
+    "finding": "Dexter handshake config always sends platform='macos' even for Windows/Linux clients.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/wire.py:73 config(... platform=\"macos\" ...) hard-coded"
+   }
+  ]
+ },
+ {
+  "cid": "C06-098",
+  "title": "Keep the first Dexter action row when the reply arrives within a tick",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2478",
+    "category": "bug",
+    "finding": "When Dexter replies within the same control tick, StepPlan.take schedules the first action row on an already-sent frame, so it is consumed silently and a wheel pulse disappears from the reported state.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/dexter.py:164-165 start = max(frame, self.steps_end) uses current (sent) tick as lower bound"
+   }
+  ]
+ },
+ {
+  "cid": "C06-102",
+  "title": "point: check a guard box as a box when it is configured",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1557",
+    "category": "bug",
+    "finding": "pointer_guard_box accepts reversed/empty/negative boxes at config time; they fail later on every frame with misleading 'content outside the target app' or Pillow errors.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/__init__.py:53-63 guard_for only parses four ints, no order/size check (fails closed)"
+   },
+   {
+    "id": "pr-1091",
+    "category": "bug",
+    "finding": "Reversed pointer_guard_box is accepted and then fails inside Pillow on every frame without naming the setting.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/__init__.py:57-63 no x0<=x1/y0<=y1 check"
+   }
+  ]
+ },
+ {
+  "cid": "C06-106",
+  "title": "fix(point): validate session_id, rect sizes, and finite values in wire encoders",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-658",
+    "category": "bug",
+    "finding": "Outbound Dexter wire encoders (view/instruction/obs) do not validate session_id, rect sizes, frame_id or finite state values like decode does.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked to reuse wire checks and send converted value",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/wire.py:77-105 view/instruction/obs have no session/finite checks (inputs are internal, hardening only)"
+   }
+  ]
+ },
+ {
+  "cid": "C06-107",
+  "title": "point: bound what the pointer server sends before the lane acts on it",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1549",
+    "category": "bug",
+    "finding": "Dexter wire decode accepts row values and play levels outside their protocol ranges (x=5, huge scroll_gain), so an out-of-range row becomes a clamped edge click and scroll ticks are unbounded.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked to keep scroll signed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "wire.py:194-196 rows only checked finite; to_px clamps; huge scroll line is rejected locally by parse_line ('scroll needs X Y DX DY'), so the claimed Int32 client trap does not reach the client"
+   }
+  ]
+ },
+ {
+  "cid": "C00-004",
+  "title": "mypy type errors across brain/act/CLI modules (typing cleanup sweep)",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1691",
+    "category": "refactor",
+    "finding": "Fixes 32 mypy errors in command parsing/dispatch and changes the Windows prompt path example to avoid a leak-scan hit (#1713).",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "closed by author unreviewed (open-PR cap); not taken into main",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no upstream commit cites #1691; prompt.py:38 still uses C:\\\\Temp example; mypy not installed in review venv so error count unverified"
+   },
+   {
+    "id": "pr-1690",
+    "category": "refactor",
+    "finding": "Fixes 38 mypy errors in platform adapters and the CLI (Windows-only imports, env Mapping types, audio generator types).",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "closed by author unreviewed (open-PR cap); not taken into main",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no upstream commit cites #1690; type-only changes, no runtime defect claimed"
+   },
+   {
+    "id": "pr-1744",
+    "category": "refactor",
+    "finding": "Fixes mypy type errors in brain, tasks, safety and act modules.",
+    "severity": "none",
+    "platform": "all",
+    "upstream_outcome": "open, empty description, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "type-only changes; no upstream commit cites #1744"
+   },
+   {
+    "id": "pr-1748",
+    "category": "refactor",
+    "finding": "QuartzBackend.post has mypy errors from unnarrowed Optional e.key/e.keycode/e.text; PR adds ValueError guards and skips empty unicode events.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/quartz.py:137-153 still uses e.key/e.keycode/e.text without None guards; planner never emits key events without key or empty unicode (events.py:132 range over text), so type-hygiene only, no runtime bug"
+   }
+  ]
+ },
+ {
+  "cid": "C00-029",
+  "title": "Cache Windows virtual-screen metrics per command -- WindowsBackend reads four GetSystemMetrics values per pointer event; PR caches them per command.",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1570",
+    "category": "perf",
+    "finding": "WindowsBackend reads four GetSystemMetrics values per pointer event; PR caches them per command.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/windows.py:210-217 _virtual_screen called per move; micro-optimization with no user-visible defect"
+   }
+  ]
+ },
+ {
+  "cid": "C04-020",
+  "title": "Reuse one MSS capture instance per capture thread",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-1569",
+    "category": "perf",
+    "finding": "MSSBackend creates a new mss.MSS() per grab; reuse one instance per capture thread and close it on stop.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, community review found no blockers, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/capture/backends.py:115-129 'with self._mss() as sct' per grab (intentional thread-affinity comment); optimization only"
+   }
+  ]
+ }
+]

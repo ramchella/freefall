@@ -1,0 +1,143 @@
+[
+ {
+  "cid": "C05-079",
+  "title": "instant 'again': replays stale scroll after intervening input",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2009",
+    "category": "bug",
+    "finding": "'again'/'a little more'/'keep going' replay session.last_scroll within 15 s even after a click, key or typing in between, scrolling the new page/field without a planner call.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "last_scroll only set at server/dispatch.py:296,358 and initialized None at session.py:388; nothing clears it on other MUTATING input"
+   },
+   {
+    "id": "pr-2038",
+    "category": "tests-only",
+    "finding": "'again' within 15 s repeats the last scroll even after other input (e.g. Tab) went out, via Live delegation and local MCP; draft tests depend on #2009.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2009",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.last_scroll set at server/dispatch.py:296,358, never cleared on other input; instant.py:361-363,400-402 repeat within REPEAT_WINDOW_S"
+   }
+  ]
+ },
+ {
+  "cid": "C05-083",
+  "title": "instant _quoted: curly single quotes not unquoted",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1101",
+    "category": "bug",
+    "finding": "instant._quoted does not handle curly single quotes, so 'type \u2018hello\u2019' types the literal text \"\u2018hello'\" (opening curly quote kept, closing straightened) instead of hello.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer requested changes, author revised",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/instant.py:204-210 _quoted handles \"'\u201c and \u201c\u201d only; venv match('type \u2018hello\u2019') -> Intent(type, text=\"\u2018hello'\")"
+   },
+   {
+    "id": "issue-1092",
+    "category": "bug",
+    "finding": "Instant type: curly-quoted text is not unquoted; double curly fixed upstream but single curly quotes (type \u2018hello\u2019) still type the quote characters.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer says double curly fixed in v0.3.0, single curly left to #1101",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "local match('type \u201chello\u201d').text='hello' (fixed) but match('type \u2018hello\u2019').text=\"\u2018hello'\"; instant.py:204-210 _quoted handles only \"' \u201c and \u201c\u2026\u201d"
+   }
+  ]
+ },
+ {
+  "cid": "C05-087",
+  "title": "instant: 'open the first message' treated as app open",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1944",
+    "category": "bug",
+    "finding": "'open the first Gmail message' / 'open the latest email' / 'open the result' match as instant app-open commands and fail with no app by that name instead of going to the planner.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "venv: match('open the first Gmail message') -> Intent(open, text='first Gmail message'); match('open the result') -> open 'result'"
+   }
+  ]
+ },
+ {
+  "cid": "C06-013",
+  "title": "Instant open: bare host:port (localhost:3000, example.app:8443) parsed as URL scheme and refused",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1116",
+    "category": "bug",
+    "finding": "Instant open treats 'localhost:3000' as a URL with scheme 'localhost' and refuses it; '127.0.0.1:8080' misses the instant path.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "closed by author 6 min after opening, not merged; no upstream commit cites it",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/open_links.py:17-33 instant_link has no localhost rule; local run: instant_link('localhost:3000') -> 'localhost:3000', link_error -> open_scheme_refused; instant_link('127.0.0.1:8080') -> None"
+   },
+   {
+    "id": "pr-2144",
+    "category": "bug",
+    "finding": "A bare host with a local-suffix TLD (.app/.md) plus explicit port (example.app:8443/docs) is kept as a local name and then refused as scheme 'example.app'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "open_links.py:28 local suffix check ignores port; local run: instant_link('example.app:8443/docs') -> link_error open_scheme_refused"
+   }
+  ]
+ },
+ {
+  "cid": "C06-092",
+  "title": "open: treat a Windows drive path as a folder, not a scheme",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-921",
+    "category": "bug",
+    "finding": "Instant open refuses Windows drive paths (C:\\Users\\me, D:/data) as an unknown URL scheme instead of passing them to the client as folders.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (community Windows check only)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "open_links.py SCHEME regex matches 'C:'; local run: instant_link('C:\\Users\\me') -> link_error open_scheme_refused; same for 'D:/data'"
+   }
+  ]
+ },
+ {
+  "cid": "C06-095",
+  "title": "Pointer lane: a drag Dexter finishes in its last step is sent, and one still held is not done",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2061",
+    "category": "bug",
+    "finding": "Rows of a Dexter step marked complete are never classified, so a drag released in the final step is not sent and a still-held drag ends as 'done'.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, stacked on #2013, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/point/dexter.py:394-396 returns on complete/impossible before classify(); pending lane hold is discarded"
+   }
+  ]
+ }
+]

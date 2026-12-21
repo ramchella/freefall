@@ -1,0 +1,165 @@
+[
+ {
+  "cid": "C14-008",
+  "title": "doctor --ping skips configured Vercel AI Gateway model (no DEFAULT_PING_MODELS entry)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1113",
+    "category": "bug",
+    "finding": "doctor --ping never pings the configured vercel:<model> because Vercel is absent from DEFAULT_PING_MODELS, so it can print All good without checking the selected model.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in 0.3.0, PRs #1246/#1345 pending",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:22-28 DEFAULT_PING_MODELS has no vercel; _ping_specs (cli.py:277) iterates only those vendors"
+   },
+   {
+    "id": "pr-1345",
+    "category": "bug",
+    "finding": "doctor --ping never pings the configured provider when its vendor (e.g. vercel) has no DEFAULT_PING_MODELS entry, so a Vercel AI Gateway setup is never tested.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; reviewer found double-ping for claude alias and env-dependent test; #1115 is an alternative fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:277-285 _ping_specs iterates only DEFAULT_PING_MODELS (no vercel, lines 22-28); patch applies cleanly, not present"
+   },
+   {
+    "id": "pr-1246",
+    "category": "bug",
+    "finding": "doctor --ping skips a configured Vercel AI Gateway model because DEFAULT_PING_MODELS has no vercel entry, so doctor can print 'All good' without checking the selected model (#1113).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer comments addressed, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:22-28 DEFAULT_PING_MODELS lacks vercel; _ping_specs (277-286) only iterates that dict"
+   },
+   {
+    "id": "pr-1115",
+    "category": "bug",
+    "finding": "doctor --ping skips the configured Vercel AI Gateway model because vercel has no entry in DEFAULT_PING_MODELS, so it can print All good without checking the selected model.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; independent reviewer reproduced on Ubuntu and confirmed fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:22-28 DEFAULT_PING_MODELS lacks vercel; _ping_specs cli.py:277-286 iterates only those vendors, so a selected vercel:<model> is never pinged."
+   }
+  ]
+ },
+ {
+  "cid": "C14-011",
+  "title": "Linux local brain assumes macOS Quartz (platform detection/capture backend)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2359",
+    "category": "bug",
+    "finding": "On Linux with no client attached, MCP observe/act/run_task start local capture that reaches macOS Quartz enumeration and fail with 'No module named Quartz'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, community testing, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/session.py:1779-1787 starts make_backend('auto') for local sessions with no Linux guard; capture/backends.py only special-cases win32"
+   },
+   {
+    "id": "pr-1846",
+    "category": "bug",
+    "finding": "local_platform() reports macos on Linux and live_backend() imports Quartz on Linux; PR adds Linux detection plus a large fork-plan doc.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "closed by author/maintainer within 16 min, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/platforms.py:17-19 returns 'windows' or 'macos'; act/backend.py:10-17 falls to QuartzBackend; diff is ~700 lines of FREEFALL_LINUX_FORK_PLAN_V2.md"
+   }
+  ]
+ },
+ {
+  "cid": "C14-012",
+  "title": "macOS one-line installer installs Apple-silicon DMG on Intel Macs without CPU check",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1035",
+    "category": "bug",
+    "finding": "One-line installer on an Intel Mac downloads/installs the Apple-silicon-only DMG; README lacked Intel statement.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; README part taken into main, installer check not",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:29 and :560 already state Intel unsupported, but docs/install.sh:96 install_macos checks only macOS version, no hw.optional.arm64 check (Linux path checks arch at :147)."
+   },
+   {
+    "id": "pr-606",
+    "category": "bug",
+    "finding": "macOS one-line installer downloads and installs the Apple-silicon-only DMG on an Intel Mac without checking CPU architecture.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh install_macos (lines 95-141) checks only macOS version >=14, no uname -m / hw.optional.arm64 check; README:560 says DMG is Apple silicon only."
+   }
+  ]
+ },
+ {
+  "cid": "C14-026",
+  "title": "chatgpt-provider: ChatGPT/Codex provider launched from Finder on a Mac behind a local system proxy never gets proxy env vars, so requests hang to the 90s timeout.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1819",
+    "category": "bug",
+    "finding": "ChatGPT/Codex provider launched from Finder on a Mac behind a local system proxy never gets proxy env vars, so requests hang to the 90s timeout.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, one review nit, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/chatgpt.py:271-310 child_env only forwards existing *_PROXY env vars; no macOS system-proxy lookup"
+   }
+  ]
+ },
+ {
+  "cid": "C14-045",
+  "title": "decider: A 0.5 (tie) decider score was read as 'yes' by Live check and as done by the planner, so the local decider confirms anything.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-408",
+    "category": "bug",
+    "finding": "A 0.5 (tie) decider score was read as 'yes' by Live check and as done by the planner, so the local decider confirms anything.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Live part fixed in fork: live/agent.py:1074-1086 only answers at p<=0.25 or >=0.75 else 'evidence does not establish' (09b5b9d4). Planner part remains: loop.py:2555 only continues if p < done_threshold(0.5), local decider returns 0.5 (decide/local.py:243); changing it is a product decision for local-decider runs"
+   }
+  ]
+ },
+ {
+  "cid": "C14-070",
+  "title": "doctor: doctor with only an openai-compatible planner reports 'needs no key' and 'No model is reachable' even when OPENAI_COMPATIBLE_API_KEY is set and the endpoint works.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-864",
+    "category": "bug",
+    "finding": "doctor with only an openai-compatible planner reports 'needs no key' and 'No model is reachable' even when OPENAI_COMPATIBLE_API_KEY is set and the endpoint works.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:115-128 _key_vendor treats openai-compatible as keyless; cli.py:850 keys built only from KEY_ENV_FOR (no openai-compatible); _local_servers cli.py:349 probes only ollama/lmstudio/vllm, so _model_fixes cli.py:577 emits 'No model is reachable'."
+   }
+  ]
+ }
+]

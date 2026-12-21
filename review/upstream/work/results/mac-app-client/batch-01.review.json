@@ -1,0 +1,14 @@
+{
+  "verdicts": [
+    {"original_sha": "5d6a887e7d8c882da70ae40de6b8078bdf774266", "decision": "accept", "final_sha": "5d6a887e7d8c882da70ae40de6b8078bdf774266",
+     "reason": "Real wrong-target defect: Apps.find (AX.swift:199) returns apps.first by enumeration order, so two bundles with one name (e.g. the fork's separate dev bundle) open arbitrarily. ApplicationNames.running keeps the same bundle-id > name > executable priority, allows several processes of one bundle, refuses a tie. Minimal, no deps; Private-mode ApplicationNames tests still pass. ApplicationNamesTests pass."},
+    {"original_sha": "e0a9e18eb48aa5217ab16e95920cbca3b883a8ed", "decision": "accept", "final_sha": "e0a9e18eb48aa5217ab16e95920cbca3b883a8ed",
+     "reason": "One-line change in Executor.waitRunning, matching the other #1167 sites (`<` only). Semantics identical; removes the last weak-imported Date >= use. Runtime check on macOS 27.2 with a 27.3-SDK build is still pending."},
+    {"original_sha": "b46437b0156d8bd5caaf85a23dd653c8cd3d17ed", "decision": "accept", "final_sha": "b46437b0156d8bd5caaf85a23dd653c8cd3d17ed",
+     "reason": "Real failed-stop: InputArbiter treated any changed flagsChanged as a takeover while busy, so releasing Control after Control-Space stopped the task. The fix ignores one release, only of talk-shortcut modifiers still held at endAudio (mask & lastFlags). Any press, or any other release, still interrupts and clears it. The flags are already masked to device-independent bits (InputTap.modifierMask), so the eventFlag bits match. The nack note and log line are additive, and the default stop() signature is unchanged. SafetyTests and tests/test_session_audio_stop.py (4) pass. A manual push-to-talk check in the built app is still pending."},
+    {"original_sha": "b3417044177bf1bb398c036f8d3865f25b9249e0", "decision": "accept", "final_sha": "b3417044177bf1bb398c036f8d3865f25b9249e0",
+     "reason": "Real crash path: a brain started from Finder inherited cwd '/', so with log_sessions the relative runs_dir resolved to the read-only system volume. Now cwd is ~/.freefall, the brain's existing data_dir, created 0700. Launch paths are absolute. Any ./freefall.toml there is still read as untrusted cwd config, as before, and no dependency is added. BrainProcessTests pass, per the author."}
+  ],
+  "item_updates": [],
+  "lane_head": "b3417044177bf1bb398c036f8d3865f25b9249e0"
+}

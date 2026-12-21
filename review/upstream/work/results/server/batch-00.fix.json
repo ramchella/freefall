@@ -1,0 +1,30 @@
+{
+  "items": [
+    {"id": "pr-324", "cid": "C08-039", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "dispatch.py stale() returned False within 1.5 s and for an identical JPEG before comparing geometry, and compared only width/height/display (not scale/region); clients map through frames[frame_seq] (ClientSession.swift:1271, Safety.swift isStale sees empty changed_rect for an identical crop). run_instant dispatched via b.raw(lines) on ring.newest(), not the frame its pointer was mapped on. Fixed in 08a7f725: geometry (size, display, scale, region) compared first; check moved after the Working label with stop/hold precedence; 50 ms wait for in-flight frame metadata (unknown = changed); instant lines keep their planning frame (raw(frame=)); pointer mapped after the frame's metadata arrives (<=50 ms). Tests tests/test_server.py::test_a_changed_mapping_is_stale_even_with_identical_pixels, test_a_window_moving_during_the_working_label_stops_the_click, test_a_click_waits_for_the_newest_frames_mapping, test_an_instant_click_keeps_the_frame_its_pointer_was_mapped_on, test_an_instant_click_maps_the_pointer_with_the_frames_own_metadata: 10 fail on 1e7e209c, all pass after. Not taken from the PR: the planned_mapping snapshot for first metadata arriving >50 ms late (residual, rare).",
+     "fix_commit": "08a7f725"},
+    {"id": "pr-1057", "cid": "C08-040", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "The server does ignore the field identity in an el_type ack (dispatch.py WireSink.execute reads observed only for open). A mismatch can only arise on the Mac client: Executor.swift executeElement .typeElement uses axInsert { axType(text, app: app) } (Executor.swift:1068), which writes into app.focused/lastFocused (Executor.swift:719-722), not the requested node, after focus() returns true on a successful AXFocused set. Rust clients insert via AxAction::Insert on the resolved node (clients/core/src/session.rs:686). Missing evidence: a real app where setting AXFocused succeeds but focus stays on another text field, so the reported field differs; PR tests use only an in-memory fake client. If confirmed, the right stage is the Mac client (insert into / verify the requested node), not a post-hoc server identifier heuristic with retry state (+367 lines).",
+     "fix_commit": ""},
+    {"id": "pr-1378", "cid": "C08-044", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "session.last_scroll was (t, dx, dy) with no app (dispatch.py scroll paths; instant.py match _ANOTHER_PAGE and _REPEAT branches), so 'again' after switching apps scrolled the new front app. Fixed in ed7a32ac: scroll records the input app at send time (Session.input_app), Session.record_scroll drops the repeat if that app no longer has input at the ack; instant._repeat/same_app require the same app; clients naming no app keep the 15 s window. Tests tests/test_instant.py::test_a_repeat_stays_in_the_app_the_scroll_ran_in and test_a_scroll_remembers_the_app_it_was_sent_to[*]: 4 fail on 08a7f725, pass after.",
+     "fix_commit": "ed7a32ac"},
+    {"id": "pr-283", "cid": "C08-103", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "session.py set the shared self.request_pointer on input.audio.end and on input.text.append before start(); run_instant read it via pointer_px when the click was mapped, so a busy-refused typed request or a typed scroll during transcription moved the pending/spoken click. Fixed in 05789ac6: the pointer is passed explicitly listen(pointer=) -> start(pointer=) -> start_instant -> run_instant -> pointer_px(frame, p); request_pointer kept only for heard(); run_task drops a 'pointer' arg. Tests tests/test_instant.py::test_a_request_refused_as_busy_cannot_move_a_pending_click[pointer|none] and test_a_spoken_click_keeps_its_pointer_while_it_is_transcribed fail on ed7a32ac (click 80 60 instead of 20 20) and pass after; test_speech_fallback stubs updated for the new kwarg.",
+     "fix_commit": "05789ac6"}
+  ],
+  "commits": [
+    {"sha": "08a7f725", "cids": ["C08-039"], "upstream_refs": ["#324"],
+     "user_symptom": "A click or drag planned before a Private-mode window moved (identical JPEG) or within 1.5 s of a display/scale change landed at the window's old location; an instant click could carry pixels from the previous frame.",
+     "tests_run": "tests/test_server.py (new cases fail 10 before, pass after); 40 test files touching frames/instant/stale/raw all pass; ruff check clean",
+     "fail_before_pass_after": true, "pending_verification": "Real desktop window drag not exercised (synthetic frames only); Windows/Linux runtime verification pending"},
+    {"sha": "ed7a32ac", "cids": ["C08-044"], "upstream_refs": ["#1378"],
+     "user_symptom": "Saying 'again'/'keep going' after switching apps scrolled the newly focused app instead of going to the planner.",
+     "tests_run": "tests/test_instant.py new cases (4 fail before, pass after); 40+ related test files pass; ruff check clean",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"},
+    {"sha": "05789ac6", "cids": ["C08-103"], "upstream_refs": ["#283"],
+     "user_symptom": "A spoken or typed instant click/scroll could land at the pointer of a later request (a typed request refused as busy, or a typed scroll sent during transcription).",
+     "tests_run": "tests/test_instant.py new cases (3 fail before, pass after); tests/test_speech_fallback.py, test_ptt_overlay_fits.py, test_voice_session_errors.py, test_server.py pass; wide selection passes except known baseline tests/test_voice_e2e.py (6) and timing test test_gate_backtracking (passes alone)",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"}
+  ]
+}

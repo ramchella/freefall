@@ -1,0 +1,8 @@
+{
+  "verdicts": [
+    {"original_sha": "b2604817", "decision": "accept", "final_sha": "b260481798f9fc506d074e6d7acd7d4d6a92ec82",
+     "reason": "Defect is real: gestures.classify read each 4-row Dexter step alone, so a press spanning steps became two clicks/no drag, a held double click got a third click, and a cancelled hold's later release clicked where no press began. Fix is at the right stage (classify/Lane carry the button levels across steps), src/freefall/point is identical to upstream's base and the change is byte-identical to the upstream stacked patch (#2456 incl. #2013/#2043). Pure Python, no dependency or pin change, Dexter-only, existing test_pointer.py semantics kept. Sanity: the three new test files plus tests/test_pointer.py pass."}
+  ],
+  "item_updates": [],
+  "lane_head": "b260481798f9fc506d074e6d7acd7d4d6a92ec82"
+}

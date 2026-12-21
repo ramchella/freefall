@@ -1,0 +1,10 @@
+{
+ "verdicts": [
+  {"original_sha": "78230006", "decision": "accept", "final_sha": "78230006", "reason": "Real hang: Bridge.call awaited drain/readline with no deadline. 10 s asyncio.timeout scoped to read-only ops (observe/tasks/task_status) only; brain-side observe is bounded by wait_first(5 s), so 10 s is safe. Raises instead of silently falling back to a local session. No deps; py>=3.11 already required. Tests pass."},
+  {"original_sha": "dfd9a48d", "decision": "accept", "final_sha": "dfd9a48d", "reason": "Real safety defect: _coerce turned any non-exact boolean (typo, stray space, empty) into False, silently disabling confirmations/dry_run. Strict parse with ConfigError matches existing int/float handling; CLI catches ConfigError. Only env values pass through _coerce; the app/clients set no boolean FREEFALL_* env. Empty string now rejected (upstream design, fail-closed). Tests pass."},
+  {"original_sha": "7c8e8a0d", "decision": "accept", "final_sha": "7c8e8a0d", "reason": "Real privacy leak (tasks.sqlite 0644). Minimal adaptation: pre-create 0600 and tighten existing file, POSIX only, :memory: skipped; avoids upstream's process-wide umask change. Tests pass."},
+  {"original_sha": "d2e71eb3", "decision": "accept", "final_sha": "d2e71eb3", "reason": "Real: mkstemp retries PermissionError on Windows up to TMP_MAX; stat-denied folder misreported as missing / is_dir raises on 3.11-3.12. Replacement is a bounded O_EXCL probe; new 'unknown'/'not checked' strings only feed doctor's report line. Tests pass; Windows runtime verification pending."}
+ ],
+ "item_updates": [],
+ "lane_head": "d2e71eb34beb2f8fbd99336564199fb132ff89db"
+}

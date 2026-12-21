@@ -1,0 +1,12 @@
+{
+  "verdicts": [
+    {"original_sha": "289c9314058cfb0794b5c5ce09c45af9f947e1ae", "decision": "accept", "final_sha": "289c9314058cfb0794b5c5ce09c45af9f947e1ae",
+     "reason": "Real wrong-target defect: pick_display clamped an out-of-range index to the last display and treated negative as cursor; Windows list_displays dropped a monitor whose GetMonitorInfoW failed, renumbering the rest. Fix is at the selection/enumeration stage. CaptureError subclasses RuntimeError and stays importable from capture.backends; all callers (cli.py run/bench, session.py, doctor) catch Exception and executor.display_moved catches Exception, so the OSError->CaptureError change is safe. No deps, no pin changes. Sanity tests pass. Windows runtime verification pending."},
+    {"original_sha": "775c631a2a95b4a98721890ffec8bc4d0e8b8eee", "decision": "accept", "final_sha": "775c631a2a95b4a98721890ffec8bc4d0e8b8eee",
+     "reason": "Real: mss grab has no timeout, so a hung grab never reached on_capture_lost and the CLI kept acting on a stale frame with held input. Watchdog only runs when on_capture_lost is set (CLI only; server/app paths unchanged), fires once, after the first frame, and reuses the existing capture_lost path (kill switch + release_all). 6 s bound sits above SCK's 5 s _wait so macOS normally reports the SCK timeout itself. Minimal, no deps. Sanity test passed once here; author notes possible timing sensitivity under heavy load. Windows/Linux runtime verification pending."},
+    {"original_sha": "779736574be7779fd300c2271ea184834eb98ad7", "decision": "accept", "final_sha": "779736574be7779fd300c2271ea184834eb98ad7",
+     "reason": "Real: Windows MSSBackend kept grabbing the start-time rectangle after the monitor moved or was unplugged. The fork's #1660 check only refuses pointer lines, not frames. The pre-grab layout check is Windows-only (wired in make_backend for win32), cheap, and raises CaptureError, which goes through the existing capture-loss path. A failed or empty enumeration is tolerated, which is correctly adapted to the CaptureError from 289c9314. Preserves fork behaviour, no deps. Sanity tests pass. Windows runtime verification pending."}
+  ],
+  "item_updates": [],
+  "lane_head": "779736574be7779fd300c2271ea184834eb98ad7"
+}

@@ -1,0 +1,40 @@
+{
+  "items": [
+    {"id": "pr-451", "cid": "C16-029", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "AppState.setLive opened mic.start() with no microphone check (PTT checked readiness). Fix: setLive refuses on InputReadiness.microphone denied/restricted with the PTT message, trace live_refused; notAsked still starts the mic so macOS asks. Upstream MicStreamer-level retry change not taken (would alter fork PTT first-use flow). Tests: InputReadinessAppTests liveWithTheMicrophoneBlockedDoesNotStart (denied, restricted) + liveStartsTheMicrophoneWhenItIsAllowedOrNotAskedYet pass; LiveRefusedTests, ListeningAudioWatchTests pass.",
+     "fix_commit": "8fbdf013"},
+    {"id": "pr-2084", "cid": "C16-045", "finding_valid": "valid", "disposition": "feature-or-intentional",
+     "evidence": "Confirmed: BrainLaunch.swift:54 Local provider keyAccount nil, so an app-started brain never gets OLLAMA_API_KEY (config.py:38 reads it) and an authenticated Ollama gateway returns 401. Upstream fix is a feature: new optional Keychain account, Settings > Models UI with removal confirmation, and CLI doctor changes (346-line diff across Swift and Python). Product decision needed: whether the Local provider gets an optional gateway key in Settings.",
+     "fix_commit": ""},
+    {"id": "pr-1909", "cid": "C16-117", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Connected handler had an unconditional guard disclosureAccepted, closing the first-look session before 'scroll down' was sent on a fresh install; endFirstLook left brainReports* behind. Upstream patch applied (first look passes only when brain reports planner/checker/STT all local, fails closed otherwise; no Live during first look; brainReports cleared; cancel invalidates stale launch). Tests: FirstLookTests 14 passed (4 new), BrainReportedRecipientsTests 5 passed.",
+     "fix_commit": "24e0a124"},
+    {"id": "pr-1614", "cid": "C16-121", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "stop() cleared pendingText but left demo == .running; no task was sent so no update ended it and OnboardingView:502 kept the practice button disabled. Adapted fix: stop() fails a queued practice run, invalidates the launch and closes the opening session; connect() fails a practice run whose sent request would be orphaned by a reconnect. Upstream mode-didSet change (keep practice session across mode change) not taken. Tests: new PracticeSessionTests (3 tests, 4 cases) + FirstLookTests pass.",
+     "fix_commit": "ce3f6672"},
+    {"id": "pr-2024", "cid": "C17-067", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "SpeechModels.refresh had no in-progress flag; Remove cleared the selection to Cloud while the busy status helper made remove() return early. Upstream patch applied as is (checkingStatus tracked, rows and onboarding Download disabled while it runs, refresh skips while busy). Tests: SpeechModelsTests 9 passed incl. aCachedRowWaitsForTheStatusCommandBeforeRemoval and anUnavailableToolDoesNotLeaveStatusChecking.",
+     "fix_commit": "2a17a6d8"},
+    {"id": "pr-2195", "cid": "C17-089", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "Umbrella bundle of ~20 Private-mode PRs (+3186/-258, 46 files across Swift/Rust/Python); does not apply cleanly to the fork. Not adopted as a unit: too large and cross-platform to accept wholesale. Its findings are the constituent PRs' findings (#410, #1583, #1232, #1866, #1530, #891, #1289, #1929, ...), which are dispositioned individually in their own ledger rows (e.g. mac-app-client and rust-core lanes).",
+     "fix_commit": ""}
+  ],
+  "commits": [
+    {"sha": "2a17a6d8", "cids": ["C17-067"], "upstream_refs": ["#2024"],
+     "user_symptom": "In Settings > Voice, clicking Remove on a ready speech model while the status check ran switched the voice to Cloud but kept the model; Download silently did nothing.",
+     "tests_run": "app/scripts/test.sh --filter SpeechModelsTests (9 passed)", "fail_before_pass_after": false,
+     "pending_verification": "Manual Settings UI click-through not run"},
+    {"sha": "24e0a124", "cids": ["C16-117"], "upstream_refs": ["#1909"],
+     "user_symptom": "Onboarding 'See it work first' hung on 'Starting Freefall on this Mac' on a fresh install, and the Demo brain's settings could mislead the disclosure screen.",
+     "tests_run": "app/scripts/test.sh --filter FirstLookTests (14 passed), --filter BrainReportedRecipientsTests (5 passed)", "fail_before_pass_after": false,
+     "pending_verification": "Fresh-install onboarding with a real app-started brain not run"},
+    {"sha": "ce3f6672", "cids": ["C16-121"], "upstream_refs": ["#1614"],
+     "user_symptom": "Stopping the onboarding dry run while connecting left the practice button disabled with no way to retry.",
+     "tests_run": "app/scripts/test.sh --filter \"PracticeSessionTests|FirstLookTests\" (17 passed)", "fail_before_pass_after": false,
+     "pending_verification": "Manual onboarding click-through not run"},
+    {"sha": "8fbdf013", "cids": ["C16-029"], "upstream_refs": ["#451"],
+     "user_symptom": "Turning on Live with the microphone denied showed a listening state with no usable input.",
+     "tests_run": "app/scripts/test.sh --filter \"InputReadinessAppTests|LiveRefusedTests\" (16 passed), --filter ListeningAudioWatchTests (14 passed)", "fail_before_pass_after": false,
+     "pending_verification": "Real denied-microphone Live run in the built app not run"}
+  ]
+}

@@ -1,0 +1,186 @@
+[
+ {
+  "cid": "C04-056",
+  "title": "doctor: say \"this computer\" instead of \"this Mac\" on Windows and Linux",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-993",
+    "category": "bug",
+    "finding": "doctor output says 'this Mac' (voice check messages and Agent CLIs heading) when run on Windows/Linux.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "closed by author in favour of #898",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:698,703,708,712,847 still hard-code 'this Mac'; no this_machine() helper"
+   },
+   {
+    "id": "pr-2196",
+    "category": "bug",
+    "finding": "doctor's 'Agent CLIs signed in on this Mac' heading is printed on Windows and Linux.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer asked for better test stubbing",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:847 print_report('Agent CLIs signed in on this Mac ...') unconditional"
+   }
+  ]
+ },
+ {
+  "cid": "C04-058",
+  "title": "cli: notes takes --json and --config after the subcommand too",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1413",
+    "category": "bug",
+    "finding": "`freefall notes <sub> --json/--config` fails with unrecognized arguments because the flags are only declared on the notes parser, not its subcommands.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1582-1592 --config/--json on notes only; subparsers list/add/remove/clear have none"
+   }
+  ]
+ },
+ {
+  "cid": "C04-059",
+  "title": "Return a notes JSON error for an invalid speech language setting",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-573",
+    "category": "bug",
+    "finding": "An invalid stt_language in config/env makes 'notes --json' exit via SystemExit with plain text instead of the JSON error the app parses.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:104-107 _config_from_args raises SystemExit on bad stt_language; cmd_notes (cli.py:1617-1625) only catches ConfigError."
+   }
+  ]
+ },
+ {
+  "cid": "C04-060",
+  "title": "Return a usable error when notes cannot be changed",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1391",
+    "category": "bug",
+    "finding": "An OSError opening the notes lock file (e.g. path is a directory, permissions) tracebacks instead of returning the JSON/text error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app_notes.py:188 os.open(lock) raises raw OSError; cli.py:1687 and the text path catch only AppNotesError."
+   }
+  ]
+ },
+ {
+  "cid": "C04-062",
+  "title": "Release keep-alive connections between doctor and bench provider probes",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2586",
+    "category": "perf",
+    "finding": "doctor --ping and bench --provider run each _ping in its own asyncio.run without closing pooled httpx clients, so a kept-alive connection can delay the next probe on single-connection servers.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:289-307 _ping has no finally: aclose_all(); callers at cli.py:837 and :1395 each use asyncio.run; aclose_all exists in providers/_http.py:65."
+   }
+  ]
+ },
+ {
+  "cid": "C04-063",
+  "title": "Use the configured run history when replay has no path",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-567",
+    "category": "bug",
+    "finding": "freefall replay with no path ignores configured runs_dir/FREEFALL_RUNS_DIR and reads ./runs; an empty path replays the current folder.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1515 replay default='runs'; cmd_replay (cli.py:1301) uses Path(args.run) without loading config."
+   }
+  ]
+ },
+ {
+  "cid": "C04-065",
+  "title": "Return exit code 1 when a live CLI run runs out of turns",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1592",
+    "category": "bug",
+    "finding": "freefall run --live that hits max_turns with the task unfinished exits 0.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:1123 ok set includes 'max_turns' for both live and dry-run."
+   }
+  ]
+ },
+ {
+  "cid": "C04-067",
+  "title": "cli: report a bad run configuration as an error, and answer a config error in JSON when --json was asked for",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1444",
+    "category": "bug",
+    "finding": "freefall run tracebacks (exit 1) on an unknown/incomplete provider spec or uncreatable runs dir, and --json commands answer a ConfigError in prose instead of JSON.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author (mistakenly thought landed in 4ddb9ab); author says to be redone",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:917-921 Telemetry()/get_provider() outside try; cli.py:1936-1938 main() prints ConfigError to stderr only; no tests/test_cli_failure_contract.py"
+   },
+   {
+    "id": "pr-348",
+    "category": "bug",
+    "finding": "freefall run builds provider/decider with no handler, so an unknown vendor or unusable provider exits with a raw traceback after the run log opened.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:921 provider = get_provider(cfg.provider, cfg) and :928 get_decider unguarded"
+   }
+  ]
+ },
+ {
+  "cid": "C04-069",
+  "title": "Check task storage before starting CLI capture",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-390",
+    "category": "bug",
+    "finding": "freefall run opens the task SQLite store after capturer.start(), so a broken task DB path raises after capture has started and the worker keeps grabbing frames; failed schema init leaks the connection.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "cli.py:974 capturer.start() precedes cli.py:986 TaskStore(...); tasks/__init__.py:55-56 no close on executescript failure"
+   }
+  ]
+ }
+]

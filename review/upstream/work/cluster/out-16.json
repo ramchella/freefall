@@ -1,0 +1,912 @@
+{
+ "clusters": [
+  {
+   "title": "Mac app UI: no localization (String Catalog / zh-Hans / other locales); competing translation PRs",
+   "members": [
+    "issue-159",
+    "pr-553",
+    "pr-2594",
+    "pr-288",
+    "pr-2007",
+    "pr-2090",
+    "pr-2562",
+    "pr-2158",
+    "pr-874",
+    "pr-798",
+    "pr-682",
+    "pr-2027",
+    "pr-2332"
+   ],
+   "note": "Same requested change: localize the macOS app UI (mostly zh-Hans); competing PRs for one feature, some bundling unrelated extras"
+  },
+  {
+   "title": "Mac audio: discrete multichannel input gets channel map [-1] and produces silent audio",
+   "members": [
+    "pr-2564",
+    "pr-713"
+   ],
+   "note": "Same defect and fix (map first input channel)"
+  },
+  {
+   "title": "Mac executor Background: sidebar/outline rows lack AXPress, pid-posted click reported ok, refusal reason dropped",
+   "members": [
+    "pr-1499",
+    "issue-1297",
+    "pr-1849"
+   ],
+   "note": "Issue #1297 plus its fix PRs"
+  },
+  {
+   "title": "Mac executor Background: pid-posted key/click events ignored by target apps (Chrome, etc.) but reported ok without verification",
+   "members": [
+    "pr-216",
+    "pr-250",
+    "issue-214",
+    "issue-2526",
+    "issue-2137"
+   ],
+   "note": "Same mechanism: postToPid fallback reported ok though the app ignored it; issue-2137 is the same Chrome click case"
+  },
+  {
+   "title": "Mac capture: AXManualAccessibility left on in Electron apps for whole session",
+   "members": [
+    "issue-2575",
+    "pr-2632"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac capture: SCStream stopped by system (lock/sleep/unplug) is only logged and never restarted, frame freezes",
+   "members": [
+    "pr-1847",
+    "pr-2385",
+    "issue-2351"
+   ],
+   "note": "Competing PRs for the same issue"
+  },
+  {
+   "title": "Mac capture: Private single-app stream stays on original display after window moves",
+   "members": [
+    "issue-844",
+    "pr-852"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac capture: single-app heartbeat stalls on quiet external display",
+   "members": [
+    "pr-1344",
+    "issue-1307"
+   ],
+   "note": "Fix PR and residual issue for same stall"
+  },
+  {
+   "title": "Mac client: approved actions wait for companion flight to land before dispatch",
+   "members": [
+    "issue-70",
+    "pr-157",
+    "pr-124"
+   ],
+   "note": "Issue and competing fix PRs"
+  },
+  {
+   "title": "Mac client: ax.query honours brain-supplied app when session has no target",
+   "members": [
+    "pr-2284",
+    "issue-2274"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac client: acting on Freefall's own process (AX perform/set/reads, Background input) off main thread crashes/deadlocks",
+   "members": [
+    "issue-2488",
+    "pr-1945",
+    "pr-2491"
+   ],
+   "note": "pr-2491 explicitly addresses #2488; pr-1945 covers remaining own-process AX reads"
+  },
+  {
+   "title": "Mac client: Background open of symlinked app bundle (Safari in cryptex) never matches running PID -> no_target_app",
+   "members": [
+    "pr-812",
+    "pr-2121"
+   ],
+   "note": "Competing PRs for the same standardizedFileURL symlink mismatch"
+  },
+  {
+   "title": "Mac client: element table reused as unchanged when only truncation flag changes",
+   "members": [
+    "pr-2079",
+    "issue-2034"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac client/overlay: Stopped state after double Esc gives no resume hint",
+   "members": [
+    "issue-2350",
+    "pr-2360"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac client InputArbiter: remapper-reposted flagsChanged counted as user takeover",
+   "members": [
+    "pr-497",
+    "issue-371"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac client: never-touch app blocklist feature",
+   "members": [
+    "pr-266",
+    "issue-150"
+   ],
+   "note": "Feature request and its PR"
+  },
+  {
+   "title": "Mac client: target window occluded/off-display, open reports ok and planner loops",
+   "members": [
+    "issue-1051",
+    "pr-1082",
+    "pr-1071"
+   ],
+   "note": "Issue and competing fix PRs"
+  },
+  {
+   "title": "Mac commands: press menu items by path",
+   "members": [
+    "pr-447",
+    "issue-130"
+   ],
+   "note": "Feature request and its PR"
+  },
+  {
+   "title": "Mac Drive/Background: clicks into scoped apps fail with generic 'command failed or denied'",
+   "members": [
+    "issue-1662",
+    "issue-2595"
+   ],
+   "note": "Pre-linked duplicate reports of same refusal"
+  },
+  {
+   "title": "Mac elements: OCR text rows for apps with poor accessibility",
+   "members": [
+    "pr-611",
+    "issue-123"
+   ],
+   "note": "Feature request and its PR"
+  },
+  {
+   "title": "Mac executor: web link opens in default browser instead of task-opened browser",
+   "members": [
+    "pr-2640",
+    "pr-2612"
+   ],
+   "note": "Duplicate competing PRs"
+  },
+  {
+   "title": "Mac History: dry-run steps worded as performed actions",
+   "members": [
+    "pr-1894",
+    "issue-1889"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac History: fixed-width step label/timing bars overflow fixed-width window and clip sidebar",
+   "members": [
+    "issue-2567",
+    "pr-2579",
+    "pr-2583"
+   ],
+   "note": "Issue and competing fix PRs"
+  },
+  {
+   "title": "Mac keys: missing rightctrl/rightalt/rightwin aliases",
+   "members": [
+    "pr-2177",
+    "issue-2161"
+   ],
+   "note": "Issue and its fix PR"
+  },
+  {
+   "title": "Mac onboarding: stale key check leaves form stuck on Checking; failed Keychain save reported as saved",
+   "members": [
+    "pr-846",
+    "issue-845",
+    "pr-912"
+   ],
+   "note": "Issue and competing fix PRs"
+  },
+  {
+   "title": "Mac build: source builds on macOS 13 / Swift 5.8",
+   "members": [
+    "pr-1480",
+    "issue-1479"
+   ],
+   "note": "Feature request and its PR"
+  },
+  {
+   "title": "macOS: return an unsent Ask to the field after a failed connection",
+   "members": [
+    "pr-2541"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): allow update install and rollback while connected and idle",
+   "members": [
+    "pr-1179"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: let the main queue run while an update prompt is open",
+   "members": [
+    "pr-2556"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: check microphone permission before showing a listening state",
+   "members": [
+    "pr-451"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): release mic on stop, yield focus on confirm, clamp popover, unique Hotkey IDs",
+   "members": [
+    "pr-199"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(mac): stop AVAudioEngine before removing tap in MicStreamer (#2285)",
+   "members": [
+    "pr-2522"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Copy macOS microphone samples into each PCM chunk in one pass",
+   "members": [
+    "pr-772"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS \u2014 drain the microphone resampler on push-to-talk release",
+   "members": [
+    "pr-2367"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Remove the microphone tap when the audio engine fails to start",
+   "members": [
+    "pr-434"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "perf(macos): batch AX tree reads and fresh element checks",
+   "members": [
+    "pr-940"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Every task fails in ~1\u20132 s with 0 actions, brain never receives it (macOS 27.0.1)",
+   "members": [
+    "issue-2091"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(macos): improve Background-mode Return delivery for web browsers",
+   "members": [
+    "pr-625"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS Background: a scroll posted to the app's process never moves the page (Safari, TextEdit, Chrome); an Accessibility",
+   "members": [
+    "issue-2673"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(macOS): preserve brain logs across restarts",
+   "members": [
+    "pr-330"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(macos): detect non-Freefall listeners on the local brain port",
+   "members": [
+    "pr-1647"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(macos): probe IPv6 brain listeners at the configured address",
+   "members": [
+    "pr-1068"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix: stop the app's brain when Freefall.app exits, also after a crash",
+   "members": [
+    "pr-29"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reap the brain child after stopping it",
+   "members": [
+    "pr-1337"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: bypass system proxies for loopback brain sockets and invalidate URLSession on close",
+   "members": [
+    "pr-1926"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: allow an optional Ollama gateway key for the app-managed brain",
+   "members": [
+    "pr-2084"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add make app-stable: sign local builds so rebuilds keep macOS permissions",
+   "members": [
+    "pr-74"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix Swift test setup with full Xcode and Command Line Tools installed",
+   "members": [
+    "pr-177"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "app: find the TestingMacros plugin under the Command Line Tools",
+   "members": [
+    "pr-903"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Mac: build with Xcode 16.2 / Swift 6.0 again (macOS 15.4 API behind #if compiler(>=6.1))",
+   "members": [
+    "pr-1860"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix build on Command Line Tools without Xcode (SwiftUIMacros plugin missing)",
+   "members": [
+    "pr-362"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: include changed pixels in small frame rectangles and skip row interiors",
+   "members": [
+    "pr-2092"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Retry missed Mac frame changes after a failed JPEG",
+   "members": [
+    "pr-681"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(capture): detect gradual updates across idle frames",
+   "members": [
+    "pr-11"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: add an opt-in multi-display overview and adaptive zoom for local models",
+   "members": [
+    "pr-2035"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Share all displays on macOS with display-aware capture and disclosure",
+   "members": [
+    "pr-657"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: scan Freefall\u2019s own windows on the main thread to avoid stalled capture",
+   "members": [
+    "pr-1280"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Burst macOS screen capture after UI actions",
+   "members": [
+    "pr-867"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(macos): stop sessions after Screen Recording permission failure",
+   "members": [
+    "pr-1124"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Accessibility check fails intermittently with per-app control; screen not sent",
+   "members": [
+    "issue-2671"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: show why screen capture could not start",
+   "members": [
+    "pr-436"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Background on the whole screen follows an app opened behind other windows",
+   "members": [
+    "pr-2510"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix Mac display tracking, Live replies and interrupted Drive sessions",
+   "members": [
+    "pr-1445"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: encode typed client events directly in the WebSocket envelope",
+   "members": [
+    "pr-2086"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Drive mode unavailable on macOS 26/27 \u2014 CGPreflightPostEventAccess() stays false (app never calls CGRequestPostEventAcce",
+   "members": [
+    "issue-2379"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: recheck a numbered control's dialog before acting",
+   "members": [
+    "pr-2625"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "ClientSession: let an embedding app refuse a command before it runs",
+   "members": [
+    "pr-948"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: send one fresh text-field focus report after the settling interval",
+   "members": [
+    "pr-2546"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep frame sequence numbers increasing when capture restarts",
+   "members": [
+    "pr-319"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(macOS): request a graceful app quit without taking focus",
+   "members": [
+    "pr-584"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: pause screen capture and state polling between requests",
+   "members": [
+    "pr-1698"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: prefer the main period key when Pinyin only maps keypad decimal",
+   "members": [
+    "pr-376"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(client): log privacy-safe takeover trigger on NACK",
+   "members": [
+    "pr-1933"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(macOS): resolve apps by localized bundle names",
+   "members": [
+    "pr-582"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "client: scaled clicks, select, VAD-confirmed speech and protocol version negotiation",
+   "members": [
+    "pr-1852"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop Drive keyboard input when the shared Mac app loses focus",
+   "members": [
+    "pr-614"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: keep Executor and ClientSession bound to the Private target process",
+   "members": [
+    "pr-1929"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fill saved Keychain logins with always-on confirmation",
+   "members": [
+    "pr-648"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Tell a remote brain that the Mac app uses macOS shortcuts",
+   "members": [
+    "pr-481"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Release held input from a queue, not from a signal handler",
+   "members": [
+    "pr-1338"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: release stale click regions after clearing or replacing drawings",
+   "members": [
+    "pr-2535"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stale-click check: look at the cells that changed, not their bounding box",
+   "members": [
+    "pr-2218"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: keep status reports from blocking on a Background app launch",
+   "members": [
+    "pr-2254"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: let the user take over before the first command arrives",
+   "members": [
+    "pr-541"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Match spoken window titles against open windows on macOS",
+   "members": [
+    "pr-622"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: add an option to show the companion pointer only during tasks",
+   "members": [
+    "pr-1682"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: tell VoiceOver users that unanswered confirmations cancel",
+   "members": [
+    "pr-2508"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Read CRLF lines in the config and brain logs: a remote Ollama is named, a task summary stays out of the report",
+   "members": [
+    "pr-1882"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: sort compact keys when numbering accessibility elements",
+   "members": [
+    "pr-2032"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test KeyPresence at exact expiry and after a clock rollback on macOS",
+   "members": [
+    "pr-1252"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: preserve unreadable or newer memory files when recording tasks",
+   "members": [
+    "pr-2087"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report run log failures on Mac without copying local paths",
+   "members": [
+    "pr-1978"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS shows the same sharing message for cloud planning and cloud transcription alone",
+   "members": [
+    "issue-2045"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show xAI once for a connected brain reporting xai and grok on Mac",
+   "members": [
+    "pr-2380"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "MacOS \u0130ntel",
+   "members": [
+    "issue-2670"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: keep Guide arrows on screen for full-width and full-height controls",
+   "members": [
+    "pr-2016"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop publishing identical frames for settled Mac drawings",
+   "members": [
+    "pr-683"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Drive: verify keyboard focus before typing",
+   "members": [
+    "pr-1368"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Refresh macOS element references when a shared window moves",
+   "members": [
+    "pr-817"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Whole screen: element tables for the app being worked in",
+   "members": [
+    "pr-1820"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): prevent duplicate and leading-newline insertion in axType",
+   "members": [
+    "pr-90"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Whole screen: optionally bring apps Freefall opens to the front",
+   "members": [
+    "pr-1822"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: complete Background Select All support for WebKit fields",
+   "members": [
+    "pr-540"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Start a headless preview when its first state report is ready",
+   "members": [
+    "pr-2633"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: copy a task summary when History has no actions to log",
+   "members": [
+    "pr-2094"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): keep history details in sync with search",
+   "members": [
+    "pr-8"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Export task receipts from Mac History with private text and thumbnails off by default",
+   "members": [
+    "pr-499"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reuse filtered Mac History rows and group tasks by local day once",
+   "members": [
+    "pr-716"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep runs apart in History, launch apps with open in Background mode, check done after open",
+   "members": [
+    "pr-89"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): ignore outer whitespace in history searches",
+   "members": [
+    "pr-536"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): mark unfinished tasks interrupted when loading history",
+   "members": [
+    "pr-235"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "perf(mac): coalesce history clock writes and flush on exit",
+   "members": [
+    "pr-1022"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): identify queued and stopped tasks in History",
+   "members": [
+    "pr-599"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(client): resolve shifted and Option punctuation on ISO layouts",
+   "members": [
+    "pr-49"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show why Live turns straight back off",
+   "members": [
+    "pr-2060"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Show missing microphone audio in the Mac menu and accessibility label",
+   "members": [
+    "pr-1928"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Explain where the Accessibility button leads on macOS 27",
+   "members": [
+    "pr-1582"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: allow first-look demo to run before disclosure and clear demo decider",
+   "members": [
+    "pr-1909"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): show \u201cNext\u201d for granted onboarding permissions",
+   "members": [
+    "pr-61"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(app): guide each permission with a drag-in card over System Settings",
+   "members": [
+    "pr-114"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(app): ask macOS for each permission before opening System Settings",
+   "members": [
+    "pr-24"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Let users retry an interrupted onboarding dry run on macOS",
+   "members": [
+    "pr-1614"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Onboarding and Settings: link to where to get each provider's key",
+   "members": [
+    "pr-1201"
+   ],
+   "note": "single"
+  }
+ ]
+}

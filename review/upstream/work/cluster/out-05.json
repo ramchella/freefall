@@ -1,0 +1,726 @@
+{
+ "clusters": [
+  {
+   "title": "brain/commands: copy 8-pixel minimum checked in model units before norm1000 scaling",
+   "members": [
+    "pr-494"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/commands: type #N accepts escaped closing quote as complete, double-typing",
+   "members": [
+    "pr-782"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/commands: streaming parser executes lines drafted inside inline <think> blocks",
+   "members": [
+    "pr-1580"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/commands: LineParser rescans whole buffer per chunk (quadratic)",
+   "members": [
+    "pr-735"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/commands: 'press 35' rejection lacks hint to use press #35",
+   "members": [
+    "pr-1426"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/commands+instant: smart-quote normalization alters punctuation inside typed text",
+   "members": [
+    "pr-300"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain/commands parse_line: trailing second command on the same line silently dropped",
+   "members": [
+    "pr-1186",
+    "pr-1054",
+    "pr-1764",
+    "pr-1498",
+    "issue-1052",
+    "issue-1763"
+   ],
+   "note": "Issues and competing PRs for the same parse_line trailing-token drop across verbs"
+  },
+  {
+   "title": "brain model_space(): norm1000 grid models (Qwen3+/Holo/Nemotron) misdetected as pixel models",
+   "members": [
+    "pr-1529",
+    "pr-1425",
+    "pr-623",
+    "pr-2058"
+   ],
+   "note": "Same model-id table in model_space() missing grid-coordinate models; PRs add overlapping model families"
+  },
+  {
+   "title": "brain act batch: no size cap or type check outside Live (SessionBrain.raw/MCP act)",
+   "members": [
+    "pr-1560",
+    "pr-1558"
+   ],
+   "note": "Competing PRs for same unbounded/untyped act batch"
+  },
+  {
+   "title": "config _service(): vendor aliases (claude/google) not normalized, app model overrides config",
+   "members": [
+    "pr-1730",
+    "issue-1727"
+   ],
+   "note": "Issue plus fix PR"
+  },
+  {
+   "title": "config check_base_url: secrets in query string accepted",
+   "members": [
+    "pr-1342"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: blank data_dir/runs_dir resolves to cwd",
+   "members": [
+    "pr-518"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config _coerce: boolean FREEFALL_* env not stripped, unknown values silently False (can disable confirmations)",
+   "members": [
+    "pr-1089",
+    "pr-2184",
+    "pr-2099",
+    "pr-1759",
+    "pr-1245",
+    "pr-2140",
+    "issue-1758"
+   ],
+   "note": "All describe lenient boolean env parsing in _coerce; competing fix PRs plus issue"
+  },
+  {
+   "title": "config CWD_CONFIG_UNTRUSTED: working-directory freefall.toml can set safety/cap keys missing from untrusted list",
+   "members": [
+    "pr-112",
+    "pr-1364"
+   ],
+   "note": "Same incomplete untrusted-key list for cwd config; #112 added confirmations, #1364 adds remaining caps"
+  },
+  {
+   "title": "config: dangling ~/.config symlink silently loads defaults",
+   "members": [
+    "pr-1990"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config env loop: empty FREEFALL_* env string wipes config-file value",
+   "members": [
+    "pr-257",
+    "pr-441"
+   ],
+   "note": "Competing PRs for same empty-env override"
+  },
+  {
+   "title": "config _coerce: comma-separated list env items not stripped",
+   "members": [
+    "pr-1192",
+    "pr-972",
+    "pr-970",
+    "issue-965"
+   ],
+   "note": "Issue plus competing fix PRs"
+  },
+  {
+   "title": "config (Windows): --config .\\~\\x.toml dot lost then expanduser reads home",
+   "members": [
+    "pr-1322"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: explicit --config to non-regular file (FIFO, /dev/zero, dir) hangs/crashes",
+   "members": [
+    "pr-1552"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: ring_size<=0 / frames_per_turn<1 accepted",
+   "members": [
+    "pr-519"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: invalid numeric FREEFALL_* env raises raw ValueError instead of ConfigError",
+   "members": [
+    "pr-224",
+    "pr-733",
+    "pr-767"
+   ],
+   "note": "Competing PRs for the same numeric env error handling"
+  },
+  {
+   "title": "config _is_loopback: 'localhost' assumed loopback without resolving",
+   "members": [
+    "pr-1343"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config: non-finite (nan/inf) or overflowing float settings accepted from TOML/CLI",
+   "members": [
+    "pr-2183",
+    "pr-467",
+    "pr-926",
+    "pr-2141"
+   ],
+   "note": "Same missing isfinite/overflow check on non-env float settings; #2141 shares issue-2071"
+  },
+  {
+   "title": "config: numeric settings (max_edge, fps, jpeg_quality, ...) lack range checks; max_edge<=0 gives 1x1 frames",
+   "members": [
+    "pr-1408",
+    "pr-1544",
+    "pr-569"
+   ],
+   "note": "max_edge<=0 duplicated across #569/#1408; #1544 is the broader range-check PR"
+  },
+  {
+   "title": "config: invalid FREEFALL_POINTER/GUARD_BOX/DEXTER_URL should warn and fall back",
+   "members": [
+    "pr-1096"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config [keys]/[key_envs]/[base_urls] tables: inner value types unchecked",
+   "members": [
+    "pr-1755",
+    "pr-591"
+   ],
+   "note": "Same string-table validation gap"
+  },
+  {
+   "title": "config: TOML scalar values of wrong type stored unchecked",
+   "members": [
+    "pr-51"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "config load_config (Windows): PowerShell-written BOM files (UTF-8 BOM, UTF-16) rejected",
+   "members": [
+    "pr-299",
+    "pr-1160"
+   ],
+   "note": "Same strict UTF-8 decoding of config file; BOM-encoded PowerShell output"
+  },
+  {
+   "title": "config (Windows): %VAR% in data_dir not expanded",
+   "members": [
+    "pr-1969"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain safety: provider/decider overrides from MCP/WebSocket not checked against allowlist",
+   "members": [
+    "pr-964"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "telemetry: Config.public_dict logs URL credentials into run logs",
+   "members": [
+    "pr-2264"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor: LOG_NAME regex ignores app session log names",
+   "members": [
+    "pr-2271"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor (Windows): mkstemp writability probe hangs on PermissionError; stat-denied folder misreported",
+   "members": [
+    "pr-1913"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor: SQLite URI built from raw path, special chars open wrong file",
+   "members": [
+    "pr-2270",
+    "pr-1817"
+   ],
+   "note": "Competing PRs for same URI encoding bug"
+  },
+  {
+   "title": "doctor: unlistable runs/data folder crashes with PermissionError traceback",
+   "members": [
+    "pr-1868"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "doctor (Windows): data folder privacy ACL never checked",
+   "members": [
+    "pr-1803"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "cli: malformed provider/decider spec ends in ValueError traceback",
+   "members": [
+    "pr-1532"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide: Gemini Decisions API decider backend",
+   "members": [
+    "pr-1564",
+    "pr-890",
+    "issue-1546"
+   ],
+   "note": "Request plus competing PRs"
+  },
+  {
+   "title": "decide: no way to plug a local loopback decision model (http: decider / SingVL)",
+   "members": [
+    "pr-1678",
+    "pr-1493",
+    "issue-1461",
+    "issue-1286",
+    "pr-2042"
+   ],
+   "note": "Issues requesting local loopback decider and competing PRs (generic http: and SingVL-specific)"
+  },
+  {
+   "title": "decide: malformed decider replies raise raw KeyError/ValueError instead of MalformedDecision, gate falls back to offline check",
+   "members": [
+    "pr-1062",
+    "pr-2236",
+    "pr-1562",
+    "pr-1485",
+    "pr-645",
+    "pr-255",
+    "pr-58"
+   ],
+   "note": "Same reply-parsing exception leak across structured/OpenAI/Jev deciders"
+  },
+  {
+   "title": "decide: Nemotron text-only decider with max(offline, decided)",
+   "members": [
+    "pr-583"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide: new Bivia decider backend",
+   "members": [
+    "pr-1968"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide: new Laya decider backend",
+   "members": [
+    "pr-1448"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide: NightWatch local vision decider",
+   "members": [
+    "pr-1187"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide: Ollama logprobs decider",
+   "members": [
+    "pr-1827"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide: Strands decider backend",
+   "members": [
+    "pr-1314"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide FakeDecider: stale scripted choice not validated, KeyError in ground_target",
+   "members": [
+    "pr-2482"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide Jev: missing images header on direct requests",
+   "members": [
+    "pr-703"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide Jev: OpenRouter decisions route",
+   "members": [
+    "pr-57"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide/local: camelCase element names not split, risk words missed",
+   "members": [
+    "pr-2276",
+    "issue-2252"
+   ],
+   "note": "Issue plus fix PR"
+  },
+  {
+   "title": "decide/local normalize(): Unicode Cf format chars not stripped, hiding risk words",
+   "members": [
+    "pr-629",
+    "pr-2237"
+   ],
+   "note": "Competing PRs"
+  },
+  {
+   "title": "decide/local imperative(): no Unicode normalization (NFD)",
+   "members": [
+    "pr-1975"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide/local: inflected risk word forms score 0",
+   "members": [
+    "pr-211"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide/local: risk words missing for Hinglish and other languages",
+   "members": [
+    "pr-918",
+    "pr-981"
+   ],
+   "note": "Same risk-word language coverage gap"
+  },
+  {
+   "title": "decide/local risky(): underscore/hyphen joined risk words missed",
+   "members": [
+    "pr-695"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide/local risky(): duplicate regex scans (perf)",
+   "members": [
+    "pr-1327"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide Nemotron: 3xx responses parsed as answers",
+   "members": [
+    "pr-2472"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide structured (Anthropic): prose reply instead of JSON",
+   "members": [
+    "pr-2448"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "decide structured.answers(): duplicate choice option overwrites probability",
+   "members": [
+    "pr-2466"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fake provider/decider: invalid fixture env values crash",
+   "members": [
+    "pr-1098"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "providers Anthropic: default thinking delays first command",
+   "members": [
+    "pr-1639"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "safety gate: check send/submit target identity against task",
+   "members": [
+    "pr-188",
+    "pr-1418",
+    "issue-131"
+   ],
+   "note": "Issue plus competing PRs"
+  },
+  {
+   "title": "safety: \\b word boundaries / '_' handling miss risk and sensitive-field words (CJK-adjacent, ssh_key)",
+   "members": [
+    "pr-1892",
+    "pr-2250"
+   ],
+   "note": "Same word-boundary matching gap in RISKY/SENSITIVE_FIELD readings"
+  },
+  {
+   "title": "draw: answer prose backslashes not escaped",
+   "members": [
+    "pr-1632"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "draw: client-initiated dismissal reported as user dismissal",
+   "members": [
+    "pr-751"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "draw: mypy Optional narrowing cleanup",
+   "members": [
+    "pr-1687"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "elements: older AX table accepted after newer frame",
+   "members": [
+    "pr-2676"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "elements: per-char unicode label cleaning (perf)",
+   "members": [
+    "pr-677"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: AX lookups not woken by element table",
+   "members": [
+    "pr-109"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "routines: ACTIONABLE roles macOS-only, Windows/Linux steps never replay",
+   "members": [
+    "pr-1567"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "first_model: zero cost treated as unknown",
+   "members": [
+    "pr-1746"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "dispatch.stale(): exact pixel compare + bundled instant commands",
+   "members": [
+    "pr-181"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: Bangla / Roman Bangla phrases",
+   "members": [
+    "pr-1074",
+    "issue-1063"
+   ],
+   "note": "Request plus PR"
+  },
+  {
+   "title": "instant: Brazilian Portuguese phrases",
+   "members": [
+    "pr-1168",
+    "pr-1162",
+    "issue-1150"
+   ],
+   "note": "Request plus competing PRs"
+  },
+  {
+   "title": "instant: Hindi / Hinglish phrases",
+   "members": [
+    "pr-1050",
+    "pr-1019",
+    "issue-1004"
+   ],
+   "note": "Request plus competing PRs"
+  },
+  {
+   "title": "instant: Urdu / Roman Urdu phrases",
+   "members": [
+    "issue-952",
+    "pr-960"
+   ],
+   "note": "Request plus PR"
+  },
+  {
+   "title": "instant: Chinese phrases",
+   "members": [
+    "issue-929",
+    "pr-973"
+   ],
+   "note": "Request plus PR"
+  },
+  {
+   "title": "instant: Tamil / Tanglish phrases",
+   "members": [
+    "pr-999"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: Korean phrases",
+   "members": [
+    "pr-951"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant 'again': replays stale scroll after intervening input",
+   "members": [
+    "pr-2009",
+    "pr-2038"
+   ],
+   "note": "Fix plus dependent tests"
+  },
+  {
+   "title": "instant is_browser(): browser names (Tor/Mullvad, Linux executable names) not recognized",
+   "members": [
+    "pr-1085",
+    "issue-1084",
+    "pr-2465"
+   ],
+   "note": "Same missing-name list in is_browser"
+  },
+  {
+   "title": "instant is_browser() (Windows): full exe paths missed, installers/helpers over-matched",
+   "members": [
+    "pr-1256"
+   ],
+   "note": "Windows path handling and false positives differ from missing-alias mechanism"
+  },
+  {
+   "title": "instant: whitespace variants (tab/NBSP/runs) between verb tokens not matched",
+   "members": [
+    "pr-715",
+    "pr-719",
+    "pr-424",
+    "issue-422"
+   ],
+   "note": "Issue plus fix PRs"
+  },
+  {
+   "title": "instant _quoted: curly single quotes not unquoted",
+   "members": [
+    "pr-1101",
+    "issue-1092"
+   ],
+   "note": "Issue plus fix"
+  },
+  {
+   "title": "instant: NFD accents in phrases fail to match",
+   "members": [
+    "pr-1170"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: open bare domain with trailing punctuation opens app",
+   "members": [
+    "pr-923"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: open \"Quoted App\" never matches",
+   "members": [
+    "pr-1251"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: 'open the first message' treated as app open",
+   "members": [
+    "pr-1944"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant pointer_in_frame: accepts non-finite geometry",
+   "members": [
+    "pr-660"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant press chord: literal '+' key dropped, bare modifier pressed",
+   "members": [
+    "pr-1161",
+    "pr-2293"
+   ],
+   "note": "Competing PRs for same chord split bug"
+  },
+  {
+   "title": "instant: quadratic backtracking in trailing-word regexes",
+   "members": [
+    "pr-676"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: 'scroll N lines' treated as notches",
+   "members": [
+    "pr-1651"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant type: first/last quote pairing misparses multi-step",
+   "members": [
+    "pr-869"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "instant: re.I Unicode casefold flips actions (dotless i)",
+   "members": [
+    "pr-1675"
+   ],
+   "note": "single"
+  }
+ ]
+}

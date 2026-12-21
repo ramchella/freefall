@@ -1,0 +1,10 @@
+{"items":[
+{"id":"pr-589","cid":"C09-023","finding_valid":"valid","disposition":"confirmed-fixed","evidence":"src/freefall/update.py pick_release iterated r.get('assets') unguarded (int -> TypeError, list name -> unhashable); now skips non-list assets and non-string names. New test_a_release_with_malformed_assets_is_skipped failed before, passes after.","fix_commit":"b7ab303c"},
+{"id":"pr-472","cid":"C09-024","finding_valid":"valid","disposition":"confirmed-fixed","evidence":"src/freefall/update.py Feed.check_url/loopback read parts.port unguarded (ValueError on bad port / unclosed IPv6, incl. redirect Location); now raise UpdateError. New parametrized cases failed before, pass after.","fix_commit":"1674e915"},
+{"id":"pr-2666","cid":"C09-025","finding_valid":"valid","disposition":"confirmed-fixed","evidence":"src/freefall/update.py load_keys passed non-str ed25519 to b64decode (TypeError uncaught); now treated as invalid key -> UpdateError. New test_damaged_key_file_refused cases failed before, pass after.","fix_commit":"9817f353"}
+],
+"commits":[
+{"sha":"b7ab303c","cids":["C09-023"],"upstream_refs":["#589"],"user_symptom":"Update check crashed with TypeError when a release had a malformed asset list instead of skipping it.","tests_run":"tests/test_update.py (all pass; new cases fail before fix)","fail_before_pass_after":true,"pending_verification":"none"},
+{"sha":"1674e915","cids":["C09-024"],"upstream_refs":["#472"],"user_symptom":"A malformed update/redirect URL produced a traceback instead of a clear update error.","tests_run":"tests/test_update.py (all pass; new cases fail before fix)","fail_before_pass_after":true,"pending_verification":"none"},
+{"sha":"9817f353","cids":["C09-025"],"upstream_refs":["#2666"],"user_symptom":"A non-string key in the update key file crashed with TypeError instead of reporting a damaged key file.","tests_run":"tests/test_update.py (all pass; new cases fail before fix)","fail_before_pass_after":true,"pending_verification":"none"}
+]}

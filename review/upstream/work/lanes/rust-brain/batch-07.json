@@ -1,0 +1,143 @@
+[
+ {
+  "cid": "C10-056",
+  "title": "clients/brain: wmic `call stopservice|terminate|uninstall` not in the Windows deny pattern.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1520",
+    "category": "security",
+    "finding": "wmic `call stopservice|terminate|uninstall` not in the Windows deny pattern.",
+    "severity": "security",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed; windows text_rules('wmic process call terminate') -> None."
+   }
+  ]
+ },
+ {
+  "cid": "C10-000",
+  "title": "Brain typing chunker (plan_events) counts code points not UTF-16 units: chunks exceed 20 units and split CRLF",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1622",
+    "category": "bug",
+    "finding": "Python plan_events chunks type text by code points (emoji pushes chunk past 20 UTF-16 units so macOS drops tail) and press under a held modifier emits that modifier's key_up, unholding it.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/events.py:132 slices text[i:i+20]: 19 'a'+emoji -> one 21-unit chunk; hold shift + press shift+a emits key_up shift. Swift EventPlan.swift:131 already counts utf16 but :156-158 also keyUps held mods"
+   },
+   {
+    "id": "pr-1262",
+    "category": "bug",
+    "finding": "Typing chunker splits text every 20 characters, so a CRLF cut across chunks types two Returns on Windows, and supplementary chars are counted as 1 instead of 2 UTF-16 units (chunk can exceed 20 units).",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, independently reproduced by a community tester, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/act/events.py:132-133 `for i in range(0, len(text), TYPE_CHUNK)` slices by code points with no CRLF or UTF-16 handling"
+   }
+  ]
+ },
+ {
+  "cid": "C10-001",
+  "title": "Brain command cleaning folds curly quotes to ASCII across the whole line, altering typed text",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1769",
+    "category": "bug",
+    "finding": "Command cleaning maps every smart quote on a line to ASCII, so typed text like `type He said \u201chi\u201d` or `it\u2019s` is altered.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/commands.py:224 _SMART maketrans; parse_line('type it\u2019s fine') -> text \"it's fine\""
+   },
+   {
+    "id": "pr-2444",
+    "category": "bug",
+    "finding": "commands._clean folds every curly quote to straight before parsing, so typed text like type \"It\u2019s \u201egut\u201c\" is typed as It's \"gut\".",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 1 failed/9 passed; test_curly_quotes_inside_typed_text_are_kept: got 'It\\'s \"gut\"' expected 'It\u2019s \u201egut\u201c'. Rust commands.rs + lines_cases.json need the same change."
+   },
+   {
+    "id": "issue-1768",
+    "category": "bug",
+    "finding": "Command parser maps every curly quote on a line to straight quotes before parsing, so `type` text loses apostrophes and typographic quotes (Python, Swift and Rust brain parsers).",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open; competing PRs #1769, #2444, #2490 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/commands.py:224,262 `_SMART` applied to whole line in _clean; app/Sources/FreefallCore/Commands.swift:195 same; clients/brain/lines/src/commands.rs:268"
+   }
+  ]
+ },
+ {
+  "cid": "C10-023",
+  "title": "clients/brain: draw.parse rejects lowercase `answer` prose containing an apostrophe (answer It's here) as 'unterminated quoted string', so the answer card never appe",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1833",
+    "category": "bug",
+    "finding": "draw.parse rejects lowercase `answer` prose containing an apostrophe (answer It's here) as 'unterminated quoted string', so the answer card never appears.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PR's new Python test run against local src (scratch copy): 4 failed/34 passed; parse('answer It\\'s here') -> Rejected(reason='unterminated quoted string') in src/freefall/draw.py. Rust draw.rs + lines_cases.json fixture also need the same change."
+   }
+  ]
+ },
+ {
+  "cid": "C10-029",
+  "title": "clients/brain: Linux AT-SPI element table drops the EditableText distinction, so the planner tries `type #N` on Chromium search boxes that only expose Text and the t",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2408",
+    "category": "bug",
+    "finding": "Linux AT-SPI element table drops the EditableText distinction, so the planner tries `type #N` on Chromium search boxes that only expose Text and the task fails on unsupported InsertText.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no `can_type` in src/freefall/*.py, clients/linux/src/atspi.rs or protocol/freefall-protocol.v1.json"
+   }
+  ]
+ },
+ {
+  "cid": "C10-020",
+  "title": "clients/brain: Parser rejects click/hold/release options copied with the prompt's brackets (`click 960 10 [left]` -> unknown click option), wasting planner turns wit",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2397",
+    "category": "bug",
+    "finding": "Parser rejects click/hold/release options copied with the prompt's brackets (`click 960 10 [left]` -> unknown click option), wasting planner turns with small models.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "parse_line('click 960 10 [left]') -> Rejected(\"unknown click option '[left]'\") on local main"
+   }
+  ]
+ }
+]

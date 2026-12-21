@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "N-pr-2689",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2689",
+    "category": "untriaged",
+    "finding": "# PR #2689: Adds Kilo Code gateway provider",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-pr-2690",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2690",
+    "category": "untriaged",
+    "finding": "# PR #2690: Keep MCP task reads from cancelling an active local dry run",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-issue-2691",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "issue-2691",
+    "category": "untriaged",
+    "finding": "# Issue #2691: Free fall problem",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ },
+ {
+  "cid": "N-pr-2692",
+  "title": "NEW item filed after the snapshot; untriaged: read the digest",
+  "severity": "unknown",
+  "members": [
+   {
+    "id": "pr-2692",
+    "category": "untriaged",
+    "finding": "# PR #2692: Stop Live benchmark polling when a label read exhausts the verification window",
+    "severity": "unknown",
+    "platform": "unknown",
+    "upstream_outcome": "open (filed after snapshot)",
+    "finding_valid": "unknown",
+    "local_status": "needs-deep-check",
+    "evidence": ""
+   }
+  ]
+ }
+]

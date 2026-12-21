@@ -1,0 +1,367 @@
+[
+ {
+  "cid": "C02-003",
+  "title": "bench live stream_audio paces packets per interval rather than by samples captured, sending early and padding the short final packet",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1611",
+    "category": "bug",
+    "finding": "bench live stream_audio sends each 40 ms packet at the start of its interval and waits a full interval after a short final packet, skewing benchmark timing.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer: not fixed in v0.3.0, #1613 pending",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:311-326 s.media() before sleep, delay=(i+1)*CHUNK_S regardless of short last chunk"
+   },
+   {
+    "id": "pr-1613",
+    "category": "bug",
+    "finding": "Bench.stream_audio sends each 40 ms packet at the start of its interval and waits a full interval after a short final packet, skewing replay timing.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "bench_live.py:312-327 sends chunk then sleeps until t0+(i+1)*CHUNK_S regardless of chunk length"
+   }
+  ]
+ },
+ {
+  "cid": "C06-006",
+  "title": "Live frame diff recomputes the previous frame's thumbnail/decodes unchanged JPEGs on every frame instead of reusing the last accepted sample",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1020",
+    "category": "perf",
+    "finding": "Live decodes every JPEG and re-diffs even when the capture is byte-identical to the last accepted frame.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:474-476 Image.open/convert on every new seq; no byte-equality short-circuit"
+   },
+   {
+    "id": "pr-1436",
+    "category": "perf",
+    "finding": "Live frame loop builds grayscale thumbs of both previous and current frame for every frame; previous thumb could be reused (~6 ms/frame on the event loop).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:185-186 diff_box converts and resizes prev and cur every call; no thumb cache"
+   },
+   {
+    "id": "pr-706",
+    "category": "perf",
+    "finding": "Live frame diff rebuilds the previous frame's grayscale sample and copies RGB on every comparison.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:185-186 diff_box converts/resizes prev each call; prev stored as full RGB image"
+   }
+  ]
+ },
+ {
+  "cid": "C06-014",
+  "title": "bench live can count a result first observed after the verification deadline",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2511",
+    "category": "bug",
+    "finding": "bench live verification loop checks the deadline only before polling, so a label read that finishes after the deadline still counts as success.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; fix proposed in #2512 / #2501, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/bench_live.py:379-388 while monotonic()<deadline then read_label(...) with no post-read deadline check"
+   }
+  ]
+ },
+ {
+  "cid": "C06-015",
+  "title": "brain: resolve mypy type errors in src/freefall/ toward gating make ci-types",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-1673",
+    "category": "refactor",
+    "finding": "mypy reports ~126 errors in src/freefall so make ci-types is report-only and cannot gate CI.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open tracking issue; several batch PRs (#1683,#1687,#1690,#1691,#1701,#1748,#1752,#2110) proposed, none in main",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:225-227 ci-types still 'report only, not a gate yet'; pyproject.toml [tool.mypy] unchanged; mypy not installed in review venv so count not re-measured"
+   },
+   {
+    "id": "pr-1683",
+    "category": "refactor",
+    "finding": "Type-only fixes for ~36 mypy errors in Live sessions/resolver/benchmark (plus ProviderError instead of None access).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "closed by author (no review); superseded by #2110/#1701",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:226 mypy still report-only; diff does not apply to local main. Type hygiene, not a user-visible defect."
+   },
+   {
+    "id": "pr-2110",
+    "category": "refactor",
+    "finding": "Annotations/narrowing to bring mypy errors in src/freefall to zero (35 files).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:217-227 mypy still report-only; patch touches 35 files and does not apply cleanly to fork (fork diverged in live/agent.py, session). Large refactor, low value vs. conflict risk."
+   },
+   {
+    "id": "pr-1701",
+    "category": "build-ci",
+    "finding": "mypy reports ~126 errors in src/ and `make ci-types` only counts them; PR fixes annotations and makes it a gate (also notes CommandSink protocol lacks .s, Future vs Task mismatch).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Makefile:225-227 ci-types prints 'mypy (report only, not a gate yet)'; 36-file diff does not apply cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C06-026",
+  "title": "Bound the text copied for Live transcripts and traces",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-741",
+    "category": "perf",
+    "finding": "Live agent concatenates ever-growing user/agent transcript strings per fragment though only the last 400 chars are sent; PR bounds buffers to 400 chars.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:567 user_text grows unbounded. Caution: fork sets last_utterance=user_text.strip() (agent.py:583,627) for delegate_request; truncating user_text to 400 chars would truncate long delegated requests"
+   }
+  ]
+ },
+ {
+  "cid": "C06-037",
+  "title": "live: a sub-sample PCM chunk yields no audio",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1277",
+    "category": "bug",
+    "finding": "resample_pcm16 raises IndexError on a sub-sample (1-byte) PCM chunk instead of returning no audio, killing the Live audio pump.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer asked about same-rate partial sample",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Ran .venv python: resample_pcm16(b'\\x01',24000,16000) -> IndexError at src/freefall/live/base.py:115 a[-1]"
+   }
+  ]
+ },
+ {
+  "cid": "C06-038",
+  "title": "Speed up Live microphone audio for Gemini and Qwen",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-714",
+    "category": "perf",
+    "finding": "Live 24k->16k PCM resample uses per-sample Python interpolation, slow for Gemini/Qwen audio.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/base.py:99-118 resample_pcm16 generic per-sample loop"
+   }
+  ]
+ },
+ {
+  "cid": "C06-040",
+  "title": "Live: avoid waiting for a screen change after an explicit denial",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2536",
+    "category": "bug",
+    "finding": "An explicitly denied Live act still sets last_act_t, so a following check waits up to the frame timeout for a screen change from an action that never ran.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1014 last_act_t set before act_failed/act_denied check at :1015-1017; tool_check :1062 waits on it (timeout 2 s)"
+   }
+  ]
+ },
+ {
+  "cid": "C06-042",
+  "title": "Keep Live drawing text and IDs out of screen lookups",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-686",
+    "category": "bug",
+    "finding": "Live tool_draw expands @refs anywhere in a draw line, so text like answer \"Write @'Alpha'\" triggers a 1.5 s lookup and gets replaced with coordinates; erase @t1 becomes invalid.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "agent.py:1034 `while m := REF.search(line)` over the whole draw line, not just point positions; REF (:141) matches after a space inside quoted text."
+   }
+  ]
+ },
+ {
+  "cid": "C06-044",
+  "title": "live: offload frame decode, diff, and crop off the event loop",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2667",
+    "category": "perf",
+    "finding": "Live _frames decodes JPEG, diffs and re-encodes crops synchronously on the asyncio loop (~5.7 ms/1080p frame), delaying audio streaming and tool dispatch.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:475-487 Image.open/convert, diff_box, _crop inline in _frames; no to_thread in agent.py"
+   }
+  ]
+ },
+ {
+  "cid": "C06-047",
+  "title": "Live: send the newest screen change at the next frame slot",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-285",
+    "category": "bug",
+    "finding": "Live frame pump paces from the end of the previous send and lets keepalives bypass pacing, so a change right after a slow send or keepalive is delayed or declined and lost until the next capture.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:463-489: keepalive send_frame ignores last_sent; last_sent = time.monotonic() set after send returns; no JPEG byte-repeat check"
+   }
+  ]
+ },
+ {
+  "cid": "C06-050",
+  "title": "Live: avoid double counting partial or replayed Gemini usage reports",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1792",
+    "category": "bug",
+    "finding": "Gemini Interactions usage deltas double-count when a cumulative report omits a field (baseline resets to 0) and drop final usage carried on interaction.cancelled; malformed counters raise.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/interactions.py:114-115 int(... or 0) missing->0; :411-417 _delta sets _usage_seen=total (resets baseline); :405 cancelled returns closed without usage"
+   }
+  ]
+ },
+ {
+  "cid": "C06-058",
+  "title": "Skip unnecessary label scans and blank target lookups in Live",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-692",
+    "category": "perf",
+    "finding": "Live matcher scans all labels even after a perfect hit, and blank targets go through retries and vision grounding which can produce a point.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "resolve.py:370-397 find() has no blank-target early return; falls to find_visually(target) with grounder"
+   }
+  ]
+ },
+ {
+  "cid": "C06-068",
+  "title": "Realtime: a frame that is not an event object is a named error",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1371",
+    "category": "bug",
+    "finding": "OpenAI Realtime events() crashes with raw AttributeError/JSONDecodeError/TypeError on non-object, non-JSON or null-delta frames instead of a named error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "openai.py events(): json.loads then ev.get without type check; base64.b64decode(ev.get('delta','')) on None; _run_stream (agent.py:367) stops Live with generic 'events stream failed'"
+   }
+  ]
+ },
+ {
+  "cid": "C06-070",
+  "title": "OpenAI Live can replace the current caption with the previous utterance",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "issue-2524",
+    "category": "bug",
+    "finding": "OpenAI Realtime adapter drops transcription item_id, so a late transcript for a previous utterance overwrites/merges into the current Live user caption.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, PR #2529 proposed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/openai.py events(): transcription delta/completed yield transcript_in without item_id; agent.py:584 user_text single caption"
+   },
+   {
+    "id": "pr-2529",
+    "category": "bug",
+    "finding": "OpenAI Live: late input transcription deltas/completions from a superseded speech item get merged into the current user caption.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response (fixes #2524)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/openai.py:204-207 yields transcript_in for every delta/completed without checking item_id"
+   }
+  ]
+ },
+ {
+  "cid": "C06-071",
+  "title": "Wait for audio and keep Qwen Live screen uploads within the image limit",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1254",
+    "category": "bug",
+    "finding": "Qwen Live sends screen images before any audio and can exceed the 256 KB base64 image limit, violating DashScope client-event rules.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/qwen.py send_frame sends input_image_buffer.append unconditionally, no size check; backend is experimental and CLI-only"
+   }
+  ]
+ }
+]

@@ -1,0 +1,1022 @@
+[
+{
+"id": "pr-579",
+"group": "pr-579",
+"area": "brain/__main__",
+"title": "Make python -m freefall run the CLI",
+"key": "cli--missing-dunder-main-entrypoint",
+"category": "bug",
+"platform": "all",
+"finding": "`python -m freefall` failed because the package had no __main__.py.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-691",
+"group": "pr-691",
+"area": "brain/_update_cli",
+"title": "Speed up CLI help, version and update checks by deferring imports",
+"key": "cli--eager-imports-slow-startup",
+"category": "perf",
+"platform": "all",
+"finding": "CLI imports asyncio and the updater HTTP client at module load, slowing --help/--version/update checks by about 70 ms.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1324",
+"group": "pr-1324",
+"area": "brain/_win32",
+"title": "Windows: add native Win32 ACL ownership check for ChatGPT plan provider",
+"key": "chatgpt-provider--windows-ownership-check-requires-getuid",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows the chatgpt:/codex: plan provider is always disabled because ownership_issue() needs os.getuid; PR adds a Win32 DACL owner check and Windows codex discovery.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1948"
+]
+},
+{
+"id": "pr-1948",
+"group": "pr-1324",
+"area": "brain/accounts",
+"title": "Windows: make the ChatGPT-plan provider work",
+"key": "chatgpt-provider--windows-ownership-check-requires-getuid",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows the chatgpt: plan provider is gated off entirely (ownership_issue fails without os.getuid, find_codex returns None); PR adds Windows ownership/discovery for codex.exe/.cmd.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1324"
+]
+},
+{
+"id": "pr-2479",
+"group": "pr-2479",
+"area": "brain/accounts",
+"title": "Keep the CLI exit status without classifying unfinished output",
+"key": "accounts--helper-holding-pipe-reported-as-timeout",
+"category": "bug",
+"platform": "all",
+"finding": "A status CLI that exits while a helper keeps the stdout pipe open is reported as timed out even though its exit code answers the question.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1841",
+"pr-1477"
+]
+},
+{
+"id": "pr-1477",
+"group": "pr-1477",
+"area": "brain/accounts",
+"title": "Doctor: a CLI this system will not run is not a CLI that timed out",
+"key": "accounts--launch-failure-reported-as-timeout",
+"category": "bug",
+"platform": "all",
+"finding": "accounts.run_status returns None for both a launch OSError and a timeout, so doctor reports an unrunnable CLI (broken shebang/ENOEXEC) as 'no answer within 5 s'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1370",
+"pr-1841",
+"pr-2479"
+]
+},
+{
+"id": "pr-1370",
+"group": "pr-1370",
+"area": "brain/accounts",
+"title": "Report a probe that cannot run as unknown, not as a timeout",
+"key": "accounts--probe-exception-reported-as-timeout",
+"category": "bug",
+"platform": "all",
+"finding": "accounts.detect() runs check() in threads without catching exceptions, so a probe that raises (e.g. Path.home RuntimeError) prints a thread traceback and is reported as timed-out.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1477"
+]
+},
+{
+"id": "pr-1841",
+"group": "pr-1841",
+"area": "brain/accounts",
+"title": "fix(accounts): keep at most LIMIT bytes of status output in memory",
+"key": "accounts--status-output-read-unbounded",
+"category": "bug",
+"platform": "all",
+"finding": "accounts.run_status uses communicate() which buffers the full status output before truncating to LIMIT, so a chatty CLI can grow memory unbounded within the 5 s deadline.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1477",
+"pr-2479",
+"pr-1370"
+]
+},
+{
+"id": "pr-725",
+"group": "pr-725",
+"area": "brain/accounts",
+"title": "fix(accounts): avoid os.killpg AttributeError on Windows timeout",
+"key": "accounts--windows-timeout-killpg-attributeerror",
+"category": "bug",
+"platform": "windows",
+"finding": "accounts.run_status timeout path calls os.killpg/signal.SIGKILL, raising AttributeError on Windows.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-721"
+]
+},
+{
+"id": "pr-721",
+"group": "pr-725",
+"area": "brain/accounts",
+"title": "fix(accounts): fall back to p.kill() on Windows when status probe times out",
+"key": "accounts--windows-timeout-killpg-attributeerror",
+"category": "bug",
+"platform": "windows",
+"finding": "accounts.run_status timeout path crashes with AttributeError on Windows (no killpg) and leaves the hung CLI running.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-725"
+]
+},
+{
+"id": "pr-2388",
+"group": "pr-2388",
+"area": "brain/act",
+"title": "Add opt-in cua-driver execution and capture backend",
+"key": "act-backend--cua-driver-backend-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Adds an opt-in cua-driver execution/capture backend (new binary download, JSON-RPC client) for background-window control.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-860",
+"group": "pr-860",
+"area": "brain/act",
+"title": "act: refuse live input on Linux with a clear error",
+"key": "act-backend--linux-live-falls-through-to-quartz",
+"category": "bug",
+"platform": "linux",
+"finding": "live_backend() falls through to the Quartz injector on Linux, so `freefall run --live` dies with ModuleNotFoundError: Quartz instead of a clear error.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1555",
+"group": "pr-1555",
+"area": "brain/act",
+"title": "act: the dry run refuses what live refuses, and keeps only recent events",
+"key": "act-dryrun--accepts-unknown-kinds-unbounded-log",
+"category": "bug",
+"platform": "all",
+"finding": "DryRunBackend accepts event kinds the live backend rejects and keeps every posted event in an unbounded list.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-313",
+"group": "pr-313",
+"area": "brain/act",
+"title": "Keep a mouse button releasable when another gesture conflicts",
+"key": "act-events--held-mouse-button-overwritten-by-other-gesture",
+"category": "bug",
+"platform": "all",
+"finding": "After 'hold mouse right', a click/drag with another button overwrites held.button, so the right button is never released by 'release mouse' or end-of-run cleanup.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-311",
+"group": "pr-311",
+"area": "brain/act",
+"title": "Keep Shift and other held modifiers down through shortcuts",
+"key": "act-events--shortcut-releases-already-held-modifier",
+"category": "bug",
+"platform": "all",
+"finding": "With 'hold shift' active, 'press shift+right' posts a second Shift down and then Shift up, releasing the held Shift so the next arrow loses the selection.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-219",
+"group": "pr-219",
+"area": "brain/act",
+"title": "act: chunk typed text by UTF-16 units",
+"key": "act-events--type-chunks-count-codepoints-not-utf16",
+"category": "bug",
+"platform": "macos",
+"finding": "plan_events chunks typed text every 20 Python code points, but CGEventKeyboardSetUnicodeString limit is 20 UTF-16 units, so emoji-heavy text produces over-long events that can be truncated or mistyped.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1543"
+]
+},
+{
+"id": "pr-1543",
+"group": "pr-219",
+"area": "brain/act",
+"title": "act: type emoji and accents as whole glyphs, 20 UTF-16 units at a time",
+"key": "act-events--type-chunks-count-codepoints-not-utf16",
+"category": "bug",
+"platform": "macos",
+"finding": "plan_events cuts typed text every 20 code points, exceeding the 20 UTF-16-unit limit and splitting grapheme clusters (ZWJ emoji, flags, skin tones, combining accents), so typed text arrives altered.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-219"
+]
+},
+{
+"id": "pr-1850",
+"group": "pr-1850",
+"area": "brain/act",
+"title": "fix(act): preserve held state and report errors on release_all failure (#1796)",
+"key": "act-executor--release-all-swallows-failures",
+"category": "bug",
+"platform": "all",
+"finding": "Executor.release_all clears held state before posting, swallows every post exception and returns all events as released, so a failed key-up leaves a key/button stuck while the run reports it released and never retries.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-578",
+"group": "pr-578",
+"area": "brain/act",
+"title": "Stop live CLI typing when the user takes over",
+"key": "act-executor--typing-not-interruptible-by-takeover",
+"category": "bug",
+"platform": "all",
+"finding": "Live CLI typing did not yield between chunks, so a user takeover or stop could not interrupt a long line before the next command.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1193",
+"group": "pr-1193",
+"area": "brain/act",
+"title": "fix(act): refocus the target app on Windows after a terminal confirm",
+"key": "act-focus--windows-no-refocus-after-terminal-confirm",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, after a terminal confirm prompt the approved keyboard line goes to the terminal because make_front_app() returns None off macOS, so no refocus/read-back happens.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1361",
+"group": "pr-1361",
+"area": "brain/act",
+"title": "Input monitor: stop the macOS tap with its run, and keep one tap at a time",
+"key": "act-interrupt--macos-event-tap-lifecycle-race",
+"category": "bug",
+"platform": "macos",
+"finding": "macOS UserInputMonitor.stop() does not stop a tap whose run loop is not yet published, never joins/clears the thread, and start() reuses a stale _ready, so a tap can outlive its run.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-661",
+"group": "pr-661",
+"area": "brain/act",
+"title": "fix(act): validate positive finite dimensions in Mapping",
+"key": "act-mapping--unvalidated-geometry-dimensions",
+"category": "bug",
+"platform": "all",
+"finding": "act Mapping accepts zero/negative/non-finite dimensions, leading to ZeroDivisionError or -1 clamps in to_global/to_shot.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-48",
+"group": "pr-48",
+"area": "brain/act",
+"title": "fix(act): resolve shifted and Option punctuation on ISO layouts",
+"key": "act-quartz--iso-layout-shift-option-punctuation-lookup",
+"category": "bug",
+"platform": "macos",
+"finding": "Quartz character_stroke only probed unshifted ANSI punctuation codes, so shifted/Option punctuation and '+' failed on ISO layouts (e.g. Italian-Pro).",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1748",
+"group": "pr-1748",
+"area": "brain/act",
+"title": "fix(act): resolve mypy errors in QuartzBackend",
+"key": "act-quartz--optional-fields-unnarrowed-mypy",
+"category": "refactor",
+"platform": "macos",
+"finding": "QuartzBackend.post has mypy errors from unnarrowed Optional e.key/e.keycode/e.text; PR adds ValueError guards and skips empty unicode events.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1954",
+"group": "pr-1954",
+"area": "brain/act",
+"title": "CLI (macOS): pace typed text chunks at 30 ms so browser fields keep them in order",
+"key": "act-quartz--type-chunk-pacing-too-fast",
+"category": "bug",
+"platform": "macos",
+"finding": "Python Quartz backend posts 20-char unicode chunks 4 ms apart; reported reordering/drops in Safari web fields, PR raises pause to 30 ms.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1205"
+]
+},
+{
+"id": "pr-1205",
+"group": "pr-1205",
+"area": "brain/act",
+"title": "fix(act): pace Windows SendInput typing one character per call",
+"key": "act-windows--unicode-typing-batch-drops-chars",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows SendInput backend sent a whole 20-char chunk in one SendInput call, dropping/repeating characters in Notepad; PR sends one character per call with 15 ms gap.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1954"
+]
+},
+{
+"id": "pr-1570",
+"group": "pr-1570",
+"area": "brain/act",
+"title": "Cache Windows virtual-screen metrics per command",
+"key": "act-windows--virtual-screen-metrics-per-event",
+"category": "perf",
+"platform": "windows",
+"finding": "WindowsBackend reads four GetSystemMetrics values per pointer event; PR caches them per command.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-490",
+"group": "pr-490",
+"area": "brain/act",
+"title": "Don't count Finder as the app Drive just opened",
+"key": "brain-verify--open-app-finder-front-false-success",
+"category": "bug",
+"platform": "macos",
+"finding": "Drive verifies `open \"Safari\"` as done when Finder is frontmost because same_app() always accepts Finder, even when the client reported it opened an app.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-728",
+"group": "pr-728",
+"area": "brain/act",
+"title": "feat(browser): list a page's elements over DevTools, opt-in (#135 slice 1)",
+"key": "browser--devtools-element-lane-feature",
+"category": "feature",
+"platform": "all",
+"finding": "Opt-in browser lane reading page elements over Chrome DevTools (slice 1 of #135).",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1691",
+"group": "pr-1691",
+"area": "brain/act",
+"title": "Fix 32 mypy errors in command parsing and dispatch",
+"key": "typing--mypy-errors-sweep",
+"category": "refactor",
+"platform": "all",
+"finding": "Fixes 32 mypy errors in command parsing/dispatch and changes the Windows prompt path example to avoid a leak-scan hit (#1713).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1690",
+"pr-1744"
+]
+},
+{
+"id": "pr-1690",
+"group": "pr-1691",
+"area": "brain/act",
+"title": "Fix 38 mypy errors in platform adapters and the CLI",
+"key": "typing--mypy-errors-sweep",
+"category": "refactor",
+"platform": "all",
+"finding": "Fixes 38 mypy errors in platform adapters and the CLI (Windows-only imports, env Mapping types, audio generator types).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1691",
+"pr-1744"
+]
+},
+{
+"id": "pr-1744",
+"group": "pr-1691",
+"area": "brain/act",
+"title": "Fix mypy type errors in brain, tasks, safety, and act modules",
+"key": "typing--mypy-errors-sweep",
+"category": "refactor",
+"platform": "all",
+"finding": "Fixes mypy type errors in brain, tasks, safety and act modules.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1691",
+"pr-1690"
+]
+},
+{
+"id": "pr-62",
+"group": "pr-62",
+"area": "brain/act",
+"title": "Add Windows 10/11 support for the Python CLI and brain",
+"key": "windows--python-cli-support",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows 10/11 support for the Python CLI/brain (DPI displays, SendInput, input hooks, shortcuts, loopback auth).",
+"local_status": "present-in-local-main",
+"related": [
+"pr-37",
+"pr-38"
+]
+},
+{
+"id": "pr-38",
+"group": "pr-62",
+"area": "brain/act",
+"title": "feat(win): low-level input hooks for Esc x2 and user-input interrupts",
+"key": "windows--python-cli-support",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows low-level input hooks for Esc x2 and user-input interrupts.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-62",
+"pr-37"
+]
+},
+{
+"id": "pr-37",
+"group": "pr-62",
+"area": "brain/act",
+"title": "feat(win): SendInput input backend via ctypes",
+"key": "windows--python-cli-support",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows SendInput input backend via ctypes.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-62",
+"pr-38"
+]
+},
+{
+"id": "issue-42",
+"group": "pr-62",
+"area": "clients/windows",
+"title": "Windows support (terminal-first)",
+"key": "windows--platform-support-umbrella",
+"category": "feature",
+"platform": "windows",
+"finding": "Umbrella request for Windows support (capture, SendInput, hooks, safety rules, CI).",
+"local_status": "present-in-local-main",
+"related": [
+"issue-1260"
+]
+},
+{
+"id": "pr-2259",
+"group": "pr-2259",
+"area": "brain/act",
+"title": "Add Windows UI Automation element lookup for freefall run",
+"key": "windows--uia-element-lookup-feature",
+"category": "feature",
+"platform": "windows",
+"finding": "Adds Windows UI Automation element lookup for `freefall run`.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1316",
+"group": "pr-1316",
+"area": "brain/act",
+"title": "Land Windows Python clicks on the intended pixel across monitors",
+"key": "windows-act--absolute-coordinate-pixel-centre-off-by-one",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows normalize_absolute maps pixel 0..span-1 to 0..65535 and receives pixel centres, so about half of clicks land one pixel right/below and edge points can land on the adjacent monitor.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-281"
+]
+},
+{
+"id": "pr-281",
+"group": "pr-1316",
+"area": "brain/act",
+"title": "Windows: keep absolute pointer events in the requested pixel",
+"key": "windows-act--absolute-coordinate-pixel-centre-off-by-one",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows absolute pointer encoding maps pixel centre (959.5,539.5) on 1920x1080 to 32768, which decodes to (960,540), one pixel off.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1316"
+]
+},
+{
+"id": "pr-323",
+"group": "pr-323",
+"area": "brain/act",
+"title": "Stop Windows actions when the input monitor exits unexpectedly",
+"key": "windows-act--input-hook-unexpected-quit-no-killswitch",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows input monitor that receives an unexpected WM_QUIT removes its hooks silently and leaves the kill switch clear, so the run continues without the Esc-twice listener.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-331",
+"group": "pr-331",
+"area": "brain/act",
+"title": "Reject Windows scroll distances that can reverse direction",
+"key": "windows-act--scroll-wheel-delta-16bit-overflow",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows scroll of more than 273 lines overflows the signed 16-bit wheel delta and reverses scroll direction.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1728"
+]
+},
+{
+"id": "pr-1728",
+"group": "pr-1728",
+"area": "brain/act",
+"title": "Windows: the Python backend scrolls 40 wheel units a line, like the Windows client",
+"key": "windows-act--scroll-wheel-units-per-line-3x",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Python backend scrolls 120 wheel units per 40px line, three times farther than intended and than the Rust Windows client (40 units/line).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-331"
+]
+},
+{
+"id": "pr-1660",
+"group": "pr-1660",
+"area": "brain/act",
+"title": "Refuse a Windows pointer line when its display moved since the frame, and let go in place",
+"key": "windows-act--stale-display-geometry-at-send",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows pointer lines and release_all drag-back use the frame's display coordinates even if the display was unplugged/moved/resized since capture, landing on another screen.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1325",
+"group": "pr-1325",
+"area": "brain/act",
+"title": "Stop a long Windows type when another window takes the foreground",
+"key": "windows-act--type-continues-after-foreground-change",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows a long 'type' continues into another window if it takes the foreground mid-line, because chunks are sent without re-checking the foreground.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2145"
+]
+},
+{
+"id": "pr-726",
+"group": "pr-726",
+"area": "brain/act",
+"title": "fix(windows): send Enter and Tab virtual keys for newlines and tabs in unicode typing",
+"key": "windows-act--unicode-newline-tab-not-virtual-key",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows unicode typing sent LF/TAB as KEYEVENTF_UNICODE, which most controls ignore, so newlines/tabs were lost.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1270",
+"group": "pr-1270",
+"area": "brain/act",
+"title": "fix(windows): dispatch unicode typing one character at a time",
+"key": "windows-act--unicode-sendinput-burst-drops-chars",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Python backend sent all KEYEVENTF_UNICODE inputs of a chunk in one SendInput batch, corrupting text in Windows 11 Notepad (#1260); PR dispatches one character per call.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1659",
+"pr-2493"
+]
+},
+{
+"id": "pr-1659",
+"group": "pr-1270",
+"area": "brain/act",
+"title": "fix(windows): pace unicode input per character",
+"key": "windows-act--unicode-sendinput-burst-drops-chars",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows unicode typing sent many characters per SendInput, dropping/repeating characters in Notepad; PR paces per character and makes typing interruptible; review also found CRLF split across 20-char chunks yields two Returns.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-1270",
+"pr-2493",
+"pr-1262"
+]
+},
+{
+"id": "pr-2493",
+"group": "pr-1270",
+"area": "brain/act",
+"title": "fix(windows): prefer VkKeyScanExW over KEYEVENTF_UNICODE to prevent Notepad character corruption",
+"key": "windows-act--unicode-sendinput-burst-drops-chars",
+"category": "bug",
+"platform": "windows",
+"finding": "Even with per-char KEYEVENTF_UNICODE pacing, Notepad can still corrupt VK_PACKET input under UI stalls; PR maps BMP chars to real VKs via VkKeyScanExW with Unicode fallback.",
+"local_status": "needs-deep-check",
+"related": [
+"pr-1270",
+"pr-1659"
+]
+},
+{
+"id": "pr-454",
+"group": "pr-454",
+"area": "brain/act",
+"title": "Reject unsupported Windows shortcuts before pressing any modifier",
+"key": "windows-act--unmapped-key-validated-after-modifier-down",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, 'press win+fn+f2' presses Win before discovering fn has no VK, then cleanup releases Win (opening Start); dry-run reports success.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2145",
+"group": "pr-2145",
+"area": "brain/act",
+"title": "fix(windows): restore pre-confirmation foreground window in CLI live mode (#1834)",
+"key": "windows-cli--confirmation-steals-foreground-no-restore",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows CLI live confirmations have no foreground-window tracking, so an approved keyboard line can type into the terminal that showed the prompt instead of the target app (#1834).",
+"local_status": "likely-still-broken-locally",
+"related": [
+"issue-1834"
+]
+},
+{
+"id": "issue-1834",
+"group": "pr-2145",
+"area": "clients/windows",
+"title": "Windows CLI live: answering the terminal confirmation moves focus to the terminal, so the confirmed `type` lands there, ",
+"key": "cli-confirm--terminal-prompt-steals-focus-from-target",
+"category": "bug",
+"platform": "windows",
+"finding": "In the Windows CLI with --live, the user answers the terminal [y/N] confirmation by focusing the terminal. The confirmed type then goes to the terminal instead of the target app, and the run still reports done.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1641",
+"group": "pr-1641",
+"area": "brain/act",
+"title": "Let go of held keys and buttons when a Windows console closes or Ctrl+Break ends a run",
+"key": "windows-cli--console-close-skips-held-input-release",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, closing the console or Ctrl+Break during 'freefall run' kills the process without its finally, leaving held keys/mouse buttons down.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-290",
+"group": "pr-290",
+"area": "brain/act",
+"title": "Show Windows virtual-key codes in CLI event descriptions",
+"key": "windows-cli--event-describe-shows-quartz-keycodes",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows, CLI event descriptions printed Quartz keycodes (return=0x24, cmd=0x37) instead of the Windows virtual keys actually sent.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-1458",
+"group": "pr-1458",
+"area": "brain/act",
+"title": "Name the focused classic text field for the Windows CLI's safety gate",
+"key": "windows-cli--no-focused-field-reader-for-gate",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows Python CLI has no focused-element source, so every spaced 'type' and Return asks for confirmation ('focused element is unknown'); PR adds a Win32 Edit/RichEdit focus reader.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-2681",
+"group": "pr-2681",
+"area": "brain/act",
+"title": "feat(windows): open apps, folders and links from the Python CLI with `open \"Name\"`",
+"key": "windows-cli--open-verb-unsupported",
+"category": "feature",
+"platform": "windows",
+"finding": "Windows Python CLI cannot execute `open \"Name\"` ('open needs the Freefall app client'); PR adds Start-menu app/folder/link launching with foreground wait.",
+"local_status": "n/a",
+"related": []
+},
+{
+"id": "pr-1388",
+"group": "pr-1388",
+"area": "brain/app_notes",
+"title": "Keep equivalent names in one per-app notes entry",
+"key": "app-notes--alias-entries-not-coalesced",
+"category": "bug",
+"platform": "all",
+"finding": "AppNotes._read keeps equivalent-name entries (Mail / mail.app) from a hand-edited file as separate apps, so for_app/add only see the first and the alias's notes are hidden and resurface after remove.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-465",
+"pr-1987",
+"pr-2292"
+]
+},
+{
+"id": "pr-465",
+"group": "pr-1388",
+"area": "brain/app_notes",
+"title": "Remove every matching app note entry from hand-edited files",
+"key": "app-notes--alias-entries-not-coalesced",
+"category": "bug",
+"platform": "all",
+"finding": "notes remove deletes only the first matching entry; a hand-edited file with Notepad and NOTEPAD.EXE keeps the alias, which is still used.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1388",
+"pr-2292"
+]
+},
+{
+"id": "pr-1842",
+"group": "pr-1842",
+"area": "brain/app_notes",
+"title": "fix(app-notes): strip .app/.exe before lowercasing so a final sigma matches",
+"key": "app-notes--app-key-final-sigma-suffix-order",
+"category": "bug",
+"platform": "all",
+"finding": "app_key lowercases before stripping .app/.exe, so names ending in capital sigma get different keys with and without a suffix (\u03a6\u03a9\u03a3 vs \u03a6\u03a9\u03a3.app).",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1987",
+"group": "pr-1987",
+"area": "brain/app_notes",
+"title": "Keep per-app notes separate when a name ends in two executable suffixes",
+"key": "app-notes--app-key-strips-both-suffixes",
+"category": "bug",
+"platform": "all",
+"finding": "app_key strips both .app and .exe in a loop, so 'Mail.exe.app' collapses to 'mail' and shares/deletes Mail's notes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1388"
+]
+},
+{
+"id": "pr-2481",
+"group": "pr-2481",
+"area": "brain/app_notes",
+"title": "Keep edits from erasing app notes when a JSON key appears twice",
+"key": "app-notes--duplicate-json-keys-dropped-on-rewrite",
+"category": "bug",
+"platform": "all",
+"finding": "A hand-edited notes file with a duplicated JSON key loses the earlier entry on load, and the next edit writes the reduced table back, deleting notes.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1385"
+]
+},
+{
+"id": "pr-592",
+"group": "pr-592",
+"area": "brain/app_notes",
+"title": "fix(notes): preserve files written by newer Freefall versions",
+"key": "app-notes--newer-schema-overwritten",
+"category": "bug",
+"platform": "all",
+"finding": "App-notes store could overwrite a notes file written in a newer schema version.",
+"local_status": "present-in-local-main",
+"related": []
+},
+{
+"id": "pr-457",
+"group": "pr-457",
+"area": "brain/app_notes",
+"title": "Report app note storage errors in the CLI and --json",
+"key": "app-notes--storage-oserror-escapes-cli",
+"category": "bug",
+"platform": "windows",
+"finding": "OSError from notes folder creation, lock-file open, os.replace or unlink escapes AppNotesError handling, so the CLI traces back and --json prints no object for Freefall.app.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-507",
+"pr-465"
+]
+},
+{
+"id": "pr-1874",
+"group": "pr-1874",
+"area": "brain/app_notes",
+"title": "fix(notes): report an unusable data folder instead of crashing",
+"key": "app-notes--unusable-data-dir-uncaught-oserror",
+"category": "bug",
+"platform": "all",
+"finding": "'freefall notes add/remove/clear' crash with a FileExistsError traceback when the data folder path is a file, instead of a clean AppNotesError.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-443",
+"group": "pr-443",
+"area": "brain/app_notes",
+"title": "Read app notes saved as UTF-8 by Windows PowerShell",
+"key": "app-notes--utf8-bom-rejected",
+"category": "bug",
+"platform": "windows",
+"finding": "app-notes.json saved by PowerShell 5.1 with a UTF-8 BOM is unreadable (json error), so notes silently stop applying and add/list fail.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-507",
+"group": "pr-507",
+"area": "brain/app_notes",
+"title": "Keep simultaneous Windows app note saves from overwriting each other",
+"key": "app-notes--windows-concurrent-writers-unlocked",
+"category": "bug",
+"platform": "windows",
+"finding": "On Windows app-notes writers took no lock, so concurrent saves lost a note and os.replace hit WinError 5.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-512",
+"pr-457"
+]
+},
+{
+"id": "pr-512",
+"group": "pr-507",
+"area": "brain/app_notes",
+"title": "Per-app notes: concurrent saves no longer fail or lose a note on Windows",
+"key": "app-notes--windows-concurrent-writers-unlocked",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows app-notes concurrent saves lose notes / fail with WinError 5 because _locked took no lock without fcntl and os.replace onto an open file fails.",
+"local_status": "present-in-local-main",
+"related": [
+"pr-507"
+]
+},
+{
+"id": "pr-459",
+"group": "pr-459",
+"area": "brain/app_notes",
+"title": "Find Windows app notes when Private mode receives an executable path",
+"key": "app-notes--windows-exe-path-not-matched",
+"category": "bug",
+"platform": "windows",
+"finding": "Windows Private mode target sent as a full executable path (C:\\...\\notepad.exe) does not match app notes saved under 'Notepad'.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-634",
+"group": "pr-634",
+"area": "brain/app_notes",
+"title": "fix(app-notes): enforce owner-only ACLs on Windows",
+"key": "app-notes--windows-no-owner-only-acl",
+"category": "security",
+"platform": "windows",
+"finding": "On Windows app-notes.json and its folder inherit default ACLs rather than owner-only, unlike POSIX 0700/0600.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-1385",
+"group": "pr-1385",
+"area": "brain/app_notes",
+"title": "app notes: a power cut can no longer empty the notes file",
+"key": "app-notes--write-not-fsynced-empty-file-after-crash",
+"category": "bug",
+"platform": "all",
+"finding": "App-notes writes are atomic but not durable (no fsync before os.replace), so a power cut can leave an empty app-notes.json that then breaks notes permanently.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2481"
+]
+},
+{
+"id": "pr-2292",
+"group": "pr-2292",
+"area": "brain/app_notes",
+"title": "notes: add and remove stop deleting what the caps hide",
+"key": "app-notes--write-path-drops-entries-beyond-caps",
+"category": "bug",
+"platform": "all",
+"finding": "AppNotes.add/remove write back the capped _read view, silently deleting apps beyond MAX_APPS and notes beyond MAX_LINES from a hand-edited notes file.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1388",
+"pr-465"
+]
+},
+{
+"id": "pr-1750",
+"group": "pr-1750",
+"area": "brain/app_notes",
+"title": "Keep ~/.freefall private when a subfolder is made first (umask 0002)",
+"key": "data-dir--mkdir-parents-ignore-private-mode",
+"category": "bug",
+"platform": "linux",
+"finding": "mkdir(mode=0o700, parents=True) gives umask mode to created parents, so under umask 0002 ~/.freefall becomes 0775 (e.g. via chatgpt workdir/catalog/models) and socket_path then refuses to start the brain.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-575"
+]
+},
+{
+"id": "pr-575",
+"group": "pr-575",
+"area": "brain/app_notes",
+"title": "Windows: keep ~/.freefall and run logs owner-only with ACLs",
+"key": "data-dir--windows-no-owner-only-acl",
+"category": "security",
+"platform": "windows",
+"finding": "On Windows ~/.freefall (holding control-<port>.json token) is created with no ACL and never checked, so it is only as private as its parent.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-1750"
+]
+},
+{
+"id": "pr-632",
+"group": "pr-575",
+"area": "brain/private_fs",
+"title": "fix(windows): enforce owner-only NTFS ACLs for private data and logs",
+"key": "data-dir--windows-no-owner-only-acl",
+"category": "security",
+"platform": "windows",
+"finding": "On Windows, ~/.freefall, runs/ and run logs are not given owner-only NTFS ACLs (POSIX chmod is a no-op), so other local users may read/write private data; PR adds private_fs.py with Win32 DACLs.",
+"local_status": "likely-still-broken-locally",
+"related": []
+},
+{
+"id": "pr-2338",
+"group": "pr-2338",
+"area": "brain/app_status",
+"title": "Avoid blocking on non-regular app readiness files",
+"key": "app-status--readiness-read-blocks-on-non-regular-file",
+"category": "bug",
+"platform": "macos",
+"finding": "freefall doctor blocks forever when readiness.json is a FIFO/non-regular file because read_status reads it unconditionally.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2256",
+"pr-2022"
+]
+},
+{
+"id": "pr-2256",
+"group": "pr-2256",
+"area": "brain/app_status",
+"title": "doctor: readiness.json's strings are reduced to one printable line each",
+"key": "app-status--readiness-strings-unsanitized",
+"category": "bug",
+"platform": "macos",
+"finding": "readiness.json strings (app_path, microphone, talk_shortcut_problem) are printed unsanitized in doctor, so embedded newlines forge extra 'ok' rows.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2338",
+"pr-2022"
+]
+},
+{
+"id": "pr-2022",
+"group": "pr-2022",
+"area": "brain/app_status",
+"title": "doctor: a status file left by a removed Freefall.app is not an installed app",
+"key": "app-status--stale-readiness-after-app-removed",
+"category": "bug",
+"platform": "macos",
+"finding": "After Freefall.app is removed its leftover readiness.json still counts as an installed app, so doctor reports stale grants as ok and says 'All good'.",
+"local_status": "likely-still-broken-locally",
+"related": [
+"pr-2338",
+"pr-2256"
+]
+}
+]

@@ -1,0 +1,40 @@
+{
+  "items": [
+    {"id": "pr-921", "cid": "C06-092", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "open_links.link_error matched 'C:' as URL scheme -> open_scheme_refused for C:\\Users\\me, D:/data. Added drive-path check in Python link_error and the Rust port clients/brain/lines/src/links.rs (parity). New test_open_links case failed before (3), passes after; freefall-lines tests and parity fixture check pass. Windows runtime pending (Windows client still reports it cannot open folders yet).",
+     "fix_commit": "0c22549f"},
+    {"id": "pr-2061", "cid": "C06-095", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "dexter.py receiver returned on step_status complete before classify(), so a release in the final step was never sent and a still-held drag ended 'done'. Now reads the completing step's rows while lane.held; ends done if nothing is left held, else error 'drag was not sent'. tests/test_pointer_complete_held.py: 4 fail before, pass after; 3 controls pass.",
+     "fix_commit": "d33fd78b"},
+    {"id": "pr-2054", "cid": "C06-100", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "gestures.classify with held=True and rows [1,0,1,0] returned only 'release' (click lost); [1,0,1,0,1,0] returned 'double' (drag lost). Adapted: rows after the release are classified as their own step and carried as Gesture.then; Lane sends drag then click/double/new hold, keeping the fork's double_held rule. tests/test_pointer_drag_then_click.py: 8 fail before, pass after.",
+     "fix_commit": "1c3890e9"},
+    {"id": "pr-452", "cid": "C06-104", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "gestures.Lane.lines set cursor only for move/hold/release; click/double/right/scroll left it stale, so a move back was dropped as jitter. Every non-move gesture now records its point. test_gestures move-back cases fail before (4), pass after.",
+     "fix_commit": "c27080da"},
+    {"id": "pr-2299", "cid": "C06-104", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same root cause as pr-452 (Lane.cursor stale after click/double/right/scroll; act/windows.py:246 positions the pointer first). Fixed in one commit.",
+     "fix_commit": "c27080da"},
+    {"id": "pr-1865", "cid": "C06-104", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same root cause as pr-452; fixed in one commit.",
+     "fix_commit": "c27080da"}
+  ],
+  "commits": [
+    {"sha": "0c22549f", "cids": ["C06-092"], "upstream_refs": ["#921"],
+     "user_symptom": "\"open C:\\Users\\me\" or \"open D:/data\" was refused as an unknown URL scheme instead of opening the folder.",
+     "tests_run": "tests/test_open_links.py, tests/test_lines_parity_fixture.py; cargo test -p freefall-lines", "fail_before_pass_after": true,
+     "pending_verification": "Windows runtime verification pending (Windows client open of folders not implemented yet)."},
+    {"sha": "c27080da", "cids": ["C06-104"], "upstream_refs": ["#452", "#1865", "#2299"],
+     "user_symptom": "After a pointer-lane click/double/right click/scroll, a small move back was dropped and the pointer stayed on what was clicked.",
+     "tests_run": "tests/test_gestures.py, test_pointer_press_steps.py, test_pointer_double_held.py, test_pointer_dropped_hold.py, test_pointer.py", "fail_before_pass_after": true,
+     "pending_verification": ""},
+    {"sha": "1c3890e9", "cids": ["C06-100"], "upstream_refs": ["#2054"],
+     "user_symptom": "A click right after a drag in the same Dexter step was lost, or a double click there replaced the drag.",
+     "tests_run": "tests/test_pointer_drag_then_click.py plus gestures/pointer suites", "fail_before_pass_after": true,
+     "pending_verification": ""},
+    {"sha": "d33fd78b", "cids": ["C06-095"], "upstream_refs": ["#2061"],
+     "user_symptom": "A drag Dexter released in its final step was never performed, and a drag never released ended as 'done' with nothing pressed.",
+     "tests_run": "tests/test_pointer_complete_held.py plus pointer/gestures/press-step/decline suites", "fail_before_pass_after": true,
+     "pending_verification": ""}
+  ]
+}

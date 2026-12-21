@@ -1,0 +1,14 @@
+{
+ "lane": "cli",
+ "batch": "batch-02",
+ "verdicts": [
+  {"original_sha": "7190fb8f", "decision": "accept", "final_sha": "7190fb8f", "reason": "Real defect: run tail closed the request only on 'done', so Esc-twice/Ctrl+C/never-started runs stayed active in tasks.sqlite and were offered to later planners. Matches upstream #2037 patch (comment-only difference); closes only this command's own request, keeps out-of-turns/after-action failures and app-initiated stops available. CancelledError branch re-raises. Sanity: tests/test_cli_stop_restart.py passes."},
+  {"original_sha": "f1a87f41", "decision": "accept", "final_sha": "f1a87f41", "reason": "Real defect (#1838/#1839): flat 0.5 s probe timeout marks a slow /v1/models as not running. One-line httpx.Timeout(5.0, connect=0.5) keeps closed ports fast. Minimal, no dependency. Test passes."},
+  {"original_sha": "a4ce81cb", "decision": "accept", "final_sha": "a4ce81cb", "reason": "Real defect (#1235/#1239): 20-token ping consumed by reasoning models (relevant to fork LM Studio). Single retry at 512 only when the reply is empty; provider errors still fail at once with the fork's scrubbed error text. Test passes."},
+  {"original_sha": "e544a5e6", "decision": "accept", "final_sha": "e544a5e6", "reason": "Takes only the safety-range part of #1475: risk_threshold outside 0..1 (e.g. 2 silently disables confirmations) and unknown risk_check now raise ConfigError, following the existing max_turns/stt_early pattern. Gate already treats non-'off' as mutating so the risk_check part is mainly a clarity fix; no app/Swift code writes these keys. Rest of the #1475 sweep correctly left out. Tests pass."},
+  {"original_sha": "824685aa", "decision": "accept", "final_sha": "824685aa", "reason": "Real defect (#1931/#1934): serve had no SIGTERM handler, so app quit/restart and exit_with_app killed the brain without Session.close() and left control-<port>.sock. Upstream patch: first SIGTERM cancels like Ctrl+C, second kills, 5 s hard stop bounds a hung shutdown, socket removed only if same dev/inode, stdin read via fd. Windows path unchanged. tests/test_serve_sigterm.py (real subprocess) and tests/test_firstrun.py pass; real Mac app quit not exercised."}
+ ],
+ "item_updates": [],
+ "notes": "All 5 commits accepted unchanged. pr-1411 stays confirmed-unfixed (dead dry_run setting; making it a floor vs removing it is a product decision). Sanity run: tests/test_cli_stop_restart.py, test_doctor_local_servers.py, test_doctor_ping.py, test_config_safety_ranges.py, test_providers.py, test_serve_sigterm.py, test_firstrun.py all passed. Worktree clean.",
+ "lane_head": "824685aa101e4057e048bd078083d2bc8b79df72"
+}

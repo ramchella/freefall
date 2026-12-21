@@ -1,0 +1,14 @@
+{
+ "verdicts": [
+  {"original_sha": "c27a5b0c", "decision": "accept", "final_sha": "c27a5b0c",
+   "reason": "Real defect (stt.py joined all candidates, ignored finishReason/promptFeedback). Fix is at the transcriber, raises RuntimeError like the existing HTTP-error path, accepts a missing finishReason, reads candidate 0 only. Minimal, no dependency. tests/test_audio_cli.py passes."},
+  {"original_sha": "38e577da", "decision": "accept", "final_sha": "38e577da",
+   "reason": "Real defect (_TAGS stripped any bracketed group, mangling dictated text). Fixed in clean_transcript, which session.py and voice.py share. A transcript made only of tags is still '' (noise-only behaviour kept). is_stop still strips all groups. Groups with digits are kept, and unknown multi-word tags mid-request pass through to the planner. That is an acceptable trade-off: a word dropped here would be a word the user said. New cases pass; test_voice_e2e shows only the 6 known baseline failures."},
+  {"original_sha": "c9e7bab8", "decision": "accept", "final_sha": "c9e7bab8",
+   "reason": "Real defect: a rising soft word lifted the noise floor one window at a time, so the truncated early transcript was reused. Upstream #870 patch applied as is. The floor is capped at its snapshot level only while a snapshot is outstanding, and the cap resets on take/cancel. The `_snap_len is not None and _valid` to `_valid` change is equivalent. tests/test_early_stt.py passes."},
+  {"original_sha": "e9c38449", "decision": "accept", "final_sha": "e9c38449",
+   "reason": "Real defect: the Canary revision a9b578f6 returns 404 (rechecked by the reviewer). Checked against the HF API tree for a5a8427c: decoder-model.int8.onnx is 85230868 bytes with sha ee46ef52..., and encoder-model.onnx is 497185209 bytes with sha 26bb3b5d..., matching the commit. Same istupakov repo, so the trust source is unchanged. The Parakeet pin and the onnx-asr 0.13.0 / onnxruntime 1.23.2 pins are untouched. 404/410 now gets a 'not found upstream' message; other statuses keep the 'check your connection' wording. tests/test_local_speech.py passes. A real Canary download and transcription remains pending."}
+ ],
+ "item_updates": [],
+ "lane_head": "e9c38449"
+}

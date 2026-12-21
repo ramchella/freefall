@@ -1,0 +1,240 @@
+{
+ "items": [
+  {
+   "id": "pr-326",
+   "cid": "C01-006",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "stt.py joined all candidates and ignored finishReason/promptFeedback. Now raises on blockReason, MAX_TOKENS or non-STOP finish (missing reason accepted) and uses only the first candidate. tests/test_audio_cli.py passes; new cases fail on old code.",
+   "fix_commit": "c27a5b0c"
+  },
+  {
+   "id": "pr-897",
+   "cid": "C01-006",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause: candidates joined into one command. Fixed by using only the first candidate (not the upstream 'first non-empty' loop, which would also pick an alternative). Test test_gemini_stt_uses_one_candidate_only fails before, passes after.",
+   "fix_commit": "c27a5b0c"
+  },
+  {
+   "id": "pr-363",
+   "cid": "C01-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "utterance.py _TAGS stripped every bracketed group, so 'type \"Call (212) 555-0147\"' lost the area code. Adapted #1540's approach: drop a bracketed group only when it is a known annotation; groups with digits are always kept. A quoted-text special case is not needed. Transcripts made only of tags are still ''. Stop detection still strips all groups. tests/test_voice_e2e.py: new cases pass, only the 6 known baseline 'no verdict' failures remain.",
+   "fix_commit": "38e577da"
+  },
+  {
+   "id": "pr-1540",
+   "cid": "C01-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Upstream patch adopted (tag-word allowlist, keep digits, fullwidth brackets) with two fork safeguards: a transcript made only of bracketed groups is still noise, so unknown tags like '(wind blowing)' plan nothing; is_stop still strips all groups, so 'stop (wind blowing)' stops.",
+   "fix_commit": "38e577da"
+  },
+  {
+   "id": "pr-2076",
+   "cid": "C01-007",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "'(2 + 3) * 4', 'Draft [2026].txt' and '2 * x * 4' now survive clean_transcript. These are the PR's test cases, added to tests/test_voice_e2e.py.",
+   "fix_commit": "38e577da"
+  },
+  {
+   "id": "issue-2333",
+   "cid": "C01-013",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "Reproduced on this fork with the issue's script: a 60 ms tone opens an utterance with 30/40 ms feeds (start at 0.39/0.40 s) but not with 10/20 ms feeds. vad.py feed() classifies each whole input block. Not fixed: it needs internal fixed-size analysis windows, which would retune the per-block noise-floor EMA, hangover and speech-snapshot cadence in VoicePipeline. That is a risky VAD redesign, still being coordinated upstream, and too large for this pass.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-870",
+   "cid": "C01-027",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "early.py let the noise floor rise on every quiet window after the snapshot. Applied the upstream patch: the floor is capped at its level when the snapshot was taken, and _snap_len is replaced by _snap_noise_db. tests/test_early_stt.py: 23 passed; the 'rising' case fails on old code.",
+   "fix_commit": "c9e7bab8"
+  },
+  {
+   "id": "pr-1464",
+   "cid": "C01-034",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "Confirmed in code. local_speech._run loads the Model on each call while it is missing, and a raw ImportError/OSError propagates. preload() runs a bare thread with no error handling. cli.py:1057 says 'check the speech-to-text service, its key and the network'. Not fixed: the upstream fix is about 330 lines that restructure VoicePipeline (load on listen, partials wait for the model, stop on load failure). The trigger is Windows-specific (missing VC++ runtime DLL), and Windows runtime verification is not possible here.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-2430",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet repin was already in the fork (local_speech.py:75, 676e7dfc, commit 59be9e4). The remaining part, HTTP 404/410 reported as 'Check your connection', is fixed now.",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "pr-2147",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Adopted this PR's Canary repin (a5a8427c with new sizes/SHA-256) and its 404/410 message and tests. Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "pr-1724",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same Canary repin, a5a8427c. Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "pr-1809",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same Canary repin, a5a8427c. The opt-in live Hub test (FREEFALL_LIVE_HUB_TESTS) was not taken; offline pin assertions were added instead. Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "issue-2156",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet was already fixed (59be9e4). Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "issue-2059",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet was already fixed (59be9e4). Canary repin and the 404 wording are fixed now. Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "issue-2470",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "Parakeet only: src/freefall/audio/local_speech.py:75 already pins 676e7dfc (fork commit 59be9e4, same file sizes/SHA-256, resolves 307).",
+   "fix_commit": ""
+  },
+  {
+   "id": "issue-1720",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet pin was already fixed (local_speech.py:75, 59be9e4). The secondary point, 404 reported as a connection problem, is fixed now in local_speech.install.",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "pr-2107",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet part already present. For Canary the fork pins a5a8427c (HEAD of the repo, verified by several testers) instead of this PR's older 0c076ef5. The PR was closed by its author as a duplicate. Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "pr-2134",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "The finding (revisions 404) is valid and fixed by repinning to the original istupakov repo at a5a8427c. The PR's move of all four models to the third-party loootai mirror was rejected: it would change the trust source of model weights, and that is not needed.",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "issue-1935",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet was already fixed (59be9e4). Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "issue-1959",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Parakeet was already fixed (59be9e4, keeps the pinned hashes). Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  },
+  {
+   "id": "pr-2574",
+   "cid": "C01-039",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "The bug part (Canary/Parakeet 404) is fixed by e9c38449. Not taken, as feature-or-intentional: Italian in the BrainLaunch.swift speech language list, and Nemotron ASR. Nemotron needs onnxruntime 1.32, which conflicts with the fork's Intel onnxruntime pin, so it needs a product decision. Canary pin a9b578f6 at local_speech.py:98 returned 404 (curl HEAD 2026-12-21; a5a8427c returns 307). Repinned to a5a8427c; config/vocab SHA-256 rechecked identical, onnx sizes/SHA-256 from HF LFS tree match. 404/410 now reported as 'model files were not found upstream'. tests/test_local_speech.py 17 passed; new cases fail on old code. Real download+transcription not rerun here (upstream PR testers loaded/ran it on Apple silicon and Windows).",
+   "fix_commit": "e9c38449"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "c27a5b0c",
+   "cids": [
+    "C01-006"
+   ],
+   "upstream_refs": [
+    "#326",
+    "#897"
+   ],
+   "user_symptom": "With Gemini speech-to-text, a transcript cut off at the output limit, safety-filtered or blocked was still run as a command, and alternative candidates were joined into one command.",
+   "tests_run": "tests/test_audio_cli.py (all pass; new cases fail on old code)",
+   "fail_before_pass_after": true,
+   "pending_verification": "Live Gemini API not exercised (mocked transport)."
+  },
+  {
+   "sha": "38e577da",
+   "cids": [
+    "C01-007"
+   ],
+   "upstream_refs": [
+    "#363",
+    "#1540",
+    "#2076"
+   ],
+   "user_symptom": "Dictated brackets were silently removed: 'type \"Call (212) 555-0147\"' typed 'Call 555-0147', and '(2024) revenue', 'Draft [2026].txt' and '(2 + 3) * 4' were mangled.",
+   "tests_run": "tests/test_voice_e2e.py (new cases pass; only the 6 known baseline 'no verdict' failures remain, unchanged from before)",
+   "fail_before_pass_after": true,
+   "pending_verification": "None beyond the known baseline failures."
+  },
+  {
+   "sha": "c9e7bab8",
+   "cids": [
+    "C01-027"
+   ],
+   "upstream_refs": [
+    "#870"
+   ],
+   "user_symptom": "In push-to-talk, after a pause, a soft word that got louder was dropped: the early, truncated transcript was used.",
+   "tests_run": "tests/test_early_stt.py (23 passed; the 'rising' case fails on old code)",
+   "fail_before_pass_after": true,
+   "pending_verification": "Not tested with a real microphone."
+  },
+  {
+   "sha": "e9c38449",
+   "cids": [
+    "C01-039"
+   ],
+   "upstream_refs": [
+    "#2147",
+    "#1724",
+    "#1809",
+    "#2059",
+    "#2107",
+    "#2134",
+    "#2156",
+    "#1935",
+    "#1959",
+    "#2574",
+    "#2430",
+    "#1720"
+   ],
+   "user_symptom": "Installing the on-device canary:180m-flash model failed with 'Download failed (HTTPStatusError). Check your connection', because the pinned Hugging Face revision is gone (404).",
+   "tests_run": "tests/test_local_speech.py (17 passed; pin and 404/410 cases fail on old code); curl HEAD confirms old rev 404, new rev 307; config/vocab SHA-256 rechecked",
+   "fail_before_pass_after": true,
+   "pending_verification": "Real ~580 MB Canary download and transcription with the fork's onnx-asr/onnxruntime pins (incl. Intel Mac) not rerun here."
+  }
+ ]
+}

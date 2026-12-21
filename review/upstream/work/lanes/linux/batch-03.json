@@ -1,0 +1,286 @@
+[
+ {
+  "cid": "C11-010",
+  "title": "Linux PipeWire EnumFormat framerate capped at 30/1, rejecting COSMIC's fixed 60/1",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1999",
+    "category": "bug",
+    "finding": "Linux PipeWire EnumFormat caps VideoFramerate at 30/1 so COSMIC's fixed 60/1 ScreenCast fails negotiation with 'no more output formats'; portal::stream_failed only recognises 'no more input formats'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:167-169 Fraction range 5/1 default, 0/1..30/1; portal.rs:151 only matches 'no more input formats'"
+   },
+   {
+    "id": "issue-1977",
+    "category": "bug",
+    "finding": "COSMIC Wayland capture fails 'no more output formats' because the client's 0..30 fps range excludes COSMIC's fixed 60/1.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; fix proposed in #1999/#2181",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:169 max Fraction 30/1"
+   },
+   {
+    "id": "pr-2181",
+    "category": "bug",
+    "finding": "Linux PipeWire capture on COSMIC fails negotiation because the client's framerate range tops out at 30/1 while COSMIC offers fixed 60/1; afterwards linear DMA-BUF MemFd frames arrive blank and need an SHM renegotiation fallback.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, community review asks for tests of accepted/rejected renegotiation; no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:166-169 Fraction range still 0/1..30/1; no is_blank/update_params in pw.rs. Linux runtime verification pending."
+   },
+   {
+    "id": "pr-1003",
+    "category": "bug",
+    "finding": "COSMIC ScreenCast offers a fixed 60/1 framerate, outside the client's 0/1..30/1 range, so PipeWire negotiation fails and no frame arrives.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; community reproduced with a private PipeWire daemon; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:166-169 framerate range max 30/1. One-line fix; Linux runtime verification pending."
+   }
+  ]
+ },
+ {
+  "cid": "C11-011",
+  "title": "Linux PipeWire client offers no DRM modifier and cannot read DMA-BUF frames (niri/Hyprland)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1496",
+    "category": "bug",
+    "finding": "On niri the compositor requires a DRM modifier and delivers DMA-BUFs; the client offered no modifier and could not read DMA-BUF frames, so no frame ever arrived.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, but equivalent code landed in upstream main v0.3.0 (8fc22dd)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "clients/linux/src/pw.rs:7-8,74-122,131-198 format_pod(linear) with VideoModifier, read_dmabuf with DMA_BUF_IOCTL_SYNC; StreamState::Error reported at pw.rs:281"
+   },
+   {
+    "id": "issue-1259",
+    "category": "bug",
+    "finding": "Hyprland delivers DMA-BUF frames that the client neither negotiated (no modifier) nor read, so capture times out.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; v0.3.0 linear DMA-BUF support landed, no Hyprland confirmation",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Modifier/DMA-BUF read present (pw.rs:131-198, 320); but maxsize bound bug (pw.rs:105,321, see #2005) may still drop Hyprland DMA-BUFs; tiled-only modifiers unsupported"
+   }
+  ]
+ },
+ {
+  "cid": "C11-012",
+  "title": "Linux PipeWire read_dmabuf treats spa_data.maxsize (1 on niri) as buffer bound and drops every frame",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2005",
+    "category": "bug",
+    "finding": "read_dmabuf rejects every frame because niri reports spa_data.maxsize=1 for DMA-BUFs and the code treats maxsize as the buffer bound; fix bounds by lseek(fd, SEEK_END).",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (independent tester confirmed with udmabuf)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:105 `(max > 0 && map_len > max)` and pw.rs:321 passes d.as_raw().maxsize; patch applies cleanly"
+   },
+   {
+    "id": "pr-1857",
+    "category": "bug",
+    "finding": "Same as #2005: PipeWire maxsize (1 on niri) used as DMA-BUF bound drops every frame; this variant removes the bound and relies on mmap failure.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (fixes upstream #1853)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:105,321 maxsize check still present; #2005 (lseek bound) is the safer variant"
+   },
+   {
+    "id": "issue-1853",
+    "category": "bug",
+    "finding": "niri sets spa_data.maxsize=1 for DMA-BUFs, and read_dmabuf rejects map_len > maxsize, so every frame is dropped and capture times out.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; fix PRs #1857/#2005 open, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pw.rs:104 `(max > 0 && map_len > max)` and :321-322 pass d.as_raw().maxsize. Linux/niri runtime verification pending."
+   },
+   {
+    "id": "issue-1495",
+    "category": "bug",
+    "finding": "niri: format offer lacked Video:modifier and DMA-BUF frames were unreadable; after v0.3.0 negotiation works but frames are still refused by the maxsize check.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "maintainer fixed format negotiation in 8fc22dd (v0.3.0); reporter says still broken due to maxsize, fix in open #2005",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Modifier/linear pod present (pw.rs:198 is_linear, two pods at :353); remaining maxsize bound at pw.rs:104,321."
+   }
+  ]
+ },
+ {
+  "cid": "C11-014",
+  "title": "Linux portal app id ai.freefall.app has no installed .desktop file, so GNOME GlobalShortcuts fails 'An app id is required'",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-820",
+    "category": "bug",
+    "finding": "On GNOME Wayland the GlobalShortcuts portal refuses an unregistered app id, so background mode never gets a stop shortcut and the error was swallowed.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "maintainer fixed in 9f629e4 (v0.3.0); issue still open awaiting retest",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "clients/linux/src/monitor.rs:83-90 DEFAULT_APP_ID ai.freefall.app / FREEFALL_APP_ID registration; fork contains upstream/main."
+   },
+   {
+    "id": "pr-1666",
+    "category": "bug",
+    "finding": "GNOME portal Registry rejects app id ai.freefall.app because no matching .desktop is installed, so GlobalShortcuts refuses and Background mode cannot start; PR auto-writes a hidden desktop file.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft; tester found GIO lookup fails for paths with '%'",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/monitor.rs:85 DEFAULT_APP_ID=\"ai.freefall.app\"; only packaging/freefall.desktop shipped; auto-writing to ~/.local/share/applications is a product decision"
+   },
+   {
+    "id": "pr-1640",
+    "category": "bug",
+    "finding": "Default Linux portal app id ai.freefall.app does not match the shipped freefall.desktop, so GNOME registration fails and BindShortcuts says 'An app id is required'.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "monitor.rs:85 DEFAULT_APP_ID=\"ai.freefall.app\" vs clients/linux/packaging/freefall.desktop; unverified that GNOME finds the AppImage desktop file"
+   },
+   {
+    "id": "pr-906",
+    "category": "bug",
+    "finding": "GNOME GlobalShortcuts BindShortcuts fails with 'An app id is required' because no portal app id is registered first.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "closed by author: superseded by maintainer commit 9f629e49 (Registry registration before bind)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "upstream commit 9f629e49 cites #906; monitor.rs:83-105 app_id + bind_error with registration cause"
+   },
+   {
+    "id": "issue-2297",
+    "category": "bug",
+    "finding": "Linux Background mode on Wayland fails with portal NotAllowed 'An app id is required' because no ai.freefall.app.desktop file is installed for the registered app id.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "monitor.rs:80-104 registers DEFAULT_APP_ID ai.freefall.app and requires ai.freefall.app.desktop; packaging only ships clients/linux/packaging/freefall.desktop, nothing installs ai.freefall.app.desktop"
+   },
+   {
+    "id": "issue-2417",
+    "category": "bug",
+    "finding": "Ubuntu GNOME Wayland (no Xorg) Background mode fails with 'An app id is required' at stop-shortcut binding, leaving no way to use Background mode.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, community comment only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "same as issue-2297: clients/linux/src/monitor.rs:87 app id ai.freefall.app, no installer writes ai.freefall.app.desktop"
+   }
+  ]
+ },
+ {
+  "cid": "C11-015",
+  "title": "Linux Hyprland portal ignores preferred_trigger so stop shortcut binds no keys",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2392",
+    "category": "bug",
+    "finding": "On Hyprland, xdg-desktop-portal-hyprland ignores preferred_trigger, so the stop shortcut binds no keys and Background mode refuses to start.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response; #1358 proposes a confirm-press fallback",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/monitor.rs:72-77 bound_trigger errors on empty trigger; portal_dbus.rs:500 only sends preferred_trigger, no Hyprland fallback"
+   },
+   {
+    "id": "pr-1358",
+    "category": "feature",
+    "finding": "Adds freefall-linux --check mode diagnostics and a Hyprland Background-mode fallback (one confirming stop-shortcut press) since Hyprland binds no keys for preferred_trigger.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, community-tested, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no --check in clients/linux/src/lib.rs, no modes.rs; monitor.rs:72-77 refuses empty trigger"
+   }
+  ]
+ },
+ {
+  "cid": "C11-020",
+  "title": "Linux XTestInput/RemoteInput do not track held keys/buttons, so release_all leaves input stuck",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-992",
+    "category": "bug",
+    "finding": "Linux XTestInput and RemoteInput do not track held keys/buttons, so a mid-batch failure, release_all or drop can leave keys or buttons stuck down.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "x11.rs/portal_dbus.rs implement no held/release_all/let_go (core/backend.rs:67-83 defaults return empty); latent: runner.rs:71 refuses --mode drive in the headless client so XTest/RemoteInput post is currently unreachable"
+   },
+   {
+    "id": "pr-1579",
+    "category": "bug",
+    "finding": "Bundle of Linux Wayland/PipeWire and input fixes: private origin for RemoteInput motion, fail-closed source_type check, StreamState::Error handling, held-input tracking, --help in AppRun, private_display for linux.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response; does not apply cleanly",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "Partly present: pw.rs:281 handles StreamState::Error. Still absent: held tracking in x11.rs/portal_dbus.rs, portal_dbus.rs:434 subtracts stream.position in Private mode, AppRun has no --help branch; drive mode refused (runner.rs:71)"
+   },
+   {
+    "id": "pr-635",
+    "category": "bug",
+    "finding": "Wayland RemoteInput does not track held keys/buttons, so release_all/let_go never release agent-held input on Esc twice, takeover, failed post or exit.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "closed by author as duplicate of #992",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/portal_dbus.rs:418 impl Input for RemoteInput has no held/release_all/let_go overrides; latent because runner.rs parse_args refuses drive mode."
+   },
+   {
+    "id": "pr-608",
+    "category": "bug",
+    "finding": "X11 XTestInput does not track held input: agent's own held ctrl trips the user-modifier guard and held keys/buttons are never released on stop.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "closed by author as duplicate of #992",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/x11.rs:675-716 impl Input for XTestInput has no held/release_all/let_go; latent since drive mode refused (clients/core/src/runner.rs parse_args)."
+   }
+  ]
+ }
+]

@@ -1,0 +1,92 @@
+[
+ {
+  "cid": "C18-016",
+  "title": "installer--quarantine-strip-without-provenance: docs/install.sh verifies the DMG only against a SHA256SUMS fetched from the same release, then unconditionally strips com.apple.quarantine, so a compromised release bypasses Gatekeeper.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "issue-1776",
+    "category": "security",
+    "finding": "docs/install.sh verifies the DMG only against a SHA256SUMS fetched from the same release, then unconditionally strips com.apple.quarantine, so a compromised release bypasses Gatekeeper.",
+    "severity": "security",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PR #1867 open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:133 `xattr -dr com.apple.quarantine` after verify against same-release SHA256SUMS (lines 90-93); no gh attestation/signature check"
+   }
+  ]
+ },
+ {
+  "cid": "C09-096",
+  "title": "Keep a missing client option value from swallowing --fake",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1264",
+    "category": "bug",
+    "finding": "Shared client arg parser takes the next argv as an option's value, so `--text --fake` (empty $request dropped by PowerShell) swallows --fake and runs the real desktop backend; blank values also accepted.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/runner.rs:50 `let mut value = || it.next().cloned()` accepts any next token incl. --fake"
+   }
+  ]
+ },
+ {
+  "cid": "C09-100",
+  "title": "Honor the configured brain URL in the Linux AppImage",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-609",
+    "category": "bug",
+    "finding": "Linux AppImage AppRun always probes/starts the bundled brain on 127.0.0.1:8765 even when the user passes an explicit --brain URL, so a failed bundled brain blocks reaching the requested brain.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun: no --brain scan; `listening` checks 8765 then starts brain unconditionally"
+   }
+  ]
+ },
+ {
+  "cid": "C09-101",
+  "title": "Linux AppImage: run the brain on another port when 8765 is not a Freefall brain",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2228",
+    "category": "bug",
+    "finding": "Linux AppImage treats any listener on 8765 as a Freefall brain; if another program holds the port the client fails instead of starting its own brain on another port.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/packaging/AppRun `listening()` is a bare TCP connect then `exec \"$CLIENT\"`; no probe/fallback port"
+   }
+  ]
+ },
+ {
+  "cid": "C09-104",
+  "title": "Linux: select Wayland sources once using the portal\u2019s advertised cursor modes",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2062",
+    "category": "bug",
+    "finding": "Linux ScreenCast always requests embedded cursor and on failure retries SelectSources on the same session (portal permits one attempt), masking the original error incl. cancellation and failing on hidden-cursor-only portals.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/portal_dbus.rs:155-164 unconditional CURSOR_EMBEDDED then retry SelectSources; no AvailableCursorModes read"
+   }
+  ]
+ }
+]

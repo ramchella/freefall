@@ -1,0 +1,818 @@
+{
+ "clusters": [
+  {
+   "title": "Live: speak flag from live.start not forwarded to OpenAI Realtime/Qwen backends, so they stay text-only",
+   "members": [
+    "pr-1180",
+    "pr-1664",
+    "pr-453"
+   ],
+   "note": "pr-453 describes the same unforwarded speak flag as #1180/#1664"
+  },
+  {
+   "title": "Gemini Interactions (duplex) backend: requires_reconnection ignored and step.start tool args left as unparsed JSON string",
+   "members": [
+    "pr-1800",
+    "pr-1880",
+    "issue-1799",
+    "pr-2255"
+   ],
+   "note": "pr-2255 fixes the step.start argument parsing that #1800/#1880/#1799 also cover"
+  },
+  {
+   "title": "Live resolver words(): stemming before STOP filter turns 'this' into 'thi', wrongly prefix-matching controls",
+   "members": [
+    "pr-1633",
+    "pr-2308"
+   ],
+   "note": "Competing PRs for the same stop-word ordering bug"
+  },
+  {
+   "title": "Live tool_draw judges outcome by substring search ('error'/'denied') over the whole result, so drawn text causes false failures",
+   "members": [
+    "pr-1224",
+    "pr-1298"
+   ],
+   "note": "Competing PRs for the same tool_draw verdict bug"
+  },
+  {
+   "title": "Live audio/frame pump exception ends silently, leaving Live on but deaf/blind with no error",
+   "members": [
+    "pr-1553",
+    "pr-204",
+    "pr-1312"
+   ],
+   "note": "pr-1312 is a competing fix for the unsupervised dead pump"
+  },
+  {
+   "title": "Live system prompt built from brain host sys.platform instead of the connected client's OS/shortcut",
+   "members": [
+    "pr-388",
+    "pr-403"
+   ],
+   "note": "Competing PRs for the same prompt platform bug"
+  },
+  {
+   "title": "Live frame diff recomputes the previous frame's thumbnail/decodes unchanged JPEGs on every frame instead of reusing the last accepted sample",
+   "members": [
+    "pr-1020",
+    "pr-1436",
+    "pr-706"
+   ],
+   "note": "All three cache/reuse the last accepted frame thumbnail in the Live frame loop"
+  },
+  {
+   "title": "Realtime WebSocket URL built by string-replacing https->wss, so http/uppercase/loopback base URLs get invalid ws URLs and forced TLS",
+   "members": [
+    "pr-1339",
+    "pr-761"
+   ],
+   "note": "Same URL scheme mapping defect in realtime backends"
+  },
+  {
+   "title": "Live resolver assumes ax.query rows have geometry/role; missing or null box crashes _found (KeyError/TypeError) or a frameless dup wins",
+   "members": [
+    "pr-1366",
+    "pr-2245"
+   ],
+   "note": "Both fix score_candidate/_found handling of rows without usable geometry"
+  },
+  {
+   "title": "Live AX matcher: partial/prefix name ties (Save vs Save As, Reply vs Reply All) scored equal and broken by screen position, clicking the wrong control",
+   "members": [
+    "pr-789",
+    "pr-1056"
+   ],
+   "note": "Both address tie-breaking of partial-name matches in match_ax"
+  },
+  {
+   "title": "Live startup: provider/proxy error in live_start escapes handler or is masked, dropping the session without a real error (plus SOCKS dep missing)",
+   "members": [
+    "issue-73",
+    "pr-293",
+    "issue-119"
+   ],
+   "note": "pr-293 fixes #73 and refs #119; issue-119 part 1 is the same uncaught live_start error"
+  },
+  {
+   "title": "Feature: Freefall as MCP client so Live can call user-configured external MCP tools",
+   "members": [
+    "issue-158",
+    "pr-474",
+    "issue-1609"
+   ],
+   "note": "Same requested feature (issue-1609 duplicates issue-158/pr-474)"
+  },
+  {
+   "title": "Feature: Live mode via on-device VAD + STT bridge feeding a non-realtime (text/vision) model",
+   "members": [
+    "issue-2389",
+    "pr-202"
+   ],
+   "note": "Same requested change: local VAD/STT Live backend"
+  },
+  {
+   "title": "Instant open: bare host:port (localhost:3000, example.app:8443) parsed as URL scheme and refused",
+   "members": [
+    "pr-1116",
+    "pr-2144"
+   ],
+   "note": "Same urlparse host:port-as-scheme defect in open_links"
+  },
+  {
+   "title": "bench live can count a result first observed after the verification deadline",
+   "members": [
+    "issue-2511"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "brain: resolve mypy type errors in src/freefall/ toward gating make ci-types",
+   "members": [
+    "issue-1673",
+    "pr-1683",
+    "pr-2110",
+    "pr-1701"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "fix(gemini): align thinking defaults, Live API tools/cancellation, and audio rate",
+   "members": [
+    "pr-179"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Explore ChatGPT plan sign-in for Live voice through Codex WebRTC v3",
+   "members": [
+    "issue-932"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Cancel delegated work and clear its task state when Live closes",
+   "members": [
+    "pr-947"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(live,tests): clamp diff_box edges and fix Windows datadir doctor tests",
+   "members": [
+    "pr-1848"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(live): normalize models/ prefix and default model names in Gemini Live fallbacks (#1734)",
+   "members": [
+    "pr-2148",
+    "issue-1734",
+    "pr-1747"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "fix(privacy): block Live check/find, stale Live frame sends, and answer.insert while frames are held",
+   "members": [
+    "pr-1231"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Discard unfinished Live transcripts when a reply is interrupted",
+   "members": [
+    "pr-556"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add persistent memory and notes, and bound Live history",
+   "members": [
+    "pr-476"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Decode Qwen Realtime text and audio events",
+   "members": [
+    "pr-1184"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live mode: react sooner when a new target appears on screen",
+   "members": [
+    "issue-71"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Bound the text copied for Live transcripts and traces",
+   "members": [
+    "pr-741"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Verify named Live clicks against fresh frames",
+   "members": [
+    "pr-2523"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: reject a malformed act batch before any lines run",
+   "members": [
+    "pr-2438"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(live): judge an act line by its outcome, not the text it typed",
+   "members": [
+    "pr-104",
+    "issue-85",
+    "pr-302"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Live: wait for cancelled tool tasks during close before returning",
+   "members": [
+    "pr-1924"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live's close never waits forever on a pump",
+   "members": [
+    "pr-1556"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: 5 PRs on fresh frames and closing, tested together",
+   "members": [
+    "pr-2363"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reply to queued Live tool calls cancelled by Stop",
+   "members": [
+    "pr-945"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(live): resolve pointer refs only and handle multiple refs in drag lines",
+   "members": [
+    "pr-244"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: a stop no longer cuts off a tool answer or a delegated task's end note",
+   "members": [
+    "pr-2235"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: let the stop tool finish cancelling a delegated job",
+   "members": [
+    "pr-287"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: a sub-sample PCM chunk yields no audio",
+   "members": [
+    "pr-1277"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Speed up Live microphone audio for Gemini and Qwen",
+   "members": [
+    "pr-714"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: add an OpenRouter realtime backend (openrouter:<model id>)",
+   "members": [
+    "pr-2613"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: avoid waiting for a screen change after an explicit denial",
+   "members": [
+    "pr-2536"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: require a fresh screen before verifying an action",
+   "members": [
+    "pr-329"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep Live drawing text and IDs out of screen lookups",
+   "members": [
+    "pr-686"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live duplex: an error sent as text, or audio that is not base64, no longer ends the session",
+   "members": [
+    "pr-1872"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: offload frame decode, diff, and crop off the event loop",
+   "members": [
+    "pr-2667"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: send status changes that disappear in grayscale",
+   "members": [
+    "pr-1722"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: stop Live when the client stops sending screen frames",
+   "members": [
+    "pr-1369"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: send the newest screen change at the next frame slot",
+   "members": [
+    "pr-285"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Gemini Live drops the start of the user\u2019s caption when the last chunk arrives",
+   "members": [
+    "issue-1807",
+    "pr-1815",
+    "pr-1818"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Live: don't use a scroll anchor as a target location",
+   "members": [
+    "pr-1125"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: avoid double counting partial or replayed Gemini usage reports",
+   "members": [
+    "pr-1792"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: keep duplex tool replies when the user speaks before dispatch or during a send",
+   "members": [
+    "pr-1786"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: keep stop transcripts and tool calls batched with a duplex handshake",
+   "members": [
+    "pr-1721"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Freefall 0.3.0 on macOS: Live does not type a spoken request in TextEdit",
+   "members": [
+    "issue-2596"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(live): keep a full screen behind Realtime crop updates",
+   "members": [
+    "pr-44"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Wait for OpenAI Realtime to complete a function call before running it",
+   "members": [
+    "pr-757"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(live): defer response.create while OpenAI Realtime response is active",
+   "members": [
+    "pr-1636",
+    "pr-1693",
+    "issue-1634"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Revalidate stale Live target references before acting",
+   "members": [
+    "pr-834"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Skip unnecessary label scans and blank target lookups in Live",
+   "members": [
+    "pr-692"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: skip unrelated buttons when \u201cnone of these\u201d ties or wins",
+   "members": [
+    "pr-307"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: count the digit ordinals past \"6th\"",
+   "members": [
+    "pr-2295",
+    "pr-1784"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Require the requested number when Live matches a control by name",
+   "members": [
+    "pr-710"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "live: match Unicode element names instead of falling back to role alone",
+   "members": [
+    "pr-1506"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live: a windows tool that names the real apps and where their windows are",
+   "members": [
+    "pr-1922"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Live switches off again after restart",
+   "members": [
+    "issue-2653"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: \"Voice stays on this Mac: Live is off\" error is misleading when an on-device speech model is selected",
+   "members": [
+    "issue-1237",
+    "pr-1320"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "macOS app: Live (gemini-live) voice stops after the first word while the transcript keeps going",
+   "members": [
+    "issue-2171"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS headless Live can show Listening when the client has no microphone input",
+   "members": [
+    "issue-1182"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Realtime: a frame that is not an event object is a named error",
+   "members": [
+    "pr-1371"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Prevent OpenAI Live from answering its own voice by taking turns",
+   "members": [
+    "pr-1581"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "OpenAI Live can replace the current caption with the previous utterance",
+   "members": [
+    "issue-2524",
+    "pr-2529"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Wait for audio and keep Qwen Live screen uploads within the image limit",
+   "members": [
+    "pr-1254"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report a reusable Qwen provider name in Live sessions",
+   "members": [
+    "pr-2486"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Send only changed task updates and bound Live status reads",
+   "members": [
+    "pr-664"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add opt-in push-to-talk with local transcript review for stdio MCP clients",
+   "members": [
+    "pr-2663"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "macOS: typing text with a space is denied in a focused Safari web field over MCP",
+   "members": [
+    "issue-2539",
+    "issue-2288"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Bound MCP observation and task queries on stalled control connections",
+   "members": [
+    "pr-886",
+    "pr-858",
+    "issue-837",
+    "pr-855"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "MCP: listing tasks can stop an active local dry run when the app connects",
+   "members": [
+    "issue-2630"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "MCP: task ids from the bridge's own session never repeat",
+   "members": [
+    "pr-1993"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(mcp): handle empty or malformed brain control responses",
+   "members": [
+    "pr-653"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "MCP on Windows: try a stale brain endpoint once, not on every call",
+   "members": [
+    "pr-1209"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(mcp): validate point instructions and HTTP listen address",
+   "members": [
+    "pr-655",
+    "pr-2257",
+    "pr-1535"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "feat(mcp): allow extra Host header values via FREEFALL_MCP_ALLOWED_HOSTS",
+   "members": [
+    "pr-2581"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(mcp): warn on an invalid token or port instead of crashing",
+   "members": [
+    "pr-1097"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "MCP clients cannot tell a request for user input from a completed task",
+   "members": [
+    "issue-1164",
+    "pr-1372"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Keep MCP task ids unique across a brain restart (#1159)",
+   "members": [
+    "pr-1178",
+    "pr-1176",
+    "issue-1159"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "MCP: reject malformed task status IDs before they become task 1",
+   "members": [
+    "pr-2458"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "mcp: the tools' input contract - names, required fields, and one printable line",
+   "members": [
+    "pr-1453"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Direct commands (`act` / MCP `freefall_act`) press Send and Confirm without asking when the decider is `local`",
+   "members": [
+    "issue-1573",
+    "pr-1669",
+    "pr-1576"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "fix(server): require the per-run token on the Unix control socket",
+   "members": [
+    "pr-1043"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Close the in-memory task stores in three MCP outcome tests on Python 3.13",
+   "members": [
+    "issue-2200",
+    "pr-2242"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "open: a file name ending in .zip or .mov is never a website",
+   "members": [
+    "pr-1816"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "open: treat a Windows drive path as a folder, not a scheme",
+   "members": [
+    "pr-921"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(point): add local Deixis OpenAI-compatible pointer lane",
+   "members": [
+    "pr-201",
+    "pr-746"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Ignore a cancelled mouse hold until the button comes up",
+   "members": [
+    "pr-2456"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Pointer lane: a drag Dexter finishes in its last step is sent, and one still held is not done",
+   "members": [
+    "pr-2061"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Send the client platform in the Dexter pointer handshake",
+   "members": [
+    "pr-2605"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "dexter: reach a remote server through the system proxy, as the other WebSocket lanes do",
+   "members": [
+    "pr-1571"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the first Dexter action row when the reply arrives within a tick",
+   "members": [
+    "pr-2478"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(point): keep Dexter commands bound to their source frame",
+   "members": [
+    "pr-1627"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Pointer lane: a click right after a drag in the same step is not lost",
+   "members": [
+    "pr-2054"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Report a timeout when Dexter\u2019s last command goes unacknowledged",
+   "members": [
+    "pr-756"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "point: check a guard box as a box when it is configured",
+   "members": [
+    "pr-1557",
+    "pr-1091"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Pointer lane: a double click still down is not followed by a third click",
+   "members": [
+    "pr-2043"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep return moves after clicks and scrolls in the pointer lane",
+   "members": [
+    "pr-452",
+    "pr-2299",
+    "pr-1865"
+   ],
+   "note": "Pre-linked group: same defect/request (issue plus its PRs or competing PRs)"
+  },
+  {
+   "title": "Pointer lane: a press that spans Dexter steps is one press or drag",
+   "members": [
+    "pr-2013"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(point): validate session_id, rect sizes, and finite values in wire encoders",
+   "members": [
+    "pr-658"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "point: bound what the pointer server sends before the lane acts on it",
+   "members": [
+    "pr-1549"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "wire: raise WireError for a malformed step_status",
+   "members": [
+    "pr-164"
+   ],
+   "note": "single"
+  }
+ ]
+}

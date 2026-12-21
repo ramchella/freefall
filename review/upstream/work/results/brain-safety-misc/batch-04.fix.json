@@ -1,0 +1,93 @@
+{
+ "items": [
+  {
+   "id": "pr-2229",
+   "cid": "C08-020",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "gate.py track_line/line_check reconstructed the typed line append-only; ['type \"do ls\"','press home','type \"su\"','press return'] reached allow while the field held 'sudo ls'. Upstream patch applied (TypedLine.disturbed, CARET_KEYS, _moves_caret; a caret move inside a pending line makes its Return confirm; deny still wins; Return clears). tests/test_gate_typed_line.py: 53 passed, incl. session path via WireGate.",
+   "fix_commit": "09575e10"
+  },
+  {
+   "id": "pr-954",
+   "cid": "C08-024",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "at_command_position (gate.py) only treated $( as a command start, so 'cat <(freefall run --live --yes-live)' was confirm, allowed with confirmations off. Now <( and >( count, in Python and the Rust mirror clients/brain/gate/src/agent.rs (parity kept, two DENY cases added). tests/test_gate_self_launch.py + tests/test_gate_parity_fixture.py pass; cargo test -p freefall-gate agent: 6 passed.",
+   "fix_commit": "e3536ade"
+  },
+  {
+   "id": "pr-511",
+   "cid": "C08-026",
+   "finding_valid": "valid",
+   "disposition": "already-fixed-locally",
+   "evidence": "The PR's evidence (41 Windows failures in tests/test_hold_bypass_probes.py and test_gate_fast_path.py) came from tests running macOS-shortcut cases on a Windows brain; fork (and upstream main) fixed that with tests/brain_host.py:24 as_brain_host plus tests/conftest.py:115-122 pinning the brain host ('Windows-safe gate tests', 027b9aa6). The runtime scenario (Windows brain + macOS client, so 'delete' becomes 'forwarddelete') cannot happen: the brain only accepts local clients (server/__init__.py:247 loopback TCP on Windows; unix socket elsewhere), so a Windows brain only serves a Windows client. The gate-only key_name patch would cover an unsupported configuration and was not applied.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1324",
+   "cid": "C00-000",
+   "finding_valid": "valid",
+   "disposition": "feature-or-intentional",
+   "evidence": "providers/chatgpt.py:187-194 ownership_issue() fails closed on purpose on Windows with a user message ('file ownership checks are unavailable on this platform. Choose another provider'). Enabling it is a new Windows feature: about 400 lines of ctypes owner/DACL trust parsing plus codex.exe discovery, security-sensitive and impossible to verify here (Windows runtime). Product decision: whether to support the ChatGPT-plan provider on Windows. If yes, #1948 is the better candidate (tested on real Windows, reviewer findings on SIDs and shims addressed); #1324 overlaps it.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1948",
+   "cid": "C00-000",
+   "finding_valid": "valid",
+   "disposition": "feature-or-intentional",
+   "evidence": "Same root cause as #1324: chatgpt.py:187-205 has a POSIX-only ownership check that fails closed on Windows on purpose; find_codex/accounts.find return None there. The PR adds an allow-list DACL check, .exe-only discovery (npm-native and Store layouts) and a Windows child-environment keep-list. It is about 400 lines, still under review upstream, and needs Windows runtime verification, which is pending. Product decision: support the ChatGPT-plan provider on Windows.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1750",
+   "cid": "C00-052",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "chatgpt.py:779, telemetry.py:33, tasks/__init__.py:54, update.py:484, app_notes.py:217, safety/acting.py:87 used mkdir(mode=0o700, parents=True), and catalog.py:209 / local_speech.py:252 used plain mkdir(parents=True). Under umask 0002, created parents such as ~/.freefall came out 0775, and server socket_path (server/__init__.py:35-44) then refused to start. Upstream make_private_dirs applied (src/freefall/private_dirs.py). tests/test_data_dir.py: 10 passed (umask 0002 cases); touched modules import.",
+   "fix_commit": "83081aff"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "09575e10",
+   "cids": [
+    "C08-020"
+   ],
+   "upstream_refs": [
+    "#2229"
+   ],
+   "user_symptom": "A planner could type a command's tail, press Home or an arrow, type the head and press Return, which ran 'sudo ls' or 'rm -rf /' without the gate denying or asking.",
+   "tests_run": "tests/test_gate_typed_line.py (53 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Before/after not demonstrated, per the speed rules; the upstream PR reports the new cases reached allow before the fix."
+  },
+  {
+   "sha": "e3536ade",
+   "cids": [
+    "C08-024"
+   ],
+   "upstream_refs": [
+    "#954"
+   ],
+   "user_symptom": "A typed 'cat <(freefall run --live --yes-live)' was only confirmed, not refused, and ran when confirmations were off.",
+   "tests_run": "tests/test_gate_self_launch.py, tests/test_gate_parity_fixture.py (85 passed); cargo test -p freefall-gate --lib agent (6 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Before/after not demonstrated, per the speed rules; the upstream PR reports confirm before and deny after."
+  },
+  {
+   "sha": "83081aff",
+   "cids": [
+    "C00-052"
+   ],
+   "upstream_refs": [
+    "#1750"
+   ],
+   "user_symptom": "On Linux with umask 0002, running anything that made a ~/.freefall subfolder first (e.g. doctor --ping with chatgpt:) left ~/.freefall at 0775, and every later 'freefall serve' failed with '~/.freefall must be private (0700)'.",
+   "tests_run": "tests/test_data_dir.py (10 passed); import check of the touched modules",
+   "fail_before_pass_after": false,
+   "pending_verification": "Linux runtime not exercised (the test simulates umask 0002 on macOS); Windows is unaffected (mode ignored)."
+  }
+ ]
+}

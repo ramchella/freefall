@@ -1,0 +1,253 @@
+[
+ {
+  "cid": "C12-001",
+  "title": "Busy brain port 8765: brain prints 'listening' before bind, client shows bare HTTP error, Windows launcher cannot cope with a held port",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1055",
+    "category": "bug",
+    "finding": "`freefall serve` prints 'brain listening' before binding the port, so a port already in use shows listening then an error; Rust client reports only a bare HTTP status when another program owns the port.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; maintainer acknowledged tester's findings (PR does not compile, test broken), not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1847-1852 print('brain listening ...') precedes asyncio.run(serve(...)); EADDRINUSE handled after. PR's Rust part does not compile against tungstenite 0.30 per tester"
+   },
+   {
+    "id": "issue-1048",
+    "category": "bug",
+    "finding": "Port 8765 busy (Docker): hand-started brain prints 'listening' before bind fails, client shows only 'HTTP 404' handshake error, and MSI brain reports Python 'not bundled'.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; maintainer: auto-started brain falls back to next free port in v0.3.0, the rest not fixed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py:1847-1852 prints 'brain listening' before asyncio.run(serve) binds; clients/core/src/transport.rs:231 'handshake failed: {e}' with no hint; cli.py:1775 checks brain/manifest.json. Client auto-start fallback present (clients/windows/src/brain.rs:197-211)."
+   },
+   {
+    "id": "pr-2190",
+    "category": "bug",
+    "finding": "Start menu launcher freefall.cmd hardcodes brain port 8765, so a busy port (Docker etc.) leaves it unable to start a brain; PR probes 8765-8775 and passes the chosen port through.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (taken into a third-party unofficial build)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:48 sets FREEFALL_OWNER_BRAIN=ws://127.0.0.1:8765 unconditionally; no src/freefall/windows_port.py. Reviewer noted second-launch case would spawn another brain."
+   },
+   {
+    "id": "pr-1869",
+    "category": "bug",
+    "finding": "When port 8765 is held by a non-brain program the Windows launcher starts a second brain that exits immediately, waits a minute, and points at a closed window.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open; author defers to #2190 (port fallback)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:34-58 exit-1 path starts brain and polls 60x with no port-held check"
+   }
+  ]
+ },
+ {
+  "cid": "C12-005",
+  "title": "Windows Background mouse routed by global WindowFromPoint, so a covering window yields off_target_window",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-863",
+    "category": "bug",
+    "finding": "On Windows 11, Background and Private mode return off_target_window for clicks. Comments trace this to coordinate clicks landing on a window that covers the target, after the planner fell back to points.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; commenters attribute it to an occluded target and coordinate fallback (intended refusal)",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Measurements in the comments show the refusal is the off-target gate working as designed when the target is covered. Whether to change it is a product decision; it was not reproduced here."
+   },
+   {
+    "id": "pr-795",
+    "category": "bug",
+    "finding": "Windows Background mode routes mouse/wheel via global WindowFromPoint, so a window of another app covering the target makes clicks fail with off_target_window.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community approvals, not merged",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/input.rs:97 and :114 WindowFromPoint(screen) then owned_by check -> off_target_window when occluded; no winlist::window_at"
+   }
+  ]
+ },
+ {
+  "cid": "C12-006",
+  "title": "Windows Background UIA actions (SetValue/Invoke/SetFocus) steal the foreground",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-747",
+    "category": "bug",
+    "finding": "Windows Background-mode UIA actions (Invoke, SetValue, SetFocus) activate the target and steal foreground focus while takeover detection is off.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; partial fix proposed in #2584",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/ax.rs:84 creates CUIAutomation (no AutoSetFocus=false); reporter measured on Win11 with harness."
+   },
+   {
+    "id": "pr-2584",
+    "category": "bug",
+    "finding": "Background-mode UIA SetValue/Invoke auto-focus the element; PR uses CUIAutomation8 and disables IUIAutomation2::AutoSetFocus in Background.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/ax.rs:21,84 uses CUIAutomation only; no AutoSetFocus in tree. Partial fix (click handlers still take focus)."
+   },
+   {
+    "id": "pr-1668",
+    "category": "feature",
+    "finding": "In Windows Background mode, 'type #N' uses ValuePattern.SetValue, which brings the target app to the foreground (#747). The PR sends WM_CHAR to classic Edit/RichEdit controls instead.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/src/win/ax.rs:279-281 still uses SetValue, with no WM_CHAR or EM_SETSEL path. The change alters behaviour (appends via messages), so it needs a product decision and Windows verification."
+   }
+  ]
+ },
+ {
+  "cid": "C12-008",
+  "title": "Windows 10 capture: CreateForWindow E_INVALIDARG ('window item') before any command",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2538",
+    "category": "bug",
+    "finding": "On Windows 10 22H2, background --private capture fails at CreateForWindow with E_INVALIDARG (0x80070057) before any command runs.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; diagnostics PRs #2547/#2548/#2618 open",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "clients/windows/src/win/capture.rs window_image still calls CreateForWindow with the error 'window item'. The cause is unknown and needs a Windows 10 machine."
+   },
+   {
+    "id": "pr-2618",
+    "category": "tests-only",
+    "finding": "Adds an opt-in Windows test that captures the fixture window while it is in the foreground, to help diagnose #2538 (CreateForWindow E_INVALIDARG on Windows 10); it fixes nothing.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response (one review suggestion)",
+    "finding_valid": "unclear",
+    "local_status": "not-applicable-to-fork",
+    "evidence": "Diagnostic only; clients/windows/tests/e2e_windows.rs has no foreground capture test. Running it needs a Windows 10 desktop, so it cannot be checked here."
+   },
+   {
+    "id": "pr-2547",
+    "category": "feature",
+    "finding": "Adds capture stage and foreground status to Windows `capture: window item` errors for diagnosing #2538.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "diagnostic-only change; does not fix the HRESULT cause"
+   }
+  ]
+ },
+ {
+  "cid": "C12-009",
+  "title": "Windows Graphics Capture IsSupported fails with E_ACCESSDENIED, client exits as 'not supported'",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1266",
+    "category": "bug",
+    "finding": "On a Windows 11 25H2 signed-in desktop, the client exits with 'Windows.Graphics.Capture is not supported here'. The real error is E_ACCESSDENIED from IsSupported, probably an AppPrivacy policy.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; 0.3.0 splits the error (capture_unavailable) but has no fallback",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "capture.rs:267 uses frame::capture_unavailable(session, supported), so the error is now surfaced. There is still no RoInitialize, AppPrivacy check or GDI fallback. Environment-specific and not reproducible here."
+   },
+   {
+    "id": "issue-1783",
+    "category": "question-support",
+    "finding": "GraphicsCaptureSession.IsSupported returns E_ACCESSDENIED (0x80070005) in a restricted execution context on Windows 11.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; commenter could not reproduce on a normal interactive desktop",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Reporter tested only a restricted context; clients/windows/src/win/capture.rs:266 already surfaces message+HRESULT. Needs Windows to confirm; likely environmental."
+   },
+   {
+    "id": "pr-1790",
+    "category": "feature",
+    "finding": "Adds `freefall-windows --check-capture` diagnostic that runs only IsSupported/session checks and exits.",
+    "severity": "none",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "n/a",
+    "evidence": "No check-capture/check_capture anywhere under clients/; diagnostic only, cause of #1783 unconfirmed."
+   },
+   {
+    "id": "pr-1566",
+    "category": "bug",
+    "finding": "Windows capture (WGC) fails on some machines (#1266); PR adds diagnostics, WinRT init and opt-in DXGI/GDI fallback, but bundles ~28k lines of unrelated Windows app/installer/speech work.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open; reviewer asked to split capture changes from the bundled desktop app work",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "94-file +28759 diff (diffs/1566.diff); capture.rs has no RoInitialize/GDI fallback; root cause of #1266 not established"
+   }
+  ]
+ },
+ {
+  "cid": "C12-010",
+  "title": "Smart App Control blocks the unsigned Windows client; launcher shows only a generic exit code",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1826",
+    "category": "bug",
+    "finding": "Smart App Control blocks the unsigned freefall-windows.exe and the Start menu launcher reports only a generic exit code.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "freefall.cmd:79-83 client_failed prints generic 'exited with code %CODE%'; README:248 says client still unsigned. Real fix (Authenticode signing) is release infra, only the hint is code-fixable."
+   },
+   {
+    "id": "pr-1840",
+    "category": "bug",
+    "finding": "Windows launcher (freefall.cmd) tells user to reinstall when the unsigned client is blocked by Smart App Control, which cannot help; message should name the likely block.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd:83 still 'Run that file in a terminal to see the error, or reinstall Freefall.'"
+   },
+   {
+    "id": "pr-2191",
+    "category": "bug",
+    "finding": "Windows launcher shows a generic error when App Control/Smart App Control blocks the client (exit 1073751882); PR adds a specific policy-block hint.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/windows/packaging/freefall.cmd has no 1073751882/policy_block handling; falls to :client_failed"
+   }
+  ]
+ }
+]

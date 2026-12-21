@@ -1,0 +1,26 @@
+{
+  "lane": "rust-core",
+  "batch": "batch-01",
+  "branch": "codex/upstream-review-lane-rust-core",
+  "worktree": "/Users/ramchella/dev/freefall-upstream-review-lanes/rust-core",
+  "items": [
+    {"id": "pr-785", "cid": "C10-094", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "session.rs Commands handler called run_queue() immediately; with an expired wait it posted queued and new commands before reading a buffered Paused/Listening label. New session_fake test a_batch_ahead_of_stop_cannot_resume_an_expired_wait FAILED before the fix (posted key_down a/b after Paused) and passes after. Upstream patch applied as-is. All freefall-client-core tests pass. Windows/Linux runtime verification pending.",
+     "fix_commit": "26a62dd4"},
+    {"id": "pr-468", "cid": "C10-096", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "capture_once plan_capture Err / guard-trip paths only logged and returned Ok(false); frames/tables stayed valid, so delayed clicks/typing/element presses on pre-loss frames were accepted. Upstream patch applied via 3-way merge (context only differed). pid-reuse session_fake check fails without the change (no stale_target) and passes with it; new inline test passes; all core tests pass. Windows/Linux runtime verification pending.",
+     "fix_commit": "f1795cb6"},
+    {"id": "pr-1263", "cid": "C10-095", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "run() mapped pointer lines through the frame's stored region with no check that the display layout was unchanged. Upstream patch applied (3-way): frames keep display bounds; pointer lines refresh live layout (cheap EnumDisplayMonitors on Windows) and are refused with stale_target if bounds differ. 10 moved_display session_fake tests and all core tests pass. Linux backends have a no-op refresh so the check is inert there. Windows runtime verification pending.",
+     "fix_commit": "5c6a5380"},
+    {"id": "pr-1290", "cid": "C10-092", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "run_element used .find() (first match) on both the planner table and the live re-read; Windows uia::locate also returned the first match. Upstream patch adapted to the fork's SavedTable/TableEntry (dialog and row_id checks preserved): refuse with off_target_element on twins; locate returns None on a twin in the full UIA tree; owned-dialog nested copies are de-duplicated (needed, otherwise every owned-dialog button would be refused as its own twin). All core tests, 19 host-run uia tests and make check-windows pass. Windows runtime (live UIA tree) verification pending.",
+     "fix_commit": "8158b42a"}
+  ],
+  "commits": [
+    {"sha": "26a62dd4", "cids": ["C10-094"], "upstream_refs": ["#785"], "tests_run": "cargo test -p freefall-client-core (all pass)", "fail_before_pass_after": true},
+    {"sha": "f1795cb6", "cids": ["C10-096"], "upstream_refs": ["#468"], "tests_run": "cargo test -p freefall-client-core (all pass)", "fail_before_pass_after": true},
+    {"sha": "5c6a5380", "cids": ["C10-095"], "upstream_refs": ["#1263"], "tests_run": "cargo test -p freefall-client-core (all pass)", "fail_before_pass_after": false},
+    {"sha": "8158b42a", "cids": ["C10-092"], "upstream_refs": ["#1290"], "tests_run": "cargo test -p freefall-client-core; cargo test -p freefall-windows uia (19 pass); make check-windows", "fail_before_pass_after": false}
+  ]
+}

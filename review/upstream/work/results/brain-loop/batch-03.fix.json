@@ -1,0 +1,35 @@
+{
+ "items": [
+  {"id": "pr-1460", "cid": "C03-019", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "loop.py top-of-turn recovery treated every interrupt (user, needs_replan, dispatch.py 'command rejected') as a takeover: idle wait with no max_seconds bound, 'The user interrupted' fed to the model; last-turn takeover ended max_turns; _wait_frames read only killswitch so a stop/takeover during a hold became 'the app stopped sending the screen'. Fixed by recording interrupt reasons, bounding the idle wait, keeping interrupts that land during let-go pending, ending a pending takeover as stopped, and ending _wait_frames on _stopping(). PR's done-check-hold change not taken (fork handles done-check takeover differently). tests/test_takeover_recovery.py + tests/test_held_frames_stop.py: 8 fail before, all pass after; test_frames_held, test_frame_hold_recovery, test_brain, test_stop_before_send, test_planner_frames pass.",
+   "fix_commit": "5702358c"},
+  {"id": "pr-2394", "cid": "C03-108", "finding_valid": "valid", "disposition": "feature-or-intentional",
+   "evidence": "Real Windows usability gap, but the fork's design (issue #236, loop.py _ask_terminal/_refocus, tests/test_cli_refocus.py) is that the user brings the terminal forward to answer and the brain refocuses the target afterward. Letting a global F8/F9 hook approve safety-gate confirmations is a safety/product decision (a new approval channel outside the terminal) and a ~200-line change; Windows runtime verification pending.",
+   "fix_commit": ""},
+  {"id": "issue-2551", "cid": "C03-108", "finding_valid": "n/a-feature", "disposition": "feature-or-intentional",
+   "evidence": "Request for F8/F9 hotkey confirmation in CLI live on Windows; same product/safety decision as PR #2394. Current behaviour (stdin y/N, user focuses the terminal, target refocused after) is intentional per issue #236.",
+   "fix_commit": ""},
+  {"id": "pr-1044", "cid": "C03-028", "finding_valid": "unclear", "disposition": "feature-or-intentional",
+   "evidence": "prompt.py build_context inserts task/transcript/notes/feedback/hints raw, as described, but these are the user's own text and Freefall's own lines, not an untrusted boundary (screen text is already labeled untrusted in the Elements block; app notes go through plain_note). The PR's plain_note on the task would strip code fences and newlines the user asked to type and flatten the Tasks block and multi-line hints, a regression; marker stripping does not stop plain-language injection. Hardening the transcript (ambient audio) needs a quoting design decision, not this patch.",
+   "fix_commit": ""},
+  {"id": "pr-1341", "cid": "C03-051", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "loop.py _decide printed/logged str(exc) for decision_error. Now uses redact.error_text. tests/test_decision_error_redacts.py fails 3 cases before, passes after.",
+   "fix_commit": "da430ecf"},
+  {"id": "pr-2265", "cid": "C03-051", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Same decision_error leak (httpx URL with key in path); its test file taken as tests/test_decision_error_redacts.py, fails before/passes after.",
+   "fix_commit": "da430ecf"},
+  {"id": "pr-571", "cid": "C03-051", "finding_valid": "valid", "disposition": "confirmed-fixed",
+   "evidence": "Key-leak part fixed: decision_error, doctor _ping, Live tool/event errors, CLI voice errors, push-to-talk failure detail now go through error_text/redact; configured_secrets also scrubs the stripped value of a whitespace-padded key (test added). Not taken: telemetry-wide redact of every record (runs the scrubber incl. system-proxy lookup on every event). The PR's other two parts are separate findings not fixed here: background hint only on macOS (session.py BACKGROUND_HINT gated on macos) and offline decider navigation phrases (decide/local.py) - left for their lanes.",
+   "fix_commit": "da430ecf"}
+ ],
+ "commits": [
+  {"sha": "da430ecf", "cids": ["C03-051"], "upstream_refs": ["#1341", "#2265", "#571"],
+   "user_symptom": "A failed decision call, doctor ping, Live tool error or voice error could print an API key or proxy password to the terminal and runs/*.jsonl; a key pasted with a stray space escaped redaction.",
+   "tests_run": "tests/test_decision_error_redacts.py, tests/test_redact.py, tests/test_doctor_ping.py, tests/test_live_agent_refs.py",
+   "fail_before_pass_after": true, "pending_verification": "none"},
+  {"sha": "5702358c", "cids": ["C03-019"], "upstream_refs": ["#1460"],
+   "user_symptom": "A rejected line or replan made the run wait for the user to stop typing (unbounded) and told the model the user interrupted; a takeover on the last turn ended as max_turns; Esc twice during a screen hold was reported as a capture error.",
+   "tests_run": "tests/test_takeover_recovery.py, tests/test_held_frames_stop.py, tests/test_frames_held.py, tests/test_frame_hold_recovery.py, tests/test_brain.py, tests/test_stop_before_send.py, tests/test_planner_frames.py",
+   "fail_before_pass_after": true, "pending_verification": "none"}
+ ]
+}

@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C03-050",
+  "title": "brain/brain: A double-Esc stop or user takeover that lands while step_done (early-done or verify_done) is pending is ignored: a late high score declares the run done, or a missing verdict returns unverified,...",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-495",
+    "category": "bug",
+    "finding": "A double-Esc stop or user takeover that lands while step_done (early-done or verify_done) is pending is ignored: a late high score declares the run done, or a missing verdict returns unverified, instead of stopped/replan.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2440-2447 early-done branch only checks p>=threshold; loop.py:2537-2549 after _verify_done has no killswitch.stopped/interrupted check"
+   }
+  ]
+ },
+ {
+  "cid": "C03-058",
+  "title": "brain/brain: Double-Esc during the post-action settle wait is not observed until the wait ends (up to app_response_timeout_s), leaving held keys down and possibly reporting max_turns instead of stopped.",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1409",
+    "category": "bug",
+    "finding": "Double-Esc during the post-action settle wait is not observed until the wait ends (up to app_response_timeout_s), leaving held keys down and possibly reporting max_turns instead of stopped.",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2152-2183 _settle awaits ring.wait_change_after with no killswitch polling; loop.py:2577 settle then _after_repeat without stop check"
+   }
+  ]
+ },
+ {
+  "cid": "C03-091",
+  "title": "brain/brain: Esc twice during the post-takeover idle wait ends the wait but the loop still starts another planner turn (and early step_done can report success).",
+  "severity": "failed-stop",
+  "members": [
+   {
+    "id": "pr-1585",
+    "category": "bug",
+    "finding": "Esc twice during the post-takeover idle wait ends the wait but the loop still starts another planner turn (and early step_done can report success).",
+    "severity": "failed-stop",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:2392-2406 interrupted branch falls through to _wait_frames and turn += 1 without re-checking killswitch.stopped"
+   }
+  ]
+ },
+ {
+  "cid": "C03-004",
+  "title": "brain/brain: On ax_focus_failed the brain re-sends the line under the same cmd_id, which the macOS client's SeenCommands drops, so WireSink waits 30 s for 'no acknowledgement'; typed_line is also...",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1772",
+    "category": "bug",
+    "finding": "On ax_focus_failed the brain re-sends the line under the same cmd_id, which the macOS client's SeenCommands drops, so WireSink waits 30 s for 'no acknowledgement'; typed_line is also double-counted or left stale.",
+    "severity": "hang",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:1445-1472 fallback calls executor.execute again; dispatch.py:533 allocates s.cmd_id once per dispatch and 338 requests with s.cmd_id; app/Sources/FreefallCore/SeenCommands.swift dedups ids"
+   }
+  ]
+ }
+]

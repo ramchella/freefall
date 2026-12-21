@@ -1,0 +1,139 @@
+[
+ {
+  "cid": "C16-102",
+  "title": "macOS: complete Background Select All support for WebKit fields",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-540",
+    "category": "bug",
+    "finding": "Background Select-All replacement writes AXSelectedText first; WebKit fields accept that write as a no-op so the replacement fails as replacement_unverified instead of using the AXValue whole-value write.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (earlier Cmd+A fix e9277459 is a separate change)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallClient/Executor.swift:663 order [kAXSelectedTextAttribute, kAXValueAttribute]; patch applies cleanly (fails safe: ok:false, no wrong text)"
+   }
+  ]
+ },
+ {
+  "cid": "C17-000",
+  "title": "macOS confirmation pill: unbounded width on long summaries pushes buttons off screen, plus dropped/takeover after Approve",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1805",
+    "category": "bug",
+    "finding": "macOS confirmation pill grows without bound for long summaries (fixedSize + lineLimit(1)) pushing Cancel/approve off screen, first click on non-activating panel can be dropped, and pointer motion right after approving triggers takeover pause.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BuddyViews.swift:227 Text(summary).lineLimit(1) and :242 .fixedSize() with no max width; no acceptsFirstMouse on overlay hosting view (only DrawOverlay.swift:239); no post-approval move grace. Fork renamed 'Now' to 'Approve' and changed confirmation flow, so adapt carefully"
+   },
+   {
+    "id": "issue-1804",
+    "category": "bug",
+    "finding": "Confirmation pill with a long summary grows past the overlay/screen (lineLimit(1)+fixedSize, unclamped 600pt frame) so Cancel/Approve can be unreachable; also Approve click can be dropped or followed by takeover.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; linked PRs #1805, #2291 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "BuddyViews.swift:227 Text(summary).lineLimit(1) with .fixedSize() at :241; Overlay.swift:117 fixed .frame(width:600) with no screen clamp; Overlay.swift:280 plain NSHostingView; ClientSession.swift:137 acceptsTakeover ignores confirm != nil. Takeover part needs runtime check."
+   }
+  ]
+ },
+ {
+  "cid": "C17-021",
+  "title": "open: find an app by one whole word of its name",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-209",
+    "category": "bug",
+    "finding": "'open Chrome' fails with open_not_found because the Mac client only matches exact app bundle names (Google Chrome).",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; maintainer agreed with idea, requested guards against generic words; author revised (d810930), reviewer confirmed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:776-788 resolveOpen: OpenTarget.resolve exact filename, Apps.find (exact localizedName/bundle id/executable), ApplicationNames.installed (exact/localized/whitespace-collapsed full name only). No whole-word match. Fix carries wrong-app risk (maintainer found 'code','vpn','pdf' opening wrong apps in first version)."
+   }
+  ]
+ },
+ {
+  "cid": "C17-023",
+  "title": "macOS: keep confirmation pill visible when Show the buddy is off",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1780",
+    "category": "bug",
+    "finding": "With 'Show the buddy' off, the confirmation pill is never mounted, so the overlay ignores clicks and safety confirmations silently time out to deny.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Overlay.swift:95 'if model.visible && onThisScreen' wraps PillContent (:112-117); AppState.swift:187 showBuddy sets overlay.model.visible. Fails safe (deny) but blocks all confirmed actions."
+   }
+  ]
+ },
+ {
+  "cid": "C17-024",
+  "title": "Keep full-display overlays aligned when the Mac safe area changes",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2677",
+    "category": "bug",
+    "finding": "Full-display overlay NSHostingViews adopt safe-area insets and size themselves, so SwiftUI controls and their AppKit hit areas are offset when the top safe area changes.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Overlay.swift:280 plain NSHostingView; DrawOverlay.swift:238 FirstClickHostingView subclasses NSHostingView with no sizingOptions=[]/safeAreaRegions=[]"
+   }
+  ]
+ },
+ {
+  "cid": "C17-040",
+  "title": "Private Drive on macOS: clicks and keys reach the shared app",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1583",
+    "category": "bug",
+    "finding": "Private Drive on macOS: clicks on a non-front shared app are lost but reported done, keys are refused because nothing brings the app forward, the macOS 27 pointer window and Freefall's own pill block clicks.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open; included in batch PR #2195; external reviewer verified tests and noted fail-open edge cases",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "Executor.swift:305-343 Drive path: no activation of the target before press, keys only waitFrontmost(target.pid) then fail with keysOffTarget; no pointer-row skip in offTarget stack check; no OwnWindows pill yield. Pointer-window part is macOS 27 only."
+   }
+  ]
+ },
+ {
+  "cid": "C17-044",
+  "title": "macOS: identify non-focus system owners by executable path across locales",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1771",
+    "category": "bug",
+    "finding": "SecureFieldMask.frontIsOnTop matches system non-focus window owners by English kCGWindowOwnerName; on localized macOS (e.g. zh_CN Dock) the fallback never passes and frames are held indefinitely.",
+    "severity": "functional",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SecureFieldMask.swift:449-451 isSystemNonFocusOwner requires nonFocusOwners[name] (English keys) before checking path. Only hits the kAXErrorCannotComplete fallback path; localization claim not verified here."
+   }
+  ]
+ }
+]

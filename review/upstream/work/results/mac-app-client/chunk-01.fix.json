@@ -1,0 +1,136 @@
+{
+ "items": [
+  {
+   "id": "pr-540",
+   "cid": "C16-102",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Executor.replaceSelection wrote kAXSelectedTextAttribute first; selection is verified to span the whole value, so a single AXValue write is equivalent and WebKit honours it. Upstream patch applied unchanged; BackgroundSelectAllTests 8 passed incl. new WebKit no-op case.",
+   "fix_commit": "4d94e1e8"
+  },
+  {
+   "id": "pr-1805",
+   "cid": "C17-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "BuddyViews ConfirmPill had Text(summary).lineLimit(1)+.fixedSize() inside an unclamped 600pt slot. Adapted: MaxWidthLayout cap 520pt, 2-line wrap, fixed buttons ('Approve' label and fork accessibility text kept), OverlayLayout screen clamp/flip, FirstClickHostingView for first click. NOT taken: post-approval pointer grace and confirm-pending takeover exemption (changes InputArbiter safety rule; product decision), per-display pillRect map. ConfirmPillTests 14 passed.",
+   "fix_commit": "1f63e681"
+  },
+  {
+   "id": "issue-1804",
+   "cid": "C17-000",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Same root cause as #1805 (unbounded pill width, no screen clamp, dropped first click). Layout and first-click parts fixed; takeover-after-Approve part left as a safety-gate product decision (acceptsTakeover in ClientSession.swift:140 still pauses on pointer motion once 'Working' sets planning).",
+   "fix_commit": "1f63e681"
+  },
+  {
+   "id": "pr-209",
+   "cid": "C17-021",
+   "finding_valid": "valid",
+   "disposition": "feature-or-intentional",
+   "evidence": "Gap is real (resolveOpen matches exact names only, so 'open Chrome' -> open_not_found), but the fix is a fuzzy last-word app-name guess that reviewers showed opens wrong apps ('code','vpn','pdf') and needed several rounds of heuristics; still unmerged upstream. Needs a product decision on accepting guessed app targets (wrong-target risk); the brain can retry with the full name.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1780",
+   "cid": "C17-023",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Overlay.swift mounted PillContent only inside 'if model.visible && onThisScreen', so with Show the buddy off confirmations never drew and timed out to deny. Upstream patch applied unchanged; ConfirmPillTests 11 passed incl. 3 hidden-buddy cases.",
+   "fix_commit": "3365f5f5"
+  },
+  {
+   "id": "pr-2677",
+   "cid": "C17-024",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Overlay and draw hosts were plain/subclassed NSHostingView with default sizingOptions and safeAreaRegions. Adapted upstream OverlayHostingView (FirstClickHostingView now derives from it and hosts the companion overlay too). Tests 'ConfirmPillTests|aFullDisplayLayerDoesNotResize|Draw' 55 passed.",
+   "fix_commit": "d726d76e"
+  },
+  {
+   "id": "pr-1583",
+   "cid": "C17-040",
+   "finding_valid": "valid",
+   "disposition": "confirmed-unfixed",
+   "evidence": "Present: Executor.swift:320-357 Drive path never activates the target before a press; keys only waitFrontmost then fail keysOffTarget; no pointer-row skip; pill blocks. Not fixed here: a 4-part Drive behaviour change (keys now bring the app forward, pill yields 0.4s, macOS 27 pointer-row skip) that an external reviewer flagged for fail-open edge cases, overlaps the user's in-progress Drive work on reliability/desktop-observability (893cb961 overlay click-through), and needs real macOS 27 / Chrome runtime verification.",
+   "fix_commit": ""
+  },
+  {
+   "id": "pr-1771",
+   "cid": "C17-044",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "SecureFieldMask.isSystemNonFocusOwner required English kCGWindowOwnerName before checking the exact system executable path; owner names are localized. Upstream patch applied unchanged (path-only, /System/Volumes still rejected). SecureFieldWebFocusTests 40 passed. Localized-macOS runtime check pending.",
+   "fix_commit": "6aa37e26"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "4d94e1e8",
+   "cids": [
+    "C16-102"
+   ],
+   "upstream_refs": [
+    "#540"
+   ],
+   "user_symptom": "After Select All in a WebKit field (Safari, Mail, web views), typed replacement text never landed; step failed replacement_unverified.",
+   "tests_run": "app/scripts/test.sh --filter BackgroundSelectAllTests (8 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Live WebKit field run"
+  },
+  {
+   "sha": "3365f5f5",
+   "cids": [
+    "C17-023"
+   ],
+   "upstream_refs": [
+    "#1780"
+   ],
+   "user_symptom": "With 'Show the buddy' off, confirmation pill never appeared and every confirmed action silently timed out to deny.",
+   "tests_run": "app/scripts/test.sh --filter ConfirmPillTests (11 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Manual check in the running app"
+  },
+  {
+   "sha": "1f63e681",
+   "cids": [
+    "C17-000"
+   ],
+   "upstream_refs": [
+    "#1804",
+    "#1805"
+   ],
+   "user_symptom": "Long confirmation summaries pushed Cancel/Approve off the pill or screen, so the user could not answer; first click on the pill could be dropped.",
+   "tests_run": "app/scripts/test.sh --filter ConfirmPillTests (14 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Visual check of a long summary in the running app; post-approval takeover grace not taken (product decision)"
+  },
+  {
+   "sha": "d726d76e",
+   "cids": [
+    "C17-024"
+   ],
+   "upstream_refs": [
+    "#2677"
+   ],
+   "user_symptom": "When the top safe area changed, overlay controls were drawn in one place and clickable in another.",
+   "tests_run": "app/scripts/test.sh --filter 'ConfirmPillTests|aFullDisplayLayerDoesNotResize|Draw' (55 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Notched-display runtime check"
+  },
+  {
+   "sha": "6aa37e26",
+   "cids": [
+    "C17-044"
+   ],
+   "upstream_refs": [
+    "#1771"
+   ],
+   "user_symptom": "On non-English macOS, secure-field fallback never cleared the Dock/Control Center owners, so captured frames were held indefinitely.",
+   "tests_run": "app/scripts/test.sh --filter SecureFieldWebFocusTests (40 passed)",
+   "fail_before_pass_after": false,
+   "pending_verification": "Run on a localized (e.g. zh_CN) macOS"
+  }
+ ]
+}

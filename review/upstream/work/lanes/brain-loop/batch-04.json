@@ -1,0 +1,96 @@
+[
+ {
+  "cid": "C03-074",
+  "title": "brain/brain: A separately started brain with a remote self-hosted endpoint (FREEFALL_OLLAMA_BASE_URL or --config) does not report the endpoint in session.created, so the Rust client's disclosure::recipient...",
+  "severity": "security",
+  "members": [
+   {
+    "id": "issue-2286",
+    "category": "security",
+    "finding": "A separately started brain with a remote self-hosted endpoint (FREEFALL_OLLAMA_BASE_URL or --config) does not report the endpoint in session.created, so the Rust client's disclosure::recipient treats it as local and omits the remote server from consent.",
+    "severity": "security",
+    "platform": "linux",
+    "upstream_outcome": "open, linked PR #2320 open; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/disclosure.rs:114-120 None base_url for ollama/lmstudio/vllm/nemotron => None (local); base_url comes from client env (env_base_url:140); session.py has no endpoint field. Affects Linux and Windows Rust clients; protocol change needed"
+   },
+   {
+    "id": "pr-2320",
+    "category": "security",
+    "finding": "Rust client disclosure/consent prompt infers self-hosted provider location from the client's own env only, so a brain configured (TOML/env) with a remote ollama/vllm/whisper-http host is shown as local and consent is skipped (#2286).",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response; does not apply cleanly",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/disclosure.rs:114-121 recipient() uses base_url(vendor) from env_base_url (:141); None => local for ollama/vllm/nemotron; no session.created endpoints field"
+   }
+  ]
+ },
+ {
+  "cid": "C03-096",
+  "title": "brain/brain: Notes written by the planner during a run are re-injected every turn as a bare `Notes:` line indistinguishable from the user's words, a persistent prompt-injection channel.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1446",
+    "category": "security",
+    "finding": "Notes written by the planner during a run are re-injected every turn as a bare `Notes:` line indistinguishable from the user's words, a persistent prompt-injection channel.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/brain/prompt.py:332 `Notes: ` + join(notes); untrusted-data rule (prompt.py:75) does not name notes; tasks store has no author field"
+   }
+  ]
+ },
+ {
+  "cid": "C03-100",
+  "title": "brain/brain: Private Drive/Background shortcut refusal checks only a single `press` line, so split hold+press chords and Windows screenshot/system chords (win+shift+s, win+g, win+v) bypass it.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-1146",
+    "category": "security",
+    "finding": "Private Drive/Background shortcut refusal checks only a single `press` line, so split hold+press chords and Windows screenshot/system chords (win+shift+s, win+g, win+v) bypass it.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "loop.py:297-314 global_shortcut/private_drive_shortcut return False unless cmd.verb=='press'; screenshot combos macOS-only; held keys not considered"
+   }
+  ]
+ },
+ {
+  "cid": "C03-101",
+  "title": "brain/brain: Safety gate floor has no credentials check: typing into fields named Card number, CVV, Recovery phrase, Account number proceeds without confirmation when the decider scores low.",
+  "severity": "security",
+  "members": [
+   {
+    "id": "pr-2309",
+    "category": "security",
+    "finding": "Safety gate floor has no credentials check: typing into fields named Card number, CVV, Recovery phrase, Account number proceeds without confirmation when the decider scores low.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "safety/gate.py:2058-2073 floor() uses only risky(); venv check risky('Card number')/('CVV')/('Recovery phrase')/('Account number') all False; SENSITIVE_FIELD (:1781) used only by fast path"
+   },
+   {
+    "id": "issue-2290",
+    "category": "security",
+    "finding": "SafetyGate.floor only uses risky() so typing into fields named Card number, CVV, IBAN, Recovery/Seed phrase is allowed on a low score; SENSITIVE_FIELD is used only to withhold the fast path.",
+    "severity": "security",
+    "platform": "all",
+    "upstream_outcome": "open; confirmed by commenter on 67d3757; fix PR #2309 open",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "safety/gate.py:1781 SENSITIVE_FIELD used only at :1808 (fast_name_ok); floor() :2058-2073 checks risky() only"
+   }
+  ]
+ }
+]

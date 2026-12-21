@@ -1,0 +1,90 @@
+{
+ "items": [
+  {
+   "id": "pr-495",
+   "cid": "C03-050",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork loop.py early-done branch only checked p>=threshold and the done branch used _verify_done's verdict without checking killswitch/interrupted, so Esc twice or a takeover during step_done ended as done/unverified. Adapted upstream patch (done-check context diverged): stop/takeover checked after both checks. tests/test_verification_stop.py: 9/13 fail before, 13/13 pass after; tests/test_brain.py passes.",
+   "fix_commit": "260a10a0"
+  },
+  {
+   "id": "pr-1409",
+   "cid": "C03-058",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork Brain._settle awaited ring.wait_change_after without polling the kill switch, and neither caller checked a stop after it. Upstream patch applied as is (_until_killed polls every 50 ms; both callers report stopped). tests/test_settle_kill_switch.py: 3 fail before, 5/5 pass after.",
+   "fix_commit": "a8ed550f"
+  },
+  {
+   "id": "pr-1585",
+   "cid": "C03-091",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork interrupted branch in Brain._run fell through to _wait_frames and turn += 1 without rechecking killswitch/time limit. Upstream one-line continue applied as is. tests/test_takeover_idle_stop.py: 3 fail before, 4/4 pass after.",
+   "fix_commit": "30c4d1e8"
+  },
+  {
+   "id": "pr-1772",
+   "cid": "C03-004",
+   "finding_valid": "valid",
+   "disposition": "confirmed-fixed",
+   "evidence": "Fork ax_focus_failed fallback (loop.py) re-executed under the same s.cmd_id allocated once in SessionBrain._dispatch; macOS ClientSession.swift:966 drops repeated ids via SeenCommands, so WireSink waited 30 s; typed_line not restored. Upstream patch applied as is. tests/test_gate_fast_path.py: 3 new cases fail before, all pass after; test_gate_typed_line/test_stop_before_send/test_gate_preview pass.",
+   "fix_commit": "b5034ad6"
+  }
+ ],
+ "commits": [
+  {
+   "sha": "a8ed550f",
+   "cids": [
+    "C03-058"
+   ],
+   "upstream_refs": [
+    "#1409"
+   ],
+   "user_symptom": "Esc twice right after an action was ignored until the screen wait ran out; a held key stayed down and the last turn could end as max_turns (exit 0) instead of stopped.",
+   "tests_run": "tests/test_settle_kill_switch.py (fail before 3, pass after 5/5)",
+   "fail_before_pass_after": true,
+   "pending_verification": "none (CLI/brain logic, platform independent)"
+  },
+  {
+   "sha": "30c4d1e8",
+   "cids": [
+    "C03-091"
+   ],
+   "upstream_refs": [
+    "#1585"
+   ],
+   "user_symptom": "Esc twice while the CLI waited for the user to go idle after a takeover still started another planner turn and could report done.",
+   "tests_run": "tests/test_takeover_idle_stop.py (fail before 3, pass after 4/4)",
+   "fail_before_pass_after": true,
+   "pending_verification": "Windows runtime verification pending (test uses Windows host fake)"
+  },
+  {
+   "sha": "260a10a0",
+   "cids": [
+    "C03-050"
+   ],
+   "upstream_refs": [
+    "#495"
+   ],
+   "user_symptom": "Esc twice or taking over the mouse while the completion check was pending could still end the run as done (or unverified), or accept a verdict about an old screen.",
+   "tests_run": "tests/test_verification_stop.py (fail before 9/13, pass after 13/13); tests/test_brain.py passes",
+   "fail_before_pass_after": true,
+   "pending_verification": "none"
+  },
+  {
+   "sha": "b5034ad6",
+   "cids": [
+    "C03-004"
+   ],
+   "upstream_refs": [
+    "#1772"
+   ],
+   "user_symptom": "On macOS, a fast-path type line whose AX focus failed hung for 30 s and failed with 'no acknowledgement'; the Return safety check could see text that was never typed or counted twice.",
+   "tests_run": "tests/test_gate_fast_path.py (3 new fail before, all pass after); tests/test_gate_typed_line.py, tests/test_stop_before_send.py, tests/test_gate_preview.py pass",
+   "fail_before_pass_after": true,
+   "pending_verification": "Real macOS app end-to-end not run (fake deduplicating client used)"
+  }
+ ]
+}

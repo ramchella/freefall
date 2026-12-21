@@ -1,0 +1,822 @@
+{
+ "clusters": [
+  {
+   "title": "Everyday-requests bench: cases flakily scored 'active' (tight app timeout / receiver exits before final task event)",
+   "members": [
+    "issue-2283",
+    "pr-2085"
+   ],
+   "note": "Linked: same flaky 'active' scoring in tests/bench/everyday_requests; PR fixes the receiver side of the issue"
+  },
+  {
+   "title": "Busy brain port 8765: brain prints 'listening' before bind, client shows bare HTTP error, Windows launcher cannot cope with a held port",
+   "members": [
+    "pr-1055",
+    "issue-1048",
+    "pr-2190",
+    "pr-1869"
+   ],
+   "note": "issue-1048 is the umbrella; pr-1055 fixes the CLI diagnostics, pr-2190 and pr-1869 are competing launcher fixes for 8765 held by another program"
+  },
+  {
+   "title": "hyy829119 Windows mega integration/consolidation branches (no single defect)",
+   "members": [
+    "pr-2152",
+    "pr-1145",
+    "pr-1644",
+    "pr-1707",
+    "pr-1212",
+    "pr-1208",
+    "pr-2081",
+    "pr-1802",
+    "pr-2669",
+    "pr-1601"
+   ],
+   "note": "Pre-linked bundle groups by the same contributor stacked on each other (plus features built on that branch); tracked fixes live in their own items"
+  },
+  {
+   "title": "Windows native desktop GUI app (tray, ask window, voice, confirmations) for macOS parity",
+   "members": [
+    "issue-1898",
+    "pr-1658",
+    "pr-930",
+    "pr-826",
+    "pr-736",
+    "pr-1119",
+    "pr-979",
+    "issue-1189",
+    "pr-1013",
+    "issue-2617",
+    "pr-1310",
+    "pr-1998",
+    "pr-2129",
+    "pr-1743",
+    "pr-2410"
+   ],
+   "note": "Duplicate feature requests plus competing implementations of the same Windows desktop app"
+  },
+  {
+   "title": "MCP observe lacks element table; Rust CLI clients cannot stay connected for an MCP driver",
+   "members": [
+    "issue-1510",
+    "pr-1685"
+   ],
+   "note": "Issue plus its fix PR"
+  },
+  {
+   "title": "Windows Background mouse routed by global WindowFromPoint, so a covering window yields off_target_window",
+   "members": [
+    "issue-863",
+    "pr-795"
+   ],
+   "note": "Same defect: clicks land on an occluding window; pr-795 routes to the occluded target"
+  },
+  {
+   "title": "Windows Background UIA actions (SetValue/Invoke/SetFocus) steal the foreground",
+   "members": [
+    "issue-747",
+    "pr-2584",
+    "pr-1668"
+   ],
+   "note": "pr-1668 cites #747; competing fixes (AutoSetFocus off vs WM_CHAR for classic edits)"
+  },
+  {
+   "title": "Windows capture COM/WinRT apartment: crash (c0000005) when a second thread uses WinRT after the first COM thread exits",
+   "members": [
+    "pr-1512",
+    "pr-1279",
+    "pr-381"
+   ],
+   "note": "Same per-thread MTA/FactoryCache crash; competing fixes"
+  },
+  {
+   "title": "Windows 10 capture: CreateForWindow E_INVALIDARG ('window item') before any command",
+   "members": [
+    "issue-2538",
+    "pr-2618",
+    "pr-2547"
+   ],
+   "note": "Issue plus two diagnostic PRs for it"
+  },
+  {
+   "title": "Windows Graphics Capture IsSupported fails with E_ACCESSDENIED, client exits as 'not supported'",
+   "members": [
+    "issue-1266",
+    "issue-1783",
+    "pr-1790",
+    "pr-1566"
+   ],
+   "note": "Duplicate reports of the same IsSupported access-denied failure plus diagnostic/fallback PRs"
+  },
+  {
+   "title": "Smart App Control blocks the unsigned Windows client; launcher shows only a generic exit code",
+   "members": [
+    "issue-1826",
+    "pr-1840",
+    "pr-2191"
+   ],
+   "note": "Issue plus competing launcher message fixes for exit 1073751882"
+  },
+  {
+   "title": "v0.2.0 Windows MSI shipped without launchers, Start menu entry or installer UI",
+   "members": [
+    "issue-1440",
+    "issue-1462",
+    "issue-1578",
+    "issue-1190",
+    "issue-925",
+    "issue-920"
+   ],
+   "note": "All user reports trace to the same broken v0.2.0 MSI packaging"
+  },
+  {
+   "title": "Windows MSI build: RUSTFLAGS split on spaces breaks --remap-path-prefix",
+   "members": [
+    "pr-790",
+    "issue-797"
+   ],
+   "note": "Issue plus fix PR"
+  },
+  {
+   "title": "Windows Background typing posts WM_CHAR to the outer frame, not the edit child; ok=true with nothing typed",
+   "members": [
+    "pr-2143",
+    "issue-1155",
+    "issue-1966",
+    "issue-2404",
+    "pr-1215",
+    "issue-2069"
+   ],
+   "note": "Same Win11 Notepad typing defect; competing fixes and a report on pr-1215's readback"
+  },
+  {
+   "title": "Windows client: 'cannot reach the brain' when nothing started it; no hint how to start it",
+   "members": [
+    "issue-1213",
+    "pr-1216"
+   ],
+   "note": "Issue plus fix PR (linked)"
+  },
+  {
+   "title": "Windows client cannot open apps or folders by name",
+   "members": [
+    "pr-2656",
+    "pr-616"
+   ],
+   "note": "Competing implementations of the same open launcher"
+  },
+  {
+   "title": "Windows input monitor lost-hook state not fail-safe and hook thread not joined on Drop",
+   "members": [
+    "pr-1333",
+    "pr-803"
+   ],
+   "note": "Both fix LOST not staying set and Drop not joining the hook thread in the same monitor"
+  },
+  {
+   "title": "Windows Drive type: one-batch / short-pause SendInput corrupts text in Win11 Notepad",
+   "members": [
+    "issue-939",
+    "pr-1129"
+   ],
+   "note": "Issue plus fix PR"
+  },
+  {
+   "title": "Windows MSI installer has no install directory picker",
+   "members": [
+    "issue-2357",
+    "pr-2368"
+   ],
+   "note": "Issue plus fix PR"
+  },
+  {
+   "title": "Windows Start menu launcher reads tasks via set /p and cmd quoting (1023-char split, trailing backslash, blank input)",
+   "members": [
+    "pr-1083",
+    "issue-1292",
+    "issue-1061",
+    "pr-1066",
+    "pr-1326",
+    "pr-2126"
+   ],
+   "note": "Same launcher input handling; issues plus competing fixes (pr-2126 cites #1061/#1292)"
+  },
+  {
+   "title": "Windows capture caches monitor layout at startup: stale display bounds after rearrangement",
+   "members": [
+    "pr-752",
+    "issue-748"
+   ],
+   "note": "Issue plus fix PR (pre-linked)"
+  },
+  {
+   "title": "A brain whose app goes away exits through its cleanup (no stale control file on Windows)",
+   "members": [
+    "pr-1476"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Support the signed Microsoft Store Codex CLI on Windows",
+   "members": [
+    "pr-1306"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "test(windows): enforce desktop E2E execution",
+   "members": [
+    "pr-1015"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Print a usable IPv6 URL for --brain and show the matching Windows command",
+   "members": [
+    "pr-2615"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Fix/small useful fixes",
+   "members": [
+    "pr-994"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows 0.2.0: brain crashes with KeyError: 'cmd_id' in background mode",
+   "members": [
+    "issue-2173"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows and Linux: help wanted",
+   "members": [
+    "issue-63"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "WIP: Improving Windows click accuracy by integrating Windows-MCP (UI Automation) into the Go sidecar",
+   "members": [
+    "issue-2164"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Question: Timeline for full Windows and Linux support?",
+   "members": [
+    "issue-2412"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "List the controls of an open dialog or menu first on Windows, and mark them",
+   "members": [
+    "pr-1451"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Shift+Delete is confirmed only when the brain itself runs on Windows, not when the session is Windows",
+   "members": [
+    "issue-2273"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Send double-click messages to Windows controls in Background mode",
+   "members": [
+    "pr-1065"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Refuse a Windows Background drag instead of posting a partial one",
+   "members": [
+    "pr-1274"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows Background: tell the planner which app is bound",
+   "members": [
+    "pr-2409"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Release keys and buttons that Background mode posted to a window",
+   "members": [
+    "pr-1335"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows Background: replan when an element cannot accept text",
+   "members": [
+    "pr-2400"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Send standalone mouse moves in Windows Background mode",
+   "members": [
+    "pr-463"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reuse the final Windows frame when packing JPEG input rows",
+   "members": [
+    "pr-792"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows capture: discard a frame if its display changes during the grab",
+   "members": [
+    "pr-2189"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows capture: reuse unchanged frames and staging textures, share one cycle's window probe",
+   "members": [
+    "pr-1568"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reject overflowing Windows readback layouts",
+   "members": [
+    "pr-824"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop reusing stale Windows frames after capture failures",
+   "members": [
+    "pr-2548"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Use UTF-16 conversion for Windows accessibility strings",
+   "members": [
+    "pr-835"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Test Windows client connection hints without two competing listeners",
+   "members": [
+    "pr-2573"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop Windows Drive typing when another window comes forward after the first character",
+   "members": [
+    "pr-1268"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Preserve long names in the Windows test fixture",
+   "members": [
+    "pr-2480"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stop the MSI launcher when the Windows client probe fails",
+   "members": [
+    "pr-1257"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Put freefall-brain on the existing Windows MSI PATH",
+   "members": [
+    "pr-565"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Treat brackets in Windows MSI checkout paths literally",
+   "members": [
+    "pr-521"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Restore PowerShell\u2019s RUSTFLAGS after the Windows client build",
+   "members": [
+    "pr-520"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Stage the Windows MSI client from the executable Cargo reports",
+   "members": [
+    "pr-455"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows arm64",
+   "members": [
+    "pr-1331"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Point --private at Windows Terminal for console programs",
+   "members": [
+    "pr-919"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Say when the Windows Private-mode app runs as administrator",
+   "members": [
+    "pr-893"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Match mixed-case .exe suffixes in Windows Private mode",
+   "members": [
+    "pr-577"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows --private: suggest the program name when nothing matches",
+   "members": [
+    "pr-1128"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows --private: bind one process with pid:N",
+   "members": [
+    "pr-1249"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows --private: find the app before starting the brain and saying it is shared",
+   "members": [
+    "pr-1502"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Reuse column mappings across rows in Windows Private frames",
+   "members": [
+    "pr-503"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Read each window once per Windows Private frame",
+   "members": [
+    "pr-449"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Verify password field privacy in the native Windows fixture",
+   "members": [
+    "pr-99"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: File Explorer's element table reads the open folder, not the desktop icons",
+   "members": [
+    "pr-1197"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(windows): add opt-in Background frontmost+visible guard for terminals and chosen apps",
+   "members": [
+    "pr-2384"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: keep the final brain diagnostic if a pipe read fails mid-line",
+   "members": [
+    "pr-2463"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: the brain the client starts writes UTF-8, so its errors show non-ASCII paths right",
+   "members": [
+    "pr-1439"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Docs: Windows builds fail on long checkout paths, use a short CARGO_TARGET_DIR",
+   "members": [
+    "pr-262"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep Windows Private capture on its original monitor after display changes",
+   "members": [
+    "pr-1289"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: black out password fields in shared frames",
+   "members": [
+    "pr-1457"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: cap portrait frames by height before JPEG encoding",
+   "members": [
+    "pr-1586"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: list monitors locally and share a specific display",
+   "members": [
+    "pr-1308"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(windows-client): skip zero-sized capture frames instead of failing Recreate",
+   "members": [
+    "pr-729"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add a PowerShell runner for Windows desktop tests",
+   "members": [
+    "pr-788"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Check that the installed Windows brain and client connect",
+   "members": [
+    "pr-2021"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: `freefall run --live` (Python CLI) posts macOS keycodes, mangles typed text, and confirm-gates every `type`",
+   "members": [
+    "issue-1260"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows client: stopping the brain cannot hang on a process it started",
+   "members": [
+    "pr-1559"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows client (Rust): capture with Windows.Graphics.Capture, full screen and Private mode",
+   "members": [
+    "pr-88"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(windows): balance COM apartment initialization",
+   "members": [
+    "pr-2339"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows client: stop acting while Esc twice cannot be heard",
+   "members": [
+    "pr-1081"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows client (Rust): process identity, window list and UI Automation",
+   "members": [
+    "pr-75"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows client: a program that hangs no longer delays Esc twice",
+   "members": [
+    "pr-1782"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Add a version flag to the Windows client",
+   "members": [
+    "pr-2010"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows client tests on Unix can mistake another test\u2019s listener for the early-exit fixture",
+   "members": [
+    "issue-2549"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows e2e: moving the mouse while the agent holds a key takes over",
+   "members": [
+    "pr-489"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows README: which apps were checked by hand, and what CI does not cover",
+   "members": [
+    "pr-1133"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Document the Windows client tests already running in CI",
+   "members": [
+    "pr-1191"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: drive mode with per-task consent, console confirmations, live command lines, and model requests retried before ",
+   "members": [
+    "pr-1099"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows Drive: let held keys go with the keyboard layout they went down with",
+   "members": [
+    "pr-1561"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows Drive typing: verify typed text through UI Automation readback",
+   "members": [
+    "pr-1072"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "feat(windows): add clamped Drive typing delay and opt-in cancellable pre-typing pause",
+   "members": [
+    "pr-2383"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the clicked pixel in downscaled Windows captures",
+   "members": [
+    "pr-2561"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Average exact 2\u00d72 blocks directly in the Windows frame scaler",
+   "members": [
+    "pr-689"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: scroll by the pixels the brain asks for, in the direction it asks for",
+   "members": [
+    "pr-1195"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: resolve Store app frame ownership in input checks and keyboard layout",
+   "members": [
+    "pr-413"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "windows: map delete and del to forward delete with the extended flag",
+   "members": [
+    "pr-1438"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(windows): support rightctrl, rightalt, and rightwin modifier aliases",
+   "members": [
+    "pr-640"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(windows-client): send VK_RETURN and VK_TAB for newlines and tabs when typing",
+   "members": [
+    "pr-727"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(windows): let a held drag go where it began when a typed line is stopped",
+   "members": [
+    "pr-1655"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows: freefall.cmd ignores run options, so the offline demo can't run",
+   "members": [
+    "issue-2555"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "fix(windows): run MSI bundled brain Python in isolated mode (-I -B)",
+   "members": [
+    "pr-811"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Let another batch file run freefall-brain.cmd by its quoted name",
+   "members": [
+    "pr-1265"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows MSI: bundled Python 3.13.17 is the last 3.13 build python.org ships for Windows",
+   "members": [
+    "issue-1626"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows Installation Process Is Slow and Lacks Clear System Requirements",
+   "members": [
+    "issue-2393"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Windows MSI: drop the duplicate ARPNOMODIFY that stops the build",
+   "members": [
+    "pr-1002"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Give back the caller's pip settings after a Windows MSI build",
+   "members": [
+    "pr-1319"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Keep the Windows MSI WiX cache separate by version",
+   "members": [
+    "pr-514"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Give Start menu tasks a 180-second client timeout on Windows",
+   "members": [
+    "pr-1386"
+   ],
+   "note": "single"
+  },
+  {
+   "title": "Auto update",
+   "members": [
+    "pr-1332"
+   ],
+   "note": "single"
+  }
+ ]
+}

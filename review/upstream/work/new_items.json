@@ -1,0 +1,82 @@
+{
+ "pr-2683": {
+  "id": "pr-2683",
+  "kind": "pr",
+  "number": 2683,
+  "title": "macOS: show usable accounts while slower checks finish",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2683",
+  "status": "open"
+ },
+ "issue-2684": {
+  "id": "issue-2684",
+  "kind": "issue",
+  "number": 2684,
+  "title": "Safety gate does not recognise a non-English Chromium address bar: every Return asks, task stops as \"command failed or denied\"",
+  "url": "https://github.com/walidboulanouar/freefall/issues/2684",
+  "status": "open"
+ },
+ "pr-2685": {
+  "id": "pr-2685",
+  "kind": "pr",
+  "number": 2685,
+  "title": "Live: open apps with open \"Name\", not Spotlight",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2685",
+  "status": "open"
+ },
+ "pr-2686": {
+  "id": "pr-2686",
+  "kind": "pr",
+  "number": 2686,
+  "title": "Recognise the Chromium address bar in French and German and Spanish",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2686",
+  "status": "open"
+ },
+ "pr-2687": {
+  "id": "pr-2687",
+  "kind": "pr",
+  "number": 2687,
+  "title": "Stop resolving unused PATH entries once Codex has been found",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2687",
+  "status": "open"
+ },
+ "pr-2688": {
+  "id": "pr-2688",
+  "kind": "pr",
+  "number": 2688,
+  "title": "macOS: keep the visible answer card in place when a retry repeats it",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2688",
+  "status": "open"
+ },
+ "pr-2689": {
+  "id": "pr-2689",
+  "kind": "pr",
+  "number": 2689,
+  "title": "Adds Kilo Code gateway provider",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2689",
+  "status": "open"
+ },
+ "pr-2690": {
+  "id": "pr-2690",
+  "kind": "pr",
+  "number": 2690,
+  "title": "Keep MCP task reads from cancelling an active local dry run",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2690",
+  "status": "open"
+ },
+ "issue-2691": {
+  "id": "issue-2691",
+  "kind": "issue",
+  "number": 2691,
+  "title": "Free fall problem",
+  "url": "https://github.com/walidboulanouar/freefall/issues/2691",
+  "status": "closed"
+ },
+ "pr-2692": {
+  "id": "pr-2692",
+  "kind": "pr",
+  "number": 2692,
+  "title": "Stop Live benchmark polling when a label read exhausts the verification window",
+  "url": "https://github.com/walidboulanouar/freefall/pull/2692",
+  "status": "open"
+ }
+}

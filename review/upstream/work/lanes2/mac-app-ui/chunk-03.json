@@ -1,0 +1,38 @@
+[
+ {
+  "cid": "C17-037",
+  "title": "Reuse current and recent tasks between Mac popover updates",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-697",
+    "category": "perf",
+    "finding": "Mac popover refilters full task history on every redraw to find active and three recent tasks; PR caches them.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PopoverView.swift:328-334 uses state.recent computed each render; no cache present"
+   }
+  ]
+ },
+ {
+  "cid": "C17-081",
+  "title": "Reuse the Mac system voice and save the speech rate once per drag",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-739",
+    "category": "perf",
+    "finding": "Dragging the Mac speech rate slider saves the setting and rebuilds the synthesizer per value, and the system voice picker re-enumerates voices per redraw.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SettingsView.swift:428 Slider bound directly to state.voiceRate; no VoiceRateSlider/SystemVoicePicker files in app/Sources/FreefallApp"
+   }
+  ]
+ }
+]

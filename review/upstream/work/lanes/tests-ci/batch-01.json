@@ -1,0 +1,110 @@
+[
+ {
+  "cid": "C09-074",
+  "title": "Fix local speech installation on Windows ARM64",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1009",
+    "category": "deps",
+    "finding": "pip install .[local-stt] fails on native Windows ARM64 because onnxruntime==1.23.2 has no win_arm64 wheels; PR selects 1.32.0 there only.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "pyproject.toml:88 onnxruntime==1.23.2 with only python_version marker; Windows ARM64 runtime verification pending (cannot run on macOS); must not disturb fork's Intel-Mac onnxruntime pin"
+   }
+  ]
+ },
+ {
+  "cid": "C19-033",
+  "title": "Test explicit mcp with piped input in an AppImage environment (depends on #2349)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2426",
+    "category": "tests-only",
+    "finding": "Linux AppImage AppRun does not route an explicit 'mcp' argument to the bundled Python server (it runs desktop/PipeWire setup instead); draft test depends on #2349.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft, depends on #2349",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep mcp clients/linux/packaging/AppRun: no match; #2349 not in local main; Linux run pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-034",
+  "title": "Test Linux Background element commands for instant requests",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2017",
+    "category": "tests-only",
+    "finding": "In Linux Background mode instant commands (type, next tab) are sent as raw keyboard input the client refuses instead of going through the planner to element actions; draft test depends on #1992.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft, depends on #1992",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "#1992 applies cleanly, not reverse-applied; Linux runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-035",
+  "title": "Check full Linux Background refusals in the next planner turn",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2520",
+    "category": "bug",
+    "finding": "On Linux Background, the shared client refuses focus suggesting coordinates while the Linux backend refuses coordinates suggesting focus, so the planner gets contradictory recovery advice.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft (test only), both cases still fail with #2117",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:702 'background_focus: ... use coordinates or Drive mode'; clients/linux/src/input.rs:81 BACKGROUND_REFUSAL lists 'focus #N' as supported. Linux runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C19-040",
+  "title": "Test local MCP observation after backend and first-grab failures",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2002",
+    "category": "tests-only",
+    "finding": "Local MCP session recovery after the screen backend fails to open or fails on the first grab (retry timer, stale frames); draft tests depend on #1962.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #1962",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "#1962 applies cleanly, not reverse-applied to local main; tests fail without #1962 per PR"
+   }
+  ]
+ },
+ {
+  "cid": "C19-053",
+  "title": "Preserve Responses text after an empty keepalive (depends on #2241 and #2167)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2317",
+    "category": "tests-only",
+    "finding": "OpenAI Responses streaming raises 'sent a reply that is not valid JSON' on an empty SSE keepalive (`data:`), aborting the turn; PR adds a test depending on fixes #2241/#2167.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open draft, depends on #2241 and #2167",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/providers/openai_responses.py:76-82 json.loads('') on empty data raises ProviderError; ran the PR test locally: fails with 'example.invalid sent a reply that is not valid JSON'"
+   }
+  ]
+ }
+]

@@ -1,0 +1,31 @@
+{
+  "items": [
+    {"id": "pr-1023", "cid": "C01-091", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/audio/utterance.py is_stop accepted only one stop phrase or one word repeated 2-3 times; is_stop('Stop! Stop! Stop! Stop!') and is_stop('Stop it! Stop it!') were False, so session.py:688 and live/agent.py:593/621 planned them as tasks. Adopted the upstream patch (DP over stop phrases; every word must belong to one). Unit cases added in tests/test_voice_e2e.py; pytest -k stop_words passes.",
+     "fix_commit": "a08f66be"},
+    {"id": "issue-2285", "cid": "C01-052", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "app/Sources/FreefallClient/Audio.swift MicStreamer.stop() still calls removeTap then engine.stop(), as reported. Crash seen once by the reporter, no reproduction, and nobody (reporter or PR authors of #2367/#2522) showed that the tap/stop order causes the CoreAudio SIGSEGV. #2522 is a large threading refactor (backend seam, lock, generation gate, DispatchGroup), too risky without a reproduction. Needs an affected Mac to reproduce before choosing a fix.",
+     "fix_commit": ""},
+    {"id": "pr-315", "cid": "C01-022", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "src/freefall/audio/sources.py mic_chunks had no finished_callback and ignored status.input_overflow; the reader looped on q.get() forever, so `run --voice` hung if the mic stopped and could join speech across a dropped-sample gap. Applied upstream patch verbatim; cli.py:1066 reports it as 'voice input unavailable' and exits 2. tests/test_mic_source.py: 7 passed.",
+     "fix_commit": "ab2b1433"},
+    {"id": "issue-2576", "cid": "C01-057", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "app/Tests/FreefallClientTests/SpokenReplyTests.swift render resumed only on an empty closing buffer, with no timeout. Test-only hang reported on macOS 27.3 (not reproducible on this macOS 26.6 host). render now also ends 0.5 s after the last buffer and gives up after 15 s. scripts/test.sh --filter SpokenReplyTests passes here; macOS 27.3 verification pending.",
+     "fix_commit": "a4733f3e"}
+  ],
+  "commits": [
+    {"sha": "a08f66be", "cids": ["C01-091"], "upstream_refs": ["#1023"],
+     "user_symptom": "Saying 'Stop! Stop! Stop! Stop!' or 'Stop it! Stop it!' did not stop a running task and could start a new one.",
+     "tests_run": "pytest tests/test_voice_e2e.py -k stop_words (all pass)", "fail_before_pass_after": false,
+     "pending_verification": "none; before-fix failure taken from triage evidence (is_stop returned False), not re-run"},
+    {"sha": "ab2b1433", "cids": ["C01-022"], "upstream_refs": ["#315"],
+     "user_symptom": "`freefall run --voice` could wait forever when the microphone stopped, and could merge speech across a dropped-audio gap into one request.",
+     "tests_run": "pytest tests/test_mic_source.py (7 passed)", "fail_before_pass_after": false,
+     "pending_verification": "Real microphone device stop/overflow not exercised (fake sounddevice only)"},
+    {"sha": "a4733f3e", "cids": ["C01-057"], "upstream_refs": ["#2576"],
+     "user_symptom": "Developers: `swift test` hung forever in SpokenReplyTests on macOS 27.3; no user-facing effect.",
+     "tests_run": "app/scripts/test.sh --filter SpokenReplyTests (passed, macOS 26.6)", "fail_before_pass_after": false,
+     "pending_verification": "macOS 27.3 run pending (host is macOS 26.6)"}
+  ],
+  "notes": "Process incident: while checking #315 before the fix I used `git stash -- sources.py`. The stash list is shared across worktrees, and the brain-act-capture lane stashed and popped at the same moment, so the two lanes popped each other's stash. Repaired straight away: brain-act-capture got its uncommitted src/freefall/capture/capturer.py change back (diff identical, saved at /private/tmp/claude-501/s/899540465239/scratchpad/capturer-from-bac.diff), and my sources.py change was removed from that lane. The stash list now holds only the rust-brain entry. Lanes should not use git stash."
+}

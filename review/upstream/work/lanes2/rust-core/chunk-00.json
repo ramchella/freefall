@@ -1,0 +1,146 @@
+[
+ {
+  "cid": "C10-062",
+  "title": "clients/core: In Background mode on Linux/Windows the planner is not told actions are AT-SPI-only / no modifiers, and client refusals (elements_only, element_no_act",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1667",
+    "category": "bug",
+    "finding": "In Background mode on Linux/Windows the planner is not told actions are AT-SPI-only / no modifiers, and client refusals (elements_only, element_no_action, background_modifiers) end the task instead of being fed back for recovery.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no LINUX_/WINDOWS_BACKGROUND_HINT or background_modifiers handling in src/freefall/brain/prompt.py / server/dispatch.py (only generic BACKGROUND_HINT at prompt.py:141); affects Windows too; Linux/Windows runtime verification pending"
+   }
+  ]
+ },
+ {
+  "cid": "C10-063",
+  "title": "clients/core: Rust clients never send client.state (send_state has no caller), so the safety gate never learns ax_focus and asks for confirmation on every Space/Ret",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1295",
+    "category": "bug",
+    "finding": "Rust clients never send client.state (send_state has no caller), so the safety gate never learns ax_focus and asks for confirmation on every Space/Return.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/session.rs:761 pub fn send_state; only callers are clients/core/tests/session_fake.rs:833,835"
+   }
+  ]
+ },
+ {
+  "cid": "C10-067",
+  "title": "clients/core: Rust element_table counts zero/negative-size controls toward the 150-element cap (Python drops them on receipt), so empty UIA rects at (0,0) can crowd",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-684",
+    "category": "bug",
+    "finding": "Rust element_table counts zero/negative-size controls toward the 150-element cap (Python drops them on receipt), so empty UIA rects at (0,0) can crowd out visible controls like Save.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/privacy.rs:279-305 walk only checks centre inside frame, no w/h>0 check before sort/take(MAX_ELEMENTS)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-071",
+  "title": "clients/core: In Guide mode the Windows/Linux clients reject the brain's v1 ink lines (circle, arrow, highlight, clear) with 'unknown verb', failing the Guide task.",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-879",
+    "category": "bug",
+    "finding": "In Guide mode the Windows/Linux clients reject the brain's v1 ink lines (circle, arrow, highlight, clear) with 'unknown verb', failing the Guide task.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, community-tested, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/lines.rs:18-22 TODO says brain sends non-draw clients 'point and the v1 ink lines'; :340 unknown verb for circle/arrow (no handler)"
+   }
+  ]
+ },
+ {
+  "cid": "C10-072",
+  "title": "clients/core: Rust client Held tracks only the first button's press point, so after left-down, move, right-down, left-up, a stop moves back to the left button's ori",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2471",
+    "category": "bug",
+    "finding": "Rust client Held tracks only the first button's press point, so after left-down, move, right-down, left-up, a stop moves back to the left button's origin before releasing the right button.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/core/src/plan.rs:91-186 Held has a single pressed_at, reset only when buttons empty; let_go_events moves to it; diff applies cleanly, not reverse-applied"
+   }
+  ]
+ },
+ {
+  "cid": "C10-073",
+  "title": "clients/core: Rust clients accept only a few key aliases, so brain-accepted names like pgdn, del, command, arrowdown fail ('unsupported Linux key') or are typed as ",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1575",
+    "category": "bug",
+    "finding": "Rust clients accept only a few key aliases, so brain-accepted names like pgdn, del, command, arrowdown fail ('unsupported Linux key') or are typed as characters (\u2318), stopping the task.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no KEY_ALIASES in clients/core/src/lines.rs; clients/windows/src/keys.rs only knows canonical names (pagedown, delete); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C10-078",
+  "title": "clients/core: Rust client ax.result omits per-window rectangles in Private mode, so the brain's frame guard (session.ax_query -> frame_guard.learn) cannot check con",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-395",
+    "category": "bug",
+    "finding": "Rust client ax.result omits per-window rectangles in Private mode, so the brain's frame guard (session.ax_query -> frame_guard.learn) cannot check content between/around the target windows.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, approved by a community reviewer, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/protocol/src/lib.rs:322 AxResult has no windows field; src/freefall/server/session.py:1612 reads reply.get('windows') for the frame guard"
+   }
+  ]
+ },
+ {
+  "cid": "C10-085",
+  "title": "clients/core: On a multi-user Windows MSI install, an owner-only brain on port 8765 closes the probe with 'expected /v1/session', which the client classifies as a u",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1739",
+    "category": "bug",
+    "finding": "On a multi-user Windows MSI install, an owner-only brain on port 8765 closes the probe with 'expected /v1/session', which the client classifies as a usable Freefall listener, so a second user's client fails instead of falling back to 8766+.",
+    "severity": "functional",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/server/__init__.py:131 always closes probe with 'expected /v1/session'; clients/core/src/owner.rs has no OwnerOnly listener variant (test at :371 maps that close to Listener::Freefall)"
+   }
+  ]
+ }
+]

@@ -1,0 +1,11 @@
+{
+ "verdicts": [
+  {"original_sha": "4445375c", "decision": "accept", "final_sha": "4445375c", "reason": "Real defect (macOS 26 /Applications/Safari.app is a symlink into the cryptex; runningPID/isTargetApp compared standardized URLs only -> no_target_app). Fix at the matching stage; exact path still wins, link-resolved match only when it names exactly one process, so no wrong-target guess. Minimal, no deps. InstantClientTests pass."},
+  {"original_sha": "a2920489", "decision": "accept", "final_sha": "a2920489", "reason": "Real residual of #1307: lastCallback advanced before the imageBuffer guard, so pixel-less idle callbacks suppressed the quiet-stream snapshot. Moving the timestamp after the guard is the right stage and minimal; lastCallback is only used by quietTick. QuietStreamTests pass."},
+  {"original_sha": "bdad4eac", "decision": "accept", "final_sha": "bdad4eac", "reason": "Upstream #2564 patch, narrowly gated (all labels discrete AND system map exactly [-1]); DiscreteInOrder behaviour unchanged, mixed/standard layouts keep the system map. DiscreteMicrophoneTests pass. Real-device layout unverified."},
+  {"original_sha": "a5c1c861", "decision": "accept", "final_sha": "a5c1c861", "reason": "Real defect: stroke ink tripped both stale checks on every mid-stroke move, and the prompt led to a hold with no prior move that loop.py refuses. Exemption is limited to `move` while the mouse is held (brain: gate-approved held set shared with session.held; client: backend.held.button); clicks, drag, the pre-press move and display/size changes remain checked. Drive activation part correctly left out. test_stroke_ink.py passes."},
+  {"original_sha": "73c981f9", "decision": "accept", "final_sha": "73c981f9", "reason": "Real duplication of Gemini Live reply text (modelTurn text + outputTranscription both appended). Dedup at the backend with a per-turn flag reset on interrupt/turn complete, plus replace_text for the first transcript; default False keeps other backends unchanged. tests/test_live.py passes."}
+ ],
+ "item_updates": [],
+ "lane_head": "73c981f9"
+}

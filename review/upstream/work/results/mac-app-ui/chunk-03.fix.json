@@ -1,0 +1,4 @@
+{"items":[
+{"id":"pr-697","cid":"C17-037","finding_valid":"valid","disposition":"confirmed-unfixed","evidence":"deferred: minor, perf only with no user-visible defect; AppState.swift:772-773 still recomputes current/recent by filtering all tasks on each popover redraw (PopoverView.swift:328-334). Upstream patch is ~250 lines, beyond the small-fix bar.","fix_commit":""},
+{"id":"pr-739","cid":"C17-081","finding_valid":"valid","disposition":"confirmed-unfixed","evidence":"deferred: minor, perf only; SettingsView.swift:431 binds the slider directly to voiceRate, whose didSet (AppState.swift:265) saves and calls speechChanged() for every drag value, and Speech.swift:93 lists voices per call. Upstream patch is ~300 lines, beyond the small-fix bar.","fix_commit":""}
+],"commits":[]}

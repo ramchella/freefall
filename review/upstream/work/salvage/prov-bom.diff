@@ -1,0 +1,18 @@
+diff --git a/src/freefall/providers/_http.py b/src/freefall/providers/_http.py
+index da22199f..e72eede6 100644
+--- a/src/freefall/providers/_http.py
++++ b/src/freefall/providers/_http.py
+@@ -131,7 +131,13 @@ async def sse_lines(resp: httpx.Response) -> AsyncIterator[str]:
+     send raw inside JSON strings: the event was cut in two and dropped."""
+     buffer = ""
+     skip_lf = False
++    first = True
+     async for text in resp.aiter_text():
++        if first and text:
++            # The stream may begin with a byte order mark, which the SSE
++            # format says to drop: it would hide the first `data:` line.
++            text = text.removeprefix("\ufeff")
++            first = False
+         if not text:
+             continue
+         if skip_lf and text[0] == "\n":

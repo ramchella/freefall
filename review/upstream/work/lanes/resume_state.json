@@ -1,0 +1,99 @@
+{
+ "audio": {
+  "dirty_discarded": false,
+  "unrecorded": [
+   "5285669d Keep CLI voice input listening after a microphone overflow (upstream #315)"
+  ],
+  "done": 5
+ },
+ "brain-act-capture": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 6
+ },
+ "brain-config-decide-mcp": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "brain-loop": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "brain-safety-misc": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "cli": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "docs-misc": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "followups": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 3
+ },
+ "linux": {
+  "dirty_discarded": true,
+  "unrecorded": [],
+  "done": 5
+ },
+ "live": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "mac-app-client": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "mac-app-core": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "mac-app-ui": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 4
+ },
+ "providers": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "rust-brain": {
+  "dirty_discarded": true,
+  "unrecorded": [],
+  "done": 2
+ },
+ "rust-core": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 4
+ },
+ "server": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 4
+ },
+ "tests-ci": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ },
+ "windows": {
+  "dirty_discarded": false,
+  "unrecorded": [],
+  "done": 5
+ }
+}

@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C17-058",
+  "title": "fix(app): keep on-device speech selected if removal fails",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-594",
+    "category": "bug",
+    "finding": "Removing the in-use on-device speech model clears the selection before removal; if removal fails the model stays on disk but is no longer selected.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:163-165 Remove button sets state.speechModel = \"\" then models.remove(m.id); remove() (:51) has no completion callback; failure path only sets removalErrors and refresh()"
+   }
+  ]
+ },
+ {
+  "cid": "C17-059",
+  "title": "fix(app): show speech model status failures with a retry",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-600",
+    "category": "bug",
+    "finding": "When the speech-model status command fails, Settings shows spinners forever with no error or retry.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SpeechModel.swift:31-37 refresh() run([\"status\"]) ... end: { _ in } ignores failure; no statusError/Retry in file"
+   }
+  ]
+ },
+ {
+  "cid": "C17-060",
+  "title": "Mac: a shortcut turned off or moved in System Settings frees those keys (Spotlight on \u2318Space)",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2303",
+    "category": "bug",
+    "finding": "Settings > Shortcuts refuses Cmd+Space as Spotlight's even when Spotlight was disabled/moved in System Settings, and a saved Cmd+Space is reset to Ctrl+Space on load.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallCore/Shortcuts.swift:226 Known(combo: \"cmd+space\", name: \"Spotlight\") static, symbolic hotkeys only read for input-source ids 60/61 (line 129); diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C17-061",
+  "title": "macOS: explain when Cloud speech is off on the ChatGPT plan",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2589",
+    "category": "bug",
+    "finding": "On the ChatGPT plan, Cloud speech-to-text is off without a separate API key, but onboarding/Settings give no hint, so holding the talk key does nothing explained.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response (refs #2578)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "No 'cloud-speech-off' readiness or hint in app/Sources/FreefallApp (grep empty). UX messaging; fork's local speech options unaffected."
+   }
+  ]
+ },
+ {
+  "cid": "C17-073",
+  "title": "macOS updater: check install location before downloading",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2028",
+    "category": "bug",
+    "finding": "macOS updater only checks App Translocation at install time and never checks read-only volumes / non-writable parent, so the ~140 MB DMG is downloaded before the in-place replace fails.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/UpdateController.swift:232 AppTranslocation guard only in install path; no locationProblem/volumeIsReadOnly anywhere in app/Sources"
+   }
+  ]
+ },
+ {
+  "cid": "C17-079",
+  "title": "Mac: show the local Whisper server instead of Cloud when configured",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2504",
+    "category": "bug",
+    "finding": "With 'Voice stays on this Mac' on and no downloaded model, Settings and onboarding still label speech recognition as Cloud even though the app launches the brain with --stt whisper-local.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open (draft), no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/SpeechModel.swift:124 Text(\"Cloud\").tag(\"\"); OnboardingVoiceStep.swift:158/165 always 'Cloud ... in use'; diff applies cleanly"
+   }
+  ]
+ },
+ {
+  "cid": "C16-107",
+  "title": "Reuse filtered Mac History rows and group tasks by local day once",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-716",
+    "category": "perf",
+    "finding": "Mac History view filters tasks separately for sidebar and detail and queries the calendar per row; PR filters once and groups by local day.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "HistoryView.swift:11-34 filtered computed property and static filter called again for detail"
+   }
+  ]
+ },
+ {
+  "cid": "C17-037",
+  "title": "Reuse current and recent tasks between Mac popover updates",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-697",
+    "category": "perf",
+    "finding": "Mac popover refilters full task history on every redraw to find active and three recent tasks; PR caches them.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "PopoverView.swift:328-334 uses state.recent computed each render; no cache present"
+   }
+  ]
+ },
+ {
+  "cid": "C17-081",
+  "title": "Reuse the Mac system voice and save the speech rate once per drag",
+  "severity": "none",
+  "members": [
+   {
+    "id": "pr-739",
+    "category": "perf",
+    "finding": "Dragging the Mac speech rate slider saves the setting and rebuilds the synthesizer per value, and the system voice picker re-enumerates voices per redraw.",
+    "severity": "none",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "SettingsView.swift:428 Slider bound directly to state.voiceRate; no VoiceRateSlider/SystemVoicePicker files in app/Sources/FreefallApp"
+   }
+  ]
+ }
+]

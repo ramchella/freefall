@@ -1,0 +1,158 @@
+[
+ {
+  "cid": "C06-043",
+  "title": "Live duplex: an error sent as text, or audio that is not base64, no longer ends the session",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1872",
+    "category": "bug",
+    "finding": "Duplex backend: an error event whose 'error' is a string raises AttributeError in _error_text, and non-base64 output.audio.append data raises binascii.Error, ending events() without error/closed.",
+    "severity": "crash",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer comment only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "interactions.py:240-243 `err.get(...)` on ev.get('error') without isinstance; :343 base64.b64decode(data) unguarded. Applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C06-001",
+  "title": "Gemini Interactions (duplex) backend: requires_reconnection ignored and step.start tool args left as unparsed JSON string",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1800",
+    "category": "bug",
+    "finding": "Gemini Interactions backend ignores interaction.requires_reconnection on an open leg (session waits forever) and leaves step.start tool args unparsed.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "interactions.py:313-336 events() reconnects only on ConnectionClosed; _map has no requires_reconnection case; existing test test_a_drained_stream_reattaches relies on close_after=True. Applies cleanly."
+   },
+   {
+    "id": "pr-1880",
+    "category": "bug",
+    "finding": "Gemini Interactions: honour requires_reconnection on an open leg and normalise step.start/function_call tool args.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "interactions.py:324-330 reconnect only in except ConnectionClosed; :359-367 step.start args unparsed. Applies cleanly."
+   },
+   {
+    "id": "issue-1799",
+    "category": "bug",
+    "finding": "Gemini Interactions backend ignores interaction.requires_reconnection (hangs on an open leg) and leaves step.start tool arguments unparsed.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open; competing PRs #1800/#1880",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "interactions.py:313-336 and :359-367 unchanged from the reported code."
+   },
+   {
+    "id": "pr-2255",
+    "category": "bug",
+    "finding": "Gemini Interactions (duplex) step.start tool calls pass a JSON-string `arguments` through unparsed, so handler(**args) raises TypeError and the tool call is lost.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer asked to coordinate with #1800/#1880; no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/interactions.py:359-367 step.start uses `step.get(\"arguments\") or {}` and `step.get(\"id\")` only; function_call branch at :344-350 json-decodes. Applies cleanly."
+   }
+  ]
+ },
+ {
+  "cid": "C06-031",
+  "title": "Live's close never waits forever on a pump",
+  "severity": "hang",
+  "members": [
+   {
+    "id": "pr-1556",
+    "category": "bug",
+    "finding": "LiveAgent.close() gathers cancelled pumps with no timeout, so a backend send that ignores cancellation holds live_stop (and Esc-twice / disconnect cleanup) forever.",
+    "severity": "hang",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed iteratively by a contributor reviewer; no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:383-391 close(): t.cancel(); await asyncio.gather(*others) unbounded, then backend.close() unbounded; session.py:1589 live_stop awaits agent.close() with no bound"
+   }
+  ]
+ },
+ {
+  "cid": "C06-000",
+  "title": "Live: speak flag from live.start not forwarded to OpenAI Realtime/Qwen backends, so they stay text-only",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1180",
+    "category": "bug",
+    "finding": "Session.live_start passes speak to LiveAgent but not to make_backend, so OpenAI Realtime/Qwen Live always configure text-only output and never talk back.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1551 make_backend(candidate, cfg, silence_ms=...) without speak; live/openai.py:64,104 speak defaults False -> output_modalities ['text']. Applies cleanly."
+   },
+   {
+    "id": "pr-1664",
+    "category": "bug",
+    "finding": "Same as #1180: speak flag not passed to the Live backend so OpenAI Realtime answers silently.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "closed by author as duplicate of #1180",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "server/session.py:1551 omits speak=speak; live/openai.py:104 text-only when speak False."
+   },
+   {
+    "id": "pr-453",
+    "category": "bug",
+    "finding": "live.start speak:true is not forwarded to OpenAI Realtime/Qwen backends, so they are configured text-only and never return voice.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "session.py:1551 make_backend(candidate, cfg, silence_ms=cfg.live_silence_ms) omits speak; openai.py/qwen.py session_update use self.speak (default False)"
+   }
+  ]
+ },
+ {
+  "cid": "C06-003",
+  "title": "Live tool_draw judges outcome by substring search ('error'/'denied') over the whole result, so drawn text causes false failures",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1224",
+    "category": "bug",
+    "finding": "LiveAgent.tool_draw judges results by substring ('error'/'denied' in the whole line) instead of act_failed, so drawn label text causes false failure and a held-frames reply fails open as ok; denial counter sampled after target resolution.",
+    "severity": "functional",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer comment only",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1057 substring check; :1047 `denials = self.denials` after the REF resolve loop; act_failed exists at :247 but unused here."
+   },
+   {
+    "id": "pr-1298",
+    "category": "bug",
+    "finding": "tool_draw judges ok/failed by substring search over whole result, so a drawn label containing 'error' is reported failed (model redraws); busy case claimed missed.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1057 failed = any(o.startswith('busy') or 'denied' in o or 'error' in o or 'not drawn' in o); busy half already handled, 'error' in drawn text still misreads; act_failed() helper exists at :247"
+   }
+  ]
+ }
+]

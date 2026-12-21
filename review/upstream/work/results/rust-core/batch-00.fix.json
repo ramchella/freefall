@@ -1,0 +1,29 @@
+{
+  "items": [
+    {"id": "pr-2609", "cid": "C10-016", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "clients/core/src/session.rs run_element compared role/title/label/placeholder/id/bounds only; AxElement.dialog (protocol lib.rs:301) was ignored, so an OK button under a changed dialog question was pressed. New test session_fake::an_element_command_cannot_follow_an_ok_button_into_another_dialog fails on 1e7e209 and passes on 5e3adad7; dialog check combined into the post-reread check in run_element.",
+     "fix_commit": "5e3adad7"},
+    {"id": "pr-2635", "cid": "C10-016", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Same `same` closure had no enclosing-row context; a Remove button with identical name/id/bounds in a row that now holds another item was pressed. privacy::table_entries keeps the nearest row ID locally (not on the wire); run_element refuses a changed/lost known row ID; send_table emits a fresh table when only a row ID changed (prevents a stale loop). Tests numbered_button_rechecks_its_enclosing_row, nested_button_uses_the_nearest_row_with_an_id, changing_only_a_local_row_id_issues_a_fresh_table fail before, pass after (5e3adad7). Coverage limited to backends that report row IDs (Windows UIA AutomationId; Linux AT-SPI sets id: None, clients/linux/src/atspi.rs:105).",
+     "fix_commit": "5e3adad7"},
+    {"id": "pr-280", "cid": "C10-057", "finding_valid": "valid", "disposition": "confirmed-fixed",
+     "evidence": "Reproduced with as_brain_host('windows'): instant 'press backspace' -> line 'press delete' -> parse_line keys ['forwarddelete'] (VK 0x2E); 'shift backspace' -> shift+forwarddelete; 'press ctrl++' and 'press ctrl+.' -> 'press control'. Cause: src/freefall/instant.py plan() wrote internal 'delete' and match() replaced '+' with spaces. Fix in ef53b896: act/keys.command_key (shared with gemini_computer_use), '+' separators kept so parse_combo distinguishes ctrl++ from incomplete ctrl+. Tests test_windows_policy.py::test_instant_press_keeps_backspace_and_delete_apart and test_instant.py::test_press_keeps_every_spoken_key_through_command_parsing / test_press_never_runs_an_incomplete_or_oversize_chord fail before, pass after. Not taken: named punctuation on the wire + Rust lines.rs decoding, per-client-OS spoken 'delete', and keeping a final '.' as a key (not needed for the shown symptoms).",
+     "fix_commit": "ef53b896"},
+    {"id": "pr-1381", "cid": "C10-065", "finding_valid": "unclear", "disposition": "unconfirmed",
+     "evidence": "No redelivery path found: the brain gives each command a fresh serial id (src/freefall/server/dispatch.py:533 c_{serial}) and emits it once via Session.request (session.py:424-433, no retry; on timeout it returns None); the Rust clients use one WebSocket per session with no reconnect/resume (no resume/reconnect in clients/core, clients/windows, clients/linux). Missing evidence: a brain or transport path that delivers the same computer.commands batch twice to a Rust client. Without it the macOS-parity SeenCommands guard is speculative hardening.",
+     "fix_commit": ""},
+    {"id": "pr-2621", "cid": "C10-075", "finding_valid": "valid", "disposition": "feature-or-intentional",
+     "evidence": "The race is real (type #N appends: Windows SetValue(current+text) in clients/windows/src/uia.rs:304-306, Linux InsertText), but the target element is still the right one, and the client design deliberately excludes the value from element identity: app/Sources/FreefallCore/ElementTable.swift:8-10 ('Its value ... is not part of it, so typing into a field does not make the field stale'). Adding the value check would also make a second `type #N` from the same table into the same field return stale_target. Product decision needed: should element re-validation treat a changed field value as stale for inserts on all clients (macOS included), accepting stale retries for sequential inserts?",
+     "fix_commit": ""}
+  ],
+  "commits": [
+    {"sha": "5e3adad7", "cids": ["C10-016"], "upstream_refs": ["#2609", "#2635"],
+     "user_symptom": "Windows/Linux numbered press/type/focus acted on a same-looking control: an OK button after the dialog question changed (gate judged the old question), or a Remove button whose list row now holds a different item (wrong item removed).",
+     "tests_run": "cargo test --locked -p freefall-client-core --test session_fake (4 new tests: fail on 1e7e209, pass after); cargo test for the whole clients workspace on host; clippy -D warnings (core); cargo fmt --check; make check-windows; make check-linux; Docker Linux cargo test -p freefall-client-core -p freefall-linux (all pass)",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"},
+    {"sha": "ef53b896", "cids": ["C10-057"], "upstream_refs": ["#280"],
+     "user_symptom": "On a Windows brain, spoken 'press backspace' sent forward Delete and 'shift backspace' sent Shift+Delete; 'press ctrl++' and 'press ctrl+.' pressed Ctrl alone.",
+     "tests_run": "pytest tests/test_windows_policy.py tests/test_instant.py (new tests fail before, pass after); plus test_gemini_providers, test_gemini_thinking_budget, test_mouse_hold, test_commands, test_gate_*, test_instant*, test_key_vendor_aliases, test_windows_*, test_live, test_lines_parity_fixture all pass. ruff not installed in the venv (line lengths checked manually).",
+     "fail_before_pass_after": true, "pending_verification": "Windows runtime verification pending"}
+  ]
+}

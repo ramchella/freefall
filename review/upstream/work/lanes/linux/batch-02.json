@@ -1,0 +1,264 @@
+[
+ {
+  "cid": "C11-000",
+  "title": "Linux AT-SPI element table empty for GTK4 on X11: screen extents reported at (0,0) drop every element (plus diagnostic)",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-2418",
+    "category": "bug",
+    "finding": "Linux Background/Private mode sends an empty element table for GTK4 apps on X11 because GTK4 reports AT-SPI screen extents at origin (0,0), so every element falls outside the frame and is dropped.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, reproduced by two commenters; candidate fix #2364 closed",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi_dbus.rs:137 GetExtents(COORD_SCREEN) only; no window-coord fallback for GTK4"
+   },
+   {
+    "id": "pr-2364",
+    "category": "bug",
+    "finding": "Read GTK4 window-relative AT-SPI positions and place them via the X11 window list so GTK4 elements are listed where drawn.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "closed by author 4 minutes after opening (AI-led), no maintainer response; later validated by a tester on issue #2418",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "atspi_dbus.rs:25,137 COORD_SCREEN only; no toolkit/GTK4 branch"
+   },
+   {
+    "id": "pr-2439",
+    "category": "feature",
+    "finding": "Linux Background gives no diagnostic when the first filtered element table is empty (#2418).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "n/a-feature",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no empty-table message in clients/core/src/session.rs or runner.rs (grep)"
+   }
+  ]
+ },
+ {
+  "cid": "C11-003",
+  "title": "Linux AT-SPI PRESS_ACTIONS lacks Chromium action names (doDefault, check/uncheck), so press refuses Chromium elements",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2287",
+    "category": "bug",
+    "finding": "Linux background press refuses all Chromium/Electron elements because their click action is named doDefault, which is not in PRESS_ACTIONS.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asked to restrict fallback, author revised",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:184 PRESS_ACTIONS = [click, press, activate, toggle, jump, open]; no dodefault"
+   },
+   {
+    "id": "pr-2606",
+    "category": "bug",
+    "finding": "Linux background press refuses Chromium check boxes/radios/switches whose only actions are check/uncheck.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:184 PRESS_ACTIONS lacks check/uncheck"
+   }
+  ]
+ },
+ {
+  "cid": "C11-005",
+  "title": "Linux AT-SPI role map maps GTK4 'text box' to group, hiding multiline editors",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-1258",
+    "category": "feature",
+    "finding": "Adds --stay client mode, element ids in freefall_observe, and maps GTK 4 AT-SPI role 'text box' to a field (missing role hides GTK4 text areas from the element table).",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "closed by author (not continuing)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:24 maps 'text'|'entry'|'editbar' only; no 'text box'. --stay and observe elements are features."
+   },
+   {
+    "id": "pr-1261",
+    "category": "bug",
+    "finding": "GTK 4 multiline editors report AT-SPI role 'text box', which Linux maps to group, so they are missing from the numbered element table.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open draft (carries closed #1258), no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi.rs:23 field roles are \"text\" | \"entry\" | \"editbar\"; \"text box\" falls to group"
+   }
+  ]
+ },
+ {
+  "cid": "C11-006",
+  "title": "Linux AT-SPI InsertText length passed as char count instead of UTF-8 bytes/UTF-16 units, truncating non-ASCII text",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "pr-2004",
+    "category": "bug",
+    "finding": "Linux AT-SPI InsertText is passed a Unicode scalar count as length, so GTK truncates non-ASCII text (cafe-acute becomes caf) and Qt truncates emoji; PR sends UTF-8 bytes for GTK and UTF-16 units for Qt.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response (alternative to #953)",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi_dbus.rs:206 let length = text.chars().count() as i32"
+   },
+   {
+    "id": "pr-953",
+    "category": "bug",
+    "finding": "Linux AT-SPI InsertText passes a character count as length; GTK expects UTF-8 bytes and Qt UTF-16 units, so non-ASCII typed text is truncated or gets a trailing NUL while reporting success.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, verified by several testers; overlaps #2004 toolkit-aware fix",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/atspi_dbus.rs:206 `let length = text.chars().count() as i32;`"
+   }
+  ]
+ },
+ {
+  "cid": "C11-008",
+  "title": "Linux fit_width caps only width, exceeding brain's 16M pixel limit",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-1729",
+    "category": "bug",
+    "finding": "Linux Canvas::fit_width only bounds width, so --max-width 7680 on a 7680x2160 (or portrait) display sends frames over the brain's 16,000,000-pixel limit and every frame is rejected.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; fix PR #1736 open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:136-141 width-only scale; lib.rs:119 MAX_WIDTH_RANGE 320..=7680; server/session.py:570 rejects >16000000 px."
+   },
+   {
+    "id": "pr-1736",
+    "category": "bug",
+    "finding": "Linux Canvas::fit_width only caps width, so a large --max-width on an ultrawide display sends a frame over the brain's 16,000,000-pixel limit and the brain rejects it ('frame too large').",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, reproduced by ADanMan on Xvfb; no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "clients/linux/src/pixels.rs:136-145 k = width.div_ceil(max_w) only; no MAX_FRAME_PIXELS; src/freefall/server/session.py:568 raises 'frame too large'"
+   }
+  ]
+ },
+ {
+  "cid": "C11-009",
+  "title": "Linux Wayland PipeWire capture grabs before first frame arrives / buffer types not negotiated, giving 'no frame from the compositor yet'",
+  "severity": "functional",
+  "members": [
+   {
+    "id": "issue-967",
+    "category": "bug",
+    "finding": "Hyprland Wayland: Linux client exits 'no frame from the compositor yet' because it captured before PipeWire delivered the first frame.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "maintainer fixed in v0.3.0 (8fc22dd); community retest on Hyprland confirmed fixed",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "clients/linux/src/pw.rs:369 wait_for_first_frame(&ready_rx, FIRST_FRAME_TIMEOUT); portal.rs:28 5 s timeout."
+   },
+   {
+    "id": "pr-1153",
+    "category": "bug",
+    "finding": "Wayland PipeWire capture: wait for first frame, negotiate SPA_PARAM_Buffers MemFd|MemPtr, drop MAP_BUFFERS, fail closed in Private mode on Hyprland.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "closed by author: main v0.3.0 (8fc22dd) already waits for first frame; tester found it broke AMD Hyprland",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "First-frame wait in pw.rs:369 and Private source_type check portal_dbus.rs:171; remaining buffer-type parts rejected upstream."
+   },
+   {
+    "id": "pr-1024",
+    "category": "bug",
+    "finding": "Wayland client grabs before the first PipeWire frame arrives; wait up to 5 s for it.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; equivalent wait taken into main in v0.3.0",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "portal.rs:28 FIRST_FRAME_TIMEOUT 5 s; pw.rs:369 wait_for_first_frame."
+   },
+   {
+    "id": "pr-398",
+    "category": "bug",
+    "finding": "PipeWireFrames::start returns before any frame, so every Wayland session fails 'no frame from the compositor yet'; KDE window streams report 0x0 size.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "closed; maintainer took it into main (commit 4fbea320 cites #398)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "portal.rs:66-73 bounds() falls back to frame size for 0x0; portal.rs:28 FIRST_FRAME_TIMEOUT; upstream commit 4fbea320 in fork."
+   },
+   {
+    "id": "pr-1080",
+    "category": "bug",
+    "finding": "KDE Wayland 'no frame from the compositor yet': client did not negotiate MemFd buffers and did not wait for the first frame.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "closed by author as superseded: v0.3.0 (8fc22dd) fixes it on Fedora KDE via linear DMA-BUF + first-frame wait",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "pw.rs:368 wait_for_first_frame(FIRST_FRAME_TIMEOUT); portal.rs:134-143 publish_frame signals ready on first frame; linear DMA-BUF path pw.rs:320"
+   },
+   {
+    "id": "pr-801",
+    "category": "bug",
+    "finding": "KDE Wayland capture reported ready before the first PipeWire buffer and portal may omit window size, causing 'unknown display' on first capture.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "closed; taken into main (cited by upstream commit 4fbea320)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "portal.rs:134-143 publish_frame signals ready on first stored frame; portal.rs:263 test first_frame_supplies_missing_portal_bounds_before_ready"
+   },
+   {
+    "id": "issue-2179",
+    "category": "bug",
+    "finding": "KDE (CachyOS) Wayland: client dies with 'no frame from compositor yet' after picking a screen; reporter on pre-0.3.0 AppImage.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; triagers asked to retest on v0.3.0",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "Reporter on v0.2.x; v0.3.0 first-frame wait + linear DMA-BUF present (pw.rs:368, portal.rs:134); #1080 author confirmed v0.3.0 fixes KDE; no live KWin repro available"
+   },
+   {
+    "id": "issue-848",
+    "category": "bug",
+    "finding": "GNOME Wayland capture fails with 'no frame from the compositor yet' because the client took the first screenshot before PipeWire delivered a frame.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open; maintainer-side comment says fixed via #801 (wait up to 5 s for first frame) in v0.3.0, awaiting reporter retest; later comments drift to MCP Quartz fallback on Linux",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "clients/linux/src/portal.rs:28 FIRST_FRAME_TIMEOUT=5s, wait_for_first_frame used in pw.rs:368; not verified on a real GNOME session (needs Linux)"
+   },
+   {
+    "id": "pr-1705",
+    "category": "bug",
+    "finding": "Linux PipeWire backend: negotiate SPA_PARAM_Buffers (MemFd/MemPtr), dequeue before format, validate SHM chunks, raise framerate ceiling to 120, fail fast on Paused/Unconnected and pin one frame per capture cycle.",
+    "severity": "functional",
+    "platform": "linux",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "needs-deep-check",
+    "evidence": "No SPA_PARAM_Buffers in pw.rs; framerate still 30/1 (pw.rs:169); KDE no-frame reportedly fixed by v0.3.0 per #1080 author; mixed bundle needs per-part evaluation"
+   }
+  ]
+ }
+]

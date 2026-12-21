@@ -1,0 +1,175 @@
+[
+ {
+  "cid": "C08-009",
+  "title": "brain/safety: acting lock: non-contention flock errors (ENOLCK on network home) escape as raw OSError and Windows treats every msvcrt OSError as 'another agent is acting'.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1410",
+    "category": "bug",
+    "finding": "acting lock: non-contention flock errors (ENOLCK on network home) escape as raw OSError and Windows treats every msvcrt OSError as 'another agent is acting'.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; reviewer Theskr142 approved test split, no maintainer merge",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "safety/acting.py:64-77 catches only BlockingIOError for flock; msvcrt branch `except OSError: return False` -> AgentActing"
+   }
+  ]
+ },
+ {
+  "cid": "C08-010",
+  "title": "brain/safety: When ~/.freefall/acting.lock exists but cannot be opened (read-only file), LockUnavailable tells the user to check their home folder instead of naming the lock file.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1939",
+    "category": "bug",
+    "finding": "When ~/.freefall/acting.lock exists but cannot be opened (read-only file), LockUnavailable tells the user to check their home folder instead of naming the lock file.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/safety/acting.py:47-56 LockUnavailable always says 'Check that your home folder is writable'; acting() raises it for any os.open OSError without the path."
+   }
+  ]
+ },
+ {
+  "cid": "C08-019",
+  "title": "brain/safety: terminal_confirm accepts only 'y'/'yes', so a dictated 'Yes.' (trailing punctuation) counts as no.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2680",
+    "category": "bug",
+    "finding": "terminal_confirm accepts only 'y'/'yes', so a dictated 'Yes.' (trailing punctuation) counts as no.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "gate.py:2357 return answer.strip().lower() in {'y','yes'}. Fails safe (no), so minor; accepting more is a product choice for a safety prompt."
+   }
+  ]
+ },
+ {
+  "cid": "C08-124",
+  "title": "brain/tasks: TaskStore opens any tasks.sqlite and only runs CREATE TABLE IF NOT EXISTS, so a foreign/incompatible schema crashes on first read with 'no such column' and no path named; PR validates schema and user_vers...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1434",
+    "category": "bug",
+    "finding": "TaskStore opens any tasks.sqlite and only runs CREATE TABLE IF NOT EXISTS, so a foreign/incompatible schema crashes on first read with 'no such column' and no path named; PR validates schema and user_version.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, contributor review, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py __init__: sqlite3.connect + executescript(SCHEMA), no column/user_version check"
+   }
+  ]
+ },
+ {
+  "cid": "C08-125",
+  "title": "brain/tasks: TaskStore.log appends to the history table forever and nothing reads it, so tasks.sqlite grows unbounded; PR caps it at 5000 rows pruned in the same transaction.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1397",
+    "category": "bug",
+    "finding": "TaskStore.log appends to the history table forever and nothing reads it, so tasks.sqlite grows unbounded; PR caps it at 5000 rows pruned in the same transaction.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewed by contributors, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py log(): plain INSERT + commit, no prune; no SELECT on history in src"
+   }
+  ]
+ },
+ {
+  "cid": "C08-126",
+  "title": "brain/tasks: Session task list scanned the whole notes table per task and planner summary read done tasks; PR indexes notes(task_id) for the in-memory store and filters done rows in SQL.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-652",
+    "category": "perf",
+    "finding": "Session task list scanned the whole notes table per task and planner summary read done tasks; PR indexes notes(task_id) for the in-memory store and filters done rows in SQL.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open; content taken into upstream main (027b9aa6 cites #652)",
+    "finding_valid": "likely-valid",
+    "local_status": "present-in-local-main",
+    "evidence": "src/freefall/tasks/__init__.py:58-60 creates notes_by_task for :memory:; summary() uses WHERE status!='done' (line ~158)"
+   },
+   {
+    "id": "pr-2272",
+    "category": "perf",
+    "finding": "notes_by_task index is created only for the in-memory store, so the on-disk tasks.sqlite used by the local CLI run does a full notes scan on every turn's notes() read.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py:58-60 `if in_memory: CREATE INDEX notes_by_task` (not in SCHEMA with IF NOT EXISTS)"
+   }
+  ]
+ },
+ {
+  "cid": "C08-127",
+  "title": "brain/tasks: Every turn's prompt task list carries every open task's full title (e.g. pasted documents), inflating prompts; PR limits to 5 newest open tasks, first line cut to 80 chars.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1952",
+    "category": "perf",
+    "finding": "Every turn's prompt task list carries every open task's full title (e.g. pasted documents), inflating prompts; PR limits to 5 newest open tasks, first line cut to 80 chars.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/tasks/__init__.py summary(): all non-done rows, full title; product decision on how much task context the planner sees"
+   }
+  ]
+ },
+ {
+  "cid": "C08-128",
+  "title": "brain/tasks: TaskStore commits task add/activate/done and their history row in separate transactions and checks active() without a write lock, so a failed history write or concurrent CLI runs can leave inconsistent st...",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-241",
+    "category": "bug",
+    "finding": "TaskStore commits task add/activate/done and their history row in separate transactions and checks active() without a write lock, so a failed history write or concurrent CLI runs can leave inconsistent state (two active).",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, reviewer tested positively; no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "tasks/__init__.py:77-86 add() transaction then separate self.log() commit (152-157); activate()/done() commit then log separately; no BEGIN IMMEDIATE"
+   }
+  ]
+ },
+ {
+  "cid": "C09-019",
+  "title": "Report malformed replay events with line numbers",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-218",
+    "category": "bug",
+    "finding": "freefall replay indexes event fields directly (ev['t'], ev['turn'], ev['frame_seq'], ev['status']) so a record with missing/wrong-typed fields crashes with a KeyError/TypeError traceback instead of a line-numbered error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/cli.py cmd_replay ~1334-1348 uses ev['t'], ev['turn'], ev['status']; iter_run only checks type is str"
+   }
+  ]
+ }
+]

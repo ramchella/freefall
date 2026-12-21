@@ -1,0 +1,74 @@
+[
+ {
+  "cid": "C15-040",
+  "title": "brain: model_space() maps only qwen3-vl/qwen3.5/holo3 to the 0-1000 grid, so Qwen3.6/3.7/3.8/Qwen4 outputs are treated as raw pixels (clicks land at wrong coordinates)",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-2340",
+    "category": "bug",
+    "finding": "model_space() maps only qwen3-vl/qwen3.5/holo3 to the 0-1000 grid, so Qwen3.6/3.7/3.8/Qwen4 outputs are treated as raw pixels (clicks land at wrong coordinates) and these models plus gemma4 are not auto-picked as local vision models.",
+    "severity": "wrong-target-action",
+    "platform": "all",
+    "upstream_outcome": "open, reviewers iterating, aligned with #1425; no maintainer decision",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/commands.py:714 regex `(?:qwen3-vl|qwen3\\.5|holo-?3...)` -> qwen3.6/qwen4 fall to PIXELS; first_model.py:53 VISION_HINTS lacks qwen3.6/3.8/qwen4/gemma4. Model grid convention for newer Qwen not independently verified; omni scope disputed."
+   }
+  ]
+ },
+ {
+  "cid": "C17-042",
+  "title": "macOS: cancel push to talk instead of ending audio when a silent mic stalls",
+  "severity": "wrong-target-action",
+  "members": [
+   {
+    "id": "pr-1927",
+    "category": "bug",
+    "finding": "When push-to-talk gets no mic PCM for 12 s, the watchdog calls stopListening(), which sends input.audio.end so the brain transcribes an empty or truncated stale recording (and overwrites the 'no sound' message).",
+    "severity": "wrong-target-action",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer showed brain still concatenates partial audio with the next press, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "app/Sources/FreefallApp/AppState.swift:1388 stopListening() on stall (-> session.endAudio); no cancelTalk in app/Sources. Upstream patch is incomplete: brain-side buffer not discarded"
+   }
+  ]
+ },
+ {
+  "cid": "C17-025",
+  "title": "macOS 26.2: Freefall 0.3.0 crashes (SIGABRT) in NSDisplayCycle via NSHostingView.invalidateSafeAreaInsets() -> _postWind",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "issue-2672",
+    "category": "bug",
+    "finding": "Freefall 0.3.0 on macOS 26.2 crashes with SIGABRT in NSDisplayCycle via NSHostingView.invalidateSafeAreaInsets during overlay/floating UI updates.",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open; linked open PR #2677",
+    "finding_valid": "likely-valid",
+    "local_status": "needs-deep-check",
+    "evidence": "three consistent .ips crash stacks reported; needs inspection of overlay NSHostingView sizing/safe-area handling vs #2677 and macOS 26.2 reproduction"
+   }
+  ]
+ },
+ {
+  "cid": "C17-115",
+  "title": "Keep Swift JSON integer conversion within range",
+  "severity": "crash",
+  "members": [
+   {
+    "id": "pr-1390",
+    "category": "bug",
+    "finding": "JSONValue.int traps (crashes the Swift process) when a number or numeric string is outside Int range or non-finite, because it uses Int(_:) instead of Int(exactly:).",
+    "severity": "crash",
+    "platform": "macos",
+    "upstream_outcome": "open; reviewer agrees with checked conversion, asked for Swift Testing style",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "JSONValue.swift:50 `double.map { Int($0.rounded()) }`; double accepts .string via Double(s), so \"1e300\" or \"nan\" traps"
+   }
+  ]
+ }
+]

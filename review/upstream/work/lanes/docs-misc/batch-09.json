@@ -1,0 +1,164 @@
+[
+ {
+  "cid": "C14-076",
+  "title": "installer: Linux installer mv's the AppImage from TMPDIR to the destination; across volumes this is copy+delete, not an atomic rename, so an interruption can leave a partial executable.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-604",
+    "category": "bug",
+    "finding": "Linux installer mv's the AppImage from TMPDIR to the destination; across volumes this is copy+delete, not an atomic rename, so an interruption can leave a partial executable.",
+    "severity": "minor",
+    "platform": "linux",
+    "upstream_outcome": "open; reviewer asked to include #534 dir check and simulate failed replacement",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:89 TMP in ${TMPDIR:-/tmp}; :155-156 chmod and mv straight to $DEST/freefall, no same-volume staging."
+   }
+  ]
+ },
+ {
+  "cid": "C14-078",
+  "title": "installer: macOS installer uses a fixed staging path $DEST/.Freefall.app.installing and rm -rf's it, so concurrent installs can delete each other's staging.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-596",
+    "category": "bug",
+    "finding": "macOS installer uses a fixed staging path $DEST/.Freefall.app.installing and rm -rf's it, so concurrent installs can delete each other's staging.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "docs/install.sh:120-122 STAGE=\"$DEST/.Freefall.app.installing\"; rm -rf \"$STAGE\" before ditto."
+   }
+  ]
+ },
+ {
+  "cid": "C14-084",
+  "title": "live: When Live's 500-chunk mic queue overflows, audio is dropped silently with no user warning, so part of a spoken request can be lost.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-568",
+    "category": "bug",
+    "finding": "When Live's 500-chunk mic queue overflows, audio is dropped silently with no user warning, so part of a spoken request can be lost.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "live/agent.py:404-409 feed_audio counts audio_drops (fork-specific) and :429 reports dropped_chunks in a provider_audio diagnostic only; no user-facing warning."
+   }
+  ]
+ },
+ {
+  "cid": "C14-086",
+  "title": "live-draw: Live draw tool reports ok:true when more than 12 lines are requested and only the first 12 run.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-346",
+    "category": "bug",
+    "finding": "Live draw tool reports ok:true when more than 12 lines are requested and only the first 12 run.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/agent.py:1033 'for line in lines[:12]' and 1057-1058 ok computed only from outcomes, no len(out)<len(lines) check"
+   }
+  ]
+ },
+ {
+  "cid": "C14-087",
+  "title": "live-openai-realtime: Live OpenAI Realtime treats response.done with status failed/incomplete as a normal turn end with no error.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-372",
+    "category": "bug",
+    "finding": "Live OpenAI Realtime treats response.done with status failed/incomplete as a normal turn end with no error.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/live/openai.py:223-229 only handles 'cancelled', otherwise yields turn_complete; single-turn providers/openai_realtime.py:113-117 already raises on non-completed"
+   }
+  ]
+ },
+ {
+  "cid": "C14-088",
+  "title": "live-prompt: Live voice request to type a Windows path can turn \\n/\\t into newline/tab because backslashes are decoded twice (JSON args, then type quoting); PR adds a prompt example.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1937",
+    "category": "bug",
+    "finding": "Live voice request to type a Windows path can turn \\n/\\t into newline/tab because backslashes are decoded twice (JSON args, then type quoting); PR adds a prompt example.",
+    "severity": "minor",
+    "platform": "windows",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "unclear",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "no backslash/Windows-path example in src/freefall/live/agent.py LIVE_PROMPT (grep); fix is prompt guidance only, model-dependent"
+   }
+  ]
+ },
+ {
+  "cid": "C14-090",
+  "title": "local-speech: Selected speech language is ignored by downloaded Whisper Small/Turbo models; they always auto-detect because LocalModel.languages is empty for whisper.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-1972",
+    "category": "bug",
+    "finding": "Selected speech language is ignored by downloaded Whisper Small/Turbo models; they always auto-detect because LocalModel.languages is empty for whisper.",
+    "severity": "minor",
+    "platform": "all",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "src/freefall/audio/local_speech.py:365 uses hint only if in MODELS[spec].languages; whisper entries (117-166) define no languages and added_tokens.json is never read"
+   }
+  ]
+ },
+ {
+  "cid": "C14-091",
+  "title": "mac-install: Installer gives no clear diagnostic when Command Line Tools lack the SwiftUI @State macro plugin; adds a preflight with DEVELOPER_DIR guidance.",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-228",
+    "category": "build-ci",
+    "finding": "Installer gives no clear diagnostic when Command Line Tools lack the SwiftUI @State macro plugin; adds a preflight with DEVELOPER_DIR guidance.",
+    "severity": "minor",
+    "platform": "macos",
+    "upstream_outcome": "open draft; reviewer requested test timeout increase",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "grep -i swiftui/macro/DEVELOPER_DIR in scripts/install.sh: no hits"
+   }
+  ]
+ },
+ {
+  "cid": "C14-102",
+  "title": "readme: README says to set live_provider in ./freefall.toml, but load_config drops that key from a discovered working-directory config (CWD_CONFIG_UNTRUSTED).",
+  "severity": "minor",
+  "members": [
+   {
+    "id": "pr-2246",
+    "category": "docs",
+    "finding": "README says to set live_provider in ./freefall.toml, but load_config drops that key from a discovered working-directory config (CWD_CONFIG_UNTRUSTED).",
+    "severity": "minor",
+    "platform": "n/a",
+    "upstream_outcome": "open, no maintainer response",
+    "finding_valid": "likely-valid",
+    "local_status": "likely-still-broken-locally",
+    "evidence": "README.md:246 '`live_provider` in `freefall.toml`'; src/freefall/config.py:109 lists live_provider in CWD_CONFIG_UNTRUSTED"
+   }
+  ]
+ }
+]

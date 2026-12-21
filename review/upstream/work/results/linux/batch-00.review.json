@@ -1,0 +1,49 @@
+{
+  "verdicts": [
+    {
+      "original_sha": "12b3451b",
+      "decision": "accept",
+      "final_sha": "12b3451b",
+      "reason": "The code is the same as upstream PR #1985. On parent 1e7e209 the new test ax::tests::identical_buttons_on_different_paths_are_ambiguous failed: Ok(\"ax-press\") went to /go when the second button (/other) was asked for. On the fix it passes. atspi::find is called only from AtspiAx::act. The result is stale_target with nothing dispatched, so it fails safe. It is a Linux-only change with no protocol change. Host freefall-linux tests (55 lib) pass, and so do Docker Linux runs (57, and 60 with pipewire). Workspace clippy -D warnings and fmt are clean. A live AT-SPI desktop run is still pending."
+    },
+    {
+      "original_sha": "fb7825a7",
+      "decision": "accept",
+      "final_sha": "fb7825a7",
+      "reason": "The code is the same as upstream PR #2569. On the parent, both new tests (linux bare_launch non_unicode_text_returns_a_usage_error and windows cli_arguments) exited 101 with the std env.rs panic. On the fix they exit 2 with the fixed diagnostic and nothing on stdout. No std::env::args() calls are left in clients/. Core, linux and windows crate tests pass on the host (after cleaning stale cross-worktree artifacts in the shared target dir). Docker Linux tests, workspace clippy, make check-windows and make check-linux pass. Windows runtime (unpaired surrogate) verification is pending."
+    },
+    {
+      "original_sha": "b6f02413",
+      "decision": "accept",
+      "final_sha": "b6f02413",
+      "reason": "This matches upstream PR #1144, including the FREEFALL_DATA_DIR test isolation from the PR review. On the parent, tests/test_cli_output_encoding.py failed with UnicodeEncodeError for both -m freefall and -m freefall.cli, and it passes on the fix. entry() only reconfigures real TextIOWrapper streams, and main(argv) is unchanged for in-process callers. The Mac app, MSI freefall-brain.cmd and windows brain.rs all launch '-m freefall.cli' and now go through entry(). The AppImage launcher tests still match '*freefall.cli*'. On macOS, UTF-8 output is unchanged, and no fork pins or fork behaviour are touched. The CLI, replay, app_notes, python -m, AppImage and hosted-services test files pass (the AppImage signal tests are skipped on macOS). ruff is not installed in the venv. Windows runtime verification is pending."
+    }
+  ],
+  "item_updates": [
+    {
+      "id": "pr-1985",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced it on parent 1e7e209: with two identical Go buttons at different AT-SPI paths, act() on the second element pressed /go (Ok(\"ax-press\")). After 12b3451b, Press, Focus and Insert return stale_target and nothing is dispatched. The same object reached twice still resolves. Host and Docker Linux freefall-linux tests pass.",
+      "fix_commit": "12b3451b"
+    },
+    {
+      "id": "pr-2569",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced it on the parent: freefall-linux --text <invalid UTF-8> and freefall-windows --private <invalid UTF-8> exited 101 with a std env.rs panic. After fb7825a7 both exit 2 with 'error: command-line arguments must be valid Unicode' and empty stdout. Core, linux and windows tests, clippy, check-windows, check-linux and Docker Linux all pass. Windows runtime pending.",
+      "fix_commit": "fb7825a7"
+    },
+    {
+      "id": "pr-1144",
+      "disposition": "confirmed-fixed",
+      "evidence": "Reviewer reproduced it on the parent: with PYTHONIOENCODING=cp1252, `python -m freefall notes list` and `-m freefall.cli notes list` crashed with UnicodeEncodeError (charmap) on a CJK home folder or note. After b6f02413 they exit 0 with \\u escapes. The CLI, replay, app_notes and AppImage test files pass. Windows runtime pending.",
+      "fix_commit": "b6f02413"
+    },
+    {
+      "id": "pr-399",
+      "disposition": "unconfirmed",
+      "evidence": "Spot-checked: git diff 2a563a4 HEAD -- clients/linux/src/pw.rs clients/linux/src/pixels.rs is empty, so the code is the same as the revision on which the PR author's headless Sway retest no longer crashed. The d.data() slice is clamped to bytes.len() (pw.rs ~314-318), and read_dmabuf bounds against maxsize. MAP_BUFFERS is still used (pw.rs:358). There is no wlroots/xdpw reproduction on this code, so it stays unconfirmed and no speculative unsafe mmap change was made.",
+      "fix_commit": ""
+    }
+  ],
+  "lane_head": "b6f024138921136acd074fed9f32d95373b74262"
+}

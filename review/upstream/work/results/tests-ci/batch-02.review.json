@@ -1,0 +1,11 @@
+{
+ "verdicts": [
+  {"original_sha": "1a7b18f7", "decision": "accept", "final_sha": "1a7b18f7", "reason": "Real defect: command() omitted --exec-ms/--render-ms/--ax-ms/--timeout and rounded codex_start_ms/busy_ms/timings. Flag defaults in the table match bench_speed.py argparse defaults (20/150/100/30); _num round-trips floats. Script-only, minimal, tests pass."},
+  {"original_sha": "70670d0c", "decision": "accept", "final_sha": "70670d0c", "reason": "Benchmark-only change taken from upstream #743: perf_counter clock, packets sent at capture deadlines, premature/missing endpoint recorded as cut_off/no_end instead of a false success, release delay validated (nan/inf/negative rejected). final dict and noise() sample units verified in scope; production capture untouched. Windows timing verification pending."},
+  {"original_sha": "9bbfc4f3", "decision": "accept", "final_sha": "9bbfc4f3", "reason": "Quadratic EMAIL.finditer is real. _iter_emails yields the same non-overlapping matches (each match holds exactly one '@' and starts at the local-char run bounded by the previous match end), linear in practice. CI script only; tests pass."},
+  {"original_sha": "56cb3f1d", "decision": "accept", "final_sha": "56cb3f1d", "reason": "MACHINE_PATH/EMAIL_OK false positives (runner homes, URL paths, git@github.com) and misses (lowercase drive, forward slashes) are real; patterns from upstream #1375 are narrow (runner\\b, exact ^git@github.com$). Author reports leak scan of the tree still clean; tests pass."},
+  {"original_sha": "e42bb4c5", "decision": "accept", "final_sha": "e42bb4c5", "reason": "Substring PATH check is real. New checks match Freefall.wxs:42 (Action=set, Permanent=no, System=yes, Part=last => '=-*PATH' with '[~];[INSTALLFOLDER]bin'); prefix compared order-insensitively. Checker only; Windows MSI build verification pending."}
+ ],
+ "item_updates": [],
+ "lane_head": "e42bb4c5"
+}
