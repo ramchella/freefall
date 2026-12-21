@@ -1621,7 +1621,10 @@ def _tab_then_press(text: str) -> bool:
 # the deny and agent rules. One record per session (TypedLine), so it spans
 # the session's tasks and direct commands, clicks and focus changes (the gate
 # cannot see what a click did to it); any Return ends it, also one in another
-# field. A lone Delete drops its last character. Not seen: other erase and
+# field. A lone Delete drops its last character. A single printable key press
+# (`press m`, `press space`, `press shift+m`) adds its character; a shifted
+# key whose character depends on the keyboard layout (`press shift+1`) leaves
+# the line unread, so its Return asks (upstream #314). Not seen: other erase and
 # reorder keys, shell continuation lines, history recall, pasted text
 # (docs/safety.md). A line longer than the cap keeps its tail and its Return
 # asks.
@@ -1639,6 +1642,8 @@ class TypedLine:
 
     text: str = ""
     overflow: bool = False
+    # A key press added a character the gate cannot name (upstream #314).
+    unread: bool = False
 
 
 def line_after(text: str) -> str | None:
@@ -2269,7 +2274,7 @@ class SafetyGate:
         """On a Return, the deny and agent rules on the whole line typed since
         the last one (with this line's own text, if it types the Return).
         Reads `typed_line` only, so calling it twice is the same."""
-        if not self.enters_line(cmd) or not (self.typed_line or self.typed_overflow):
+        if not self.enters_line(cmd) or not (self.typed_line or self.typed_overflow or self.line.unread):
             return None
         typed = cmd.verb in TEXT_VERBS and not self.chords()
         line = self.typed_line + (cmd.args["text"] if typed else "")
@@ -2278,7 +2283,28 @@ class SafetyGate:
             return Verdict(v.action, v.reason + TYPED_LINE_NOTE)
         if self.typed_overflow:
             return Verdict("confirm", f"the typed line is over {TYPED_LINE_CAP} characters, too long to check")
+        if self.line.unread:
+            return Verdict("confirm", "a key pressed into the typed line gives a character the gate cannot read")
         return None
+
+    def pressed_char(self, cmd: Command) -> str | None:
+        """The character a lone key press types, "" when it types one the
+        gate cannot name (a shifted symbol, which depends on the layout), or
+        None when it types none (a named key, a chord)."""
+        if cmd.verb != "press" or self.chords():
+            return None
+        keys = [_unside(k) for k in cmd.args["keys"]]
+        shift = "shift" in self.held_keys()
+        if len(keys) == 2 and keys[0] == "shift":
+            keys, shift = keys[1:], True
+        if len(keys) != 1:
+            return None
+        key = {"space": " "}.get(keys[0], keys[0])
+        if len(key) != 1 or not key.isprintable():
+            return None
+        if not shift or key == " ":
+            return key
+        return key.upper() if key.isalpha() else ""
 
     def track_line(self, cmd: Command) -> None:
         """Update `typed_line` after a line that runs (command order)."""
@@ -2286,14 +2312,17 @@ class SafetyGate:
             line = self.typed_line + cmd.args["text"]
             rest = line_after(line)
             if rest is not None:
-                line, self.typed_overflow = rest, False
+                line, self.typed_overflow, self.line.unread = rest, False, False
         elif self.enters_line(cmd):
             if not self.typed_line.endswith("\\"):
-                self.typed_line, self.typed_overflow = "", False
+                self.typed_line, self.typed_overflow, self.line.unread = "", False, False
                 return
             line = self.typed_line + "\n"  # a backslash continues the line
         elif cmd.verb == "press" and cmd.args["keys"] == ["delete"]:
             line = self.typed_line[:-1]
+        elif (ch := self.pressed_char(cmd)) is not None:
+            line = self.typed_line + ch
+            self.line.unread = self.line.unread or not ch
         else:
             return
         if len(line) > TYPED_LINE_CAP:
