@@ -388,6 +388,11 @@ fn element_line(
         if !quoted(tail) {
             return bad("type #N needs quoted text: type #N \"text\"".into());
         }
+        // An odd run of backslashes makes the last quote part of the text.
+        let body = &tail[..tail.len() - 1];
+        if (body.len() - body.trim_end_matches('\\').len()) % 2 == 1 {
+            return bad("unterminated quoted string".into());
+        }
         let t = unquote(tail);
         if t.is_empty() {
             return bad("type needs text".into());
