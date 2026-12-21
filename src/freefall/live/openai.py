@@ -222,8 +222,11 @@ class OpenAIRealtimeBackend:
                 yield LiveEvent("tool_call", call_id=ev.get("call_id", ""), name=ev.get("name", ""), args=args)
             elif kind == "response.done":
                 resp = ev.get("response") or {}
-                if resp.get("status") == "cancelled":
+                status = resp.get("status")
+                if status == "cancelled":
                     yield LiveEvent("interrupted")
+                elif status in ("failed", "incomplete"):
+                    yield LiveEvent("error", text=f"Realtime response: {status}")
                 if resp.get("usage"):
                     yield LiveEvent("usage", usage=usage_from(resp["usage"]))
                 yield LiveEvent("turn_complete")

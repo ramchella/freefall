@@ -278,6 +278,23 @@ def test_openai_dispatches_only_completed_function_calls():
     asyncio.run(run())
 
 
+def test_openai_reports_a_failed_or_incomplete_response():
+    messages = [dict(type="response.done", response=dict(status=st)) for st in ("failed", "incomplete")]
+
+    async def run():
+        b = OpenAIRealtimeBackend(api_key="k")
+        b._ws = Mock(recv=AsyncMock(side_effect=map(json.dumps, messages)))
+        events = b.events()
+        return [await anext(events) for _ in range(4)]
+
+    assert asyncio.run(run()) == [
+        LiveEvent("error", text="Realtime response: failed"),
+        LiveEvent("turn_complete"),
+        LiveEvent("error", text="Realtime response: incomplete"),
+        LiveEvent("turn_complete"),
+    ]
+
+
 def test_qwen_dispatches_on_arguments_done():
     b = QwenOmniBackend(api_key="k")
     call = dict(type="response.function_call_arguments.done", call_id="c1", name="say", arguments='{"text":"hi"}')
