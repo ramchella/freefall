@@ -42,8 +42,10 @@ word, a credential, payment, identity or recovery stem in any language of
 the lists, digits, or a script it does not cover). The name floor must be
 empty too. Everything else takes the normal path.
 
-A legacy confirmations opt-out applies only to simulated runs. Real execution
-requires an individual answer to each confirmation.
+`confirmations=False` (the user turned "Ask before sending, deleting,
+paying or entering a password" off in the app) turns every `confirm` into
+`allow`, except quit and close shortcuts (CLOSE_COMBOS), which still ask;
+deny rules still apply.
 
 `platform` is the client's OS (session.create; None: the brain's own OS).
 On Windows and Linux, Shift+Delete confirms and ctrl navigation combos skip
@@ -2193,8 +2195,8 @@ class SafetyGate:
         self.levels = levels
         self.confirm = confirm
         self.live = live
-        # Older settings and protocol clients can suppress simulated prompts.
-        # Every real execution requires an answer to a confirmation verdict.
+        # False: the user turned confirmations off in the app; only quit and
+        # close shortcuts ask, deny rules still hold.
         self.confirmations = confirmations
         self.held: set[str] = set()
         # Typed since the last Return (TYPED_LINE_CAP); updated in finalize.
@@ -2641,8 +2643,7 @@ class SafetyGate:
             if closes:
                 # Quit and close shortcuts ask even with confirmations off.
                 return Verdict("confirm", closes, v.risk, v.decision_ms, v.backend)
-            if not self.live:
-                return Verdict("allow", v.reason + " (confirmations off)", v.risk, v.decision_ms, v.backend)
+            return Verdict("allow", v.reason + " (confirmations off)", v.risk, v.decision_ms, v.backend)
         return v
 
     @staticmethod
