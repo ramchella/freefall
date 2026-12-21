@@ -57,6 +57,10 @@ class StreamGuard:
         if not isinstance(chunk, Delta):
             self._got += chunk
             return self._emit()
+        if not str(chunk) and chunk.attempt <= self.attempt:
+            # An empty chunk carries no text: not a repeat, and not a part
+            # waiting for a gap (it would conflict with the real text there).
+            return ""
         if chunk.attempt < self.attempt:
             self.repeats += 1  # a late chunk from an attempt that was replaced
             return ""
@@ -68,6 +72,8 @@ class StreamGuard:
         o, s = chunk.offset, str(chunk)
         if o < 0:
             return self._stop("a chunk with a negative offset")
+        if not s:
+            return ""  # a new attempt's empty first chunk only starts it
         end = o + len(s)
         have = len(self._got)
         if end <= have:

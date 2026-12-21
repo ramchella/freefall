@@ -71,6 +71,28 @@ def test_plain_text_passes_through_including_intended_repeats():
     assert text == "scroll 1 1 0 300\nscroll 1 1 0 300\n"
 
 
+def test_empty_deltas_do_not_diverge_or_count_as_repeats():
+    # upstream #2476: an empty Delta ahead of a gap must not conflict with the
+    # real chunk at the same offset
+    text, g = _through(
+        [
+            Delta("click 1 1\n", 0),
+            Delta("", 20),
+            Delta("click 3 3\n", 20),
+            Delta("", 20),
+            Delta("click 2 2\n", 10),
+        ]
+    )
+    assert text == "click 1 1\nclick 2 2\nclick 3 3\n"
+    assert g.diverged is None and g.missing == 0 and g.reordered == 1 and g.repeats == 0
+
+    # at or before the cursor, or from a replaced attempt: not a repeat
+    late = [Delta("", 10), Delta("", 0), Delta("click 1 1\n", 0, 1), Delta("", 5, 0)]
+    text, g = _through([Delta("click 1 1\n", 0), *late])
+    assert text == "click 1 1\n"
+    assert g.diverged is None and g.repeats == 0 and g.missing == 0
+
+
 def test_pending_chunks_are_bounded():
     g = StreamGuard()
     for i in range(300):
