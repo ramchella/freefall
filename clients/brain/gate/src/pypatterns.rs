@@ -6,7 +6,12 @@ pub const DENY_TEXT: &str = r#"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\brm(?
 /// `freefall.safety.gate.WINDOWS_DENY_TEXT`, as written (re.I | re.X).
 pub const WINDOWS_DENY_TEXT: &str = r#"(?:(?:^|[;&|({'\r\n"]|(?:(?:\b(?:cmd|powershell|pwsh)(?:\.exe)?|%comspec%|\$env:comspec\b|\$\{env:comspec\})\"?(?:(?:[\s'",@(]*+(?:-++(?:ep|ex\w*+|w\w*+|v\w*+|o\w*+|if|inp\w*+|psc\w*+|config\w*+|custom\w*+|settings\w*+)\s++(?:"[^"\r\n]*+"|'[^'\r\n]*+'|[^\s;&|()<>"'/-][^\s;&|()<>"']*+)|(?:-++|/)(?!(?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher|remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|remove-volume|stop-computer|restart-computer|stop-process|invoke-expression|iex|format|sc|reg|vssadmin|wmic|clear-content|remove-itemproperty|spps)(?:\.exe|\.com)?\b)[\w:]++))++\s*+|(?:[\s'",@(]*+(?:-++|/)[\w:]++)++\s++|\s++))|\$(?:\{[^\r\n{}]++\}|[\w:]++)\s*+(?:\?\?|[-+*/%])?=\s*+)(?:\s|[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f])*+(?:(?:start-process|saps|start)\b(?:\s++(?:[-/](?:verb|wi\w*+|wo\w*+|cr\w*+|red\w*+|d)\s++(?:"[^"\r\n]*+"|'[^'\r\n]*+'|[^\s;&|()<>"'/-][^\s]*+)|[-/][\w:]++|"[^"\r\n]*+"))*+\s++['"]?)?|(?:@|=\s*+|\b(?:do|call|else)\s++|\bif\s[^;&|\r\n]{0,256}?\s)(?:start-process|saps|start)\b(?:\s++(?:[-/](?:verb|wi\w*+|wo\w*+|cr\w*+|red\w*+|d)\s++(?:"[^"\r\n]*+"|'[^'\r\n]*+'|[^\s;&|()<>"'/-][^\s]*+)|[-/][\w:]++|"[^"\r\n]*+"))*+\s++['"]?)
         @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
-           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?
+           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?(?:
+        (?:conhost(?:\.exe)?['"]?
+          |wt(?:\.exe)?['"]?(?:\s++(?:-w|--window)\s++[^\s;&|]++)?(?:\s++(?:nt|new-tab))?
+          |pcalua(?:\.exe)?['"]?\s++-a)\s++['"]?
+        @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
+           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?)?
         (?:
             (?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher\s+/w|
                remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|

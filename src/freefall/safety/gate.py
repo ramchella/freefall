@@ -374,12 +374,22 @@ _MARKS = re.compile(f"[{_INVISIBLE_MARKS}]")
 # Remove-Item x` and `$x += rm x` delete x. A variable (`$x`, `${x}`,
 # `$env:x`) and an assignment operator start a command.
 _PS_ASSIGN = r"\$(?:\{[^\r\n{}]++\}|[\w:]++)\s*+(?:\?\?|[-+*/%])?=\s*+"
+# The folder path before the program (see above).
+_WIN_PROGRAM_PATH = r"""
+        @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
+           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?"""
+# A console host, a Windows Terminal tab or the compatibility launcher runs
+# the program named after it: `conhost.exe vssadmin delete shadows`,
+# `wt -w 0 nt reg delete ...`, `pcalua -a shutdown.exe -c /s`.
+_WIN_LAUNCHER = r"""
+        (?:conhost(?:\.exe)?['"]?
+          |wt(?:\.exe)?['"]?(?:\s++(?:-w|--window)\s++[^\s;&|]++)?(?:\s++(?:nt|new-tab))?
+          |pcalua(?:\.exe)?['"]?\s++-a)\s++['"]?"""
 WINDOWS_DENY_TEXT = re.compile(
     rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
     rf"""|{_START_AFTER}{_WIN_START_WORD})"""
+    rf"""{_WIN_PROGRAM_PATH}(?:{_WIN_LAUNCHER}{_WIN_PROGRAM_PATH})?"""
     r"""
-        @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
-           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?
         (?:
             (?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher\s+/w|
                remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|

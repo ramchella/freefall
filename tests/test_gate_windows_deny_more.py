@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -77,6 +77,14 @@ DENIED = [
     "& 'C:\\Program Files\\x\\shutdown.exe' /s /t 0",
     '"C:\\Program Files\\x\\diskpart.exe"',
     '& "C:\\Program Files\\PowerShell\\7\\pwsh.exe" -enc SQBFAFgA',
+    # A program run by conhost, Windows Terminal or pcalua (#1603).
+    "conhost.exe vssadmin delete shadows /all /quiet",
+    "C:\\Windows\\System32\\conhost.exe shutdown /s /t 0",
+    "conhost del C:\\x",
+    "wt -w 0 nt reg delete HKLM\\SOFTWARE\\X /f",
+    "wt new-tab taskkill /f /im explorer.exe",
+    "pcalua -a shutdown.exe -c /s",
+    "cmd /c conhost.exe diskpart",
 ]
 
 ALLOWED = [
@@ -114,11 +122,18 @@ ALLOWED = [
     'Get-Content "C:\\Program Files\\app\\readme.txt"',
     'Start-Process "C:\\Program Files\\app\\app.exe"',
     'echo "C:\\Program Files\\x\\rm.exe"',
+    "conhost.exe notepad.exe",
+    "conhost --headless cmd /c dir",
+    "wt -w 0 nt notepad.exe",
+    'wt -p "Command Prompt" -d C:\\src',
+    "wt powershell -NoProfile",
+    "pcalua -a notepad.exe",
+    "echo conhost del x",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\"]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a "]
 
 
 @pytest.mark.parametrize("text", DENIED)

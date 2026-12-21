@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -64,6 +64,14 @@ const DENIED: &[&str] = &[
     r"& 'C:\Program Files\x\shutdown.exe' /s /t 0",
     r#""C:\Program Files\x\diskpart.exe""#,
     r#"& "C:\Program Files\PowerShell\7\pwsh.exe" -enc SQBFAFgA"#,
+    // A program run by conhost, Windows Terminal or pcalua (#1603).
+    r"conhost.exe vssadmin delete shadows /all /quiet",
+    r"C:\Windows\System32\conhost.exe shutdown /s /t 0",
+    r"conhost del C:\x",
+    r"wt -w 0 nt reg delete HKLM\SOFTWARE\X /f",
+    r"wt new-tab taskkill /f /im explorer.exe",
+    r"pcalua -a shutdown.exe -c /s",
+    r"cmd /c conhost.exe diskpart",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -101,6 +109,13 @@ const ALLOWED: &[&str] = &[
     r#"Get-Content "C:\Program Files\app\readme.txt""#,
     r#"Start-Process "C:\Program Files\app\app.exe""#,
     r#"echo "C:\Program Files\x\rm.exe""#,
+    r"conhost.exe notepad.exe",
+    r"conhost --headless cmd /c dir",
+    r"wt -w 0 nt notepad.exe",
+    r#"wt -p "Command Prompt" -d C:\src"#,
+    r"wt powershell -NoProfile",
+    r"pcalua -a notepad.exe",
+    r"echo conhost del x",
     "git status",
 ];
 
@@ -122,6 +137,9 @@ const UNITS: &[&str] = &[
     r#""a\"#,
     r#""\"#,
     r"'a b\",
+    r"conhost ",
+    r"wt -w 0 ",
+    r"pcalua -a ",
 ];
 
 #[test]
