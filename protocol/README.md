@@ -59,6 +59,11 @@ on one side and not here fails the tests.
   that draws clears its drawings on one Esc and says so (`draw.event` cleared).
 - Drawings never post input and are never drawn over a password field.
 - A client without UI denies every `confirm.request`.
+- A spoken answer can settle a waiting `confirm.request`: a whole utterance that
+  is only "yes" or "no" (push to talk or Live) that began after the request was
+  sent, while Freefall was not speaking. The brain resolves it like a
+  `confirm.reply` and sends `confirm.resolved` (source `voice`) so the client
+  closes its pill without replying. Typed text never answers one.
 - The brain listens on loopback only unless the user opts into a remote brain.
 
 ## Saved routines

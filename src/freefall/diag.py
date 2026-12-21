@@ -359,7 +359,7 @@ class Diag:
                     )
             case "confirm.reply":
                 self.ev("approval.reply", act=self.confirm_act.get(d.get("confirm_id")), confirm=d.get("confirm_id"),
-                        approved=d.get("approved"), waited_ms=self._waited(d.get("confirm_id")))
+                        approved=d.get("approved"), source="client", waited_ms=self._waited(d.get("confirm_id")))
             case "computer.input.nack":
                 self.ev("cancel.requested", initiator="client_input", scope=d.get("scope"))
             case "handsfree.set":

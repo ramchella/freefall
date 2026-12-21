@@ -1165,6 +1165,13 @@ public final class ClientSession {
         case EventType.confirmRequest:
             guard !takeoverPending else { return }
             if let r = try? env.payload(ConfirmRequest.self) { confirm(r) }
+        case EventType.confirmResolved:
+            if let r = try? env.payload(ConfirmResolved.self) {
+                events.trace("client.approval.resolved", ["confirm": String(r.confirm_id.prefix(12)),
+                                                          "approved": String(r.approved), "source": r.source])
+                overlay?.model.resolveConfirm(id: r.confirm_id, approved: r.approved,
+                                              source: BuddyModel.ConfirmSource(rawValue: r.source) ?? .voice)
+            }
         case EventType.inkDraw:
             if let i = try? env.payload(InkDraw.self) { ink(i) }
         case EventType.say:
@@ -1216,6 +1223,15 @@ public final class ClientSession {
                     }
                 }
                 if e.code == "insert" || e.code == "bad_event" { insertPending = false }  // that Insert will not come down
+                if overlay?.model.confirm != nil, Self.keepsApproval(e.code) {
+                    // A push to talk problem while an approval waits ("Not
+                    // counted", "No speech heard"): the bubble says it and the
+                    // pill stays for the answer. Showing it as an error
+                    // would leave the waiting state, which declines.
+                    overlay?.model.say(CompanionNotice.error(code: e.code, message: e.message).short)
+                    events.error(e)
+                    return
+                }
                 // A plain line that fits; the app puts the whole reason in the answer card.
                 overlay?.model.showError(CompanionNotice.error(code: e.code, message: e.message).short)
                 events.error(e)
@@ -1242,6 +1258,12 @@ public final class ClientSession {
         guard let t = s.target, let m = mapping, t.x.isFinite, t.y.isFinite else { return nil }
         let g = m.toGlobal(t.x, t.y)
         return CGPoint(x: g.x, y: g.y)
+    }
+
+    /// Errors that leave a waiting approval pill up: push to talk problems,
+    /// which are no answer to it.
+    static func keepsApproval(_ code: String) -> Bool {
+        ["audio", "audio_empty", "audio_busy"].contains(code)
     }
 
     /// The pill waits the shorter of the brain's countdown and Settings.

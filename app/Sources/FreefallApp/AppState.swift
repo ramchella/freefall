@@ -1587,7 +1587,13 @@ final class AppState: ObservableObject {
         do {
             try mic.start()
             listening = true
-            overlay.model.set(state: .listening)
+            // While an approval waits, the pill stays up: a spoken "yes" or
+            // "no" answers it (leaving the waiting state would decline it).
+            if overlay.model.confirm != nil {
+                overlay.model.set(state: .waiting, text: "Listening: yes or no?")
+            } else {
+                overlay.model.set(state: .listening)
+            }
         } catch {
             endAudioCapture()
             overlay.model.showError("Microphone unavailable")
@@ -1600,7 +1606,11 @@ final class AppState: ObservableObject {
         endAudioCapture()
         listening = false
         session?.endAudio()
-        overlay.model.set(state: .thinking)
+        if overlay.model.confirm != nil {
+            overlay.model.set(state: .waiting, text: "Waiting for you")
+        } else {
+            overlay.model.set(state: .thinking)
+        }
     }
 
     // MARK: - Companion: microphone, answer, memory

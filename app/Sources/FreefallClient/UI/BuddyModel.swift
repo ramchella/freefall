@@ -189,6 +189,7 @@ public final class BuddyModel: ObservableObject {
     public enum ConfirmSource: String, Sendable {
         case click, key
         case accessibility = "accessibility action"
+        case voice  // the user said yes or no; the brain decided it (`resolveConfirm`)
         case program  // Freefall itself: a time-out, a state change, a demo
     }
 
@@ -229,7 +230,7 @@ public final class BuddyModel: ObservableObject {
         confirm = Confirm(id: id, summary: summary, total: max(1, countdown), start: clock(), cmdID: cmdID)
         onShown?("confirm.shown", "\(summary) (\(Int(countdown)) s)")
         set(state: .waiting, text: "Waiting for you")
-        Announcer.shared.announce("Approve \(summary)? Control-Return approves, Escape cancels. Cancels in \(Int(countdown)) seconds.",
+        Announcer.shared.announce("Approve \(summary)? Say yes or no, or Control-Return approves and Escape cancels. Cancels in \(Int(countdown)) seconds.",
                                   high: true)
     }
 
@@ -287,6 +288,23 @@ public final class BuddyModel: ObservableObject {
         } else {
             set(state: .idle)
         }
+    }
+
+    /// The brain already answered confirmation `id` (the user said yes or
+    /// no out loud): close the pill without replying, say how it was
+    /// answered, and take the preview back when it was declined. Another
+    /// pill, or none, is left alone.
+    public func resolveConfirm(id: String, approved: Bool, source: ConfirmSource = .voice) {
+        guard let c = confirm, c.id == id else { return }
+        onLog?("confirmation \(c.id) \(approved ? "approved" : "declined") (\(source.rawValue))")
+        confirm = nil
+        if !approved { cancelPreview() }  // the previewed line will not run
+        onConfirmDecision?(c.id, (approved ? "approved_" : "declined_") + source.rawValue)
+        let line = approved ? "Approved by \(source.rawValue)" : "Not approved"
+        set(state: approved ? .working : .idle, text: line)
+        bubble = Bubble(text: line, style: .say, start: Self.now)  // fades like a say line, never spoken
+        onShown?("confirm.resolved", line)
+        Announcer.shared.announce(line)
     }
 
     public func hoverConfirm(_ inside: Bool) {

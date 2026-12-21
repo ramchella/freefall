@@ -48,6 +48,9 @@ pub mod ev {
     pub const SAFETY_STARTED: &str = "computer.safety.started";
     pub const SAFETY_FINISHED: &str = "computer.safety.finished";
     pub const CONFIRM_REQUEST: &str = "confirm.request";
+    /// The brain answered a waiting confirmation itself (the user said yes
+    /// or no). This client shows no pill, so it only ignores it.
+    pub const CONFIRM_RESOLVED: &str = "confirm.resolved";
     pub const INK_DRAW: &str = "ink.draw";
     pub const SAY: &str = "say";
     pub const TASK_UPDATED: &str = "task.updated";
@@ -90,6 +93,7 @@ pub const BRAIN_TO_CLIENT: [&str; 17] = [
     ev::SAFETY_STARTED,
     ev::SAFETY_FINISHED,
     ev::CONFIRM_REQUEST,
+    ev::CONFIRM_RESOLVED,
     ev::INK_DRAW,
     ev::SAY,
     ev::TASK_UPDATED,

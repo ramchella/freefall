@@ -64,6 +64,13 @@ OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 # Agent voice counts as still playing this long after its estimated end:
 # the client starts playing a little after the audio arrives here.
 PLAYBACK_SLACK_S = 1.0
+# Quiet longer than this between voiced microphone chunks starts a new run of
+# speech (the agent's own VAD, used when the provider sends none).
+VOICE_GAP_S = 0.5
+# A provider's VAD start comes after the speech began. When the microphone
+# heard this run of speech begin up to this long before it, that earlier
+# moment is the utterance's start (a longer run is room noise, not speech).
+VAD_LAG_S = 2.0
 NOT_PLAYING = float("-inf")
 BARGED_IN = "stopped: the user started talking over you"
 HEARD_STOP = "refused: the user said stop; nothing runs until they ask again"
@@ -339,6 +346,22 @@ class LiveAgent:
         # cancel no tool calls: the agent does both when the user talks.
         self.duplex = getattr(backend, "full_duplex", False) is True
         self.playing_until = NOT_PLAYING  # session clock: estimated end of the voice sent
+        # The same estimate, never reset to NOT_PLAYING: an interruption
+        # cuts it to the moment it came. A spoken answer to the approval
+        # pill that began before this (plus slack) overlapped Freefall's own
+        # voice, which the microphone may have heard (_voice_answer).
+        self.voice_out_until = NOT_PLAYING
+        # The user's current utterance, for a spoken answer to the approval
+        # pill: a number that changes with each one, and (start, session
+        # clock) from the provider's VAD or, without one, from the microphone.
+        self.utterance_no = 0
+        self.vad_start: float | None = None
+        self.text_run: float | None = None
+        self.voice_run_t: float | None = None  # first voiced chunk after a pause
+        self._voice_checked = -1  # utterance_no already answered or refused
+        # Full duplex: the call waiting on the approval, not cancelled by the
+        # user starting to talk until their words show whether they answer it.
+        self._barge_deferred: str | None = None
         self._barged: set[str] = set()  # call ids cancelled by a barge-in
         # Set by a spoken "stop" until the user speaks again: the agent's
         # voice is dropped and its tool calls (duplex ones come late) refused.
@@ -415,7 +438,10 @@ class LiveAgent:
                 return
             self.metrics.audio_s += len(pcm) / 2 / 24000
             if voiced(pcm):
-                self.last_voice_t = self.s.clock.now()
+                now = self.s.clock.now()
+                if now - self.last_voice_t > VOICE_GAP_S:
+                    self.voice_run_t = now - len(pcm) / 2 / 24000
+                self.last_voice_t = now
             started = self.s.clock.now()
             await self.backend.send_audio(pcm, 24000)
             now = self.s.clock.now()
@@ -589,7 +615,13 @@ class LiveAgent:
         elif ev.kind == "transcript_in":
             if self.declined_turn is not None and self.speech_turn > self.declined_turn and ev.text.strip():
                 self.declined_turn = None
+            fresh = not self.user_text.strip()
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
+            if fresh and self.user_text.strip() and self.vad_start is None:
+                # A new utterance the provider sent no VAD start for: it began
+                # with the microphone's current run of speech.
+                self.utterance_no += 1
+                self.text_run = self.voice_run_t
             text = self.user_text.strip().casefold().strip(".!?").strip()
             exact = {
                 "scroll down": "scroll down",
@@ -615,6 +647,9 @@ class LiveAgent:
             await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
             # Some Gemini Live input transcripts are complete punctuated
             # sentences without a finished flag. Never match a partial prefix.
+            answered = await self._voice_answer() if complete and self.user_text.strip() else None
+            if self.duplex and ev.final:
+                self._finish_barge(answered)
             if complete and is_stop(self.user_text):
                 await self._spoken_stop()
             elif complete and not self.duplex and self.user_text.strip():
@@ -628,12 +663,16 @@ class LiveAgent:
             if self.speak and not self.heard_stop:
                 now = s.clock.now()
                 self.playing_until = max(now, self.playing_until) + len(ev.audio) / 2 / OUT_RATE
+                self.voice_out_until = max(self.voice_out_until, self.playing_until)
                 await s.emit_media(3, ev.audio)
                 self.reply_audio_bytes += len(ev.audio)
         elif ev.kind == "activity":
             self.metrics.speech_events.append((s.clock.now(), ev.active))
             self.trace.append({"t": round(s.clock.now(), 3), "vad": "start" if ev.active else "end"})
             if ev.active:
+                self.utterance_no += 1
+                self.vad_start = s.clock.now()
+                self.text_run = None
                 self.last_utterance = ""
                 self.speech_turn += 1
                 self.target_misses = 0
@@ -643,11 +682,15 @@ class LiveAgent:
                 if self.duplex:
                     self.heard_stop = False
                     await self._barge_in()
-            elif not self.heard_stop and is_stop(self.user_text):
-                # VAD can close an utterance before the provider sends its
-                # final flag or punctuation. A bare partial "stop" alone
-                # during speech is insufficient ("stop the timer", etc.).
-                await self._spoken_stop()
+            else:
+                answered = await self._voice_answer() if self.user_text.strip() else None
+                if self.duplex:
+                    self._finish_barge(answered)
+                if not self.heard_stop and is_stop(self.user_text):
+                    # VAD can close an utterance before the provider sends its
+                    # final flag or punctuation. A bare partial "stop" alone
+                    # during speech is insufficient ("stop the timer", etc.).
+                    await self._spoken_stop()
             if not ev.active and self.user_text.strip():
                 self.last_utterance = self.user_text.strip()
             await s.emit("live.activity", who="user", active=ev.active)
@@ -655,6 +698,7 @@ class LiveAgent:
             # Discard the partial reply before either turn_complete or the next reply arrives.
             self.agent_text = ""
             self.playing_until = NOT_PLAYING
+            self.voice_out_until = min(self.voice_out_until, s.clock.now())
             await self._reply_audio_end("interrupted")
             self.metrics.interrupts += 1
             await s.emit("live.activity", who="agent", active=False, interrupted=True)
@@ -664,6 +708,7 @@ class LiveAgent:
                 if self.user_text.strip():
                     self.last_utterance = self.user_text.strip()
                 self.user_text = ""
+                self.vad_start = self.text_run = None
             if self.agent_text.strip():
                 self.trace.append({"t": round(s.clock.now(), 3), "agent": self.agent_text[-200:]})
                 await s.emit("live.transcript", role="agent", text=self.agent_text[-400:], final=True)
@@ -681,12 +726,20 @@ class LiveAgent:
         them, and while the agent's voice is still playing the client is
         told to drop it (`interrupted`), as the server does on other models."""
         s = self.s
+        confirming = getattr(s, "confirming", None)
+        waiting = confirming.task if confirming is not None else None
         for cid, task in list(self._tool_tasks.items()):
             if not task.done():
+                if task is waiting:
+                    # The user may be answering its approval pill by voice:
+                    # cancelled only once their words are not that answer.
+                    self._barge_deferred = cid
+                    continue
                 self._barged.add(cid)
                 task.cancel()
         if s.clock.now() < self.playing_until + PLAYBACK_SLACK_S:
             self.playing_until = NOT_PLAYING
+            self.voice_out_until = min(self.voice_out_until, s.clock.now())
             self.agent_text = ""
             await self._reply_audio_end("interrupted")
             self.metrics.interrupts += 1
@@ -707,10 +760,46 @@ class LiveAgent:
         await self._reply_audio_end("spoken_stop")
         self.heard_stop = True
         self.playing_until = NOT_PLAYING
+        self.voice_out_until = min(self.voice_out_until, s.clock.now())
         self.agent_text = ""
         self.trace.append({"t": round(s.clock.now(), 3), "spoken_stop": True})
         await s.emit("live.activity", who="agent", active=False, interrupted=True)
         await s.stop()
+
+    async def _voice_answer(self) -> str | None:
+        """The user's finished utterance while an approval pill waits: a yes
+        or no answers it (Session.voice_answer), once per utterance. It counts
+        only when the utterance began after the pill was requested (the
+        provider's VAD start, else the microphone's run of speech the first
+        words came from) and never when Freefall's own voice was playing at
+        any time since it began."""
+        answer = getattr(self.s, "voice_answer", None)
+        if answer is None or self._voice_checked == self.utterance_no:
+            return None
+        start = self.vad_start if self.vad_start is not None else self.text_run
+        run = self.voice_run_t
+        if start is not None and run is not None and start - VAD_LAG_S <= run < start:
+            start = run
+        speaking = None
+        if start is not None and start < self.voice_out_until + PLAYBACK_SLACK_S:
+            speaking = "freefall_speaking"
+        result = await answer(self.user_text, start, self.s.clock.now(), speaking=speaking, path="live")
+        if result is not None:
+            self._voice_checked = self.utterance_no
+            self.trace.append({"t": round(self.s.clock.now(), 3), "voice_approval": result})
+        return result
+
+    def _finish_barge(self, answered: str | None) -> None:
+        """Full duplex: the user finished talking over a call that waits on
+        its approval. A spoken answer settled it; anything else cancels it
+        now, as talking over it would have at once."""
+        cid, self._barge_deferred = self._barge_deferred, None
+        if cid is None or answered == "answered":
+            return
+        task = self._tool_tasks.get(cid)
+        if task is not None and not task.done():
+            self._barged.add(cid)
+            task.cancel()
 
     # ------------------------------------------------------------------- tools
     async def _tool(self, ev: LiveEvent) -> None:

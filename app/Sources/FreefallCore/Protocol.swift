@@ -40,6 +40,8 @@ public enum EventType {
     public static let safetyStarted = "computer.safety.started"
     public static let safetyFinished = "computer.safety.finished"
     public static let confirmRequest = "confirm.request"
+    /// The brain answered a waiting confirmation itself (the user said yes or no).
+    public static let confirmResolved = "confirm.resolved"
     public static let inkDraw = "ink.draw"
     public static let say = "say"
     public static let taskUpdated = "task.updated"
@@ -622,6 +624,19 @@ public struct SafetyEvent: Codable, Equatable, Sendable {
     /// A second `computer.safety.finished` for a line that showed a target
     /// but was not sent after all (stale target, repeat guard, declined).
     public var withdrawn: Bool?
+}
+
+/// The user answered the confirmation `confirm_id` by voice (`source`
+/// "voice"); the brain already has the answer, so no confirm.reply is sent.
+public struct ConfirmResolved: Codable, Equatable, Sendable {
+    public var confirm_id: String
+    public var approved: Bool
+    public var source: String
+    public init(confirmID: String, approved: Bool, source: String = "voice") {
+        self.confirm_id = confirmID
+        self.approved = approved
+        self.source = source
+    }
 }
 
 public struct ConfirmRequest: Codable, Equatable, Sendable {

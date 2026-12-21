@@ -8,8 +8,14 @@
   is_stop(text)             True when the whole utterance is a stop word
                             ("stop", "arrête", "توقف" ...): the session stops
                             the running task instead of starting a new one
+  confirm_answer(text)      True for a spoken "yes" ("yes", "go ahead", "do
+                            it"), False for a spoken "no" ("no", "cancel",
+                            "stop"), None for anything else: while an approval
+                            waits, the session answers it with this
+                            (Session.voice_answer)
 
-Stop words are whole utterances only, so "stop the timer" stays a task.
+Stop words and answers are whole utterances only, so "stop the timer" stays a
+task and "yes, and then open Mail" is not an answer.
 """
 
 from __future__ import annotations
@@ -140,3 +146,75 @@ def is_stop(text: str) -> bool:
     # "stop, stop" / "arrête arrête"
     parts = s.split()
     return len(parts) in (2, 3) and len(set(parts)) == 1 and parts[0] in _STOP_WORDS
+
+
+# Spoken answers to a waiting approval (the pill). Whole utterances only, after
+# the polite words and fillers around them are dropped. Kept small and
+# explicit on purpose: an approval lets a risky line run, so only words that
+# mean nothing but "yes" count. A bare "ok" does not (it is also how people
+# acknowledge what they just heard).
+_APPROVE_WORDS = {
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "yes please",
+    "yes do it",
+    "yes go ahead",
+    "yeah do it",
+    "yeah go ahead",
+    "approve",
+    "approved",
+    "approve it",
+    "i approve",
+    "do it",
+    "go ahead",
+    "go for it",
+    "confirm",
+    "confirmed",
+    "confirm it",
+    "sure",
+    "sure go ahead",
+}
+_DECLINE_WORDS = {
+    "no",
+    "nope",
+    "nah",
+    "no thanks",
+    "no thank you",
+    "no don't",
+    "no do not",
+    "cancel",
+    "don't",
+    "do not",
+    "don't do it",
+    "do not do it",
+    "decline",
+    "declined",
+    "deny",
+    "stop",
+}
+_APPROVE_WORDS = {_norm(w) for w in _APPROVE_WORDS}
+_DECLINE_WORDS = {_norm(w) for w in _DECLINE_WORDS}
+_FILLER = rf"{_POLITE}|um+|uh+|uhm|erm|er|hmm+|well"
+_ANSWER_LEAD = re.compile(rf"^(?:(?:{_FILLER})\s+)+")
+_ANSWER_TRAIL = re.compile(rf"(?:\s+(?:{_FILLER}))+$")
+
+
+def confirm_answer(text: str) -> bool | None:
+    """True: the whole utterance approves ("yes", "go ahead", "ok, do it").
+    False: it declines ("no", "nope", "don't", or any stop word: "stop",
+    "cancel", "arrête"). None: anything else, which is not an answer."""
+    s = _norm(clean_transcript(text))
+    s = _ANSWER_TRAIL.sub("", _ANSWER_LEAD.sub("", s)).strip()
+    if not s:
+        return None
+    # "yes yes", "no, no, no"
+    parts = s.split()
+    if len(parts) in (2, 3) and len(set(parts)) == 1:
+        s = parts[0]
+    if s in _APPROVE_WORDS:
+        return True
+    if s in _DECLINE_WORDS or is_stop(text):
+        return False
+    return None
