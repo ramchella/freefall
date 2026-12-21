@@ -91,14 +91,18 @@ public enum Disclosure {
 
     /// Who receives data while Freefall runs: the planner's company (with the
     /// model's company when a router forwards it), the Live model's (pass it
-    /// only while Live is on), and OpenAI when its key is saved
-    /// (push-to-talk speech-to-text and the safety check).
+    /// only while Live is on), and OpenAI when its key is saved and something
+    /// can use it (push-to-talk speech-to-text or the safety check, see
+    /// `openAIKeyInUse`).
     /// `localBaseURL`: where the selected self-hosted planner runs. Only a loopback
     /// address keeps frames on this Mac; any other host is named.
     /// `voiceLocal`: the connected brain reported that speech-to-text runs on
     /// this Mac (`session.created.voice_local`). It refuses Live, so no voice
-    /// goes to the Live model's company and it is not named. OpenAI stays
-    /// named with its key saved: the safety check still uses it.
+    /// goes to the Live model's company and it is not named.
+    /// `speechLocal`: whether speech-to-text runs on this Mac, for the saved
+    /// OpenAI key only (`BrainLaunch.Voice.speechLocal`); nil = `voiceLocal`.
+    /// Before a brain reports, the app passes its prediction for the brain it
+    /// starts; that never drops the Live model or changes the wording.
     /// `decider`: the brain's safety checker spec (`gemini-decision:...`),
     /// named by its company (`deciderCompany`).
     /// `brainSpecs`: the planner, safety check and speech-to-text the
@@ -106,7 +110,7 @@ public enum Disclosure {
     /// A brain the app did not start can use other companies than the app's
     /// settings say (a key in the shell it was started from).
     public static func recipients(provider: String, model: String? = nil, liveProvider: String?, openAIKey: Bool,
-                                  localBaseURL: String? = nil, voiceLocal: Bool = false,
+                                  localBaseURL: String? = nil, voiceLocal: Bool = false, speechLocal: Bool? = nil,
                                   decider: String? = nil,
                                   brainSpecs: [String] = [], baseURL: (String) -> String? = { _ in nil }) -> [String] {
         var out: [String] = []
@@ -116,7 +120,7 @@ public enum Disclosure {
             add(company(vendor: String(vendor)))
         }
         add(deciderCompany(decider))
-        if openAIKey { add("OpenAI") }
+        if openAIKey && openAIKeyInUse(speechLocal: speechLocal ?? voiceLocal, decider: decider) { add("OpenAI") }
         brainSpecs.forEach { add(recipient(spec: $0, baseURL: baseURL)) }
         return out
     }
@@ -148,6 +152,47 @@ public enum Disclosure {
         default: return nil  // local, heuristic, none, fake, nemotron, openai and its aliases
         }
     }
+
+    /// Whether a saved OpenAI key can carry anything to OpenAI besides the
+    /// planner and the Live model (named on their own): the brain hands it to
+    /// push-to-talk speech-to-text (its default is OpenAI's) and to the safety
+    /// check (its default is OpenAI Decisions). With speech on this Mac
+    /// (`speechLocal`) and a checker that runs here or on another company's
+    /// key, the key reaches nothing, so a Local model with Parakeet and the
+    /// offline check no longer reads "sends ... to OpenAI". Anything this list
+    /// does not know keeps OpenAI named: naming too many is safer than too few.
+    public static func openAIKeyInUse(speechLocal: Bool, decider: String?) -> Bool {
+        !speechLocal || deciderUsesOpenAIKey(decider)
+    }
+
+    /// Whether a safety checker spec runs on the OpenAI key (cli._key_vendor):
+    /// no spec (the brain's default, OpenAI Decisions), `openai`,
+    /// `openai-decisions`, `decisions`, `structured:` over an OpenAI provider,
+    /// and any spec not known here. False for the offline and self-hosted
+    /// checks and those on another company's key (Gemini, TypeSafe/OpenRouter).
+    /// A checker whose own key is missing falls back to the offline one in the
+    /// brain; once the key is saved the brain restarts and reports it again.
+    public static func deciderUsesOpenAIKey(_ spec: String?) -> Bool {
+        guard let spec = spec?.trimmingCharacters(in: .whitespacesAndNewlines), !spec.isEmpty else { return true }
+        let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
+        let vendor = parts[0].lowercased()
+        switch vendor {
+        case "local", "heuristic", "none", "fake", "nemotron", "gemini-decision", "gemini", "jev", "typesafe":
+            return false
+        case "structured":
+            guard parts.count > 1, let inner = parts[1].split(separator: ":").first.map({ $0.lowercased() }) else {
+                return true
+            }
+            if openAIKeyVendors.contains(inner) { return true }
+            // Another company's key, a self-hosted server or this Mac; unknown ones stay named.
+            return company(vendor: inner) == nil && selfHosted[inner] == nil && !offlineSpecs.contains(inner)
+        default:
+            return true  // openai, openai-decisions, decisions, and anything new
+        }
+    }
+
+    /// Provider vendors the brain gives the OpenAI key to (cli._key_vendor).
+    private static let openAIKeyVendors: Set<String> = ["openai", "openai-responses", "openai-realtime", "realtime"]
 
     /// The decider the brain the app starts will use: FREEFALL_DECIDER,
     /// else the top-level `decider` in the brain's config file. nil when

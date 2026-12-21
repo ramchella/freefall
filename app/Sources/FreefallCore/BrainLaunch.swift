@@ -425,6 +425,24 @@ public enum BrainLaunch {
         /// reported local speech-to-text (`session.created.voice_local`).
         /// Before it reports, or for an older brain, false.
         public static func staysLocal(brainReported: Bool?) -> Bool { brainReported == true }
+
+        /// This setting starts the brain with speech-to-text on this Mac
+        /// (`--stt` with a speech model or the loopback Whisper server).
+        public var keepsSpeechLocal: Bool { LocalSpeechModel.named(model) != nil || local }
+
+        /// Whether speech-to-text runs on this Mac, for naming the saved
+        /// OpenAI key's company only (`Disclosure.openAIKeyInUse`): the
+        /// connected brain's report when it gave one; before any session,
+        /// the setting, but only for the brain the app starts itself (it gets
+        /// `--stt` from `serveArguments`). A brain someone else started, or a
+        /// session open without a report, counts as not local. A wrong
+        /// prediction never sends anything: when the brain then reports
+        /// speech or a checker on OpenAI, the app closes the session before
+        /// any frame and asks with OpenAI named (AppState `connected`).
+        public static func speechLocal(brainReported: Bool?, sessionOpen: Bool, ownBrain: Bool, setting: Voice) -> Bool {
+            if let brainReported { return brainReported }
+            return !sessionOpen && ownBrain && setting.keepsSpeechLocal
+        }
     }
 
     /// Pick the command: the brain bundled in the app (DMG build), then the

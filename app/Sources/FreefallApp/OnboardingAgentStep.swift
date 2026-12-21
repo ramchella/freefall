@@ -37,7 +37,8 @@ extension OnboardingView {
         let model = provider == state.provider ? state.model : ModelChoice.preselectedModel(provider: provider)
         let r = Disclosure.recipients(provider: provider, model: model, liveProvider: nil,
                                       openAIKey: state.keyIsSaved("OPENAI_API_KEY"),
-                                      localBaseURL: state.brainBaseURL(vendor: BrainLaunch.provider(named: provider).vendor), voiceLocal: state.voiceStaysLocal)
+                                      localBaseURL: state.brainBaseURL(vendor: BrainLaunch.provider(named: provider).vendor), voiceLocal: state.voiceStaysLocal,
+                                      speechLocal: state.speechStaysLocalForKey, decider: state.deciderSpec)
         return r.isEmpty ? "Data stays on this Mac" : "Data goes to \(Disclosure.list(r))"
     }
 

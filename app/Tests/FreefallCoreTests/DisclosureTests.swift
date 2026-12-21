@@ -362,4 +362,68 @@ import Testing
         #expect(Disclosure.baseURL(vendor: "ollama", env: [:], configText: "base_urls.ollama = \"http://a/v1\"\n")
             == "http://a/v1")
     }
+
+    /// Local model on loopback Ollama, speech on this Mac (Parakeet) and an
+    /// offline safety check: a saved OpenAI key reaches nothing, so OpenAI is
+    /// not named. It used to be named for the key alone ("sends ... to OpenAI",
+    /// "New since you last agreed: OpenAI", "Shared with OpenAI when you ask").
+    @Test func savedOpenAIKeyIsNamedOnlyWhenSomethingUsesIt() {
+        // What the brain reported in session.created for that setup.
+        let reported = Disclosure.recipients(provider: "Local", model: "qwen3-vl:4b-instruct", liveProvider: nil,
+                                             openAIKey: true, voiceLocal: true, decider: "local",
+                                             brainSpecs: ["ollama:qwen3-vl:4b-instruct", "local"])
+        #expect(reported.isEmpty)
+        #expect(Disclosure.firstRun(recipients: reported, voiceLocal: true).contains("on this Mac only"))
+        #expect(Disclosure.menuBarTitle(capture: .screen, targetApp: nil, recipients: reported, active: false) == "Stays on this Mac")
+        // Before the brain reports, for the brain the app starts with a local speech model.
+        let predicted = Disclosure.recipients(provider: "Local", model: "qwen3-vl:4b-instruct", liveProvider: nil,
+                                              openAIKey: true, speechLocal: true, decider: "local")
+        #expect(predicted.isEmpty)
+        // What was accepted from the prediction covers what the brain then reports.
+        var consent = Disclosure.Consent()
+        consent.accept(predicted)
+        #expect(consent.covers(reported))
+        // Named whenever something can still use the key.
+        let local = (provider: "Local", model: "qwen3-vl:4b-instruct")
+        // The brain's default safety check (no spec) is OpenAI Decisions.
+        #expect(Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: true,
+                                      voiceLocal: true) == ["OpenAI"])
+        for spec in ["openai:gpt-6-luna", "openai-decisions", "decisions:x", "structured:openai:gpt-6-luna",
+                     "structured:openai-responses:gpt-6-luna", "someone-new:model"] {
+            #expect(Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: true,
+                                          voiceLocal: true, decider: spec) == ["OpenAI"])
+        }
+        // Speech-to-text not known to stay here: it may be OpenAI's (the brain's default).
+        #expect(Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: true,
+                                      decider: "local") == ["OpenAI"])
+        // A brain that reported speech leaving the Mac wins over the setting.
+        #expect(Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: true,
+                                      voiceLocal: false, speechLocal: false, decider: "local") == ["OpenAI"])
+        // Checkers on another company's key or on this Mac do not use the OpenAI key.
+        for spec in ["heuristic", "none", "nemotron", "jev", "structured:anthropic:claude-haiku-5-5", "structured:ollama:x"] {
+            #expect(!Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: true,
+                                           voiceLocal: true, decider: spec).contains("OpenAI"))
+        }
+        #expect(Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: true,
+                                      voiceLocal: true, decider: "gemini-decision") == ["Google"])
+        // The planner itself still names OpenAI with or without the key.
+        #expect(Disclosure.recipients(provider: "OpenAI", model: "gpt-6-luna", liveProvider: nil, openAIKey: true,
+                                      voiceLocal: true, decider: "local") == ["OpenAI"])
+        // No key: never named for it.
+        #expect(Disclosure.recipients(provider: local.provider, model: local.model, liveProvider: nil, openAIKey: false).isEmpty)
+    }
+
+    /// The prediction used before the brain reports: only for the brain the
+    /// app starts, only before a session is open, and the brain's report wins.
+    @Test func speechLocalPredictionTrustsOnlyTheAppsOwnBrainBeforeItReports() {
+        let parakeet = BrainLaunch.Voice(model: "parakeet:v3")
+        #expect(parakeet.keepsSpeechLocal && BrainLaunch.Voice(local: true).keepsSpeechLocal)
+        #expect(!BrainLaunch.Voice().keepsSpeechLocal && !BrainLaunch.Voice(model: "not-a-model").keepsSpeechLocal)
+        #expect(BrainLaunch.Voice.speechLocal(brainReported: nil, sessionOpen: false, ownBrain: true, setting: parakeet))
+        #expect(!BrainLaunch.Voice.speechLocal(brainReported: nil, sessionOpen: false, ownBrain: false, setting: parakeet))
+        #expect(!BrainLaunch.Voice.speechLocal(brainReported: nil, sessionOpen: true, ownBrain: true, setting: parakeet))
+        #expect(!BrainLaunch.Voice.speechLocal(brainReported: false, sessionOpen: false, ownBrain: true, setting: parakeet))
+        #expect(BrainLaunch.Voice.speechLocal(brainReported: true, sessionOpen: true, ownBrain: false, setting: BrainLaunch.Voice()))
+        #expect(!BrainLaunch.Voice.speechLocal(brainReported: nil, sessionOpen: false, ownBrain: true, setting: BrainLaunch.Voice()))
+    }
 }

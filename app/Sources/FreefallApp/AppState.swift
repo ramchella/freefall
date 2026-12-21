@@ -654,14 +654,24 @@ final class AppState: ObservableObject {
     // MARK: - What leaves the Mac
 
     /// Who receives data: the model's company, the Live model's (only while
-    /// Live is on), OpenAI when its key is saved (speech-to-text and the
-    /// safety check), and whoever the connected brain reported it uses.
+    /// Live is on), OpenAI when its key is saved and speech-to-text or the
+    /// safety check can use it, and whoever the connected brain reported it uses.
     func recipients(includeLive: Bool) -> [String] {
         Disclosure.recipients(provider: provider, model: model, liveProvider: includeLive ? LiveProviders.forApp(liveProvider) : nil,
                               openAIKey: KeychainStore.has(account: "OPENAI_API_KEY"), localBaseURL: localBaseURL,
-                              voiceLocal: voiceStaysLocal, decider: deciderSpec,
+                              voiceLocal: voiceStaysLocal, speechLocal: speechStaysLocalForKey, decider: deciderSpec,
                               brainSpecs: brainReportsSpecs,
                               baseURL: { self.brainBaseURL(vendor: $0) })
+    }
+
+    /// Speech-to-text runs on this Mac, for the saved OpenAI key only: the
+    /// connected brain's report, else the voice setting of the brain this
+    /// app starts (`BrainLaunch.Voice.speechLocal`).
+    var speechStaysLocalForKey: Bool {
+        let own = autoStartBrain && BrainLaunch.sessionURL(brainURL).flatMap { BrainLaunch.localEndpoint($0.absoluteString) } != nil
+        return BrainLaunch.Voice.speechLocal(brainReported: brainReportsVoiceLocal, sessionOpen: status == .connected,
+                                             ownBrain: own,
+                                             setting: BrainLaunch.Voice(local: voiceLocal, language: voiceLanguage, model: speechModel))
     }
 
     /// The selected planner endpoint used in the sharing disclosure.
