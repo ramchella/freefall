@@ -186,6 +186,7 @@ class GeminiLiveBackend:
 
 
 def create(model: str, config, **kw) -> GeminiLiveBackend:
+    kw.pop("speak", None)  # the model always answers by voice; the agent decides what reaches the client
     return GeminiLiveBackend(
         model or "gemini-live-1",
         api_key=config.api_key("gemini"),

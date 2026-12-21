@@ -1514,6 +1514,54 @@ def test_stop_never_leaves_the_session_busy_when_its_caller_is_cancelled():
     asyncio.run(run())
 
 
+@pytest.mark.parametrize(
+    ("provider", "speak", "field", "expected"),
+    [
+        ("openai-realtime:gpt-realtime-2.1", True, "output_modalities", ["audio"]),
+        ("openai-realtime:gpt-realtime-2.1", False, "output_modalities", ["text"]),
+        ("qwen:qwen3.8-omni-flash-realtime", True, "modalities", ["text", "audio"]),
+        ("qwen:qwen3.8-omni-flash-realtime", False, "modalities", ["text"]),
+    ],
+)
+def test_live_start_asks_the_backend_for_voice_only_when_the_client_did(monkeypatch, provider, speak, field, expected):
+    """live.start speak:true never reached make_backend, so OpenAI Realtime and
+    Qwen were configured text-only and Live never talked back."""
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
+
+    async def fake_connect(self, system, tools):
+        return None
+
+    async def fake_events(self):
+        await asyncio.Event().wait()
+        yield LiveEvent("closed")
+
+    monkeypatch.setattr(OpenAIRealtimeBackend, "connect", fake_connect)
+    monkeypatch.setattr(OpenAIRealtimeBackend, "events", fake_events)
+
+    async def run():
+        cfg = Config(provider="fake:scripted", decider="local", live_provider=provider, grounder="")
+        s = Session(cfg, ws=AsyncMock())
+        s.owner = True
+        try:
+            await s.live_start(speak=speak)
+            assert s.live is not None
+            backend = s.live.backend
+            return backend.speak, backend.session_update("sys", [])["session"][field]
+        finally:
+            await s.close()
+
+    got_speak, modalities = asyncio.run(run())
+    assert got_speak is speak
+    assert modalities == expected
+
+
+def test_every_live_backend_accepts_the_speak_flag(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    for spec in ("fake:fixture", "gemini-live:gemini-live-1", "gemini-duplex:gemini-live-duplex-1"):
+        assert make_backend(spec, Config(), silence_ms=300, speak=True).name == spec
+
+
 def test_make_backend_specs():
     cfg = Config()
     assert make_backend("fake:fixture", cfg).name == "fake:fixture"

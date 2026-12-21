@@ -104,4 +104,5 @@ class FakeLiveBackend:
 
 
 def create(model: str, config, silence_ms: int = 300, **kw) -> FakeLiveBackend:
+    kw.pop("speak", None)  # scripted: no spoken output to configure
     return FakeLiveBackend(model or "fixture", silence_ms=silence_ms, **kw)
