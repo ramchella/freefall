@@ -20,9 +20,11 @@ use x11rb::protocol::Event;
 use x11rb::protocol::composite::{self, ConnectionExt as _};
 use x11rb::protocol::damage::{self, ConnectionExt as _};
 use x11rb::protocol::randr::ConnectionExt as _;
+use x11rb::protocol::res::{ClientIdMask, ClientIdSpec, ConnectionExt as _};
 use x11rb::protocol::xinput::{self, ConnectionExt as _};
 use x11rb::protocol::xproto::{
-    self, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, EventMask, ImageFormat, ImageOrder, MapState, Window,
+    self, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, EventMask, GetPropertyReply, ImageFormat,
+    ImageOrder, MapState, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
@@ -38,6 +40,14 @@ use crate::windows::{self, Owned, PaintTracker, X11Window};
 
 fn e<E: std::fmt::Display>(err: E) -> String {
     format!("x11: {err}")
+}
+
+/// The single nonzero CARDINAL a well-formed `_NET_WM_PID` holds.
+fn reported_pid(property: &GetPropertyReply) -> Option<u32> {
+    if property.type_ != u32::from(AtomEnum::CARDINAL) || property.value_len != 1 || property.bytes_after != 0 {
+        return None;
+    }
+    property.value32()?.next().filter(|&pid| pid != 0)
 }
 
 struct Atoms {
@@ -87,6 +97,28 @@ impl X11 {
             .unwrap_or_default()
     }
 
+    /// The application writes `_NET_WM_PID` itself, so any client could
+    /// claim the Private-mode target's pid. Accept it only when the X server
+    /// (XRes 1.2, from the connection's peer credentials) reports the same
+    /// pid for the client that created the window; otherwise the window has
+    /// no owner and Private mode never shows it.
+    fn verified_pid(&self, id: Window) -> Option<u32> {
+        let property = self
+            .conn
+            .get_property(false, id, self.atoms.wm_pid, AtomEnum::CARDINAL, 0, 1)
+            .ok()?;
+        let mask = ClientIdMask::LOCAL_CLIENT_PID;
+        let client = self
+            .conn
+            .res_query_client_ids(&[ClientIdSpec { client: id, mask }])
+            .ok()?;
+        let pid = reported_pid(&property.reply().ok()?)?;
+        let ids = client.reply().ok()?.ids;
+        ids.iter()
+            .any(|v| v.spec.mask == mask && v.value == [pid])
+            .then_some(pid)
+    }
+
     /// Top-level ancestor (child of the root) of `w`.
     fn frame_of(&self, mut w: Window) -> Option<Window> {
         for _ in 0..32 {
@@ -115,10 +147,7 @@ impl X11 {
             let o = self.conn.translate_coordinates(id, frame, 0, 0).ok()?.reply().ok()?;
             [o.dst_x as i32, o.dst_y as i32]
         };
-        let pid = self
-            .prop32(id, self.atoms.wm_pid, AtomEnum::CARDINAL, 1)
-            .first()
-            .copied();
+        let pid = self.verified_pid(id);
         let hidden = self
             .prop32(id, self.atoms.wm_state, AtomEnum::ATOM, 64)
             .contains(&self.atoms.wm_state_hidden);
