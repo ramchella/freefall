@@ -120,6 +120,8 @@ a timeout leaves model access unverified. It uses your configured model for a ma
 text provider and defaults for the others. To test just one model, use
 `freefall doctor --ping --ping-spec gemini:YOUR_MODEL_ID`. A ping that returns no text within
 20 tokens is inconclusive about model access and appears as a failed check.
+For Vercel AI Gateway, which has no default model, the ping checks your configured `vercel:MODEL`
+when its key is available.
 
 ## How it works
 

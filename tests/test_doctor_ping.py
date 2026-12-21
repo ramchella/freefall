@@ -84,3 +84,20 @@ def test_only_selected_adapter_replaces_its_default(monkeypatch):
     assert cli._ping_specs(cfg) == ["claude:chosen", cli.DEFAULT_PING_MODELS["gemini"]]
     monkeypatch.delenv("TEST_A")
     assert cli._ping_specs(cfg) == [cli.DEFAULT_PING_MODELS["gemini"]]
+
+
+def test_selected_vercel_model_is_pinged_with_other_keyed_defaults(monkeypatch):
+    # Vercel has no default ping model: doctor checks the selected one (upstream #1113).
+    cfg = Config(provider="vercel:google/chosen", key_envs={"vercel": ["TEST_V"], "gemini": ["TEST_G"]})
+    monkeypatch.setenv("TEST_V", "fixture")
+    monkeypatch.setenv("TEST_G", "fixture")
+    assert cli._ping_specs(cfg) == [cli.DEFAULT_PING_MODELS["gemini"], "vercel:google/chosen"]
+    monkeypatch.delenv("TEST_V")
+    assert cli._ping_specs(cfg) == [cli.DEFAULT_PING_MODELS["gemini"]]
+
+
+@pytest.mark.parametrize("provider", ["vercel:", "gemini:chosen"])
+def test_vercel_key_alone_does_not_choose_a_gateway_model(monkeypatch, provider):
+    cfg = Config(provider=provider, key_envs={"vercel": ["TEST_V"]})
+    monkeypatch.setenv("TEST_V", "fixture")
+    assert cli._ping_specs(cfg) == []
