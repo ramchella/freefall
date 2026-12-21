@@ -43,9 +43,9 @@ func walk(_ e: AXUIElement, _ depth: Int, _ max: Int, _ visit: (AXUIElement, Int
     return false
 }
 func matches(_ e: AXUIElement, _ label: String) -> Bool {
-    let l = label.lowercased()
+    if str(e, kAXRoleAttribute) == "AXMenuItem" { return false }
     return [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute, kAXPlaceholderValueAttribute]
-        .contains { str(e, $0).lowercased() == l }
+        .contains { str(e, $0) == label }
 }
 
 let args = CommandLine.arguments
@@ -72,6 +72,43 @@ case "focus":
     }
     let d = try! JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])
     print(String(data: d, encoding: .utf8)!)
+case "pressr":
+    // AXPress the first element with this exact role whose title or description is exactly the label.
+    guard args.count >= 5, let a = app(args[2]) else { print("no app"); exit(1) }
+    var hit: AXUIElement?
+    _ = walk(a, 0, 40) { e, _ in
+        if str(e, kAXRoleAttribute) == args[3] && (str(e, kAXTitleAttribute) == args[4] || str(e, kAXDescriptionAttribute) == args[4]) { hit = e; return true }
+        return false
+    }
+    guard let h = hit else { print("not found"); exit(1) }
+    print(AXUIElementPerformAction(h, kAXPressAction as CFString) == .success ? "pressed" : "press failed")
+case "pressv":
+    // AXPress the first element of a role whose value matches (popups show their choice as value).
+    guard args.count >= 5, let a = app(args[2]) else { print("no app"); exit(1) }
+    var hit: AXUIElement?
+    _ = walk(a, 0, 40) { e, _ in if str(e, kAXRoleAttribute) == args[3] && str(e, kAXValueAttribute) == args[4] { hit = e; return true }; return false }
+    guard let h = hit else { print("not found"); exit(1) }
+    print(AXUIElementPerformAction(h, kAXPressAction as CFString) == .success ? "pressed" : "press failed")
+case "menu":
+    // List the titles of open menu items (AXMenuItem with a non-zero frame).
+    guard args.count >= 3, let a = app(args[2]) else { print("no app"); exit(1) }
+    _ = walk(a, 0, 40) { e, _ in
+        if str(e, kAXRoleAttribute) == "AXMenuItem", !frame(e).hasSuffix("0x0") { print(str(e, kAXTitleAttribute)) }
+        return false
+    }
+case "submit":
+    // Freefall's command box: set the text, then confirm (Return), as a person typing would.
+    guard args.count >= 4, let a = app(args[2]) else { print("no app"); exit(1) }
+    var hit: AXUIElement?
+    _ = walk(a, 0, 40) { e, _ in
+        if str(e, kAXRoleAttribute) == "AXTextField", frame(e).hasSuffix("x16") || frame(e).contains("282x") { hit = e; return true }
+        return false
+    }
+    guard let h = hit else { print("no command box"); exit(1) }
+    AXUIElementSetAttributeValue(h, kAXFocusedAttribute as CFString, true as CFTypeRef)
+    AXUIElementSetAttributeValue(h, kAXValueAttribute as CFString, args[3] as CFTypeRef)
+    usleep(80_000)
+    print(AXUIElementPerformAction(h, kAXConfirmAction as CFString) == .success ? "submitted" : "confirm failed")
 case "press", "set":
     guard args.count >= 4, let a = app(args[2]) else { print("no app"); exit(1) }
     var hit: AXUIElement?
@@ -83,6 +120,54 @@ case "press", "set":
         AXUIElementSetAttributeValue(h, kAXFocusedAttribute as CFString, true as CFTypeRef)
         let r = AXUIElementSetAttributeValue(h, kAXValueAttribute as CFString, args[4] as CFTypeRef)
         print(r == .success ? "set" : "set failed \(r.rawValue)")
+    }
+case "talk-hold":
+    // Hold control+space for N seconds from this one process, with key repeats like a real held key.
+    let secs = Double(args[2]) ?? 2
+    let src = CGEventSource(stateID: .hidSystemState)
+    let ctrl: CGKeyCode = 59, space: CGKeyCode = 49
+    let c = CGEvent(keyboardEventSource: src, virtualKey: ctrl, keyDown: true)!; c.flags = .maskControl; c.post(tap: .cghidEventTap)
+    usleep(30_000)
+    let s = CGEvent(keyboardEventSource: src, virtualKey: space, keyDown: true)!; s.flags = .maskControl; s.post(tap: .cghidEventTap)
+    print("down \(String(format: "%.4f", ProcessInfo.processInfo.systemUptime))"); fflush(stdout)
+    let end = Date().addingTimeInterval(secs)
+    usleep(500_000)
+    while Date() < end {
+        let r = CGEvent(keyboardEventSource: src, virtualKey: space, keyDown: true)!
+        r.flags = .maskControl; r.setIntegerValueField(.keyboardEventAutorepeat, value: 1); r.post(tap: .cghidEventTap)
+        usleep(80_000)
+    }
+    let su = CGEvent(keyboardEventSource: src, virtualKey: space, keyDown: false)!; su.flags = .maskControl; su.post(tap: .cghidEventTap)
+    usleep(30_000)
+    let cu = CGEvent(keyboardEventSource: src, virtualKey: ctrl, keyDown: false)!; cu.flags = []; cu.post(tap: .cghidEventTap)
+    print("up \(String(format: "%.4f", ProcessInfo.processInfo.systemUptime))")
+case "talk-down", "talk-up":
+    // Hold or release the push-to-talk keys (control + space), as a person would.
+    let src = CGEventSource(stateID: .hidSystemState)
+    let ctrl: CGKeyCode = 59, space: CGKeyCode = 49
+    if args[1] == "talk-down" {
+        let c = CGEvent(keyboardEventSource: src, virtualKey: ctrl, keyDown: true)!; c.flags = .maskControl; c.post(tap: .cghidEventTap)
+        usleep(30_000)
+        let s = CGEvent(keyboardEventSource: src, virtualKey: space, keyDown: true)!; s.flags = .maskControl; s.post(tap: .cghidEventTap)
+    } else {
+        let s = CGEvent(keyboardEventSource: src, virtualKey: space, keyDown: false)!; s.flags = .maskControl; s.post(tap: .cghidEventTap)
+        usleep(30_000)
+        let c = CGEvent(keyboardEventSource: src, virtualKey: ctrl, keyDown: false)!; c.flags = []; c.post(tap: .cghidEventTap)
+    }
+    print(args[1])
+case "key":
+    // ax key <keycode> [cmd|ctrl|opt|shift...]: one keystroke to the frontmost app (observer setup only).
+    let src = CGEventSource(stateID: .hidSystemState)
+    var flags: CGEventFlags = []
+    for m in args.dropFirst(3) { switch m { case "cmd": flags.insert(.maskCommand); case "ctrl": flags.insert(.maskControl); case "opt": flags.insert(.maskAlternate); case "shift": flags.insert(.maskShift); default: break } }
+    for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(Int(args[2])!), keyDown: down)!; e.flags = flags; e.post(tap: .cghidEventTap); usleep(20_000) }
+    print("key")
+case "windows":
+    // Frontmost-first window list with owner and bounds (CGWindowList, no pixels).
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    for w in list where (w[kCGWindowLayer as String] as? Int ?? 0) == 0 {
+        let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+        print("\(w[kCGWindowNumber as String] ?? 0) | \(w[kCGWindowOwnerName as String] ?? "") | \(w[kCGWindowName as String] ?? "") | \(b["X"] ?? 0),\(b["Y"] ?? 0) \(b["Width"] ?? 0)x\(b["Height"] ?? 0)")
     }
 default:
     print("unknown"); exit(2)
