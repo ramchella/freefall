@@ -185,6 +185,11 @@ def normalize(text: str) -> str:
     Ｓｅｎｄ, math 𝐒𝐞𝐧𝐝 and ligatures become Send; decomposed accents are
     composed), case folded (Paßwort becomes passwort) and invisible
     characters dropped."""
+    return _visible(text).casefold()
+
+
+def _visible(text: str) -> str:
+    """`normalize` without the case folding."""
     folded = unicodedata.normalize("NFKC", text)
     # Every format character (Cf) is invisible, not only the ones listed in
     # _INVISIBLE: the TAG block alone (U+E0020 to U+E007F) is 96 of them, so
@@ -192,7 +197,18 @@ def normalize(text: str) -> str:
     # to read as a name the risk check had never seen (upstream #629, #2237).
     if any(unicodedata.category(c) == "Cf" for c in folded):
         folded = "".join(c for c in folded if unicodedata.category(c) != "Cf")
-    return _INVISIBLE.sub("", folded).casefold()
+    return _INVISIBLE.sub("", folded)
+
+
+# A case change inside a name is a word break its spelling carries: sendButton
+# holds send and Button, APIKey holds API and Key (upstream #2252, #2276).
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def split_camel(text: str) -> str:
+    """`text` with a space at each case change inside a word, read after
+    compatibility folding and with invisible characters dropped."""
+    return _CAMEL.sub(" ", _visible(text))
 
 
 def strip_marks(text: str) -> str:
@@ -215,17 +231,24 @@ def readings(text: str) -> list[str]:
     An underscore is read as a space for the reason `risky` gives: it is a
     word character, so SENSITIVE_FIELD's \\b(pin|key|...)\\b never found
     `ssh_key` or `my_pin`. CJK/Kana/Hangul next to Latin is split the same way
-    ("填写PIN", "输入Key")."""
-    n = separate_cjk(normalize(text).replace("_", " "))
-    s = separate_cjk(strip_marks(n))
-    return [n, s, n.translate(_LOOKALIKES), s.translate(_LOOKALIKES)]
+    ("填写PIN", "输入Key"). A camelCase name is read both as written and
+    split at each case change, so apiKey is also read as "api key"; the
+    joined copy stays so PassWords still reads as passwords."""
+    out: list[str] = []
+    for form in (text, split_camel(text)):
+        n = separate_cjk(normalize(form).replace("_", " "))
+        s = separate_cjk(strip_marks(n))
+        for reading in (n, s, n.translate(_LOOKALIKES), s.translate(_LOOKALIKES)):
+            if reading not in out:
+                out.append(reading)
+    return out
 
 
 def _match(text: str) -> bool:
     return bool(RISKY.search(text) or RISKY_I18N.search(text) or RISKY_I18N_PLAIN.search(text))
 
 
-def risky(text: str) -> bool:
+def risky(text: str, *, name: bool = False) -> bool:
     """A risk word in `text`, after `normalize`, read four ways: as is,
     without combining marks (SUBMİT), and both with Cyrillic and Greek
     lookalike letters taken as the Latin ones they imitate. The marks are
@@ -235,11 +258,16 @@ def risky(text: str) -> bool:
     An underscore is read as a space: it is a word character, so the word
     boundary never found the word in an accessibility id such as
     `send_button`, the only name an unlabelled icon button has. CJK/Kana/Hangul
-    transitions are separated the same way so `确认Send` matches `send`."""
-    n = separate_cjk(normalize(text).replace("_", " "))
-    for t in (n, separate_cjk(strip_marks(_MARKED_SAFE.sub(" ", n)))):
-        if _match(t) or _match(t.translate(_LOOKALIKES)):
-            return True
+    transitions are separated the same way so `确认Send` matches `send`.
+
+    `name`: `text` is an element name, also read split at each case change
+    (sendButton as "send Button", deleteAll as "delete All"). Only for names:
+    in a task or typed text a brand such as PayPal would read as "pay"."""
+    for form in (text, split_camel(text)) if name else (text,):
+        n = separate_cjk(normalize(form).replace("_", " "))
+        for t in (n, separate_cjk(strip_marks(_MARKED_SAFE.sub(" ", n)))):
+            if _match(t) or _match(t.translate(_LOOKALIKES)):
+                return True
     return False
 
 
