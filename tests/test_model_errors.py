@@ -208,3 +208,10 @@ def test_without_verification_only_for_a_done_claim():
 def test_error_text_keeps_the_brackets_of_an_ipv6_host(url, shown):
     # Without them "http://::1:11434" cannot be told from host plus port (upstream #2429).
     assert error_text(RuntimeError(f"cannot reach {url} now")) == f"RuntimeError: cannot reach {shown} now"
+
+
+@pytest.mark.parametrize("prefix", ["访问", "接続先", "접속"])
+def test_error_text_cuts_a_url_glued_to_cjk_text(prefix):
+    # A Unicode \b saw no word boundary there, so path and query showed (upstream #1652).
+    exc = ValueError(f"{prefix}https://service.example/v1/teams/alpha?region=cn timeout")
+    assert error_text(exc) == f"ValueError: {prefix}https://service.example/… timeout"
