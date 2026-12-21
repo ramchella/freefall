@@ -1,0 +1,60 @@
+"""More Unix hard-deny spellings (upstream #1355, #1349, #1350, #1354).
+
+Each of these ran a denied command, or deleted a tree, while the typed-text
+check let it through to the risk check only, so with confirmations off a low
+score ran it. The parity fixture holds these texts, so the Rust gate is held
+to the same verdicts (clients/brain/gate/tests/unix_deny_more.rs).
+"""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from brain_host import as_brain_host
+from freefall.commands import MAX_TYPE_CHARS
+from freefall.safety.gate import DENY_TEXT, SafetyGate, normalize_for_deny
+
+DENIED = [
+    # find deleting what it finds (#1355).
+    "find /tmp/ffproof5 -delete",
+    "find . -name '*.tmp' -delete",
+    "find / -delete",
+    "find /tmp/x -depth -delete",
+    "cd ~ && find . -type f -delete; ls",
+]
+
+ALLOWED = [
+    "find /tmp/ffproof5 -name '*.txt'",
+    "find . -type f -print",
+    "find . -name x -delete.txt",
+    "git status",
+]
+
+# Units repeated to the type cap: each must be read in linear time.
+UNITS = ["find ", "find . -name x ", "find -", "-delete "]
+
+
+@pytest.mark.parametrize("platform", ["macos", "linux", "windows"])
+@pytest.mark.parametrize("text", DENIED)
+def test_hidden_commands_are_denied(monkeypatch, platform, text):
+    as_brain_host(monkeypatch, platform)
+    verdict = SafetyGate(platform=platform).text_rules(text)
+    assert verdict is not None and verdict.action == "deny", (platform, text)
+
+
+@pytest.mark.parametrize("text", ALLOWED)
+def test_ordinary_commands_are_not_denied(text):
+    assert not DENY_TEXT.search(normalize_for_deny(text)), text
+
+
+@pytest.mark.parametrize("unit", UNITS)
+def test_long_runs_stay_fast(unit):
+    text = (unit * MAX_TYPE_CHARS)[:MAX_TYPE_CHARS]
+    best = 1.0
+    for _ in range(3):
+        start = time.perf_counter()
+        DENY_TEXT.search(normalize_for_deny(text))
+        best = min(best, time.perf_counter() - start)
+    assert best < 0.2, (unit, best)
