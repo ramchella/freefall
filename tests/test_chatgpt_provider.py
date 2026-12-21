@@ -904,3 +904,8 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
         f"\nDONE CHECK: {len(cmds)} dry-run command(s) {[c['line'] for c in cmds]}, "
         f"{len(safety)} safety check(s) allow, final state {final['state']}"
     )
+
+
+def test_tool_description_names_no_os_or_modifier_key():
+    """Upstream #206: a Linux or Windows client was told it ran on a Mac and shown cmd+t."""
+    assert "Mac" not in chatgpt.TOOL_DESCRIPTION and "cmd+" not in chatgpt.TOOL_DESCRIPTION

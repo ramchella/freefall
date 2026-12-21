@@ -54,8 +54,10 @@ MAX_LINES_PER_CALL = 24
 MAX_LINE_CHARS = 2000
 
 TOOL_DESCRIPTION = (
-    "Hand Freefall the next command lines to run on the user's Mac. Each string is one command in the "
-    'Freefall grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
+    # The tool spec is the same for every client, so it names no OS or modifier key:
+    # the instructions already give the client's shortcuts (a Windows or Linux client uses ctrl).
+    "Hand Freefall the next command lines to run on the user's computer. Each string is one command in the "
+    'Freefall grammar from your instructions (for example: click 412 230, type "hello", '
     'done "summary"). Freefall checks every line with its safety gate before anything happens.'
 )
 TOOL_SPEC: dict[str, Any] = {
