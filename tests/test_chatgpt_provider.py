@@ -529,6 +529,28 @@ def test_tool_call_lines_stream_out_and_codex_gets_an_answer():
     assert not any(m.get("method") == "turn/interrupt" for m in t.sent)  # completed turns are not interrupted
 
 
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_an_unfinished_codex_turn_does_not_release_its_chat_text(status):
+    """A turn Codex ended as interrupted stopped part way: its chat text can
+    end in a half-written line (`click 640 3` of `click 640 300`), so it is
+    not handed to the parser as the reply (upstream #693)."""
+
+    async def turn(t):
+        await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="click 100 200\nclick 640 3"))
+        await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": status}))
+
+    async def consume(p):
+        out = []
+        with pytest.raises(ProviderError, match="Codex turn"):
+            async for chunk in p.stream(MSGS):
+                out.append(chunk)
+        return out
+
+    chunks, t = run_memory(turn, consume)
+    assert chunks == []
+    assert not any(m.get("method") == "turn/interrupt" for m in t.sent)  # already over on Codex's side
+
+
 def test_a_cancelled_request_is_cancelled_at_every_loop_step():
     """CodexClient.request (thread/start, turn/start) cancelled at each loop
     step around Codex's immediate reply: a cancel the task accepted always

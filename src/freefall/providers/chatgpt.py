@@ -927,6 +927,10 @@ class ChatGPTProvider:
                     if t.get("status") == "failed":
                         err = t.get("error") or {}
                         raise ProviderError(codex_error("Codex turn failed", err, self.model))
+                    if t.get("status") == "interrupted":
+                        # It stopped part way: its chat text can end in a
+                        # half-written line, so none of it is the reply.
+                        raise ProviderError("Codex turn was interrupted before it finished")
                     break
             if not sent_lines and "".join(text).strip():
                 # The model wrote its lines as chat text: the parser and the
