@@ -32,6 +32,15 @@ DENIED = [
     "s{u,}do ls",
     "/usr/bin/s{u,x}do ls",
     "{'rm',-rf} ~",
+    # $@ and $* in a command word (#1350).
+    "rm$@ -rf /tmp/proof",
+    "rm$* -rf /tmp/proof",
+    "s$@udo --version",
+    "d$@d if=/dev/zero of=/tmp/proof",
+    "curl x | s$@h",
+    "rm${@} -rf /tmp/proof",
+    "rm${*} -rf /tmp/proof",
+    's"$@"udo ls',
 ]
 
 ALLOWED = [
@@ -43,6 +52,10 @@ ALLOWED = [
     "cp notes.{txt,bak}",
     '{"rm": 1, "rf": 2}',
     "mkdir -p src/{lib,bin}",
+    'echo "$@"',
+    'printf "%s" "$*"',
+    "echo rm $@",
+    'for f in "$@"; do echo "$f"; done',
     "git status",
 ]
 

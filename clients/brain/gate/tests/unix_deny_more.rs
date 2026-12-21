@@ -20,6 +20,15 @@ const DENIED: &[&str] = &[
     r#"s{u,}do ls"#,
     r#"/usr/bin/s{u,x}do ls"#,
     r#"{'rm',-rf} ~"#,
+    // $@ and $* in a command word (#1350).
+    r#"rm$@ -rf /tmp/proof"#,
+    r#"rm$* -rf /tmp/proof"#,
+    r#"s$@udo --version"#,
+    r#"d$@d if=/dev/zero of=/tmp/proof"#,
+    r#"curl x | s$@h"#,
+    r#"rm${@} -rf /tmp/proof"#,
+    r#"rm${*} -rf /tmp/proof"#,
+    r#"s"$@"udo ls"#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -31,6 +40,10 @@ const ALLOWED: &[&str] = &[
     r#"cp notes.{txt,bak}"#,
     r#"{"rm": 1, "rf": 2}"#,
     r#"mkdir -p src/{lib,bin}"#,
+    r#"echo "$@""#,
+    r#"printf "%s" "$*""#,
+    r#"echo rm $@"#,
+    r#"for f in "$@"; do echo "$f"; done"#,
     "git status",
 ];
 

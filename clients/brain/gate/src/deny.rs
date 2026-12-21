@@ -519,6 +519,7 @@ struct Normalizer {
     ansi_c_v1: Regex,
     ansi_c_v1_escape: Regex,
     ifs: Regex,
+    dollar_at: Regex,
     continuation: Regex,
     ansi_c_keep: Regex,
     quoted: Regex,
@@ -540,6 +541,8 @@ fn normalizer() -> &'static Normalizer {
         .unwrap(),
         ansi_c_v1_escape: Regex::new(r"\\x([0-9a-fA-F]{1,2})|\\([0-7]{1,3})").unwrap(),
         ifs: Regex::new(r"\$\{IFS\}|\$IFS").unwrap(),
+        // Python DOLLAR_AT.
+        dollar_at: Regex::new(r"\$(?:[@*]|\{[@*]\})").unwrap(),
         continuation: Regex::new(r"\\\r?\n").unwrap(),
         // Python: _ANSI_C_KEEP.fullmatch(ch) with [\w./-].
         ansi_c_keep: Regex::new(&format!(r"\A[{WORD}./\-]\z")).unwrap(),
@@ -1234,6 +1237,8 @@ pub const READINGS_SEP: &str = "\n;\n";
 pub fn normalize_for_deny(text: &str) -> String {
     let n = normalizer();
     let out = n.ifs.replace_all(text, " ");
+    // $@ and $* expand to nothing in a shell with no positional parameters.
+    let out = n.dollar_at.replace_all(&out, "");
     // A backslash before a line break continues the command on the next line.
     let out = n.continuation.replace_all(&out, " ");
     // Quotes inside or around a bare word vanish in the shell: ba''sh,

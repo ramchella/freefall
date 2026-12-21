@@ -1470,9 +1470,16 @@ def _brace_words(m: re.Match) -> str:
     return " ".join(pre + item + post for item in m[2].split(","))
 
 
+DOLLAR_AT = re.compile(r"\$(?:[@*]|\{[@*]\})")
+
+
 def normalize_for_deny(text: str) -> str:
     """Undo shell obfuscation for the deny check only; the typed text is unchanged."""
     out = re.sub(r"\$\{IFS\}|\$IFS", " ", text)
+    # $@ and $* (also ${@}, ${*}, quoted) expand to nothing in a shell with
+    # no positional parameters, the shell Freefall types into: rm$@ -rf and
+    # s"$@"udo run rm -rf and sudo.
+    out = DOLLAR_AT.sub("", out)
     # A backslash before a line break continues the command on the next line.
     # The shell joins the two with nothing between them; this keeps a space,
     # and text_rules also checks the text joined the shell's way
