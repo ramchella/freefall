@@ -113,6 +113,30 @@ def test_background_focus_refusal_reaches_the_planner_with_its_reason(monkeypatc
     assert RECOVERY_HINTS["background_focus"] in feedback and "Drive mode" in feedback
 
 
+def test_an_element_that_takes_no_text_gives_the_planner_another_turn(monkeypatch):
+    # Upstream #2400: Windows refuses `type #N` on an element without a value
+    # pattern before writing anything; the planner can pick an editable field.
+    # The brain routes on the error, not the line (as for background_focus).
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [["click 10 10"], ['done "typed"']], seen)
+
+    async def run():
+        async with client("background", platform="windows") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "input.text.append", text="type hello into the search field")
+            first = (await until(ws, "computer.commands"))["cmds"][0]
+            await refuse(ws, first, "bad_command: element takes no text")
+            last = (await until(ws, "computer.commands"))["cmds"][0]
+            assert last["line"] == 'done "typed"'
+            await ack(ws, last)
+            await until(ws, "task.updated", state="done")
+            assert not s.stopped
+
+    asyncio.run(run())
+    assert RECOVERY_HINTS["bad_command: element takes no text"] in seen[1][1]
+
+
 @pytest.mark.parametrize(
     ("first", "sent"),
     [
@@ -204,7 +228,9 @@ def test_recoverable_table_and_prompts():
     assert recoverable("background_focus: x", "drive") is None  # never in Drive: fail closed
     for mode in ("drive", "guide"):
         assert recoverable("no_target_app", mode) is None
-    for error in ("stale_target", "open_failed", "", None, "deny"):
+    assert recoverable("bad_command: element takes no text", "background")
+    assert recoverable("bad_command: element takes no text", "drive") is None
+    for error in ("stale_target", "open_failed", "", None, "deny", "bad_command: the field is read-only"):
         assert recoverable(error, "background") is None
     # The terminal runner has no open command: its prompt is unchanged.
     assert "cmd+space opens Spotlight" in system_prompt(platform="macos")
