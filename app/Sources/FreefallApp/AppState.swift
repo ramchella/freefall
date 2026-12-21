@@ -782,6 +782,9 @@ final class AppState: ObservableObject {
         reconnectWork = nil
         let attempt = UUID()
         connectionAttempt = attempt
+        // A sent practice request cannot finish on a replacement connection
+        // (upstream #1614); a queued one is sent on this connection.
+        if demo == .running && pendingText.isEmpty { failPending("The dry run was interrupted.") }
         session?.close()
         session = nil
         brainReportsVoiceLocal = nil  // the next brain says for itself
@@ -1337,6 +1340,7 @@ final class AppState: ObservableObject {
 
     func stop() {
         voiceTrace.record("stop_requested")
+        let queuedPractice = demo == .running && !pendingText.isEmpty
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         wantsLive = false
         endLive(notify: true)
@@ -1347,6 +1351,17 @@ final class AppState: ObservableObject {
             listening = false
         }
         session?.userStop()
+        if queuedPractice {
+            // The practice request was never sent, so no stopped task update
+            // will end it: end it here and drop the connection being opened
+            // for it, so the practice button can run it again (upstream #1614).
+            failPending("The dry run was canceled.")
+            connectionAttempt = UUID()
+            session?.close()
+            session = nil
+            brainNote = nil
+            status = .off
+        }
         overlay.model.setMicLevel(0)
         overlay.model.set(state: .paused, text: "Stopped")
         cancelFirstLook("Stopped before it finished.")
