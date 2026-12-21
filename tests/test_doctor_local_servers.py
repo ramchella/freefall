@@ -74,3 +74,19 @@ def test_local_servers_sends_bearer_auth_when_ollama_api_key_is_set(monkeypatch)
     assert seen_headers[11434] == f"Bearer {token}"
     assert seen_headers[1234] is None and seen_headers[8000] is None
     assert status_with_key["ollama"] == f"reachable at {cfg.base_url('ollama')} (1 models)"
+
+
+def test_local_servers_reports_a_client_that_cannot_be_built(monkeypatch):
+    # A CA bundle path that does not exist: building the client that honours
+    # SSL_CERT_FILE raised FileNotFoundError before any request, and doctor
+    # ended in a traceback. It is reported for the server that needs that
+    # client; loopback servers use one that ignores those settings.
+    monkeypatch.setenv("SSL_CERT_FILE", "/nonexistent/freefall-test-ca.pem")
+    monkeypatch.setenv("FREEFALL_OLLAMA_BASE_URL", "http://127.0.0.1:9/v1")  # nothing listens on discard
+    monkeypatch.setenv("FREEFALL_LMSTUDIO_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("FREEFALL_VLLM_BASE_URL", "https://gpu-box.invalid/v1")
+
+    status = dict(asyncio.run(_local_servers(Config())))
+    assert status["ollama"] == status["lmstudio"] == "not running (http://127.0.0.1:9/v1)"
+    assert status["vllm"].startswith("cannot check (No such file or directory")
+    assert "SSL_CERT_FILE" in status["vllm"]

@@ -12,7 +12,7 @@ import socket
 import sys
 import textwrap
 import time
-from contextlib import aclosing, contextmanager, suppress
+from contextlib import AsyncExitStack, aclosing, contextmanager, suppress
 from pathlib import Path
 from typing import TextIO
 
@@ -341,18 +341,30 @@ async def _local_servers(cfg: Config, transport=None) -> list[tuple[str, str]]:
     import httpx
 
     out = []
-    # Loopback servers skip HTTP(S)_PROXY: a proxy cannot reach this Mac's localhost.
-    async with (
-        httpx.AsyncClient(timeout=0.5, trust_env=False, transport=transport) as local_c,
-        httpx.AsyncClient(timeout=0.5, transport=transport) as remote_c,
-    ):
+    async with AsyncExitStack() as stack:
+        # Loopback servers skip HTTP(S)_PROXY: a proxy cannot reach this Mac's
+        # localhost. Building the other client reads SSL_CERT_FILE, SSL_CERT_DIR
+        # and the proxy settings, and a path there that does not exist raises
+        # before any request: report it for the servers that need it.
+        clients: dict[bool, httpx.AsyncClient | Exception] = {}
+        for trust_env in (False, True):
+            try:
+                clients[trust_env] = await stack.enter_async_context(
+                    httpx.AsyncClient(timeout=0.5, trust_env=trust_env, transport=transport)
+                )
+            except Exception as exc:
+                clients[trust_env] = exc
         for vendor in ("ollama", "lmstudio", "vllm"):
             try:
                 url = cfg.base_url(vendor)
             except ValueError as exc:
                 out.append((vendor, f"misconfigured: {exc}"))
                 continue
-            c = local_c if _is_loopback(url) else remote_c
+            c = clients[not _is_loopback(url)]
+            if isinstance(c, Exception):
+                why = getattr(c, "strerror", None) or type(c).__name__
+                out.append((vendor, f"cannot check ({why}; see SSL_CERT_FILE, SSL_CERT_DIR and the proxy settings)"))
+                continue
             # A gateway that asks for a key (public #1283): the vendor's own key,
             # to that vendor's configured address only.
             key = cfg.api_key(vendor)
