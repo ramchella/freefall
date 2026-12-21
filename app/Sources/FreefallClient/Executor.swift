@@ -85,7 +85,7 @@ public final class Executor {
     /// click now, front to back, marked when the target owns it; nil when the
     /// target is not running. Replaceable in tests.
     public lazy var windowStack: () -> [StackedWindow]? = { [unowned self] in
-        guard let name = self.targetApp, let pid = Apps.find(name)?.processIdentifier else { return nil }
+        guard let pid = self.resolvedTargetPID() else { return nil }
         guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return []
         }
@@ -147,7 +147,17 @@ public final class Executor {
 
     func keyTarget() -> ProcessIdentity? {
         if let bound = boundTarget() { return bound }
-        return targetApp.flatMap { Apps.find($0)?.processIdentifier }.flatMap { ProcessIdentity.of($0) }
+        return targetApp.flatMap { ScreenCapturer.targetProcess($0)?.processIdentifier }.flatMap { ProcessIdentity.of($0) }
+    }
+
+    /// The target app's pid, the way capture and AX reads resolve it
+    /// (`AXSearch.app(target:bound:)`): the process instance capture is bound
+    /// to while it still runs, nil once it exited (never another instance
+    /// with the same name); unbound, the target by name, bundle id or pid.
+    func resolvedTargetPID() -> pid_t? {
+        guard let name = targetApp else { return nil }
+        if let bound = boundTarget() { return targetAlive(bound) ? bound.pid : nil }
+        return ScreenCapturer.targetProcess(name)?.processIdentifier
     }
 
     struct TargetLeftFront: Error {}
@@ -229,9 +239,7 @@ public final class Executor {
     // MARK: - Target resolution
 
     public func targetPID(at point: CGPoint?) -> pid_t? {
-        if let name = targetApp {
-            return Apps.find(name)?.processIdentifier
-        }
+        if targetApp != nil { return resolvedTargetPID() }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
         if let path = launchingPath {
             // A Background `open` of an app still launching: its keys wait for
@@ -834,7 +842,8 @@ public final class Executor {
     func isTargetApp(_ path: String) -> Bool {
         guard let t = targetApp?.lowercased() else { return true }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        if let running = Apps.find(t)?.bundleURL?.standardizedFileURL, running == url { return true }
+        if let pid = resolvedTargetPID(), let running = NSRunningApplication(processIdentifier: pid)?.bundleURL?.standardizedFileURL,
+           running == url { return true }
         if url.deletingPathExtension().lastPathComponent.lowercased() == t { return true }
         return Bundle(url: url)?.bundleIdentifier?.lowercased() == t
     }
@@ -995,9 +1004,9 @@ public final class Executor {
         }
         if mode == .guide && !cmd.isGuideSafe { return fail(Self.guideRefusal) }
         let pid: pid_t
-        if let name = targetApp {
-            guard let target = Apps.find(name) else { return fail("no_target_app") }
-            pid = target.processIdentifier
+        if targetApp != nil {
+            guard let target = resolvedTargetPID() else { return fail("no_target_app") }
+            pid = target
         } else {
             guard axOnly, mode == .drive else { return fail("no_target_app") }
             guard let front = frontmostPID(), front != ownPID,

@@ -234,10 +234,13 @@ public final class ClientSession {
         }
         executor.targetBrowser = browser
         // Private Drive types only while the app capture is bound to is in front.
-        executor.boundTarget = { [weak self] in
+        // Element checks in dry-run resolve the same bound process.
+        let boundTarget: () -> ProcessIdentity? = { [weak self] in
             guard let self, self.config.isPrivate else { return nil }
             return self.capturer?.bound
         }
+        executor.boundTarget = boundTarget
+        simulation.boundTarget = boundTarget
         simulation.targetBrowser = browser
         if let s = config.speech { setSpeech(s, key: config.speechKey) }
     }
@@ -632,7 +635,7 @@ public final class ClientSession {
 
     func targetFrontmost() -> Bool {
         if let check = targetFrontmostCheck { return check() }
-        guard let t = config.targetApp, let pid = Apps.find(t)?.processIdentifier else { return false }
+        guard config.targetApp != nil, let pid = executor.resolvedTargetPID() else { return false }
         return Apps.frontmost?.processIdentifier == pid
     }
 
@@ -1202,14 +1205,15 @@ public final class ClientSession {
             done(ExecOutcome(ok: false, error: "draw_paused: the user turned drawing off", via: "none"))
             return
         }
-        let target = config.targetApp
+        // The target the way capture binds it: the bound instance, a pid, a name.
+        let targetPID = executor.resolvedTargetPID()
         let free = spec.shape == .answer && spec.nums.isEmpty && element == nil
         let center = CGPoint(x: place.rect.midX, y: place.rect.midY)
         axWork.async { [weak self] in
             // The window it sits on (it follows that window), and that app's
             // password fields: frames only, never values, never sent.
             guard let self else { return }
-            let pid = target.flatMap { Apps.find($0)?.processIdentifier } ?? element?.node.pid
+            let pid = targetPID ?? element?.node.pid
             let found = free ? (window: nil, fields: []) : self.drawLookup(center, pid, element == nil)
             let win = found.window
             let covers = SecureFields.covers(place, shape: spec.shape, fields: found.fields)
