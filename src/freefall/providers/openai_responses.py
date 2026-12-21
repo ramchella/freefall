@@ -93,7 +93,12 @@ class OpenAIResponses:
                             raise ProviderError(f"{host} sent a text delta with no text")
                         self.timing.mark_token()
                         yield delta
-                    elif kind == "response.completed":
+                    elif kind == "response.completed" or (kind == "response.incomplete" and _at_token_limit(event)):
+                        if kind == "response.incomplete":
+                            # The reply stopped at max_output_tokens: like a
+                            # cut at the limit on the other adapters, the
+                            # finished lines run and the cut last one does not.
+                            self.timing.truncated = True
                         self.timing.mark_done()
                         done = event.get("response")
                         # A nested value of any shape, as for the error field
@@ -118,6 +123,13 @@ class OpenAIResponses:
                     kind = response.headers.get("content-type", "").split(";")[0] or "no content type"
                     raise ProviderError(f"{host} sent no stream events (reply type {kind})")
                 raise ProviderError("Responses stream ended prematurely")
+
+
+def _at_token_limit(event: dict) -> bool:
+    """A response.incomplete event whose reason is the output token limit."""
+    response = event.get("response")
+    details = response.get("incomplete_details") if isinstance(response, dict) else None
+    return isinstance(details, dict) and details.get("reason") == "max_output_tokens"
 
 
 def _event_reason(event: dict) -> str:

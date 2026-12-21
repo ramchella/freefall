@@ -103,3 +103,48 @@ def test_a_raw_line_separator_inside_a_delta_is_not_a_line_break(monkeypatch):
     # Upstream #2167: aiter_lines split here and the half event was "not valid JSON".
     body = ('data: {"type":"response.output_text.delta","delta":"say a\u2028b\\n"}\n\ndata: [DONE]\n\n').encode()
     assert stream(body, monkeypatch) == ["say a\u2028b\n"]
+
+
+def _provider_after(body: bytes, monkeypatch):
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    real = httpx.AsyncClient
+
+    def fake(*args, **kwargs):
+        kwargs.pop("timeout", None)
+        return real(transport=httpx.MockTransport(handle), **kwargs)
+
+    monkeypatch.setattr(responses.httpx, "AsyncClient", fake)
+    provider = OpenAIResponses(model="gpt-x", api_key="sk-test")
+
+    async def run() -> list[str]:
+        return [token async for token in provider.stream([Message("user", "hi")], max_tokens=50)]
+
+    return provider, asyncio.run(run())
+
+
+CUT_AT_LIMIT = (
+    b'data: {"type":"response.output_text.delta","delta":"click 1 2\\nclick 6"}\n\n'
+    b'data: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"},'
+    b'"usage":{"input_tokens":12,"output_tokens":50}}}\n\n'
+)
+CUT_BY_FILTER = (
+    b'data: {"type":"response.output_text.delta","delta":"click 1 2\\n"}\n\n'
+    b'data: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"content_filter"}}}\n\n'
+)
+
+
+def test_a_reply_cut_at_max_output_tokens_is_a_truncated_reply_not_an_error(monkeypatch):
+    """Upstream #1921: the finished lines run (the loop drops the cut last
+    one), as on every other adapter, instead of the task failing."""
+    provider, out = _provider_after(CUT_AT_LIMIT, monkeypatch)
+    assert "".join(out) == "click 1 2\nclick 6"
+    assert provider.timing.truncated is True
+    assert provider.timing.done_at is not None
+    assert (provider.timing.input_tokens, provider.timing.output_tokens) == (12, 50)
+
+
+def test_an_incomplete_reply_for_another_reason_is_still_an_error(monkeypatch):
+    with pytest.raises(ProviderError, match="response.incomplete"):
+        _provider_after(CUT_BY_FILTER, monkeypatch)
