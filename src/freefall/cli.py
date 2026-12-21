@@ -1573,7 +1573,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     speech.set_defaults(func=cmd_speech_model)
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
-    mcp.add_argument("--http", metavar="127.0.0.1:8766")
+    mcp.add_argument("--http", metavar="127.0.0.1:8766", type=_mcp_http_address)
     mcp.set_defaults(func=cmd_mcp)
     from .update import add_parser as add_update_parser
 
@@ -1921,6 +1921,13 @@ def cmd_speech_model(args):
         return 1
     print("ready", flush=True)
     return 0
+
+
+def _mcp_http_address(value: str) -> str:
+    # An empty --http (a launcher with an unset address) must not quietly start stdio.
+    if not value.strip():
+        raise argparse.ArgumentTypeError("needs an address such as 127.0.0.1:8766")
+    return value
 
 
 def cmd_mcp(args):
