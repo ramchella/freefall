@@ -1547,14 +1547,39 @@ public final class ClientSession {
     func installCrashRelease() {
         ClientSession.current = self
         atexit { ClientSession.current?.executor.releaseAll() }
+        guard Self.signalSources.isEmpty else { return }
         for sig in [SIGINT, SIGTERM, SIGHUP] {
-            signal(sig) { s in
-                ClientSession.current?.executor.releaseAll()
-                signal(s, SIG_DFL)
-                raise(s)
+            // A C signal handler must not call into Swift or post events:
+            // GCD delivers the signal on a queue instead, once its default
+            // action is ignored. Not the main queue, which a busy main
+            // thread would hold up.
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: Self.signalQueue)
+            source.setEventHandler {
+                ClientSession.current?.releaseForExit()
+                signal(sig, SIG_DFL)
+                raise(sig)
             }
+            source.resume()
+            Self.signalSources.append(source)
         }
     }
+
+    /// Release held input on the executor's queue, after any command in
+    /// flight. A command that does not finish within a second does not keep
+    /// the keys down: release them anyway, as the process is going.
+    func releaseForExit() {
+        let done = DispatchSemaphore(value: 0)
+        work.async {
+            _ = self.executor.releaseAll()
+            done.signal()
+        }
+        if done.wait(timeout: .now() + 1) == .timedOut { _ = executor.releaseAll() }
+    }
+
+    /// Process-wide, installed once: sessions come and go.
+    nonisolated(unsafe) static var signalSources: [DispatchSourceSignal] = []
+    static let signalQueue = DispatchQueue(label: "freefall.signals")
 
     nonisolated(unsafe) static weak var current: ClientSession?
 }
