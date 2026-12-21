@@ -1140,6 +1140,14 @@ final class AppState: ObservableObject {
             draft = ""
             if yieldsFocus { yieldFocus() }
             session.sendText(t, replay: replay)  // also resumes input after a stop
+        } else if !pendingText.isEmpty {
+            // The brain runs one request at a time and every queued one goes
+            // out together on connect, so a second would be refused and its
+            // text lost (upstream #1732). Keep it in the field to send later.
+            notify(CompanionNotice(short: "Still connecting",
+                                   full: "Your first request is still waiting for Freefall to connect. Send this one once it has started."),
+                   state: .waiting)
+            if status != .connecting { connect() }
         } else {
             // Sent once the session is up (the brain may take a few seconds to start).
             pendingText.append(PendingText(text: t, replay: replay))

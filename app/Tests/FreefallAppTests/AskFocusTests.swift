@@ -66,3 +66,21 @@ private func askState(_ mode: InputMode, connected: Bool = true, driveConsent: B
     noConsent.ask("open Notes")
     #expect(noConsentYields() == 0)
 }
+
+/// Two requests queued while connecting went out back to back on connect;
+/// the brain runs one at a time, so the second was refused and its text,
+/// already cleared from the field, was lost (upstream #1732, #1756).
+@MainActor @Test func aSecondRequestWhileConnectingStaysInTheField() {
+    let (s, _) = askState(.background, connected: false)
+    s.autoStartBrain = true
+    s.brainURL = "ws://127.0.0.1:8765/v1/session"
+    s.ensureBrain = { _, _ in }  // still starting
+    s.draft = "Read the report total"
+    s.ask(s.draft)
+    #expect(s.status == .connecting && s.pendingText.count == 1)
+    #expect(s.draft.isEmpty)
+    s.draft = "Find the invoice date"
+    s.ask(s.draft)
+    #expect(s.pendingText.map(\.text) == ["Read the report total"])
+    #expect(s.draft == "Find the invoice date")
+}
