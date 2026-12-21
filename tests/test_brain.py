@@ -883,3 +883,24 @@ def test_a_stream_failure_still_counts_the_commands_it_ran():
     run = asyncio.run(brain.run("test"))
     assert run.status == "error"
     assert _clicks(backend) == 1 and run.commands == 1
+
+
+@pytest.mark.parametrize(
+    "client, hint",
+    [("windows", "Windows is unlocked"), ("macos", "Screen Recording permission?"), ("linux", "selected display")],
+)
+def test_the_no_frames_error_names_the_clients_platform(monkeypatch, client, hint):
+    # Upstream #409: a Windows or Linux client was told to check the macOS
+    # Screen Recording permission when no first frame arrived.
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from brain_host import as_brain_host
+
+    as_brain_host(monkeypatch, client)  # the gate reads key names like its own brain (conftest.py)
+    brain, provider, _, _ = make('done "unexpected"', platform=client)
+    brain.ring = SimpleNamespace(wait_first=AsyncMock(return_value=None))
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "error" and not provider.calls
+    assert result.error.startswith("no frames captured") and hint in result.error
+    assert ("Screen Recording" in result.error) == (client == "macos")
