@@ -111,6 +111,52 @@ import Testing
         #expect(!s.stopped)  // one Esc never stops the session; Esc twice does (InputArbiter)
     }
 
+    func sayEnvelope(_ text: String) -> Envelope { Envelope(type: EventType.say, ts: 0, data: ["text": .string(text)]) }
+
+    /// Spoken replies on: an answer card is read aloud once it is shown, as
+    /// plain words, like a `say` line (the planner often answers with a card alone).
+    @Test func answerCardsAreSpokenWithSpokenRepliesOn() async throws {
+        let (s, done, _) = session()
+        let fake = FakeSpeech()
+        s.speaker = fake
+        let reply = "This page is for testing Freefall's scroll reliability. It contains design notes, feedback, and a changelog. purple giraffe"
+        await run(s, done, ["answer \"\(reply)\""])
+        #expect(done.value.last?.1.ok == true, "\(done.value.map(\.1.error))")
+        #expect(s.overlay?.drawing.store.items.contains { $0.spec.shape == .answer } == true)  // the card stays
+        #expect(fake.spoken == [reply + "."])
+        // Markdown becomes plain words; code blocks are not read out.
+        await run(s, done, ["answer \"## Export\\n1. Choose **File** > `Export`\\n- Pick _PDF_\\n```\\ncmd+e\\n```\""])
+        #expect(fake.spoken.last == "Export. 1. Choose File > Export. Pick PDF.", "\(fake.spoken)")
+        // The same reply as a say line and an answer card is spoken once, either order.
+        s.sendText("next")
+        fake.spoken = []
+        s.handle(sayEnvelope("The Search box is at the top."))
+        await run(s, done, [#"answer "The **Search** box is at the top""#])
+        await run(s, done, [#"answer "Then press Return.""#])
+        s.handle(sayEnvelope("Then press Return."))
+        #expect(fake.spoken == ["The Search box is at the top.", "Then press Return."], "\(fake.spoken)")
+        // Esc and the talk shortcut silence it, like a say line.
+        s.escapePressed()
+        s.stopSpeaking()
+        #expect(fake.stops == 2)
+        // Live talks itself: no second voice.
+        s.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": true, "provider": "fake:x"]))
+        await run(s, done, [#"answer "Live answers this.""#])
+        s.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": false]))
+        #expect(fake.spoken.count == 2)
+        // Stopped: quiet until the next request.
+        s.userStop()
+        s.handle(sayEnvelope("after stop"))
+        #expect(fake.spoken.count == 2)
+        s.sendText("again")
+        await run(s, done, [#"answer "The Search box is at the top.""#])
+        #expect(fake.spoken.last == "The Search box is at the top.")  // a new request: spoken again
+        // Voice off: the card alone.
+        s.speaker = nil
+        await run(s, done, [#"answer "Silent.""#])
+        #expect(done.value.last?.1.ok == true)
+    }
+
     @Test func aClickOnTheOutlineDismissesButTheInsideStaysClickThrough() throws {
         let store = DrawingStore()
         var events: [DrawEvent] = []

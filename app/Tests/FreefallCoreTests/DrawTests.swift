@@ -322,6 +322,10 @@ import Testing
             .bullet("Quality: Best"), .bullet("Pages: All"), .code("cmd+shift+e"), .rule, .paragraph("Done."),
         ])
         #expect(AnswerBlock.plain("  x \n") == "x")
+        // Spoken replies read the words, not the marks, code or rules.
+        #expect(AnswerBlock.speakable(text) == "Export a PDF. Open the file first. It must be saved. 1. Choose File > Export. "
+            + "2. Pick PDF. Quality: Best. Pages: All. Done.")
+        #expect(AnswerBlock.speakable("Use *snake_case* names, ~~not~~ __this__") == "Use snake_case names, not this.")
     }
 
     @Test func historyWords() {

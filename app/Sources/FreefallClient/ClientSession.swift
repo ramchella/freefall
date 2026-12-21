@@ -207,7 +207,7 @@ public final class ClientSession {
     /// session.created.
     var mayTalk: Bool { brainVerified || config.ownerToken == nil }
 
-    /// Speaks `say` lines; nil = silent. Replaceable (tests use a fake).
+    /// Speaks `say` lines and shown answer cards; nil = silent. Replaceable (tests use a fake).
     public var speaker: SpeechEngine?
 
     /// For a drawing at a point: the window under it (the drawing follows it)
@@ -541,6 +541,8 @@ public final class ClientSession {
 
     public func resumeInput() {
         stopped = false
+        spokenSays = []
+        spokenAnswers = []
         tap?.resetKillSwitch()
     }
 
@@ -629,6 +631,8 @@ public final class ClientSession {
     /// carries none: the pointer is then on the popover, not on the app.
     public func endAudio() {
         talk.end()
+        spokenSays = []
+        spokenAnswers = []
         let p = Displays.pointer
         send(EventType.inputAudioEnd, ["pointer": ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())])
     }
@@ -1135,8 +1139,42 @@ public final class ClientSession {
         events.trace("speech.say", ["chars": String(text.count), "engine": speaker?.name ?? "none",
                                     "spoken": String(live == nil && !stopped && speaker != nil),
                                     "why_not": live != nil ? "live_voice" : stopped ? "stopped" : speaker == nil ? "spoken_replies_off" : ""])
-        if live == nil, !stopped { speaker?.speak(text) }
+        if !Self.covered(Self.spokenKey(text), by: spokenAnswers) { speak(text, remember: &spokenSays) }
         events.say(text)
+    }
+
+    /// Say lines and answer cards the voice spoke for this request (as
+    /// `spokenKey`), so a reply the model sent both ways is heard once.
+    /// Cleared when the user asks again.
+    var spokenSays: Set<String> = []
+    var spokenAnswers: Set<String> = []
+
+    /// A shown answer card, spoken like a `say` line (unless a say line
+    /// already spoke it). The card stays; Esc, the talk shortcut and Stop
+    /// silence it as they do a say line.
+    func speakAnswer(_ markdown: String) {
+        let text = AnswerBlock.speakable(markdown)
+        guard !Self.covered(Self.spokenKey(text), by: spokenSays) else { return }
+        if speak(text, remember: &spokenAnswers) { events.log("spoke the answer card (\(text.count) chars)") }
+    }
+
+    /// The voice, unless Live is talking itself or the user stopped.
+    @discardableResult
+    func speak(_ text: String, remember: inout Set<String>) -> Bool {
+        guard live == nil, !stopped, let speaker else { return false }
+        speaker.speak(text)
+        remember.insert(Self.spokenKey(text))
+        return true
+    }
+
+    /// Words only, lowercased: "The **Search** box." and "the search box" match.
+    static func spokenKey(_ text: String) -> String {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+    }
+
+    /// Whether `key` was already spoken whole, within one of `keys`.
+    static func covered(_ key: String, by keys: Set<String>) -> Bool {
+        !key.isEmpty && keys.contains { " \($0) ".contains(" \(key) ") }
     }
 
     /// Where ink may land: the target app's windows (the process the capture
@@ -1288,6 +1326,7 @@ public final class ClientSession {
                 self.events.guide(GuideMark(kind: spec.shape.rawValue,
                                             point: spec.shape == .arrow || spec.shape == .line ? place.points.last : place.anchor,
                                             rect: place.rect, label: spec.text))
+                if spec.shape == .answer, let text = spec.text { self.speakAnswer(text) }
                 done(ExecOutcome(ok: true, via: "overlay", postedAt: self.clock.now(), cursor: place.anchor))
             }
         }
