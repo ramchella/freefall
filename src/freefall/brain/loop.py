@@ -2521,10 +2521,17 @@ class Brain:
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     raise
-                if p is not None and p >= self.cfg.early_done_threshold:
+                complete = p is not None and p >= self.cfg.early_done_threshold
+                if complete or self.killswitch.stopped or self.interrupted.is_set():
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     self._hold = None
+                    # A stop or takeover during the check (or while the stream
+                    # closes) wins over its score: the top of the loop reports
+                    # the stop, or replans from a fresh frame after a takeover.
+                    if self.killswitch.stopped or self.interrupted.is_set():
+                        turn -= 1  # the abandoned turn never acted
+                        continue
                     self._log("early_done", turn=turn, p=p)
                     result.status, result.verified_p = "done", p
                     result.summary = f"verified complete by step_done (p={p:.2f}) without another planner turn"
@@ -2629,6 +2636,15 @@ class Brain:
                     result.error = "model said done but its last action changed nothing on screen (no turns left)"
                     break
                 p = await self._verify_done(summary) if self.cfg.verify_done else None
+                if self.killswitch.stopped:  # a stop during the check wins over its verdict
+                    result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
+                    break
+                if self.interrupted.is_set():
+                    # The user took over: the verdict judged an old screen.
+                    # Replan from a fresh frame without judging it again.
+                    self._done_summary = None
+                    self._turn_mutated = False
+                    continue
                 result.verified_p = p
                 if self.cfg.verify_done and not self.cfg.dry_run and p is None:
                     # The action may have succeeded. A missing verdict is no reason to repeat it.
