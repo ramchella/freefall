@@ -1730,6 +1730,20 @@ class Brain:
         # after the frame); none when the client sends no tables or its newest
         # one is for another frame size.
         self.table = await self.elements.wait_for(frame.seq, frame.width, frame.height) if self.elements else None
+        newest, table = self.ring.newest(), self.table
+        if (
+            newest is not None
+            and newest is not frame
+            and table is not None
+            and table.frame_seq == newest.seq
+            and table.fits(newest.width, newest.height)
+            and not self._frames_held_now()
+        ):
+            # Capture went on during the wait and the table is the read for a
+            # newer frame: plan on that frame, so the element places listed
+            # match the picture and the coordinates the model writes.
+            frames = self.ring.latest(self.cfg.frames_per_turn)
+            frame = frames[-1]
         # A new turn: lines that move focus have run, and client_focus() reads
         # their time against the client's reports instead.
         self._client_stale = False
@@ -1839,7 +1853,7 @@ class Brain:
         replan_task = None
         replan = self.cfg.replan_check if self.cfg.replan_check is not None else not self.cfg.dry_run
         if replan and not self.cfg.guide:
-            replan_task = asyncio.create_task(self._replan_watch(request_t))
+            replan_task = asyncio.create_task(self._replan_watch(frame))
         stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
         line_start: float | None = None
         stopped = False
@@ -2067,15 +2081,16 @@ class Brain:
             )
         return False
 
-    async def _replan_watch(self, request_t: float) -> None:
+    async def _replan_watch(self, base: Frame) -> None:
         """Mid-stream stale-plan detection: an unexpected screen change (not
-        right after our own action) triggers a `needs_replan` question."""
-        checked_seq = 0
-        base = self.ring.newest()  # what the planner was shown
+        right after our own action) since `base`, the frame the planner was
+        shown, triggers a `needs_replan` question. Frames that arrived while
+        the request was being built count: the plan was made without them."""
+        checked_seq = base.seq
         while True:
             await asyncio.sleep(0.1)
             f = self.ring.newest()
-            if f is None or not f.changed or f.t <= request_t or f.seq <= checked_seq:
+            if f is None or not f.changed or f.seq <= checked_seq:
                 continue
             if self._last_dispatch_t is not None and f.t - self._last_dispatch_t < 1.0:
                 continue

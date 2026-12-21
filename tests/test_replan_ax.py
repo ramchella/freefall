@@ -106,8 +106,7 @@ def _watch(brain, tables, rects=(BANNER, BANNER, BANNER)):
 
     async def go():
         brain._last_dispatch_t = None
-        request_t = brain.clock.now()
-        watch = asyncio.create_task(brain._replan_watch(request_t))
+        watch = asyncio.create_task(brain._replan_watch(brain.ring.newest()))  # the frame the planner saw
         for table, rect in zip(tables, rects):
             seq = table["frame_seq"]
             await asyncio.sleep(0.12)
