@@ -285,6 +285,8 @@ DENY_TEXT = re.compile(
 # rp also starts ordinary text, "RP ...", so only the full name).
 # Stop-Process's aliases stop a process too: spps, and kill when it names
 # one (`kill 1234`, `kill -Id 1`, `kill -Name x`), not "kill 2 birds".
+# wmic's call verbs stopservice, terminate and uninstall stop a service, kill
+# a process or uninstall a product (wmic queries such as get and list pass).
 # takeown takes ownership of files and folders (C:\Windows from
 # TrustedInstaller), which strips their protection and is not undone.
 # The .NET delete calls ([System.IO.File]::Delete(x), [IO.Directory]::Delete(x,
@@ -438,6 +440,7 @@ WINDOWS_DENY_TEXT = re.compile(
     + _WIN_SERVICE_STOP
     + r"""
           | robocopy(?:\.exe)?\s[^;&|\r\n]*?\s/(?:mir|purge)\b
+          | wmic(?:\.exe)?\s[^;&|\r\n]*?\bcall\s++(?:stopservice|terminate|uninstall)\b
           | """
     + _PS_RUNS_ENCODED
     + r"""

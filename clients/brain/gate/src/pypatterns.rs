@@ -31,6 +31,7 @@ pub const WINDOWS_DENY_TEXT: &str = r#"(?:(?:^|[;&|({'\r\n"]|(?:(?:\b(?:cmd|powe
           | sc(?:\.exe)?\s+(?:\\\\[^\s]++\s++)?(?:delete\b|stop\b(?!\s++["']?(?:windefend|windows\s++defender\s++antivirus\s++service)\b))
           | net1?(?:\.exe)?\s+stop\b(?!\s++(?:/y(?:es)?\s++)*+["']?(?:windefend|windows\s++defender\s++antivirus\s++service)\b)
           | robocopy(?:\.exe)?\s[^;&|\r\n]*?\s/(?:mir|purge)\b
+          | wmic(?:\.exe)?\s[^;&|\r\n]*?\bcall\s++(?:stopservice|terminate|uninstall)\b
           | (?:[a-z]:(?:[^"\r\n\\/:]*+[\\/])*+)?(?:powershell|pwsh)(?:\.exe)?['"]?[\s'",@(]++(?:(?![-/–—―]++['"]?e(?:c|n(?:c(?:o(?:d(?:ed?\w*+)?)?)?)?)?['"]?(?=[\s'",:]))[-/–—―]++(?:(?:ep|ex\w*+|w\w*+|v\w*+|o\w*+|if|inp\w*+|psc\w*+|config\w*+|custom\w*+|settings\w*+)\s++(?:"[^"\r\n]*+"|'[^'\r\n]*+'|[^\s;&|()<>"'/-][^\s;&|()<>"']*+)|[\w:]++)[\s'",@(]++)*+[-/–—―]++['"]?e(?:c|n(?:c(?:o(?:d(?:ed?\w*+)?)?)?)?)?['"]?(?=[\s'",:])
           | (?:set|add)-mppreference\b[^;&|\r\n]*?\s[-–—―](?:exclusion\w*+|d(?!e[bf])\w*+(?!(?::|\s++)['\"]?(?:\$false|false|0)['\"]?(?=[\s;&|)]|$)))
           | mshta(?:\.exe)?(?=[\s/;"']|$)

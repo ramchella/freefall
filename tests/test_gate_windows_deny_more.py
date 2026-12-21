@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522, #1517).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522, #1517, #1520).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -136,6 +136,15 @@ DENIED = [
     "net stop /y spooler",
     "cmd /c net stop spooler",
     "powershell -c \"Stop-Service spooler\"",
+    # wmic call verbs that stop a service, kill a process or uninstall (#1520).
+    "wmic service where name=\"spooler\" call stopservice",
+    "wmic service where name='spooler' call StopService",
+    "wmic process where \"name='x.exe'\" call terminate",
+    "wmic process call terminate",
+    "wmic product where \"name like 'x'\" call uninstall",
+    "wmic.exe service call stopservice",
+    "cmd /c wmic service where name=\"spooler\" call stopservice",
+    "powershell -c \"wmic process call terminate\"",
 ]
 
 ALLOWED = [
@@ -208,10 +217,15 @@ ALLOWED = [
     "net use Z: \\\\srv\\share",
     "echo Stop-Service spooler",
     "stop the service first",
+    "wmic logicaldisk get name",
+    "wmic service where name=\"spooler\" get state",
+    "wmic process list brief",
+    "wmic os get caption",
+    "echo wmic service call stopservice",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for ", "robocopy ", "stop-service windefend ", "|spsv windefend ", "sc \\\\", "net stop windefend "]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for ", "robocopy ", "stop-service windefend ", "|spsv windefend ", "sc \\\\", "net stop windefend ", "wmic x"]
 
 
 @pytest.mark.parametrize("text", DENIED)

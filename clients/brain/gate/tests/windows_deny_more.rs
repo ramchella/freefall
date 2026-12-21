@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522, #1517);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522, #1517, #1520);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -123,6 +123,15 @@ const DENIED: &[&str] = &[
     r#"net stop /y spooler"#,
     r#"cmd /c net stop spooler"#,
     r#"powershell -c "Stop-Service spooler""#,
+    // wmic call verbs that stop a service, kill a process or uninstall (#1520).
+    r#"wmic service where name="spooler" call stopservice"#,
+    r#"wmic service where name='spooler' call StopService"#,
+    r#"wmic process where "name='x.exe'" call terminate"#,
+    r#"wmic process call terminate"#,
+    r#"wmic product where "name like 'x'" call uninstall"#,
+    r#"wmic.exe service call stopservice"#,
+    r#"cmd /c wmic service where name="spooler" call stopservice"#,
+    r#"powershell -c "wmic process call terminate""#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -195,6 +204,11 @@ const ALLOWED: &[&str] = &[
     r#"net use Z: \\srv\share"#,
     r#"echo Stop-Service spooler"#,
     r#"stop the service first"#,
+    r#"wmic logicaldisk get name"#,
+    r#"wmic service where name="spooler" get state"#,
+    r#"wmic process list brief"#,
+    r#"wmic os get caption"#,
+    r#"echo wmic service call stopservice"#,
 ];
 
 const UNITS: &[&str] = &[
@@ -231,6 +245,7 @@ const UNITS: &[&str] = &[
     r"|spsv windefend ",
     r"sc \\",
     r"net stop windefend ",
+    r"wmic x",
 ];
 
 #[test]
