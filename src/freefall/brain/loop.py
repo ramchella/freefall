@@ -927,8 +927,8 @@ class Brain:
         - hold mouse / release mouse: the element under the pointer (the last
           point a line moved it to), since a button fires where it is
           released.
-        - press or hold of Space or Return, and typing a space or line break:
-          the focused element (`_focused`).
+        - press or hold of Space or Return, and any typing: the focused
+          element (`_focused`).
         held: keys a `hold` line before this one keeps down, so `hold cmd`
         then `press return` is checked as Cmd+Return.
         app: the bundle id of the app keys went to when the turn began
@@ -950,7 +950,11 @@ class Brain:
             and self._pointer_at is not None
         ):
             out.append(self._hit(*self._pointer_at))
-        elif focus_key or (v == "type" and any(c in a["text"] for c in " \n\r")):
+        elif focus_key or v == "type":
+            # A space or line break presses whatever takes focus, and any
+            # typing lands in the focused field all the same: both read the
+            # focused element (the gate asks on credential names or the
+            # app's secure mark; it does not deny on focus targets).
             out += self._focused()
         targets = [e for e in out if e]
         # Planned state after this line.
