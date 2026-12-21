@@ -5,6 +5,7 @@
 #                                      none is running, then the client
 #   Freefall.AppImage brain [flags]    run only the brain (loopback)
 #   Freefall.AppImage client [flags]   run only the client
+#   Freefall.AppImage --help           client usage, without starting the brain
 #
 # Client flags: freefall-linux --help. Dry-run is the default mode; full
 # screen is the default capture, --private NAME binds one app instead.
@@ -15,7 +16,7 @@ CLIENT="$HERE/usr/bin/freefall-linux"
 export PYTHONNOUSERSITE=1
 
 brain() {
-  exec "$PY" -I -c 'import sys; from freefall.cli import main; sys.argv[0] = "freefall-brain"; sys.exit(main())' serve --host 127.0.0.1 "$@"
+  exec "$PY" -I -c 'import sys; from freefall.cli import entry; sys.argv[0] = "freefall-brain"; sys.exit(entry())' serve --host 127.0.0.1 "$@"
 }
 
 listening() {
@@ -55,6 +56,7 @@ need_pipewire() {
 case "${1:-}" in
   brain) shift; brain "$@" ;;
   client) shift; need_pipewire; exec "$CLIENT" "$@" ;;
+  -h|--help) need_pipewire; exec "$CLIENT" "$@" ;;
 esac
 
 need_pipewire
@@ -112,6 +114,10 @@ until listening; do
 done
 # Wait in the shell so it can run a signal trap without waiting for a foreground client.
 # Save stdin before the shell gives the asynchronous command /dev/null.
+# A launcher may start this with stdin closed: then 3<&0 would fail.
+if ! ( : 3<&0 ) 2>/dev/null; then
+  exec </dev/null
+fi
 {
   "$CLIENT" "$@" <&3 3<&- &
   CLIENT_PID=$!

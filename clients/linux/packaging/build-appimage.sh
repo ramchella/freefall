@@ -17,7 +17,18 @@ OUT="$ROOT/.scratch/appimage"
 CACHE="$OUT/cache"
 APPDIR="$OUT/Freefall.AppDir"
 FEATURES="--features pipewire"
-[ "${1:-}" = "--no-pipewire" ] && FEATURES=""
+usage() { printf '%s\n' "Usage: $0 [--no-pipewire]"; }
+
+if [ "$#" -gt 1 ]; then
+  usage >&2
+  exit 2
+fi
+case "${1:-}" in
+  "") ;;
+  --no-pipewire) FEATURES="" ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
 
 if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ]; then
   echo "build-appimage.sh runs on Linux x86_64 only" >&2
@@ -50,7 +61,11 @@ echo "1/6 client (release$( [ -n "$FEATURES" ] && echo ', pipewire'))"
 # the repo, the cargo home and the home directory are remapped. Whichever
 # mapping wins for a path under both, neither real prefix stays.
 CARGO_HOME_DIR=${CARGO_HOME:-$HOME/.cargo}
-export RUSTFLAGS="--remap-path-prefix=$HOME=/build-home --remap-path-prefix=$CARGO_HOME_DIR=/cargo --remap-path-prefix=$ROOT=/freefall"
+printf -v CARGO_ENCODED_RUSTFLAGS '%s\037%s\037%s' \
+  "--remap-path-prefix=$HOME=/build-home" \
+  "--remap-path-prefix=$CARGO_HOME_DIR=/cargo" \
+  "--remap-path-prefix=$ROOT=/freefall"
+export CARGO_ENCODED_RUSTFLAGS
 # Its own target dir: other RUSTFLAGS would rebuild the normal one.
 export CARGO_TARGET_DIR="$OUT/target"
 # shellcheck disable=SC2086
@@ -90,13 +105,17 @@ done
 echo "5/6 no build machine paths in what we ship"
 SITE=$(echo "$APPDIR"/python/lib/python3*/site-packages)
 OURS=("$APPDIR/usr" "$APPDIR/AppRun" "$APPDIR/freefall.desktop" "$SITE/freefall" "$SITE"/freefall-*.dist-info)
-LEAKS=$(grep -rlF --binary-files=text -e "$HOME" -e "$ROOT" "${OURS[@]}" || true)
+# HOME=/root is also the tail of the AT-SPI object path compiled into the
+# client (/org/a11y/atspi/accessible/root): for that home, match beneath it.
+HOME_PATTERN=$HOME
+[ "$HOME" = /root ] && HOME_PATTERN=/root/
+LEAKS=$(grep -rlF --binary-files=text -e "$HOME_PATTERN" -e "$ROOT" "${OURS[@]}" || true)
 if [ -n "$LEAKS" ]; then
   echo "build machine paths found in:" >&2
   echo "$LEAKS" >&2
   exit 1
 fi
-echo "clean: no $HOME or $ROOT in the client, the brain or its metadata"
+echo "clean: no $HOME_PATTERN or $ROOT in the client, the brain or its metadata"
 
 echo "6/6 AppImage"
 TOOL_PATH=$(fetch "$TOOL")

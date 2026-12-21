@@ -5,7 +5,7 @@
 //!
 //! - X11 ([`x11`]): full screen from the root window (the default); Private
 //!   mode pastes only the bound process's own window pixmaps (Composite,
-//!   `_NET_WM_PID` plus the /proc start time) onto a black frame, and fails
+//!   `_NET_WM_PID` confirmed by XRes plus the /proc start time) onto a black frame, and fails
 //!   closed: a window shows only after the Damage extension reports the app
 //!   drew into it. Drive-mode input with XTest. Esc twice from XInput2 raw events.
 //! - Wayland ([`portal_dbus`]): the ScreenCast portal (monitor source for full
@@ -26,6 +26,9 @@
 //! Everything OS-specific is behind `cfg(target_os = "linux")`; the rules
 //! (pixels, ownership, paint tracking, the AT-SPI walk, key maps, event
 //! mapping, portal parsing) are pure and tested on any OS.
+
+#[cfg(all(test, target_os = "linux"))]
+mod test_bus;
 
 pub mod atspi;
 pub mod ax;
@@ -148,6 +151,8 @@ pub fn take_max_width(args: Vec<String>) -> Result<(Vec<String>, Option<u32>), S
 
 /// Run against the brain with the real Linux backends.
 pub fn run_real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
+    // On Wayland, building the backends can open the screen-share dialog.
+    freefall_client_core::transport::loopback_addr(&a.brain)?;
     let real = real_backends(a.mode, a.private.as_deref())?;
     let monitor = require_monitor(a.mode, real.monitor).map_err(|why| with_cause(why, real.monitor_error))?;
     let hooks = RunHooks {
@@ -170,8 +175,7 @@ pub fn user_monitor(mut monitor: ChannelMonitor) -> UserMonitor {
 /// The binary: `--fake` runs the fake backends on any OS; otherwise the real
 /// Linux backends (Linux only).
 pub fn main() -> i32 {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let (args, max_width) = match take_max_width(args) {
+    let (args, max_width) = match runner::args_from_env().and_then(take_max_width) {
         Ok(split) => split,
         Err(e) => {
             eprintln!("{e}");
@@ -251,6 +255,11 @@ mod linux {
 
     pub fn build(mode: Mode, private: Option<&str>) -> Result<Real, String> {
         let server = display::detect(&|k| std::env::var(k).ok());
+        // A build without PipeWire cannot read Wayland frames: fail before the
+        // portal opens a screen-share dialog the user would answer for nothing.
+        if server == DisplayServer::Wayland {
+            require_pipewire()?;
+        }
         let probe = ProcProbe;
         let (monitor, tx) = ChannelMonitor::new();
         // AT-SPI only in Private mode: full screen reads no app's tree, so it
@@ -359,12 +368,22 @@ mod linux {
         Ok(Box::new(pw::PipeWireFrames::start(fd, stream)?))
     }
 
+    const NO_PIPEWIRE: &str = "this build has no PipeWire support (Wayland capture); rebuild with --features pipewire";
+
+    pub(super) fn require_pipewire() -> Result<(), String> {
+        if cfg!(feature = "pipewire") {
+            Ok(())
+        } else {
+            Err(NO_PIPEWIRE.into())
+        }
+    }
+
     #[cfg(not(feature = "pipewire"))]
     fn frame_source(
         _fd: zbus::zvariant::OwnedFd,
         _stream: &crate::portal::Stream,
     ) -> Result<Box<dyn portal_dbus::FrameSource>, String> {
-        Err("this build has no PipeWire support (Wayland capture); rebuild with --features pipewire".into())
+        Err(NO_PIPEWIRE.into())
     }
 }
 
@@ -375,6 +394,12 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn wayland_is_refused_up_front_only_without_pipewire() {
+        assert_eq!(linux::require_pipewire().is_ok(), cfg!(feature = "pipewire"));
     }
 
     #[test]

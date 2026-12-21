@@ -21,20 +21,28 @@ pub fn role(name: &str) -> (&'static str, bool) {
     match name {
         "password text" => ("field", true),
         "push button" | "toggle button" | "button" => ("button", false),
-        "text" | "entry" | "editbar" => ("field", false),
+        // GTK 4 multiline views (GtkTextView, GtkSourceView) report "text box".
+        "text" | "entry" | "editbar" | "text box" => ("field", false),
         "terminal" => ("terminal", false), // not a text field for the focus floor: Return runs a command
         "link" => ("link", false),
         "page tab" => ("tab", false),
         "menu item" | "check menu item" | "radio menu item" => ("menuitem", false),
         "table cell" => ("cell", false),
         "list item" | "table row" | "tree item" => ("row", false),
-        "check box" => ("checkbox", false),
+        "check box" | "switch" => ("checkbox", false),
         "radio button" => ("radio", false),
         "combo box" => ("combobox", false),
         "slider" | "spin button" => ("slider", false),
         "label" | "static" | "paragraph" | "heading" | "caption" => ("text", false),
         "image" | "icon" => ("image", false),
         "frame" | "window" | "dialog" => ("window", false),
+        "document"
+        | "document frame"
+        | "document web"
+        | "document text"
+        | "document spreadsheet"
+        | "document presentation"
+        | "document email" => ("document", false),
         _ => ("group", false),
     }
 }
@@ -180,8 +188,31 @@ pub trait Source {
 pub const MAX_NODES: usize = 3000;
 pub const MAX_DEPTH: usize = 48;
 pub const MAX_TEXT: i32 = 500;
-/// Actions tried in order for `press #N`.
-pub const PRESS_ACTIONS: [&str; 6] = ["click", "press", "activate", "toggle", "jump", "open"];
+/// Actions tried in order for `press #N`, lowercase. Chromium, Electron and
+/// Firefox name the click of a checkable element (check box, radio button,
+/// switch, checkable menu item) "check", or "uncheck" once it is checked,
+/// and give it no other press-like action.
+pub const PRESS_ACTIONS: [&str; 8] = [
+    "click", "press", "activate", "toggle", "jump", "open", "check", "uncheck",
+];
+/// [`PRESS_ACTIONS`], then Chromium's canonical action. Chromium and
+/// Electron apps (Chrome, Brave, VS Code, Slack) name their click
+/// "doDefault" and expose no other press-like action, but they put it on
+/// every element (a paragraph, an image, a container), so it is only a
+/// press on a control.
+pub const CONTROL_PRESS_ACTIONS: [&str; 9] = [
+    "click", "press", "activate", "toggle", "jump", "open", "check", "uncheck", "dodefault",
+];
+
+/// The actions `press #N` may use on an element of normalized `role`
+/// (from [`role`]): doDefault only on a button, link, tab, menu item, check
+/// box or radio button.
+pub fn press_actions(role: &str) -> &'static [&'static str] {
+    match role {
+        "button" | "link" | "tab" | "menuitem" | "checkbox" | "radio" => &CONTROL_PRESS_ACTIONS,
+        _ => &PRESS_ACTIONS,
+    }
+}
 
 /// Index of the first `preferred` action of an element with `count`
 /// actions, matched on each action's untranslated name (Action.GetName).
@@ -365,7 +396,8 @@ pub fn read_tree(
 }
 
 /// The listed object an element of the table refers to (same role, title,
-/// label and rect as the last walk saw).
+/// label and rect as the last walk saw). None when that description matches
+/// two different objects: acting on either could hit the wrong control.
 pub fn find<'a>(
     listed: &'a [Listed],
     role: &str,
@@ -373,9 +405,13 @@ pub fn find<'a>(
     label: Option<&String>,
     rect: [i64; 4],
 ) -> Option<&'a Listed> {
-    listed
+    // The table has no bus or object path. Two controls can have the same
+    // description and bounds, especially when the toolkit omits extents.
+    let mut matches = listed
         .iter()
-        .find(|l| l.role == role && l.title.as_ref() == title && l.label.as_ref() == label && l.rect == rect)
+        .filter(|l| l.role == role && l.title.as_ref() == title && l.label.as_ref() == label && l.rect == rect);
+    let first = matches.next()?;
+    matches.all(|l| l.obj == first.obj).then_some(first)
 }
 
 #[cfg(test)]
@@ -398,6 +434,81 @@ pub mod tests {
         let names = ["toggle", "click"];
         let untranslated = |i: i32| names.get(i as usize).map(|n| n.to_string());
         assert_eq!(press_action_index(2, &localized, untranslated, &PRESS_ACTIONS), Some(1));
+    }
+
+    #[test]
+    fn a_checkable_element_is_pressed_by_check_or_uncheck() {
+        // Chromium lists "check" (or "uncheck" once checked) and
+        // "showContextMenu" on a check box; the context menu is never chosen.
+        let localized = vec![String::new(), String::new()];
+        for verb in ["check", "uncheck"] {
+            let names = ["showContextMenu", verb];
+            let untranslated = |i: i32| names.get(i as usize).map(|n| n.to_string());
+            assert_eq!(
+                press_action_index(2, &localized, untranslated, &PRESS_ACTIONS),
+                Some(1),
+                "{verb}"
+            );
+        }
+        // GTK's toggle still comes first on an element that lists both.
+        let names = ["check", "toggle"];
+        let untranslated = |i: i32| names.get(i as usize).map(|n| n.to_string());
+        assert_eq!(press_action_index(2, &localized, untranslated, &PRESS_ACTIONS), Some(1));
+    }
+
+    #[test]
+    fn a_chromium_control_is_pressed_by_its_default_action() {
+        // Chromium lists "doDefault" then "showContextMenu" on buttons,
+        // links and tabs; the context menu is never chosen.
+        let localized = vec![String::new(), String::new()];
+        let names = ["doDefault", "showContextMenu"];
+        for r in [
+            "push button",
+            "toggle button",
+            "link",
+            "page tab",
+            "menu item",
+            "check box",
+            "radio button",
+        ] {
+            let untranslated = |i: i32| names.get(i as usize).map(|n| n.to_string());
+            let preferred = press_actions(role(r).0);
+            assert_eq!(
+                press_action_index(2, &localized, untranslated, preferred),
+                Some(0),
+                "{r}"
+            );
+        }
+        let menu_only = |_: i32| Some("showContextMenu".to_string());
+        assert_eq!(press_action_index(1, &[String::new()], menu_only, press_actions("button")), None);
+    }
+
+    #[test]
+    fn a_control_keeps_every_ordinary_press_action() {
+        // The control list repeats PRESS_ACTIONS: an action added there
+        // must be added here too, or controls stop being pressed by it.
+        let (ordinary, last) = CONTROL_PRESS_ACTIONS.split_at(CONTROL_PRESS_ACTIONS.len() - 1);
+        assert_eq!(ordinary, PRESS_ACTIONS);
+        assert_eq!(last, ["dodefault"]);
+    }
+
+    #[test]
+    fn a_default_action_off_a_control_is_refused() {
+        // Chromium puts doDefault on text, images, rows and containers too;
+        // there it is not a press.
+        let localized = vec![String::new(), String::new()];
+        let names = ["doDefault", "showContextMenu"];
+        for r in ["paragraph", "image", "list item", "table cell", "section", "document web", "entry", "combo box"] {
+            let untranslated = |i: i32| names.get(i as usize).map(|n| n.to_string());
+            let preferred = press_actions(role(r).0);
+            assert_eq!(press_action_index(2, &localized, untranslated, preferred), None, "{r}");
+        }
+        // Their ordinary press actions still work.
+        let untranslated = |_: i32| Some("click".to_string());
+        assert_eq!(
+            press_action_index(1, &[String::new()], untranslated, press_actions("row")),
+            Some(0)
+        );
     }
 
     #[test]
@@ -426,6 +537,7 @@ pub mod tests {
         // in a terminal runs a command, so it gets its own role.
         assert_eq!(role("terminal"), ("terminal", false));
         assert_eq!(role("entry"), ("field", false));
+        assert_eq!(role("text box"), ("field", false));
     }
 
     #[test]
@@ -453,6 +565,41 @@ pub mod tests {
         assert_eq!(names, ["User", "Log in"]);
         assert_eq!(role("spin button"), ("slider", false));
         assert_eq!(role("unknown thing"), ("group", false));
+    }
+
+    #[test]
+    fn switches_and_documents_are_listed_controls() {
+        // GTK 4 reports a GtkSwitch as "switch" with a "toggle" action.
+        assert_eq!(role("switch"), ("checkbox", false));
+        // AT-SPI document roles are the same whole-page/document role that
+        // Windows UIA reports as "document" (not a single-line text field).
+        for name in [
+            "document",
+            "document frame",
+            "document web",
+            "document text",
+            "document spreadsheet",
+            "document presentation",
+            "document email",
+        ] {
+            assert_eq!(role(name), ("document", false), "{name}");
+        }
+        let app = TargetBinding { pid: 3, start_time: 4 };
+        let acc = |role: &str, name: &str, rect| Accessible {
+            role_name: role.into(),
+            name: name.into(),
+            enabled: true,
+            rect,
+            ..Default::default()
+        };
+        let mut win = acc("frame", "Role fixture", [0, 0, 300, 200]);
+        win.children = vec![
+            acc("document web", "Page", [0, 0, 300, 150]),
+            acc("switch", "Notifications", [10, 10, 80, 30]),
+        ];
+        let (table, _) = element_table(&[to_ax(&win, app)], app, [300, 200]);
+        let rows: Vec<_> = table.iter().map(|e| (e.role.as_str(), e.title.as_deref())).collect();
+        assert_eq!(rows, [("document", Some("Page")), ("checkbox", Some("Notifications"))]);
     }
 
     #[test]

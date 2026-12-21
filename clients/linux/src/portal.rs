@@ -38,13 +38,22 @@ pub fn request_path(unique_name: &str, token: &str) -> String {
     format!("{OBJECT}/request/{sender}/{token}")
 }
 
+/// Request.Response code 1: the user cancelled the portal dialog.
+pub const CANCELLED: &str = "the user cancelled the portal dialog";
+
 /// Request.Response codes.
 pub fn response(code: u32) -> Result<(), String> {
     match code {
         0 => Ok(()),
-        1 => Err("the user cancelled the portal dialog".into()),
+        1 => Err(CANCELLED.into()),
         _ => Err("the portal request failed".into()),
     }
+}
+
+/// Whether a SelectSources error means the user said no and must not open
+/// the dialog again. Other errors may only mean an option is unsupported.
+pub fn retry_select_sources(error: &str) -> bool {
+    error != CANCELLED
 }
 
 /// One PipeWire stream the portal started.
@@ -144,11 +153,12 @@ pub fn publish_frame<T>(latest: &Mutex<Option<T>>, frame: T, ready: &mpsc::Sende
 
 /// The error for a capture stream PipeWire put in its error state, sent at
 /// once so the client stops instead of waiting out `FIRST_FRAME_TIMEOUT`.
-/// "no more input formats" means the compositor and the client found no
-/// video format in common (public #1495: niri requires a DMA-BUF modifier,
-/// and Freefall can only read linear ones).
+/// "no more input formats" or "no more output formats" means the compositor
+/// and the client found no video format in common (public #1495: niri
+/// requires a DMA-BUF modifier, and Freefall can only read linear ones;
+/// public #1977: PipeWire words it "output" on COSMIC).
 pub fn stream_failed(error: &str) -> String {
-    if error.contains("no more input formats") {
+    if error.contains("no more input formats") || error.contains("no more output formats") {
         format!(
             "pipewire: the compositor offers no video format Freefall can read ({error}): it shares \
              only shared-memory or linear DMA-BUF frames in 32-bit RGB, and this compositor or GPU \
@@ -299,22 +309,25 @@ mod tests {
 
     #[test]
     fn a_failed_format_negotiation_stops_at_once_with_a_clear_error() {
-        // public #1495: the link fails with "no more input formats"; the
-        // stream's error state is sent on the ready channel and ends the
-        // wait right away, not after FIRST_FRAME_TIMEOUT.
-        let (tx, rx) = mpsc::channel();
-        let worker = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(20));
-            let _ = tx.send(Err(stream_failed("no more input formats")));
-        });
-        let start = std::time::Instant::now();
-        let err = wait_for_first_frame(&rx, FIRST_FRAME_TIMEOUT).unwrap_err();
-        worker.join().unwrap();
-        assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
-        assert!(!err.contains("timed out"), "{err}");
-        assert!(err.contains("no video format Freefall can read"), "{err}");
-        assert!(err.contains("no more input formats"), "{err}");
-        assert!(err.contains("capture stopped"), "{err}");
+        // public #1495 / #1977: the link fails with "no more input formats"
+        // or "no more output formats"; the stream's error state is sent on
+        // the ready channel and ends the wait right away, not after
+        // FIRST_FRAME_TIMEOUT.
+        for reason in ["no more input formats", "no more output formats"] {
+            let (tx, rx) = mpsc::channel();
+            let worker = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(20));
+                let _ = tx.send(Err(stream_failed(reason)));
+            });
+            let start = std::time::Instant::now();
+            let err = wait_for_first_frame(&rx, FIRST_FRAME_TIMEOUT).unwrap_err();
+            worker.join().unwrap();
+            assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+            assert!(!err.contains("timed out"), "{err}");
+            assert!(err.contains("no video format Freefall can read"), "{err}");
+            assert!(err.contains(reason), "{err}");
+            assert!(err.contains("capture stopped"), "{err}");
+        }
     }
 
     #[test]
@@ -379,8 +392,10 @@ mod tests {
             "/org/freedesktop/portal/desktop/request/1_42/ff_1"
         );
         assert!(response(0).is_ok());
-        assert!(response(1).unwrap_err().contains("cancelled"));
+        assert_eq!(response(1).unwrap_err(), CANCELLED);
         assert!(response(2).is_err());
+        assert!(!retry_select_sources(CANCELLED), "cancel must not retry");
+        assert!(retry_select_sources("the portal request failed"));
         assert_eq!(source_type(true), SOURCE_WINDOW);
         let monitor = Stream {
             node: 40,

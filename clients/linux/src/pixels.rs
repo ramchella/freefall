@@ -132,19 +132,34 @@ impl Canvas {
         n * (y2 - y1) as usize
     }
 
-    /// Box-average down by an integer factor so the width is at most `max_w`.
+    /// Box-average down by an integer factor so the width is at most `max_w`
+    /// and the frame is at most `MAX_FRAME_PIXELS` pixels. The brain rejects
+    /// a larger frame, so a wide `--max-width` on a big display scales down
+    /// further instead of leaving the brain without a frame (public #1729).
     pub fn fit_width(self, max_w: u32) -> Canvas {
-        if self.width <= max_w || max_w == 0 {
+        if max_w == 0 || self.height == 0 {
             return self;
         }
-        let k = self.width.div_ceil(max_w) as usize;
-        let (w, h) = (self.width as usize / k, self.height as usize / k);
+        let mut k = self.width.div_ceil(max_w).max(1) as usize;
+        while (u64::from(self.width) / k as u64) * (u64::from(self.height) / k as u64)
+            > MAX_FRAME_PIXELS
+        {
+            k += 1;
+        }
+        if k == 1 {
+            return self;
+        }
+        // A shallow frame (e.g. 3840x1) keeps one row averaged from the rows
+        // it has, instead of becoming a zero-height, unencodable frame.
+        let (w, h) = (self.width as usize / k, (self.height as usize / k).max(1));
         let mut rgb = vec![0u8; w * h * 3];
         for y in 0..h {
+            let (y0, y1) = (y * k, (y * k + k).min(self.height as usize));
+            let count = ((y1 - y0) * k) as u32;
             for x in 0..w {
                 let mut sum = [0u32; 3];
-                for yy in 0..k {
-                    let row = (y * k + yy) * self.width as usize;
+                for sy in y0..y1 {
+                    let row = sy * self.width as usize;
                     for xx in 0..k {
                         let p = (row + x * k + xx) * 3;
                         for (s, v) in sum.iter_mut().zip(&self.rgb[p..p + 3]) {
@@ -154,7 +169,7 @@ impl Canvas {
                 }
                 let d = (y * w + x) * 3;
                 for (out, s) in rgb[d..d + 3].iter_mut().zip(sum) {
-                    *out = (s / (k * k) as u32) as u8;
+                    *out = (s / count) as u8;
                 }
             }
         }
@@ -190,6 +205,11 @@ pub fn to_canvas(rect: [f64; 4], region: [f64; 4], size: [u32; 2]) -> [i64; 4] {
 /// Frames wider than this are scaled down before encoding, unless
 /// `--max-width` says otherwise (`set_frame_width`).
 pub const MAX_FRAME_WIDTH: u32 = 1920;
+
+/// The most pixels the brain accepts in one frame (`frame too large` in
+/// `server/session.py`). `Canvas::fit_width` scales down to fit it even
+/// when `--max-width` allows a wider frame.
+pub const MAX_FRAME_PIXELS: u64 = 16_000_000;
 
 /// The width cap this run uses: MAX_FRAME_WIDTH, or `--max-width N`. A slow
 /// model on this computer answers much sooner with smaller screenshots
@@ -296,6 +316,19 @@ mod tests {
     }
 
     #[test]
+    fn downscaling_keeps_a_shallow_frame_nonempty() {
+        let c = Canvas {
+            width: 3840,
+            height: 1,
+            rgb: vec![255; 3840 * 3],
+        };
+        let small = c.fit_width(MAX_FRAME_WIDTH);
+        assert_eq!((small.width, small.height), (1920, 1));
+        assert!(small.rgb.iter().all(|&v| v == 255));
+        assert!(small.jpeg(JPEG_QUALITY).is_ok());
+    }
+
+    #[test]
     fn downscales_and_encodes_jpeg() {
         let mut c = Canvas::black(8, 4);
         c.rgb.iter_mut().step_by(3).for_each(|r| *r = 200);
@@ -307,5 +340,19 @@ mod tests {
             to_canvas([110.0, 120.0, 50.0, 40.0], [100.0, 100.0, 200.0, 100.0], [400, 200]),
             [20, 40, 100, 80]
         );
+    }
+
+    #[test]
+    fn ultrawide_frame_fits_the_brain_pixel_limit() {
+        // 7680x2160 is 16,588,800 pixels: over the brain's limit even though
+        // --max-width 7680 allows the width, so it scales down by two.
+        let frame = Canvas::black(7680, 2160).fit_width(7680);
+        assert_eq!((frame.width, frame.height), (3840, 1080));
+        assert!(u64::from(frame.width) * u64::from(frame.height) <= MAX_FRAME_PIXELS);
+        // Exactly at the limit a frame passes through untouched.
+        let frame = Canvas::black(4000, 4000).fit_width(4000);
+        assert_eq!((frame.width, frame.height), (4000, 4000));
+        let frame = Canvas::black(6016, 3384).fit_width(6016);
+        assert_eq!((frame.width, frame.height), (3008, 1692));
     }
 }

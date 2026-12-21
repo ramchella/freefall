@@ -1,6 +1,7 @@
 //! Frames of a portal ScreenCast stream from PipeWire (Linux, `pipewire`
 //! feature). The PipeWire loop runs on its own thread and keeps the newest
-//! frame; capture takes a copy when it needs one.
+//! frame. Each capture cycle pins one immutable frame from planning through
+//! grab, and a paused, disconnected or failed stream leaves no frame.
 //!
 //! Two formats are offered, both 32-bit RGB: first the plain one, which
 //! compositors answer with shared-memory buffers, then the same with the
@@ -28,7 +29,7 @@ use crate::portal::{
 };
 use crate::portal_dbus::{FrameSource, RawFrame};
 
-type Latest = Arc<Mutex<Option<RawFrame>>>;
+type Latest = Arc<Mutex<Option<Arc<RawFrame>>>>;
 
 // Spelled out: the `pw::keys` constants for these sit behind newer
 // pipewire-rs version features than this crate enables.
@@ -43,15 +44,25 @@ const MOD_LINEAR: i64 = 0;
 /// `SPA_VIDEO_FLAG_MODIFIER`: the negotiated format carries a modifier.
 /// Spelled out: libspa's constant sits behind a version feature.
 const VIDEO_FLAG_MODIFIER: u32 = 1 << 2;
+/// Compositors such as COSMIC offer one fixed frame rate (60/1) instead of
+/// a range; 360/1 covers fixed-rate and high-refresh monitors while 5/1
+/// stays the preferred rate when a range is offered (public #1003, #1977).
+const MAX_FRAMERATE: u32 = 360;
 
 pub struct PipeWireFrames {
     latest: Latest,
+    /// The frame of this capture cycle, pinned by `refresh`.
+    current: Option<Arc<RawFrame>>,
     stop: pw::channel::Sender<()>,
 }
 
 impl FrameSource for PipeWireFrames {
-    fn latest(&self) -> Option<RawFrame> {
-        self.latest.lock().ok()?.clone()
+    fn refresh(&mut self) {
+        self.current = self.latest.lock().ok().and_then(|slot| slot.clone());
+    }
+
+    fn current(&self) -> Option<&RawFrame> {
+        self.current.as_deref()
     }
 }
 
@@ -73,9 +84,11 @@ fn layout(f: VideoFormat) -> Option<PixelFormat> {
 /// Copies `len` bytes at `offset` out of a DMA-BUF, mapped read-only and
 /// bracketed by `DMA_BUF_IOCTL_SYNC` so the GPU's writes are visible.
 /// `PW_STREAM_FLAG_MAP_BUFFERS` maps no DMA-BUF, so `Data::data` is `None`
-/// for them. `max` is the buffer's size as PipeWire gives it (0: unknown).
+/// for them. The bound is the descriptor's own size (`lseek` to the end, which
+/// a DMA-BUF answers), not `spa_data.maxsize`: niri reports `maxsize` 1 for a
+/// full-screen DMA-BUF, which refused every frame (public #1853, #2005).
 /// From public #1496 by pdl-clay.
-fn read_dmabuf(fd: i32, offset: usize, len: usize, max: usize) -> Option<Vec<u8>> {
+fn read_dmabuf(fd: i32, offset: usize, len: usize) -> Option<Vec<u8>> {
     const PROT_READ: i32 = 1;
     const MAP_SHARED: i32 = 1;
     const MAP_FAILED: *mut std::ffi::c_void = !0usize as *mut std::ffi::c_void;
@@ -99,10 +112,19 @@ fn read_dmabuf(fd: i32, offset: usize, len: usize, max: usize) -> Option<Vec<u8>
         ) -> *mut std::ffi::c_void;
         fn munmap(addr: *mut std::ffi::c_void, length: usize) -> i32;
         fn ioctl(fd: i32, request: std::ffi::c_ulong, ...) -> i32;
+        fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
     }
+    const SEEK_END: i32 = 2;
 
     let map_len = offset.checked_add(len)?;
-    if fd < 0 || len == 0 || (max > 0 && map_len > max) {
+    if fd < 0 || len == 0 {
+        return None;
+    }
+    // SAFETY: lseek only reads the descriptor's size and moves its offset,
+    // which nothing else uses; a descriptor that cannot seek answers -1 and is
+    // left to mmap, which refuses a mapping past the buffer.
+    let size = unsafe { lseek(fd, 0, SEEK_END) };
+    if size >= 0 && map_len as u64 > size as u64 {
         return None;
     }
     // SAFETY: fd is the buffer's descriptor, valid while process() runs.
@@ -166,7 +188,10 @@ fn format_pod(linear: bool) -> Result<Vec<u8>, String> {
             Fraction,
             spa::utils::Fraction { num: 5, denom: 1 },
             spa::utils::Fraction { num: 0, denom: 1 },
-            spa::utils::Fraction { num: 30, denom: 1 }
+            spa::utils::Fraction {
+                num: MAX_FRAMERATE,
+                denom: 1
+            }
         ),
     ];
     if linear {
@@ -269,6 +294,7 @@ impl PipeWireFrames {
                 };
                 let first_frame = ready_tx.clone();
                 let failed = ready_tx.clone();
+                let state_slot = shared.clone();
                 let listener = stream
                     .add_local_listener_with_user_data(Negotiated {
                         format: None,
@@ -276,17 +302,33 @@ impl PipeWireFrames {
                         linear: false,
                     })
                     .state_changed(move |_, _, _, new| {
-                        // Format negotiation failing ("no more input formats",
-                        // public #1495) ends here; no frame would ever come.
-                        if let pw::stream::StreamState::Error(e) = new {
-                            let _ = failed.send(Err(stream_failed(&e)));
+                        use pw::stream::StreamState;
+                        // Closing the source pauses the stream and losing the
+                        // server disconnects it: neither leaves pixels that
+                        // show the screen now, so the cached frame goes too
+                        // (public #1676). Format negotiation failing ("no more
+                        // input formats", public #1495) ends here as well; no
+                        // frame would ever come.
+                        let error = match new {
+                            StreamState::Paused => None,
+                            StreamState::Unconnected => Some("pipewire: stream disconnected".to_string()),
+                            StreamState::Error(e) => Some(stream_failed(&e)),
+                            _ => return,
+                        };
+                        if let Ok(mut slot) = state_slot.lock() {
+                            *slot = None;
+                        }
+                        if let Some(reason) = error {
+                            let _ = failed.send(Err(reason));
                         }
                     })
                     .param_changed(|_, n, id, param| {
-                        let Some(param) = param else { return };
                         if id != spa::param::ParamType::Format.as_raw() {
                             return;
                         }
+                        // A removed or unparseable format invalidates the old layout.
+                        n.format = None;
+                        let Some(param) = param else { return };
                         let mut info = spa::param::video::VideoInfoRaw::default();
                         if info.parse(param).is_ok() {
                             n.format = layout(info.format());
@@ -318,8 +360,7 @@ impl PipeWireFrames {
                             }
                             bytes[offset..end].to_vec()
                         } else if n.linear && d.type_() == spa::buffer::DataType::DmaBuf {
-                            let max = d.as_raw().maxsize as usize;
-                            let Some(bytes) = read_dmabuf(d.fd(), offset, needed, max) else {
+                            let Some(bytes) = read_dmabuf(d.fd(), offset, needed) else {
                                 return;
                             };
                             bytes
@@ -333,7 +374,7 @@ impl PipeWireFrames {
                             format,
                             data,
                         };
-                        publish_frame(&shared, frame, &first_frame);
+                        publish_frame(&shared, Arc::new(frame), &first_frame);
                     })
                     .register();
                 let _listener = match listener {
@@ -364,8 +405,14 @@ impl PipeWireFrames {
             })
             .map_err(|e| format!("pipewire thread: {e}"))?;
         // Construct before waiting so Drop also stops the loop on timeout.
-        let frames = PipeWireFrames { latest, stop };
+        let mut frames = PipeWireFrames {
+            latest,
+            current: None,
+            stop,
+        };
         wait_for_first_frame(&ready_rx, FIRST_FRAME_TIMEOUT)?;
+        // The client asks for displays before the first capture cycle.
+        frames.refresh();
         Ok(frames)
     }
 }
@@ -525,13 +572,51 @@ mod tests {
         file.write_all(&bytes).unwrap();
         let file = std::fs::File::open(&path).unwrap();
         let fd = file.as_raw_fd();
-        assert_eq!(read_dmabuf(fd, 10, 20, 8192).unwrap(), bytes[10..30]);
-        assert_eq!(read_dmabuf(fd, 4096, 4096, 0).unwrap(), bytes[4096..]);
+        assert_eq!(read_dmabuf(fd, 10, 20).unwrap(), bytes[10..30]);
+        assert_eq!(read_dmabuf(fd, 4096, 4096).unwrap(), bytes[4096..]);
         // Past the buffer's size, empty, or no descriptor: nothing is mapped.
-        assert_eq!(read_dmabuf(fd, 4096, 4097, 8192), None);
-        assert_eq!(read_dmabuf(fd, 0, 0, 8192), None);
-        assert_eq!(read_dmabuf(-1, 0, 4, 8192), None);
-        assert_eq!(read_dmabuf(fd, usize::MAX, 2, 0), None);
+        assert_eq!(read_dmabuf(fd, 4096, 4097), None);
+        assert_eq!(read_dmabuf(fd, 0, 0), None);
+        assert_eq!(read_dmabuf(-1, 0, 4), None);
+        assert_eq!(read_dmabuf(fd, usize::MAX, 2), None);
         let _ = std::fs::remove_file(&path);
+    }
+
+    fn frame(width: u32) -> RawFrame {
+        RawFrame {
+            width,
+            height: 1,
+            stride: width as usize * 4,
+            format: PixelFormat::BGRX,
+            data: vec![0; width as usize * 4],
+        }
+    }
+
+    #[test]
+    fn resize_does_not_mix_two_frames_in_one_capture() {
+        // public #1676: with no window size from the portal, bounds come
+        // from the frame; bounds and grab must use the same one even when
+        // the compositor resizes between the two.
+        let initial = Arc::new(frame(4));
+        let latest: Latest = Arc::new(Mutex::new(Some(initial.clone())));
+        let (stop, _rx) = pw::channel::channel();
+        let mut frames = PipeWireFrames {
+            latest: latest.clone(),
+            current: None,
+            stop,
+        };
+        frames.refresh();
+        let bounds = frames.current().unwrap().width;
+        *latest.lock().unwrap() = Some(Arc::new(frame(2)));
+        let grab = frames.current().unwrap();
+        assert_eq!(grab.width, bounds);
+        assert!(std::ptr::eq(grab, initial.as_ref()));
+
+        frames.refresh();
+        assert_eq!(frames.current().unwrap().width, 2);
+        // A stopped stream clears the slot: the next cycle has no frame.
+        *latest.lock().unwrap() = None;
+        frames.refresh();
+        assert!(frames.current().is_none());
     }
 }

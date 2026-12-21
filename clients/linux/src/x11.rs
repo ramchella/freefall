@@ -20,9 +20,11 @@ use x11rb::protocol::Event;
 use x11rb::protocol::composite::{self, ConnectionExt as _};
 use x11rb::protocol::damage::{self, ConnectionExt as _};
 use x11rb::protocol::randr::ConnectionExt as _;
+use x11rb::protocol::res::{ClientIdMask, ClientIdSpec, ConnectionExt as _};
 use x11rb::protocol::xinput::{self, ConnectionExt as _};
 use x11rb::protocol::xproto::{
-    self, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, EventMask, ImageFormat, ImageOrder, MapState, Window,
+    self, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, EventMask, GetPropertyReply, ImageFormat,
+    ImageOrder, MapState, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
@@ -38,6 +40,14 @@ use crate::windows::{self, Owned, PaintTracker, X11Window};
 
 fn e<E: std::fmt::Display>(err: E) -> String {
     format!("x11: {err}")
+}
+
+/// The single nonzero CARDINAL a well-formed `_NET_WM_PID` holds.
+fn reported_pid(property: &GetPropertyReply) -> Option<u32> {
+    if property.type_ != u32::from(AtomEnum::CARDINAL) || property.value_len != 1 || property.bytes_after != 0 {
+        return None;
+    }
+    property.value32()?.next().filter(|&pid| pid != 0)
 }
 
 struct Atoms {
@@ -87,6 +97,28 @@ impl X11 {
             .unwrap_or_default()
     }
 
+    /// The application writes `_NET_WM_PID` itself, so any client could
+    /// claim the Private-mode target's pid. Accept it only when the X server
+    /// (XRes 1.2, from the connection's peer credentials) reports the same
+    /// pid for the client that created the window; otherwise the window has
+    /// no owner and Private mode never shows it.
+    fn verified_pid(&self, id: Window) -> Option<u32> {
+        let property = self
+            .conn
+            .get_property(false, id, self.atoms.wm_pid, AtomEnum::CARDINAL, 0, 1)
+            .ok()?;
+        let mask = ClientIdMask::LOCAL_CLIENT_PID;
+        let client = self
+            .conn
+            .res_query_client_ids(&[ClientIdSpec { client: id, mask }])
+            .ok()?;
+        let pid = reported_pid(&property.reply().ok()?)?;
+        let ids = client.reply().ok()?.ids;
+        ids.iter()
+            .any(|v| v.spec.mask == mask && v.value == [pid])
+            .then_some(pid)
+    }
+
     /// Top-level ancestor (child of the root) of `w`.
     fn frame_of(&self, mut w: Window) -> Option<Window> {
         for _ in 0..32 {
@@ -115,10 +147,7 @@ impl X11 {
             let o = self.conn.translate_coordinates(id, frame, 0, 0).ok()?.reply().ok()?;
             [o.dst_x as i32, o.dst_y as i32]
         };
-        let pid = self
-            .prop32(id, self.atoms.wm_pid, AtomEnum::CARDINAL, 1)
-            .first()
-            .copied();
+        let pid = self.verified_pid(id);
         let hidden = self
             .prop32(id, self.atoms.wm_state, AtomEnum::ATOM, 64)
             .contains(&self.atoms.wm_state_hidden);
@@ -448,19 +477,16 @@ impl X11Capture {
             return Err("no Composite or Damage".into());
         }
         let keep = plan.keep.as_deref().ok_or("Private mode without a window list")?;
-        let owned = self.owned();
+        let mut owned = self.owned();
         self.track_target(&owned, target)?;
         self.pump()?;
+        // An unpainted window must not consume a painted one's identical clip.
+        owned.retain(|o| self.paint.borrow().painted(o.win.frame));
         let sources = windows::private_sources(&owned, target, keep, display)?;
         let size = [plan.region[2].round() as u32, plan.region[3].round() as u32];
         let mut canvas = Canvas::black(size[0], size[1]);
         let mut reads = Vec::new();
         for w in &sources {
-            // Not yet repainted since its pixmap was (re)made: its pixels may
-            // be another window's. Leave it black.
-            if !self.paint.borrow().painted(w.frame) {
-                continue;
-            }
             let visual = self
                 .x
                 .conn
@@ -485,14 +511,10 @@ impl X11Capture {
                 .image(pixmap, visual, w.offset[0] as i16, w.offset[1] as i16, cw, ch);
             let _ = self.x.conn.free_pixmap(pixmap);
             let rgb = rgb?;
-            let clip = keep
-                .iter()
-                .map(|k| pixels::to_canvas(*k, plan.region, size))
-                .find(|c| {
-                    let r = pixels::to_canvas(w.rect.map(|v| v as f64), plan.region, size);
-                    c[0] >= r[0] && c[1] >= r[1] && c[0] + c[2] <= r[0] + r[2] && c[1] + c[3] <= r[1] + r[3]
-                })
-                .ok_or("window outside the plan")?;
+            // private_sources matched this exact intersection. Another
+            // window's smaller clip may also fit inside this one.
+            let rect = w.display_rect(display).ok_or("window outside the plan")?;
+            let clip = pixels::to_canvas(rect, plan.region, size);
             let dx = (w.rect[0] as f64 - plan.region[0]).round() as i64;
             let dy = (w.rect[1] as f64 - plan.region[1]).round() as i64;
             reads.push((w.frame, (rgb, cw, ch, dx, dy, clip)));
@@ -588,6 +610,9 @@ impl Capture for X11Capture {
 /// the focused window. Refuses while the user holds a modifier.
 pub struct XTestInput {
     x: X11,
+    /// Keycodes borrowed for keysyms that are not on the keyboard:
+    /// keysym -> (keycode, keysyms_per_keycode). Cleared on release.
+    spares: RefCell<HashMap<u32, (u8, u8)>>,
 }
 
 impl XTestInput {
@@ -596,7 +621,10 @@ impl XTestInput {
             .extension_information(x11rb::protocol::xtest::X11_EXTENSION_NAME)
             .map_err(e)?
             .ok_or("the X server lacks XTest")?;
-        Ok(XTestInput { x })
+        Ok(XTestInput {
+            x,
+            spares: RefCell::new(HashMap::new()),
+        })
     }
 
     fn user_holds_modifier(&self) -> Result<bool, String> {
@@ -619,12 +647,33 @@ impl XTestInput {
         Ok(())
     }
 
+    fn map_spare(&self, spare: u8, per: u8, sym: u32) -> Result<(), String> {
+        self.x
+            .conn
+            .change_keyboard_mapping(1, spare, per.max(1), &vec![sym; per.max(1) as usize])
+            .map_err(e)?
+            .check()
+            .map_err(e)
+    }
+
     fn key(&self, keysym: u32, press: bool) -> Result<(), String> {
         let kind = if press {
             xproto::KEY_PRESS_EVENT
         } else {
             xproto::KEY_RELEASE_EVENT
         };
+        // A borrowed keycode is now in the keyboard map, so lookup would find
+        // it as an ordinary key and never restore the free keycode. Release
+        // the exact spare and clear its mapping instead.
+        if !press && let Some((spare, per)) = self.spares.borrow_mut().remove(&keysym) {
+            let release = self.fake(kind, spare, 0, 0);
+            let sync = self.x.conn.sync().map_err(e);
+            let restore = self.map_spare(spare, per, 0);
+            release?;
+            sync?;
+            restore?;
+            return Ok(());
+        }
         if let Some((code, shift)) = self.x.keycodes_for(keysym)?.into_iter().min_by_key(|(_, s)| *s) {
             let shift_code = if shift {
                 self.x.keycodes_for(0xffe1)?.first().map(|(c, _)| *c)
@@ -640,6 +689,9 @@ impl XTestInput {
             }
             return Ok(());
         }
+        if !press {
+            return Ok(());
+        }
         // Not on the keyboard: borrow an unused keycode for this keysym, as
         // xdotool does, and give it back after the release.
         let (min, per, syms) = self.x.keyboard_map()?;
@@ -651,23 +703,16 @@ impl XTestInput {
             .find(|(_, c)| c.iter().all(|s| *s == 0))
             .map(|(i, _)| min + i as u8)
             .ok_or("bad_command: no free keycode for this character")?;
-        let set = |sym: u32| -> Result<(), String> {
-            self.x
-                .conn
-                .change_keyboard_mapping(1, spare, per, &vec![sym; per_n])
-                .map_err(e)?
-                .check()
-                .map_err(e)
-        };
-        if press {
-            set(keysym)?;
-            self.x.conn.sync().map_err(e)?;
-            self.fake(kind, spare, 0, 0)?;
-        } else {
-            self.fake(kind, spare, 0, 0)?;
-            self.x.conn.sync().map_err(e)?;
-            set(0)?;
+        self.map_spare(spare, per, keysym)?;
+        if let Err(err) = self.x.conn.sync().map_err(e) {
+            let _ = self.map_spare(spare, per, 0);
+            return Err(err);
         }
+        if let Err(err) = self.fake(kind, spare, 0, 0) {
+            let _ = self.map_spare(spare, per, 0);
+            return Err(err);
+        }
+        self.spares.borrow_mut().insert(keysym, (spare, per));
         Ok(())
     }
 }
