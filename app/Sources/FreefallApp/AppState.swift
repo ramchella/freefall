@@ -83,6 +83,23 @@ enum TaskBook {
         }
     }
 
+    /// Records history left unfinished (the app or the brain quit mid-task):
+    /// they can never finish, so at load they become stopped, ending at their
+    /// last finished step (or when they started). Before this a killed run
+    /// stayed "active" and the popover showed it under Now with a clock that
+    /// kept counting for hours (final sanity run: 269:33).
+    static func closingInterrupted(_ tasks: [TaskRecord]) -> [TaskRecord] {
+        tasks.map { t in
+            guard t.state == "active" || t.state == "queued" else { return t }
+            var t = t
+            t.state = "stopped"
+            t.ended = t.ended ?? t.started.addingTimeInterval(t.steps.map { $0.totalMs }.reduce(0, +) / 1000)
+            t.notes.append(TaskBook.interruptedNote)
+            return t
+        }
+    }
+    static let interruptedNote = "Interrupted: Freefall quit before this finished."
+
     /// The active task of this session (never a stale record from history).
     static func activeIndex(session: String?, in tasks: [TaskRecord]) -> Int? {
         let prefix = run(session: session, task: "")
@@ -533,7 +550,7 @@ final class AppState: ObservableObject {
         voiceName = d.string(forKey: "voiceName") ?? ""
         voiceRate = d.object(forKey: "voiceRate") as? Double ?? 0.5
         pointerTolerance = PointerTolerance(rawValue: d.string(forKey: "pointerTolerance") ?? "") ?? .standard
-        tasks = HistoryStore.load()
+        tasks = TaskBook.closingInterrupted(HistoryStore.load())
         // Before the set existed a plain flag was stored. An old `true`
         // counts as accepted for the current recipients (Live off): turning
         // Live on, or a new company, asks again.
@@ -750,7 +767,7 @@ final class AppState: ObservableObject {
         return "\(p.name) needs a key. Paste it in Settings > Models."
     }
 
-    var current: TaskRecord? { tasks.first { $0.state == "active" } }
+    var current: TaskRecord? { TaskBook.activeIndex(session: brainSession, in: tasks).map { tasks[$0] } }
     var recent: [TaskRecord] { Array(tasks.filter { $0.state != "active" }.prefix(3)) }
 
     // MARK: - Session
@@ -1014,6 +1031,9 @@ final class AppState: ObservableObject {
             self.voiceTrace.record("connected", ["session": created.session, "mode": self.effectiveMode.rawValue,
                                                  "capture": self.captureMode.rawValue, "private_app": self.sharedApp ?? "",
                                                  "planner": created.provider ?? "unknown"])
+            // A record still unfinished belongs to an earlier session (the
+            // brain restarted mid-task): it can never finish now.
+            if self.brainSession != created.session { self.tasks = TaskBook.closingInterrupted(self.tasks) }
             self.brainSession = created.session
             self.voiceTrace.session = created.session
             self.brainReportsVoiceLocal = created.voice_local

@@ -55,7 +55,9 @@ import Testing
 
     let idle = try await settle(overflow: false)
     #expect(idle.width == 360 && idle.height < limit)
-    var task = TaskRecord(id: "1", title: "Test", state: "active", started: Date(), mode: "background")
+    // Now shows this session's active task only (never a stale history record).
+    state.brainSession = "s_layout"
+    var task = TaskRecord(id: "1", run: "s_layout/1", title: "Test", state: "active", started: Date(), mode: "background")
     task.steps = (1...60).map { Step(id: String($0), line: "test", text: "Step \($0)", status: .done) }
     state.tasks = [task]
     let tall = try await settle(overflow: true)
