@@ -620,3 +620,77 @@ def test_open_refusals_stay_instant_and_never_call_planner(
 ])
 def test_explicit_messaging_app_keeps_the_full_request_on_the_planner_path(request_text, app):
     assert instant.messaging_app(request_text) == app
+
+
+# ------------------------------------------- "again" stays in the scroll's app
+def test_a_repeat_stays_in_the_app_the_scroll_ran_in():
+    """(upstream #1378) Once another app has input, "again" is not that
+    scroll any more: it goes to the planner, which looks at the screen."""
+    made = (100.0, 0, 120, "Safari")
+    same = instant.match("again", last_scroll=made, now=105.0, app="Safari")
+    assert same is not None and same.kind == "repeat" and same.dy == 120
+    assert instant.match("a little more", last_scroll=made, now=105.0, app="safari.app").kind == "repeat"
+    assert instant.match("again", last_scroll=made, now=105.0, app="Notes") is None
+    assert instant.match("keep going", last_scroll=made, now=105.0, app="Notes") is None
+    # "another page" falls back to a page in the app that has input now,
+    # never to the other app's scroll.
+    other = instant.match("another page", last_scroll=(100.0, 0, -680, "Safari"), now=105.0, app="Notes")
+    assert other.kind == "scroll" and other.pages == 1.0
+    # A client that reports no app: nothing to compare, the 15 s window decides.
+    assert instant.match("again", last_scroll=(100.0, 0, 120, None), now=105.0, app=None).kind == "repeat"
+    assert instant.match("again", last_scroll=(100.0, 0, 120, None), now=105.0, app="Notes").kind == "repeat"
+
+
+@pytest.mark.parametrize(
+    "front, during, after, repeats",
+    [
+        ("Safari", None, "Safari", True),
+        ("Safari", None, "Notes", False),
+        ("Safari", "Notes", "Notes", False),  # switched while the scroll was in flight
+        ("Safari", "", "Safari", False),  # the client stopped naming the app
+        (None, None, None, True),  # a client that never names one
+    ],
+)
+def test_a_scroll_remembers_the_app_it_was_sent_to(front, during, after, repeats):
+    from unittest.mock import AsyncMock
+
+    from freefall.server.dispatch import WireSink
+    from freefall.server.session import Session
+
+    async def run():
+        s = Session(Config(provider="fake", decider="fake"), ws=AsyncMock())  # over the wire
+        s.mode = "dry-run"
+        s.cmd_id = "c_000000000001"
+        if front:
+            s.state["frontmost_app"] = front
+
+        async def request(*args, **kwargs):
+            if during is not None:
+                s.state.pop("frontmost_app", None)
+                if during:
+                    s.state["frontmost_app"] = during
+            return {"ok": True}
+
+        async def label(_):
+            pass
+
+        s.request, s.label = request, label
+        try:
+            s.media(HEADER.pack(1, 0.5, 1) + _jpeg())
+            result = await WireSink(s).execute(parse_line("scroll 1 1 0 120"), s.ring.newest())
+            assert result.error is None
+            s.state.pop("frontmost_app", None)
+            if after:
+                s.state["frontmost_app"] = after
+            intent = instant.match("again", last_scroll=s.last_scroll, now=s.clock.now(), app=after)
+            assert (intent is not None and intent.kind == "repeat") is repeats
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def _jpeg():
+    buf = BytesIO()
+    Image.new("RGB", (128, 96), "white").save(buf, "JPEG")
+    return buf.getvalue()
