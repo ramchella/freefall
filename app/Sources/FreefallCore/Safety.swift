@@ -45,6 +45,13 @@ public struct KillSwitch: Sendable {
     /// An Esc that answered something else (a confirmation pill): the next
     /// Esc starts a new pair.
     public mutating func forgetEscape() { lastEscape = nil }
+    /// An Esc that declined a pill: it is still the first half of Esc twice.
+    public mutating func noteEscape(at t: Double) { lastEscape = t }
+    /// Whether an Esc at `t` would complete Esc twice (it then stops, never answers a pill).
+    public func completesPair(at t: Double) -> Bool {
+        if let last = lastEscape, t - last >= 0, t - last <= window { return true }
+        return false
+    }
     public mutating func reset() {
         reason = nil
         lastEscape = nil
@@ -158,10 +165,12 @@ public struct InputArbiter: Sendable {
     public func idleFor(now: Double) -> Double { lastUserInput.map { now - $0 } ?? .infinity }
 
     /// A key that answered a confirmation pill (Esc declining it): the user
-    /// was active, but it neither interrupts nor counts toward Esc twice.
+    /// was active, and it does not interrupt. It still counts toward Esc
+    /// twice: a second Esc right after it stops everything, as Settings
+    /// promises ("Esc twice always stops everything"), pill or no pill.
     public mutating func noteAnswerKey(at t: Double) {
         lastUserInput = t
-        killSwitch.forgetEscape()
+        killSwitch.noteEscape(at: t)
     }
 }
 

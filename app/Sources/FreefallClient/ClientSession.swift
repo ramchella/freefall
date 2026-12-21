@@ -289,11 +289,12 @@ public final class ClientSession {
     /// Control-Return (the global hotkey, registered only while a pill is
     /// up) approves it: the same 0.5 s settle as a click, and never from
     /// input Freefall posted (`keyApprovalInjected`).
-    public func approvePillFromHotkey() {
+    /// `pressedAt`: BuddyModel.now when the hotkey went down (the settle counts from it).
+    public func approvePillFromHotkey(pressedAt: Double? = nil) {
         guard let m = overlay?.model, m.confirm != nil else { return }
         let why = Self.keyApprovalInjected(lastReturn: tap?.lastReturn, now: clock.now(),
                                            posting: InjectedInput.shared.posting)
-        m.answerConfirm(true, source: .key, injected: why)
+        m.answerConfirm(true, source: .key, injected: why, at: pressedAt)
     }
 
     /// Why a Control-Return hotkey press is not the user's, or nil: the

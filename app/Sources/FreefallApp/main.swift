@@ -299,7 +299,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let h = Hotkey(id: 4, keyCode: UInt32(kVK_Return), modifiers: UInt32(controlKey), down: { [weak self] in
             // A moment later, so the input tap has seen the key too: a
             // Control-Return Freefall posted itself never approves.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self?.state.session?.approvePillFromHotkey() }
+            let pressed = BuddyModel.now
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self?.state.session?.approvePillFromHotkey(pressedAt: pressed) }
         }, up: {})
         if h.registered {
             approveHotkey = h

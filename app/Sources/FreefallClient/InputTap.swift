@@ -81,7 +81,9 @@ public final class UserInputTap {
         }
         if input.kind == .keyDown, input.keyCode == 53, !input.isOurs {
             onEscape?()
-            if answerEscape?() == true {
+            // The second Esc of a pair always stops everything, even with a (new) pill
+            // up: the stop declines the pill too. Only a first Esc answers a pill.
+            if !arbiter.killSwitch.completesPair(at: input.time), answerEscape?() == true {
                 arbiter.noteAnswerKey(at: input.time)
                 return .ignore
             }

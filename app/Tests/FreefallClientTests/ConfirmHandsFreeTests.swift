@@ -162,14 +162,15 @@ import Testing
         #expect(esc(10) == .ignore)
         #expect(m.confirm == nil && b.answers.count == 1 && b.answers[0] == ("k1", false))
         #expect(b.decisions == ["declined_key"] && b.notices.isEmpty)
-        // The next question comes at once; one Esc declines it too, no stop.
+        // Review: Esc twice always stops everything, even when the first Esc
+        // declined a pill and a new pill came up in between.
         ask(s, "k2", cmd: "c_2")
-        #expect(esc(10.4) == .ignore && m.confirm == nil && b.answers.count == 2)
-        // With no pill up, one Esc is not a stop either...
-        #expect(esc(10.8) == .ignore)
-        #expect(!tap.arbiter.killSwitch.stopped)
-        // ...and Esc twice still stops everything.
-        #expect(esc(11.0) == .killAll)
+        #expect(esc(10.4) == .killAll)
+        #expect(tap.arbiter.killSwitch.stopped)
+        // Long after, one Esc with a pill up only declines it again.
+        tap.resetKillSwitch()
+        ask(s, "k3", cmd: "c_3")
+        #expect(esc(20) == .ignore && m.confirm == nil)
     }
 
     @Test func freefallsOwnEscNeverAnswersThePill() {
@@ -199,6 +200,13 @@ import Testing
         // The user's own key, or an old one of ours: it counts.
         #expect(ClientSession.keyApprovalInjected(lastReturn: .init(time: 5, ours: false), now: 5.1, posting: false) == nil)
         #expect(ClientSession.keyApprovalInjected(lastReturn: ours, now: 6.5, posting: false) == nil)
+        // Review: a key waits 1 s (it may be the user's own Control-Return in their app).
+        m.answerConfirm(true, source: .key, injected: nil)
+        #expect(m.confirm != nil && b.answers.isEmpty)
+        // And the settle counts from when the key was pressed, not when it is handled.
+        b.t += 0.4
+        m.answerConfirm(true, source: .key, injected: nil, at: b.t - 0.3)
+        #expect(m.confirm != nil && b.answers.isEmpty)
         m.answerConfirm(true, source: .key, injected: nil)
         #expect(m.confirm == nil && b.answers.count == 1 && b.answers[0] == ("k1", true))
         #expect(b.decisions == ["approved_key"])

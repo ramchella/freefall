@@ -211,10 +211,16 @@ public final class BuddyModel: ObservableObject {
     }
 
     /// Why this approval does not count, or nil.
-    static func approvalRefusal(sinceShown: Double, injected: String?) -> String? {
-        if sinceShown < approveSettle { return "it came less than \(approveSettle) s after the pill appeared" }
+    static func approvalRefusal(sinceShown: Double, injected: String?, source: ConfirmSource = .click) -> String? {
+        // A key is global: Control-Return may already be on its way in the user's
+        // own app (send in a chat) when the pill appears, so keys wait longer.
+        let settle = source == .key ? keyApproveSettle : approveSettle
+        if sinceShown < settle { return "it came less than \(settle) s after the pill appeared" }
         return injected
     }
+
+    /// The settle for a key approval (Control-Return): longer than a click's.
+    public static let keyApproveSettle = 1.0
 
     public func requestConfirm(id: String, summary: String, countdown: Double, cmdID: String? = nil) {
         // A new question replaces one still up: the brain no longer waits on
@@ -232,10 +238,12 @@ public final class BuddyModel: ObservableObject {
     /// `injected`: why the input answering is not the user's, when the caller
     /// knows better than the current event (the Control-Return hotkey); nil
     /// checks the current event and the executor.
-    public func answerConfirm(_ approved: Bool, source: ConfirmSource = .program, injected: String? = nil) {
+    public func answerConfirm(_ approved: Bool, source: ConfirmSource = .program, injected: String? = nil, at pressed: Double? = nil) {
         guard let c = confirm else { return }
         if approved {
-            if let why = Self.approvalRefusal(sinceShown: clock() - c.start, injected: injected ?? injectedReason()) {
+            // Measured from when the key or click happened, not when it is handled.
+            if let why = Self.approvalRefusal(sinceShown: (pressed ?? clock()) - c.start, injected: injected ?? injectedReason(),
+                                              source: source) {
                 onLog?("confirmation \(c.id): approval by \(source.rawValue) ignored: \(why)")
                 return
             }

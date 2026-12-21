@@ -1275,7 +1275,8 @@ final class AppState: ObservableObject {
     }
 
     /// Settings > Safety > Countdown, seconds. The brain waits 60 s at most.
-    static let countdownRange = 1...60
+    /// Below the brain's own 60 s confirm timeout, so the pill never outlives the question.
+    static let countdownRange = 1...55
 
     func stop() {
         voiceTrace.record("stop_requested")
