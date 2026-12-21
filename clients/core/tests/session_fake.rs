@@ -209,6 +209,40 @@ fn confirmations_are_denied_and_queries_never_read_other_apps() {
 }
 
 #[test]
+fn private_query_reports_the_target_windows_of_the_last_frame() {
+    // Upstream #395: the brain's frame guard and Live scroll read the
+    // target's window rects from ax.result, in frame pixels.
+    let (mut c, mut brain, _h) = session(Mode::DryRun, true);
+    brain.say("ax.query", json!({"query_id": "before"}));
+    c.pump(T).unwrap();
+    assert_eq!(
+        brain.expect("ax.result"),
+        json!({"query_id": "before", "app": "FixtureApp", "elements": []})
+    );
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    let meta = brain.expect("media.frame.meta");
+    assert_eq!(meta["region"], json!([92.0, 92.0, 816.0, 516.0]));
+    brain.expect("ax.elements");
+    brain.say("ax.query", json!({"query_id": "q1"}));
+    c.pump(T).unwrap();
+    let res = brain.expect("ax.result");
+    assert_eq!(res["frame"], json!([1280, 800]));
+    assert_eq!(res["windows"], json!([[12, 12, 1255, 776]]));
+}
+
+#[test]
+fn full_screen_query_reports_no_windows() {
+    let (mut c, mut brain, _h) = session(Mode::DryRun, false);
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    brain.say("ax.query", json!({"query_id": "q1"}));
+    c.pump(T).unwrap();
+    assert!(brain.expect("ax.result").get("windows").is_none());
+}
+
+#[test]
 fn private_background_session_acts_on_the_target_without_the_pointer() {
     let (mut c, mut brain, h) = session(Mode::Background, true);
     h.tree.borrow_mut().extend([

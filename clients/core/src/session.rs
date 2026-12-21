@@ -145,6 +145,9 @@ pub struct Client<T: Transport> {
     /// The display bounds each kept frame was captured with, by frame seq:
     /// pushed and dropped together with `frames`.
     frame_bounds: VecDeque<(u32, [f64; 4])>,
+    /// The Private capture mask of the newest frame sent (global points):
+    /// ax.result reports it as the target's window rects in frame pixels.
+    last_keep: Option<Vec<[f64; 4]>>,
     frames: VecDeque<(u32, Mapping)>,
     guard: FrameGuard,
     tables: VecDeque<SavedTable>,
@@ -189,6 +192,7 @@ impl<T: Transport> Client<T> {
             session: None,
             seq: 0,
             frame_bounds: VecDeque::new(),
+            last_keep: None,
             frames: VecDeque::new(),
             guard,
             tables: VecDeque::new(),
@@ -383,6 +387,7 @@ impl<T: Transport> Client<T> {
             },
         ));
         self.frame_bounds.push_back((seq, bounds));
+        self.last_keep = plan.keep;
         while self.frames.len() > KEEP_FRAMES {
             self.frames.pop_front();
             self.frame_bounds.pop_front();
@@ -529,16 +534,23 @@ impl<T: Transport> Client<T> {
             }
             BrainEvent::AxQuery(q) => {
                 // Only the bound target's elements; without one, nothing (no other app is read).
-                let (elements, frame) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
-                    (Some(target), Some(m)) => match self.b.ax.tree(target, m.region, m.frame) {
-                        Ok(tree) => (privacy::element_table(&tree, target, m.frame).0, Some(m.frame)),
-                        // Answered with no elements rather than ending the run.
-                        Err(why) => {
-                            self.log.push(format!("no elements: {why}"));
-                            (Vec::new(), Some(m.frame))
+                let (elements, frame, windows) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
+                    (Some(target), Some(m)) => {
+                        // The newest frame's mask, as the macOS client reports it.
+                        let windows = self
+                            .last_keep
+                            .as_ref()
+                            .map(|rects| rects.iter().map(|&r| m.mask_rect(r)).collect());
+                        match self.b.ax.tree(target, m.region, m.frame) {
+                            Ok(tree) => (privacy::element_table(&tree, target, m.frame).0, Some(m.frame), windows),
+                            // Answered with no elements rather than ending the run.
+                            Err(why) => {
+                                self.log.push(format!("no elements: {why}"));
+                                (Vec::new(), Some(m.frame), windows)
+                            }
                         }
-                    },
-                    _ => (Vec::new(), None),
+                    }
+                    _ => (Vec::new(), None, None),
                 };
                 let app = match &self.cfg.scope {
                     CaptureScope::Private { name, .. } => Some(name.clone()),
@@ -550,6 +562,7 @@ impl<T: Transport> Client<T> {
                         query_id: q.query_id.clone(),
                         app,
                         elements,
+                        windows,
                         frame,
                     },
                 )?;
