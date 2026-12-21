@@ -272,7 +272,8 @@ def risky(text: str, *, name: bool = False) -> bool:
 
 
 def imperative(text: str) -> bool:
-    t = separate_cjk(text)
+    # NFC: a decomposed "Ö" (O + combining mark) would miss "Öffne".
+    t = separate_cjk(unicodedata.normalize("NFC", text))
     return bool(IMPERATIVE.search(t) or IMPERATIVE_I18N.search(t) or IMPERATIVE_I18N_PLAIN.search(t))
 
 

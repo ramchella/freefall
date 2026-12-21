@@ -70,6 +70,13 @@ def test_addressed_to_agent_follows_imperative_words():
     assert decide(q, text="nice weather today")[0].probability == 0.3
 
 
+def test_a_decomposed_transcript_is_read_like_a_composed_one():
+    import unicodedata
+
+    q = Question("addressed_to_agent", "predicate", "Is this for the agent?")
+    assert decide(q, text=unicodedata.normalize("NFD", "Öffne Safari"))[0].probability == 0.85
+
+
 def test_other_predicates_have_fixed_answers():
     replan = Question("needs_replan", "predicate", "Did the screen change?")
     other = Question("step_done", "predicate", "Is it done?")
