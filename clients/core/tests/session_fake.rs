@@ -320,6 +320,36 @@ fn background_refuses_focus_stealing_element_lines_and_says_why() {
 }
 
 #[test]
+fn linux_background_keeps_acting_through_element_focus() {
+    // upstream #753: Linux Background acts only through AT-SPI, and focus #N
+    // (GrabFocus) is one of its documented actions, so the #747 refusal is
+    // not applied there.
+    let (mut c, mut brain, h) = session(Mode::Background, true);
+    c.cfg.platform = Some("linux".into());
+    let field = AxNode {
+        role: "field".into(),
+        title: Some("Name".into()),
+        enabled: true,
+        owner: Some(APP),
+        rect: [300, 400, 200, 30],
+        ..Default::default()
+    };
+    h.tree.borrow_mut().push(field);
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    brain.expect("ax.elements");
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "c1", "line": "focus #1", "frame_seq": 1, "mode": "background",
+                "element": {"table": "t1", "n": 1}}]),
+    );
+    assert_eq!(r[0]["ok"], json!(true), "{}", r[0]);
+    assert!(h.acted.borrow().iter().any(|(_, a)| *a == AxAction::Focus));
+}
+
+#[test]
 fn private_capture_stops_for_good_when_the_pid_is_reused() {
     let (mut c, mut brain, h) = session(Mode::DryRun, true);
     assert!(c.capture_once().unwrap());

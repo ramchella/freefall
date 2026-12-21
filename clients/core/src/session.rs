@@ -692,8 +692,12 @@ impl<T: Transport> Client<T> {
         // Background mode must not steal foreground focus (#747): a Focus
         // action (or Press on a text field, which focuses) is refused
         // recoverably so the planner can use coordinates or ask for Drive.
-        // Dry-run above already planned it without posting anything.
+        // Linux is exempt: its Background mode acts only through AT-SPI, and
+        // `focus #N` (Component.GrabFocus) is one of its documented actions
+        // (upstream #753). Any other platform, known or not, is refused.
+        // Dry-run below still plans without posting anything.
         if self.cfg.mode == Mode::Background
+            && self.cfg.platform.as_deref() != Some("linux")
             && (matches!(action, AxAction::Focus)
                 || (matches!(action, AxAction::Press)
                     && matches!(current.role.as_str(), "field" | "combobox" | "document")))
