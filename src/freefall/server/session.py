@@ -23,7 +23,7 @@ from ..audio.early import EarlyTranscriber, early_enabled
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig, RunResult
-from ..brain.loop import REFUSED_STUCK
+from ..brain.loop import FOCUS_REPEAT_STUCK, REFUSED_STUCK
 from ..brain.prompt import BACKGROUND_HINT
 from ..commands import PIXELS
 from ..config import split_spec
@@ -235,6 +235,10 @@ def failure_message(result) -> str:
             "Stopped: every planned line was refused for several turns, so nothing ran "
             "(for example a system shortcut, which Background and Private mode never send)"
         )
+    elif result.status == "stuck" and (result.summary or "").endswith(FOCUS_REPEAT_STUCK):
+        # The press worked (the app reported focus in the field); only the
+        # planner kept writing it. App text (the field's name), no model text.
+        text = " ".join(redact(result.summary).split())
     elif result.status == "stuck":
         # The repeat guard's reason quotes the repeated lines, which can hold
         # text the model typed: never echoed to the overlay, History or log.

@@ -134,6 +134,17 @@ FOCUS_VERIFIED = (
     "will be skipped. If putting focus there was the task, write done; otherwise go on with the next step "
     '(type #{n} "text" types into it).'
 )
+# Told after a turn whose only action was that press again, skipped.
+FOCUS_SKIPPED = (
+    "{line} already moved keyboard focus to {what}; it was not sent again. If putting focus there was the "
+    "whole task, write done; otherwise go on with the next step. Planning the same press again ends the task."
+)
+# The end of a run's summary when the planner kept writing that press (a
+# second turn of nothing else): the press worked, so the user is told so
+# instead of "the same actions kept repeating without progress".
+FOCUS_REPEAT_STUCK = "Stopped because the same click kept being planned."
+# Turns in a row of nothing but that skipped press before the run stops.
+FOCUS_REPEAT_TURNS = 2
 
 
 def _plain_name(v: object) -> str:
@@ -611,6 +622,7 @@ class Brain:
         self._focus_pressed: tuple[str, int, dict] | None = None
         self._focus_held: tuple[str, int, dict] | None = None
         self._focus_skips = 0  # this turn's lines skipped because their field already had focus
+        self._focus_streak = 0  # turns in a row of nothing but such skipped lines
 
     # ------------------------------------------------------------------ utils
     def _log(self, type_: str, **fields) -> None:
@@ -1423,7 +1435,7 @@ class Brain:
         if "stroke_checked" not in timing.extra and self.skips_past_stroke_limit(cmd, timing, assessment):
             return
         repeated = cmd.verb in MUTATING and self._repeats(cmd)
-        focused = not repeated and self._presses_held_focus(cmd)
+        focused = self._presses_held_focus(cmd)  # first: its own feedback and end (_after_repeat)
         if repeated or focused:
             self._not_run(cmd)
             if assessment is not None:
@@ -1437,7 +1449,10 @@ class Brain:
             if focused:
                 self._focus_skips += 1
                 what = element_describe(cmd.args["element"])
-                self.confirmed.append(f"{cmd.as_written} (skipped: keyboard focus is already in {what})")
+                self.confirmed.append(
+                    f"{cmd.as_written} (skipped: {self._focus_held[0]} already moved keyboard focus to {what}; "
+                    "not sent again)"
+                )
             else:
                 self.confirmed.append(f"{cmd.as_written} (skipped: the same action already ran in the last two turns)")
             self.print(f"  SKIPPED {cmd.raw}: {'focus already there' if focused else 'repeated'}")
@@ -2207,16 +2222,25 @@ class Brain:
             self._repeat_streak = 0
         self._prev_actions = list(acts)
         if self._focus_skips == len(acts) and self._focus_held is not None:
-            # The planner was told the field has focus and wrote nothing but
-            # the same press again: what it is after is already done, and
-            # the client's report proves it. More turns only repeat it (five
-            # turns of `press #16` on a focused text area while the user's
-            # next command was refused as busy).
+            # Nothing but the press that already put keyboard focus in the
+            # field, skipped (five turns of `press #16` on a focused text
+            # area while the user's next command was refused as busy). Not
+            # done by itself: the request may go on ("... and type looks
+            # good"), and only done and its check end a task as done. The
+            # planner is told once; doing it again ends the run, saying the
+            # click worked, where the repeat guard said "no progress".
             line, _, el = self._focus_held
-            result.status = "done"
-            result.summary = f"{element_describe(el)} has keyboard focus (the app confirmed it after {line})"
-            self._log("focus_repeat_done", line=line)
-            return True
+            what = element_describe(el)
+            self._focus_streak += 1
+            if self._focus_streak >= FOCUS_REPEAT_TURNS:
+                result.status = "stuck"
+                result.summary = f"Clicked: {what} has keyboard focus. {FOCUS_REPEAT_STUCK}"
+                result.error = f"{line} already moved keyboard focus to {what}; planned {self._focus_streak} more times"
+                self._log("focus_repeat_stuck", line=line, turns=self._focus_streak)
+                return True
+            self.feedback.append(FOCUS_SKIPPED.format(line=line, what=what))
+            return False
+        self._focus_streak = 0
         if len(self._repeat_blocked) == len(acts):
             result.status = "stuck"
             result.error = ("skipped a third attempt at the same actions: " + "; ".join(self._repeat_blocked))[:300]
