@@ -531,17 +531,23 @@ class GeminiLiveSession:
             try:
                 recv_task = asyncio.create_task(self._ws.recv())
                 cancel_task = asyncio.create_task(self._cancel_event.wait())
-                done, pending = await asyncio.wait(
-                    {recv_task, cancel_task},
-                    timeout=self.config.recv_timeout_s,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                for task in pending:
-                    task.cancel()
-                    try:
-                        await task
-                    except BaseException:
-                        pass
+                try:
+                    done, _ = await asyncio.wait(
+                        {recv_task, cancel_task},
+                        timeout=self.config.recv_timeout_s,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    # Also when the consumer is cancelled mid-wait: asyncio.wait
+                    # leaves its tasks running, and a stray reader would keep
+                    # reading the socket after the turn ended.
+                    for task in (recv_task, cancel_task):
+                        if not task.done():
+                            task.cancel()
+                            try:
+                                await task
+                            except BaseException:
+                                pass
                 if not done:
                     raise ProviderError("Gemini Live receive timed out")
                 if cancel_task in done and self._cancel_event.is_set():

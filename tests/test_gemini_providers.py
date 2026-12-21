@@ -37,6 +37,7 @@ from freefall.providers.gemini_live import (
     DEFAULT_MODEL as LIVE_DEFAULT_MODEL,
     RESUMPTION_HANDLE_TTL_S,
     GeminiLiveProvider,
+    GeminiLiveSession,
     LiveSessionConfig,
     build_setup_message,
     build_ws_url,
@@ -998,3 +999,30 @@ def test_live_setup_timeout_closes_socket_and_raises_provider_error():
         assert session._ws is None
 
     asyncio.run(_run())
+
+
+def test_live_cancelled_turn_leaves_no_socket_reader_behind():
+    # upstream #738: cancelling the consumer while receive_turn waited left
+    # the recv and cancel-wait tasks running after the turn had ended.
+    class Blocked:
+        async def recv(self):
+            await asyncio.Event().wait()
+
+    async def run():
+        session = GeminiLiveSession(model="gemini-4-live", api_key="k")
+        session._ws = Blocked()
+
+        async def consume():
+            async for _ in session.receive_turn():
+                pass
+
+        consumer = asyncio.create_task(consume())
+        for _ in range(3):
+            await asyncio.sleep(0)
+        consumer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await consumer
+        await asyncio.sleep(0)
+        return [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+
+    assert asyncio.run(run()) == []
