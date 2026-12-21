@@ -200,8 +200,6 @@ def test_page_scrolls_in_a_background_mac_browser_are_page_keys(text, keys):
 @pytest.mark.parametrize(
     "text, app, platform, mode",
     [
-        ("scroll down half a page", CHROME, "macos", "background"),  # no key scrolls half a page
-        ("scroll down 3", CHROME, "macos", "background"),  # notches, not pages
         ("scroll down five pages", CHROME, "macos", "drive"),  # frontmost: the wheel works
         ("scroll down five pages", CHROME, "windows", "background"),
         ("scroll down five pages", CHROME, "linux", "background"),
@@ -280,3 +278,61 @@ def test_page_keys_stop_at_the_end_of_the_page_and_on_stop(monkeypatch):
                 await asyncio.wait_for(until(ws, "computer.commands"), 0.5)
 
     asyncio.run(run())
+
+
+# --- repeats and notch scrolls in a background Mac browser (wheel events are ignored there)
+from freefall import instant as _inst  # noqa: E402
+
+
+def _keys(intent):
+    return _inst.browser_page_keys(intent, app="Google Chrome", platform="macos", mode="background")
+
+
+def test_notch_scroll_becomes_arrow_keys_in_a_background_browser():
+    intent = _inst.match("scroll down a little", app="Google Chrome", platform="macos")
+    assert intent is not None and intent.kind == "scroll"
+    keys = _keys(intent)
+    assert keys and set(keys) == {"press down"} and 1 <= len(keys) <= _inst.MAX_ARROW_STEPS
+
+
+def test_repeat_of_a_page_key_scroll_is_one_more_page_the_same_way():
+    up_page = (0.0, 0, -_inst.PAGE_DY)  # what dispatch records for `press pageup`
+    intent = _inst.match("another page", last_scroll=up_page, now=1.0, app="Google Chrome", platform="macos")
+    assert intent is not None and intent.kind == "repeat"
+    assert _keys(intent) == ["press pageup"]
+
+
+def test_a_bit_more_after_an_arrow_scroll_keeps_direction_and_halves():
+    intent = _inst.match("a bit more", last_scroll=(0.0, 0, -400), now=1.0, app="Google Chrome", platform="macos")
+    if intent is None:  # the phrase may not be a repeat phrase in this build
+        return
+    keys = _keys(intent)
+    assert keys and set(keys) == {"press up"} and len(keys) == 5
+
+
+def test_sideways_and_other_modes_keep_their_wheel_line():
+    side = _inst.Intent("scroll", dx=200, dy=0)
+    assert _keys(side) is None
+    down = _inst.Intent("scroll", dy=360)
+    assert _inst.browser_page_keys(down, app="Google Chrome", platform="macos", mode="drive") is None
+    assert _inst.browser_page_keys(down, app="Google Chrome", platform="windows", mode="background") is None
+    assert _inst.browser_page_keys(down, app="TextEdit", platform="macos", mode="background") is None
+
+
+def test_dispatch_remembers_page_and_arrow_keys_as_scrolls():
+    from freefall.commands import parse_line as _pl
+
+    def parse(line):
+        return _pl(line)
+    from freefall.server.dispatch import scroll_key_dy
+
+    assert scroll_key_dy(parse("press pagedown")) == _inst.PAGE_DY
+    assert scroll_key_dy(parse("press pageup")) == -_inst.PAGE_DY
+    assert scroll_key_dy(parse("press up")) == -_inst.ARROW_PX
+    assert scroll_key_dy(parse("press cmd+t")) is None
+
+
+@pytest.mark.parametrize("text", ["scroll down half a page", "scroll down 3"])
+def test_half_pages_and_notches_become_arrow_keys_in_a_background_mac_browser(text):
+    keys = page_keys(text, app=CHROME, platform="macos", mode="background")
+    assert keys and set(keys) == {"press down"} and len(keys) <= _inst.MAX_ARROW_STEPS

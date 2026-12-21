@@ -173,6 +173,13 @@ def browser_voice_key(text: str, *, app: str | None, platform: str | None, mode:
     return None
 
 
+# How a page-key scroll is remembered in Session.last_scroll (a repeat of it
+# is one more page), and the size of one arrow-key step in Chrome.
+PAGE_DY = 600
+ARROW_PX = 40
+MAX_ARROW_STEPS = 15
+
+
 def browser_page_keys(intent: Intent | None, *, app: str | None, platform: str | None, mode: str) -> list[str] | None:
     """Whole-page scrolls in a named browser in Background mode on macOS as
     page keys: "scroll down five pages" -> five `press pagedown` lines.
@@ -186,14 +193,33 @@ def browser_page_keys(intent: Intent | None, *, app: str | None, platform: str |
     (PageDown is a whole page, an arrow key one 40 px line). Notch scrolls,
     "again", Drive mode, Windows, Linux and other apps keep their wheel line.
     """
-    if intent is None or intent.kind != "scroll" or not is_browser(app):
+    if intent is None or intent.kind not in ("scroll", "repeat") or not is_browser(app):
         return None
     if mode != "background" or resolve_platform(platform) != "macos":
         return None
     pages = intent.pages
-    if not pages or pages != int(pages) or not 1 <= abs(pages) <= MAX_PAGES:
-        return None
-    return ["press pagedown" if pages > 0 else "press pageup"] * int(abs(pages))
+    if intent.kind == "scroll" and pages:
+        if pages == int(pages) and 1 <= abs(pages) <= MAX_PAGES:
+            return ["press pagedown" if pages > 0 else "press pageup"] * int(abs(pages))
+        if abs(pages) >= 1:
+            return None
+        # Half a page: no key moves half a page, so arrow-key lines of about that length.
+        steps = max(1, min(MAX_ARROW_STEPS, round(abs(pages) * PAGE_DY / ARROW_PX)))
+        return ["press down" if pages > 0 else "press up"] * steps
+    # Notch scrolls ("scroll down", "a little", "3 times") and repeats ("again",
+    # "a bit more", "another page" after a scroll) would also be wheel lines,
+    # which the background browser ignores just the same. A repeat of a page
+    # (last_scroll records a page-key scroll as PAGE_DY) is one page key; any
+    # other amount becomes arrow keys, one ~40 px line each (Chrome's step).
+    dx, dy = intent.dx, intent.dy
+    if intent.kind == "repeat":
+        dy = int(math.copysign(max(40, round(abs(dy) * (intent.scale or 1.0))), dy)) if dy else 0
+    if dx or not dy:
+        return None  # sideways scrolls keep their wheel line
+    if abs(dy) >= PAGE_DY:
+        return ["press pagedown" if dy > 0 else "press pageup"]
+    steps = max(1, min(MAX_ARROW_STEPS, round(abs(dy) / ARROW_PX)))
+    return ["press down" if dy > 0 else "press up"] * steps
 
 
 def _shortcut_keys(name: str, platform: str | None) -> tuple[str, ...]:

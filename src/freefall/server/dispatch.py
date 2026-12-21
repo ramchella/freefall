@@ -210,6 +210,14 @@ class WireGate(SafetyGate):
         return await super().finalize(cmd, v)
 
 
+def scroll_key_dy(cmd):
+    """The scroll a lone page/arrow key line stands for (instant.PAGE_DY / ARROW_PX), else None."""
+    from ..instant import ARROW_PX, PAGE_DY
+
+    keys = [str(k).lower() for k in (cmd.args.get("keys") or ())]
+    return {"pagedown": PAGE_DY, "pageup": -PAGE_DY, "down": ARROW_PX, "up": -ARROW_PX}.get(keys[0]) if len(keys) == 1 else None
+
+
 class DryRunOnly(ValueError):
     """A scripted (fake:) planner asked to act outside dry-run."""
 
@@ -356,6 +364,10 @@ class WireSink(Executor):
             await s.emit("say", text=CLIPBOARD_NOTICE)
         if cmd.verb == "scroll":  # "again" / "a little more" repeat it (instant.py)
             s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
+        elif cmd.verb == "press" and scroll_key_dy(cmd) is not None:
+            # A page or arrow key standing in for a scroll (instant.browser_page_keys):
+            # remembered like one, so "again" / "another page" keep its direction.
+            s.last_scroll = (s.clock.now(), 0, scroll_key_dy(cmd))
         at = reply.get("at")
         client_t = (
             float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None

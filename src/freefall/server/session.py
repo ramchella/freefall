@@ -1546,7 +1546,9 @@ class Session:
                     else pages or instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 )
                 await self.publish_tasks()
-                paced = bool(pages) and len(pages) > 1
+                # Pages are paced and checked one by one; arrow-key steps (a notch
+                # scroll or a repeat) go as one batch like the wheel line they replace.
+                paced = bool(pages) and len(pages) > 1 and pages[0].startswith("press page")
                 if paced:
                     # Each page is checked on screen as it goes (_page_keys).
                     sent, moved = await self._page_keys(b, pages)
