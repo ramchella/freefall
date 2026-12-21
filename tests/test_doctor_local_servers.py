@@ -90,3 +90,27 @@ def test_local_servers_reports_a_client_that_cannot_be_built(monkeypatch):
     assert status["ollama"] == status["lmstudio"] == "not running (http://127.0.0.1:9/v1)"
     assert status["vllm"].startswith("cannot check (No such file or directory")
     assert "SSL_CERT_FILE" in status["vllm"]
+
+
+def test_local_servers_keeps_fast_connect_and_generous_read_timeout(monkeypatch):
+    """A slow /v1/models from a large Ollama library is not 'not running' (upstream #1838, #1839)."""
+    seen_timeouts: list[httpx.Timeout] = []
+    real_client = httpx.AsyncClient
+
+    class SpyClient(real_client):
+        def __init__(self, *args, **kwargs):
+            seen_timeouts.append(kwargs.get("timeout"))
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", SpyClient)
+    asyncio.run(
+        _local_servers(
+            Config(),
+            transport=httpx.MockTransport(lambda _req: httpx.Response(200, json={"object": "list", "data": []})),
+        )
+    )
+    assert len(seen_timeouts) == 2
+    for t in seen_timeouts:
+        assert isinstance(t, httpx.Timeout)
+        assert t.connect == 0.5
+        assert t.read >= 5.0

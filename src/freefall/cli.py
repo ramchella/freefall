@@ -371,10 +371,13 @@ async def _local_servers(cfg: Config, transport=None) -> list[tuple[str, str]]:
         # and the proxy settings, and a path there that does not exist raises
         # before any request: report it for the servers that need it.
         clients: dict[bool, httpx.AsyncClient | Exception] = {}
+        # A closed port fails at connect, so keep that short; a running server
+        # with a large model library can take seconds to list it (#1838).
+        probe_timeout = httpx.Timeout(5.0, connect=0.5)
         for trust_env in (False, True):
             try:
                 clients[trust_env] = await stack.enter_async_context(
-                    httpx.AsyncClient(timeout=0.5, trust_env=trust_env, transport=transport)
+                    httpx.AsyncClient(timeout=probe_timeout, trust_env=trust_env, transport=transport)
                 )
             except Exception as exc:
                 clients[trust_env] = exc
