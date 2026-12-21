@@ -73,6 +73,7 @@ import Testing
         verdict = .hold(.noAccess)
         for _ in 0..<3 { capture.emit(try Self.white(), width: 160, height: 120, changed: [], area: Self.area) }
         #expect(frames.isEmpty && errors == [ScreenCapturer.needsAccessibility])
+        #expect(errors.first?.hasSuffix("Privacy & Security > \(ControlPermission.name()).") == true)
         // Back: frames flow, masked.
         verdict = .mask([Self.field])
         capture.emit(try Self.white(), width: 160, height: 120, changed: [], area: Self.area)
