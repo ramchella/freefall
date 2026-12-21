@@ -190,8 +190,20 @@ _REMOTE_SCRIPT = (
     rf"|{_FETCH}\s++[^|\s](?:(?!{_FETCH})[^\r\n])*?(?:{_PIPE}|>\()\s*+{_INTERP_TARGET}"
     rf"|{_INTERP_RUNS}"
 )
+# A forced recursive rm, however its flags are written (upstream #417):
+# `rm -rf`, `rm -r -f`, `rm -fR`, `rm --recursive --force`, flags after the
+# path (`rm ~ -rf`, GNU reads them anywhere), a quoted `"rm"`. Both flags must
+# sit in the same shell command, so `rm -r old; ls -f` and plain `rm -r` or
+# `rm -f` are not denied. Each flag scan goes word by word (possessive) and
+# stops at the end of the command or at the next rm word, whose own scan
+# covers the rest, so a line of many rm words stays linear.
+_RM_WORDS = r"(?:[^;&|\s]*+\s++)(?:(?![\"']?rm\b)[^;&|\s]*+\s++)*?"
+_RM_FORCED_RECURSIVE = (
+    rf"\brm\b(?={_RM_WORDS}(?:-[a-z]*r|--recursive\b))"
+    rf"(?={_RM_WORDS}(?:-[a-z]*f|--force\b))"
+)
 DENY_TEXT = re.compile(
-    r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|"
+    rf"({_RM_FORCED_RECURSIVE}|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{{|"
     rf"{_REMOTE_SCRIPT}|\bdiskutil\s+erase|csrutil\s+disable)",
     re.I | re.M,
 )

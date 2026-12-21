@@ -39,6 +39,39 @@ def test_deny_sees_through_shell_obfuscation_and_multiline_asks():
     )
 
 
+@pytest.mark.parametrize("platform", ["macos", "linux"])
+def test_deny_forced_recursive_rm_however_the_flags_are_written(monkeypatch, platform):
+    # Upstream #417: split, reordered and long flags delete what `rm -rf` does.
+    as_brain_host(monkeypatch, platform)
+    d = FakeDecider({"risk": 0})
+    gate = SafetyGate(d, platform=platform)
+    for text in (
+        "rm -r -f ~",
+        "rm -f -R ~/Documents",
+        "rm --recursive --force /",
+        "rm -r --force ~",
+        "rm ~ -rf",
+        '"rm" -r -f ~',
+        "/bin/rm -i -r -f ~",
+        "cd /tmp && rm -r -f x",
+    ):
+        assert run(gate.check(parse_line("type " + quote(text)))).action == "deny", text
+    assert d.calls == []
+    # Not forced and recursive in one command: this rule stays out of the way
+    # (other rules may still ask about a plain rm).
+    for text in ("rm -r old", "rm -f notes.txt", "rm -r old; ls -f", "confirm -r -f", "inform the team"):
+        assert run(gate.check(parse_line("type " + quote(text)))).action != "deny", text
+
+
+def test_forced_recursive_rm_rule_stays_linear_on_many_rm_words():
+    from freefall.safety.gate import DENY_TEXT
+
+    start = time.monotonic()
+    for text in ("rm " * 20_000, "rm -r " * 20_000, "rm -r " + "x " * 30_000):
+        DENY_TEXT.search(text)
+    assert time.monotonic() - start < 2
+
+
 @pytest.mark.parametrize("platform", ["macos", "linux", "windows"])
 def test_deny_sees_a_backslash_before_a_dash(monkeypatch, platform):
     # The shell drops a backslash before any character: rm \-rf / runs rm -rf /.
@@ -1195,7 +1228,8 @@ def test_ring_wait_for_change():
         ("echo 'a$'; \"${x:-$'\\x73'udo}\" ls", "deny"),
         ("\"${x:-$'\\x73'}\"udo ls", "confirm"),
         ("echo 'a$' ${x:-a #} ; $'\\x73'udo ls", "deny"),
-        ("\"${x:-$'\\x72'm}\" -rf /", "confirm"),
+        # A forced recursive rm now denies however it is spelled (upstream #417).
+        ("\"${x:-$'\\x72'm}\" -rf /", "deny"),
         ("cat <<E\n5$'\nE\n$'\\x73'udo ls", "deny"),
         ("cat <<E\n5$' $( $'\\x73'udo ls )\nE", "deny"),
         ('echo $"$\'" "$($\'\\x73\'udo ls)"', "deny"),
