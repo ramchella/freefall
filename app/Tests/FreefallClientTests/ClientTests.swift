@@ -521,8 +521,7 @@ import Testing
     }
 
     /// End to end in Drive: the spoken "Scroll down" scroll posts; a click
-    /// under Freefall's command box is refused naming it, and a scroll there
-    /// moves to the nearest clear point of the target's window.
+    /// or scroll under Freefall's command box is refused naming it.
     @Test func driveScrollsUnderTheCursorAndDockOverlay() throws {
         let poster = RecordingPoster()
         let ex = Executor(mode: .drive, targetApp: "Google Chrome for Testing", poster: poster)
@@ -545,14 +544,10 @@ import Testing
         let click = ex.execute(.click(x: 890, y: 520, button: .left, count: 1), mapping: m)
         #expect(!click.ok && click.error == "off_target_window: Freefall's command box is covering the target")
         #expect(click.localNote == "Freefall's command box is covering the target" && poster.log.isEmpty)
-        let moved = ex.execute(.scroll(x: 890, y: 520, dx: 0, dy: 360), mapping: m)
-        #expect(moved.ok && moved.observed["detail"]?.contains("command box") == true)
-        let at = try #require(poster.log.last?.0)
-        #expect(at.kind == .scroll && at.dy == scroll.planned.last?.dy)
-        let (x, y) = (at.x ?? 0, at.y ?? 0)
-        #expect(x >= 80 && x < 1180 && y >= 60 && y < 920)  // inside the target's window
-        #expect(!(x >= 800 && x < 1100 && y >= 450 && y < 650))  // clear of the command box
-        #expect(moved.cursor == CGPoint(x: x, y: y))
+        // A scroll there is refused the same way: never moved to another point,
+        // which could scroll a different pane than the one the model aimed at.
+        let blocked = ex.execute(.scroll(x: 890, y: 520, dx: 0, dy: 360), mapping: m)
+        #expect(!blocked.ok && blocked.error == "off_target_window: Freefall's command box is covering the target" && poster.log.isEmpty)
     }
 
     /// Every layer counts: a floating panel, banner, Dock or menu from

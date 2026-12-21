@@ -102,8 +102,9 @@ public final class Executor {
     /// full-display window). Nil when unknown. Replaceable in tests.
     public var hitTestPID: (Double, Double) -> pid_t? = { x, y in
         var element: AXUIElement?
+        // No AXUIElementSetMessagingTimeout here: on the system-wide element it
+        // would change the timeout of every AX call in this process (review).
         let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, 0.5)  // a hung app under the point refuses, never stalls
         guard AXUIElementCopyElementAtPosition(system, Float(x), Float(y), &element) == .success,
               let element else { return nil }
         var pid: pid_t = 0
@@ -171,28 +172,6 @@ public final class Executor {
         }
         let name = blocker.owner.flatMap { $0.isEmpty ? nil : $0 }
         return ("off_target_window: blocked by another app's window", name.map { "Blocked by \($0)" } ?? "Blocked by another window")
-    }
-
-    /// A scroll whose point Freefall's own window covers: the same scroll at
-    /// the clear point of the target's window under it nearest to that
-    /// point (a 7 x 7 grid inside the window), or nil when there is none.
-    static func clearScroll(_ planned: [OSEvent], from p: (x: Double, y: Double), stack: [StackedWindow],
-                            hitTest: ((Double, Double) -> Int32?)?) -> [OSEvent]? {
-        guard let w = stack.first(where: { $0.isTarget && $0.contains(p.x, p.y) }) else { return nil }
-        var grid: [(x: Double, y: Double)] = []
-        for i in 1...7 {
-            for j in 1...7 { grid.append((w.x + w.w * Double(i) / 8, w.y + w.h * Double(j) / 8)) }
-        }
-        func far(_ c: (x: Double, y: Double)) -> Double { hypot(c.x - p.x, c.y - p.y) }
-        for c in grid.sorted(by: { far($0) < far($1) }) {
-            let moved = planned.map { e -> OSEvent in
-                var e = e
-                if e.x != nil, e.y != nil { (e.x, e.y) = (c.x, c.y) }
-                return e
-            }
-            if CaptureSource.offTarget(moved, stack: stack, pointer: c, hitTest: hitTest) == nil { return moved }
-        }
-        return nil
     }
 
     /// The real pointer (Quartz points), where a press without a point lands.
@@ -378,22 +357,14 @@ public final class Executor {
                     return ExecOutcome(ok: false, error: "no_target_app", via: "none", planned: planned, cursor: cursor)
                 }
                 if let off = CaptureSource.offTarget(planned, stack: stack, pointer: pointerLocation(), hitTest: hitTestPID) {
-                    // Freefall's own window over a scroll point (the model does
-                    // not see it in Private frames): scroll at a clear point
-                    // of the same target window instead.
-                    if case .scroll = cmd, off.blocker?.ownLabel != nil,
-                       let moved = Self.clearScroll(planned, from: off.point, stack: stack, hitTest: hitTestPID),
-                       let at = moved.first(where: { $0.kind == .scroll }), let x = at.x, let y = at.y
-                    {
-                        planned = moved
-                        cursor = CGPoint(x: x, y: y)
-                        observed["detail"] = "scrolled at a nearby point of the app: Freefall's \(off.blocker?.ownLabel ?? "window") covered the given one"
-                    } else {
-                        let msg = Self.offTarget(app: targetApp ?? "the target app", blocker: off.blocker)
-                        var out = ExecOutcome(ok: false, error: msg.error, via: "none", planned: planned, cursor: cursor)
-                        out.localNote = msg.localNote
-                        return out
-                    }
+                    // Refused, also when Freefall's own window (the floating command
+                    // box) covers the point: the message names it so the user can move
+                    // or close it. A scroll is not moved elsewhere: the model may have
+                    // aimed at one pane, and another point could scroll a different one.
+                    let msg = Self.offTarget(app: targetApp ?? "the target app", blocker: off.blocker)
+                    var out = ExecOutcome(ok: false, error: msg.error, via: "none", planned: planned, cursor: cursor)
+                    out.localNote = msg.localNote
+                    return out
                 }
             }
             // Private mode: HID keys go to whatever app is in front, and focus
