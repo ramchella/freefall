@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
+from contextlib import nullcontext
 from typing import Callable
 
 from PIL import Image
@@ -18,6 +20,19 @@ from .ring import FrameRing
 # after 5 s (backends._wait), but mss has no timeout of its own. Past this
 # bound a stalled capture counts as lost, like a failed one.
 GRAB_STALL_S = 6.0
+
+
+def autorelease_pool():
+    """A pool for the Objective-C objects one grab leaves autoreleased. The
+    capture thread is a plain Python thread with no pool of its own, so on
+    macOS they would pile up for as long as capture runs (public #2080)."""
+    if sys.platform != "darwin":
+        return nullcontext()
+    try:
+        import objc
+    except ImportError:
+        return nullcontext()
+    return objc.autorelease_pool()
 
 
 class Capturer:
@@ -117,7 +132,8 @@ class Capturer:
             start = time.monotonic()
             self._busy_since = start
             try:
-                self.capture_once()
+                with autorelease_pool():
+                    self.capture_once()
             except Exception as exc:
                 self.stats["errors"] += 1
                 self.last_error = str(exc)

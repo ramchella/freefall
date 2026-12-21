@@ -188,3 +188,35 @@ def test_without_a_loss_callback_no_watchdog_runs(monkeypatch):
     finally:
         unblock.set()
         c.stop()
+
+
+def test_each_grab_runs_in_its_own_autorelease_pool(monkeypatch):
+    # Public #2080: without a pool per grab, the capture thread kept every
+    # autoreleased ScreenCaptureKit object until capture stopped.
+    pools = []
+    grabbed = threading.Event()
+
+    class Pool:
+        def __enter__(self):
+            pools.append("in")
+
+        def __exit__(self, *exc):
+            pools.append("out")
+
+    def grab(*_):
+        assert pools and pools[-1] == "in"
+        if pools.count("in") >= 3:
+            grabbed.set()
+        return image()
+
+    monkeypatch.setattr(capturer, "autorelease_pool", Pool)
+    c = Capturer(SimpleNamespace(grab=grab), DISPLAY, SessionClock(), fps=50)
+    c.start()
+    assert grabbed.wait(5)
+    c.stop()
+    assert pools[:6] == ["in", "out"] * 3
+
+
+def test_the_autorelease_pool_works_here():
+    with capturer.autorelease_pool():
+        pass
