@@ -494,6 +494,7 @@ class Brain:
         self._watchers: list[asyncio.Task] = []  # app-response clocks, outlive their turn
         self._hold: asyncio.Event | None = None  # set = the next turn's commands may run
         self._turn_mutated = False
+        self._gating = False  # the dispatcher is waiting on a line's gate check or confirmation
         self._model_failed = False  # the last turn ended because the model call failed
         self._turn_commands = 0  # command lines of the current turn handed to the dispatcher
         self._blip_sleep = asyncio.sleep  # the wait before planning a turn again after a model blip; tests replace it
@@ -1404,7 +1405,11 @@ class Brain:
                 f"{cmd.as_written} refused: move the pointer to the start point first (move X Y), then hold mouse."
             )
         else:
-            verdict = await self._finalize(cmd, await assessment)
+            self._gating = True
+            try:
+                verdict = await self._finalize(cmd, await assessment)
+            finally:
+                self._gating = False
         timing.extra["verdict"] = verdict.action
         if verdict.fast:
             timing.extra["risk_backend"] = verdict.backend
@@ -1989,7 +1994,18 @@ class Brain:
                 else:
                     handle(parser.flush(), self.clock.now(), line_start)
             queue.put_nowait(None)
-            await disp_task
+            if self.killswitch.stopped and self._gating:
+                # A stop broke out of the reply while the dispatcher waits on a
+                # gate check (a risk-model call, or a confirmation nobody will
+                # answer now). Nothing of that line ran and a stopped run sends
+                # nothing more: end the turn now and cancel the checks, instead
+                # of holding the stop until they return. Only while gating, so
+                # a line that is already being sent finishes its own cleanup.
+                for task in [disp_task, *assessments]:
+                    task.cancel()
+                await asyncio.gather(disp_task, *assessments, return_exceptions=True)
+            else:
+                await disp_task
         except (asyncio.CancelledError, Exception) as exc:
             if isinstance(exc, Exception):
                 # The dispatcher re-raises its own failures here too; only the
