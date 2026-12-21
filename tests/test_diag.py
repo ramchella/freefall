@@ -60,6 +60,9 @@ def test_stuck_snapshot_names_an_unanswered_approval(tmp_path, monkeypatch):
     snap = d.snapshot()
     assert snap["waiting_for"] == "approval" and snap["waited_ms"] >= 10_000
     assert snap["outstanding"][0]["act"] == "c_7"
+    assert not Diag.stalled(snap)  # the user is answering: not a stall yet
+    d.pending["k1"]["t"] -= 30
+    assert Diag.stalled(d.snapshot())
     d.request_finished("k1", "answered")
     d.job_running = lambda: True
     d.last_stage = ("planner.provider_request", time.monotonic() - 8)

@@ -58,7 +58,6 @@ GUIDE_HISTORY = 6  # earlier question/answer pairs a Guide follow-up sees
 # app-server). HTTP providers already reuse one pooled connection.
 WARM_VENDORS = {"chatgpt", "codex"}
 TASK_HISTORY = 6  # earlier requests and how they ended, for follow-ups ("that game", "under that")
-HISTORY_TTL_S = 30 * 60  # an earlier task is context for half an hour
 MAX_MEMORY_CHARS = 2000
 # Spoken answers to the approval pill (Session.voice_answer). Freefall's own
 # voice is heard by the microphone: a say line counts as playing for
@@ -298,8 +297,24 @@ def failure_message(result) -> str:
     elif result.status == "stopped":
         text = "Task stopped" + (f": {result.summary}" if result.summary and result.summary != "stopped" else "")
     else:
-        text = "Task ended without verification" + (f": {reason}" if reason else "")
+        text = unverified_message(reason)
     return text[:300]
+
+
+def unverified_message(reason: str) -> str:
+    """A model said done and the screen did not confirm it, in plain words.
+    The loop's reasons name internals (step_done, p=0.20); the user is told
+    what was or was not seen. Final sanity run: a reply that was approved and
+    sent showed "model said done but step_done returned no verdict"."""
+    if "returned no verdict" in reason:
+        return "Done, but not confirmed on screen: the check could not tell from the screenshot"
+    if "held the screen" in reason:
+        return "Done, but not confirmed on screen: the app held the screen until the deadline"
+    if "changed nothing on screen" in reason:
+        return "Not confirmed: the last action changed nothing on screen"
+    if "step_done p=" in reason:
+        return "Not confirmed: the screen does not show the task as done"
+    return "Task ended without verification" + (f": {reason}" if reason else "")
 
 
 def acting_code(exc: AgentActing) -> str:
@@ -479,7 +494,7 @@ class Session:
         # "make it bigger" or "go back to the game" means something. Part of
         # the user's Memory: kept only while memory is on (memory.set with
         # text), dropped when it is cleared, when the mode changes and after
-        # HISTORY_TTL_S. In this session only; never in run logs.
+        # cfg.history_minutes. In this session only; never in run logs.
         self._history = []  # (brain clock, mode, request, result, from_user)
         self.guide_history = []  # Guide mode: (question, what was said and shown), oldest first
         self.planning = None  # the Brain of the running task, for draw.event feedback
@@ -680,6 +695,12 @@ class Session:
             if closed is None or not bare_answer(text) or is_stop(text):
                 return None
             key, (t, how, by) = closed
+            if by == "voice" and how == ("approved" if answer else "declined"):
+                # The same spoken answer heard twice (the provider's transcript
+                # and the Mac's own speech model, LiveAgent._approval_audio):
+                # the second copy is no new answer and gets no reply.
+                self.diag.ev("approval.voice_duplicate", confirm=key, approved=answer, path=path)
+                return "duplicate"
             log(f"approval: spoken answer after {key[:8]} closed ({how}): no question is waiting")
             self.diag.ev("approval.voice_late", confirm=key, approved=answer, closed=how, closed_by=by, path=path,
                          after_ms=round((self.clock.now() - t) * 1000))
@@ -1624,11 +1645,13 @@ class Session:
     def history(self):
         """(request, result, from_user) of earlier tasks that still count:
         none with Memory off, none from another mode, none older than
-        HISTORY_TTL_S. Whatever no longer counts is dropped for good."""
+        cfg.history_minutes (0 or less: no time limit). Whatever no longer
+        counts is dropped for good."""
         now = self.clock.now()
         if not self.memory:
             self._history.clear()
-        self._history = [h for h in self._history if h[1] == self.mode and now - h[0] <= HISTORY_TTL_S]
+        ttl = self.cfg.history_minutes * 60
+        self._history = [h for h in self._history if h[1] == self.mode and (ttl <= 0 or now - h[0] <= ttl)]
         return [(q, a, user) for _, _, q, a, user in self._history]
 
     def remember(self, t, outcome):

@@ -62,8 +62,8 @@ class StubModel:
         yield self.turns[i] if i < len(self.turns) else 'done "nothing more to do"\n'
 
     async def stream_answer(self, *args, **kwargs):
-        # The done check (providers.base.verify_visible): the fake Mac shows
-        # the outcome, so the stub confirms it like a planner looking at it.
+        # The done check (verify_visible) is no planning turn; each case's own
+        # check judges the outcome on the fake Mac.
         yield "YES"
 
 

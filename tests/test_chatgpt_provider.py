@@ -1124,3 +1124,16 @@ def test_tool_description_names_no_platform():
     from freefall.providers import chatgpt
 
     assert "Mac" not in chatgpt.TOOL_DESCRIPTION and "cmd+" not in chatgpt.TOOL_DESCRIPTION
+
+def test_a_verdict_with_a_reason_still_counts():
+    """Final sanity run: an unparsed verdict left a sent reply unconfirmed."""
+    from freefall.providers.base import visible_verdict
+
+    assert visible_verdict("YES") == "yes"
+    assert visible_verdict("Yes.") == "yes"
+    assert visible_verdict("Yes, the reply shows in the thread.") == "yes"
+    assert visible_verdict("**No** - the compose box is still open") == "no"
+    assert visible_verdict("UNKNOWN") is None
+    assert visible_verdict("Not visible") is None
+    assert visible_verdict("Yesterday's message is open") is None
+    assert visible_verdict("yes\nclick 10 10") is None  # never a verdict from commands

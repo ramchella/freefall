@@ -153,6 +153,15 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 # word right after it: `point "instruction"` is text and stays verbatim.
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
+# `click "Reply"`: a target named without its @ (Gemini wrote it after an
+# approval, and the line was refused as "not a command").
+_BARE_TARGET = re.compile(r"""^(click|double click|double|scroll|move|inspect)\s+("[^"]+"|'[^']+')(\s.*)?$""", re.IGNORECASE)
+
+
+def with_target_ref(line: str) -> str:
+    """`click "Reply"` -> `click @"Reply"`; any other line unchanged."""
+    m = _BARE_TARGET.match(line)
+    return f"{m.group(1)} @{m.group(2)}{m.group(3) or ''}" if m else line
 
 
 @dataclass
@@ -371,6 +380,8 @@ class LiveAgent:
         self.single_dispatched = False
         # (speech turn, text) typed successfully: the same text is never typed twice for one request.
         self._typed_this_request: set[tuple[int, str]] = set()
+        self._approval_seg = None  # Segmenter while an announced approval waits
+        self._answer_tasks: set[asyncio.Task] = set()
         self.declined_turn: int | None = None
         # Calls held for the current decline, and the declined turn the agent
         # went quiet for (its voice and captions dropped until new speech).
@@ -514,6 +525,7 @@ class LiveAgent:
                 if now - self.last_voice_t > VOICE_GAP_S:
                     self.voice_run_t = now - len(pcm) / 2 / 24000
                 self.last_voice_t = now
+            self._approval_audio(pcm)
             started = self.s.clock.now()
             await self.backend.send_audio(pcm, 24000)
             now = self.s.clock.now()
@@ -978,6 +990,50 @@ class LiveAgent:
         self.ann = (self.utterance_no, self.user_text)
         self.after_ann_run = None
 
+    def _approval_audio(self, pcm: bytes) -> None:
+        """While an announced approval waits, the microphone's utterances are
+        also transcribed on this Mac, so a spoken yes or no reaches the pill
+        when the provider sends no transcript for it (final sanity run: Gemini
+        heard the second "yes" as voice activity, sent no words, and the
+        approval expired). Same rules as a provider transcript
+        (Session.voice_answer): first answer wins, timing checked there.
+        Nothing leaves the Mac; without a downloaded model nothing happens."""
+        c = getattr(self.s, "confirming", None)
+        if c is None or getattr(c, "announced_t", None) is None:
+            if self._approval_seg is not None:
+                self._approval_seg = None
+            return
+        if self._approval_seg is None:
+            from ..audio.handsfree import Segmenter
+
+            self._approval_seg = Segmenter()
+        for seg in self._approval_seg.feed(pcm):
+            end = self.s.clock.now()
+            task = asyncio.get_running_loop().create_task(self._local_answer(seg.pcm, end - seg.total_s, end))
+            self._answer_tasks.add(task)  # not self.tasks: that set makes Live count as busy
+            task.add_done_callback(self._answer_tasks.discard)
+
+    async def _local_answer(self, pcm: bytes, start: float, end: float) -> None:
+        from ..audio import local_speech
+        from ..audio.stt import make_stt
+
+        cfg = self.s.cfg
+        spec = cfg.stt if local_speech.is_local(cfg.stt) else local_speech.downloaded()
+        answer = getattr(self.s, "voice_answer", None)
+        if spec is None or answer is None or getattr(self.s, "confirming", None) is None:
+            return
+        try:
+            async with asyncio.timeout(10):
+                text = await make_stt(spec, cfg).transcribe(pcm, 24000)
+        except Exception as exc:
+            await self._diagnostic("approval_local_stt", outcome=type(exc).__name__)
+            return
+        if confirm_answer(text) is None:
+            return
+        speaking = "freefall_speaking" if start < self.voice_out_until + PLAYBACK_SLACK_S else None
+        result = await answer(text, start, end, speaking=speaking, path="local_stt")
+        await self._diagnostic("approval_local_stt", outcome=result or "no_question")
+
     async def _voice_answer(self) -> str | None:
         """The user's finished utterance (a final transcript or VAD end) for
         the approval pill (Session.voice_answer), once per utterance. Its
@@ -1104,9 +1160,26 @@ class LiveAgent:
         if turn == self.speech_turn and ev.name in ("act", "find", "scroll_page"):
             error = str(result.get("error", "")).lower()
             off_target = "off_target_window" in error
+            shared = self.s.target_app if getattr(self.s, "private_capture", False) else None
             if off_target:
-                result["note"] = "Another window covers the target. If asked to open the app, open it by name before retrying."
-            missed = result.get("found") is False or "could not find" in error or off_target
+                # With one shared app nothing else can be opened: "open it by
+                # name" sent the model into a loop of refused opens (final
+                # sanity run: 30 calls in 2.5 minutes).
+                result["note"] = (
+                    f"Another window covers {shared}. Do not open other apps; tell the user what covers it."
+                    if shared else
+                    "Another window covers the target. If asked to open the app, open it by name before retrying."
+                )
+            elif "off_target_app" in error and shared:
+                result["note"] = f"Only {shared} is shared, and it is already open. Do not open apps; act in it."
+            # Any line that did not run counts (not found, covered, another
+            # app, not in front, stale), except the user's or the gate's no,
+            # which has its own stop (declined_turn).
+            failed = (
+                ev.name == "act" and result.get("ok") is False and bool(error)
+                and not act_denied(error) and error != WAIT_FOR_USER.lower()
+            )
+            missed = result.get("found") is False or "could not find" in error or off_target or failed
             if missed:
                 self.target_misses += 1
             elif ev.name != "find" and result.get("ok"):
@@ -1157,10 +1230,12 @@ class LiveAgent:
         self.refs[key] = found
         return key
 
-    async def _find_target(self, target: str, *, wait_s: float = 1.5) -> Found | None:
+    async def _find_target(self, target: str, *, wait_s: float = 1.5, scroll: bool = False) -> Found | None:
         start = time.monotonic()
         if self.visual_retry == (self.speech_turn, target.casefold()):
             found = await self.resolver.find_visually(target)
+        elif scroll:
+            found = await self.resolver.find(target, wait_s=wait_s, scroll=True)
         else:
             found = await self.resolver.find(target, wait_s=wait_s)
         if found is not None:
@@ -1251,7 +1326,21 @@ class LiveAgent:
                 and resolve_platform(s.platform) == "macos"
                 and is_browser(s.target_app)
             )
-            if private_browser or (not s.private_capture and is_browser(s.ax_app or "")):
+            # Drive with the shared browser in front: the wheel at the window
+            # centre lands on whatever scrolls there, and a nested pane under
+            # it (a changelog, a chat list) takes the page's scroll (final
+            # sanity run: "go back to the top" moved the pane, never the page).
+            # Page keys scroll the page, unless focus is in a form control,
+            # where they would move the caret instead.
+            drive_browser = (
+                s.private_capture
+                and s.mode == "drive"
+                and resolve_platform(s.platform) == "macos"
+                and is_browser(s.target_app)
+                and s.state.get("frontmost_app") == s.target_app
+                and not s.focus_in_control()
+            )
+            if private_browser or drive_browser or (not s.private_capture and is_browser(s.ax_app or "")):
                 return ("press pagedown" if line == "scroll down" else "press pageup"), None
             height = min(hits[0][3], f.height)
             dy = max(1, round(height * 0.85)) * (1 if line == "scroll down" else -1)
@@ -1269,7 +1358,7 @@ class LiveAgent:
                 parts.append(resolved[pos : m.start()])
                 desc = m.group(1) or m.group(2)
                 if desc:
-                    f = await self._find_target(desc)
+                    f = await self._find_target(desc, scroll=verb == "scroll")
                     if f is None:
                         return None, f"could not find {desc!r} on screen"
                     self._ref(f)
@@ -1348,7 +1437,7 @@ class LiveAgent:
                             "done": done,
                             "note": "The requested action already ran. Wait for a new request.",
                         }
-                    line = line.strip()
+                    line = with_target_ref(line.strip())
                     typed_key = None
                     if line.startswith("type "):
                         # The same text already typed for this spoken request: never again

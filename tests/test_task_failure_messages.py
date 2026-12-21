@@ -59,7 +59,7 @@ def test_model_error_reaches_the_user_history_and_log(monkeypatch, capsys):
         ),
         (
             RunResult("unverified", summary="opened Mail", error="model said done but step_done p=0.20 < 0.5"),
-            "Task ended without verification: model said done but step_done p=0.20 < 0.5",
+            "Not confirmed: the screen does not show the task as done",
         ),
     ],
 )

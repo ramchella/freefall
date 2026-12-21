@@ -238,10 +238,10 @@ def test_the_run_line_names_what_failed(monkeypatch, model_fails):
 
 def test_without_verification_only_for_a_done_claim():
     for status in ("error", "max_turns", "timeout", "stuck", "stopped"):
-        assert "verification" not in failure_message(RunResult(status, error="x", turns=2))
+        assert "confirmed" not in failure_message(RunResult(status, error="x", turns=2))
     claim = RunResult("unverified", summary="sent", error="model said done but step_done returned no verdict")
     assert (
-        failure_message(claim) == "Task ended without verification: model said done but step_done returned no verdict"
+        failure_message(claim) == "Done, but not confirmed on screen: the check could not tell from the screenshot"
     )
 
 

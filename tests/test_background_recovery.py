@@ -30,7 +30,7 @@ from freefall.server.dispatch import (
     recoverable,
     refusal_reason,
 )
-from freefall.server.session import HISTORY_END, HISTORY_START, HISTORY_TTL_S, history_hint
+from freefall.server.session import HISTORY_END, HISTORY_START, history_hint
 from brain_host import as_brain_host
 from test_server import ack, client, send, until
 
@@ -440,15 +440,38 @@ def test_earlier_tasks_expire_and_do_not_cross_a_mode_change(monkeypatch):
             s.cfg.provider = "openrouter:test/planner"
             await send(ws, "memory.set", text="x")
             await run_tasks(ws, s, ["old task", "new task"])
-            # Older than 30 minutes: gone; the fresh one stays.
+            # 8 hours by default: an older task is gone; the fresh one stays.
+            assert s.cfg.history_minutes == 8 * 60
             t, *rest = s._history[0]
-            s._history[0] = (t - HISTORY_TTL_S - 1, *rest)
+            s._history[0] = (t - 8 * 60 * 60 + 60, *rest)  # 7 h 59 min: still context
+            assert [q for q, _, _ in s.history] == ["old task", "new task"]
+            s._history[0] = (t - 8 * 60 * 60 - 1, *rest)
             assert [q for q, _, _ in s.history] == ["new task"]
             # A mode change drops them for good, also after switching back.
             s.mode = "dry-run"
             assert s.history == []
             s.mode = "background"
             assert s.history == [] and s._history == []
+
+    asyncio.run(run())
+
+
+def test_history_minutes_sets_how_long_earlier_tasks_count(monkeypatch):
+    as_brain_host(monkeypatch, "macos")
+    seen = []
+    planner(monkeypatch, [['done "ok"']], seen)
+
+    async def run():
+        async with client("background", platform="macos") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            await send(ws, "memory.set", text="x")
+            await run_tasks(ws, s, ["old task", "new task"])
+            t, *rest = s._history[0]
+            s._history[0] = (t - 3 * 24 * 60 * 60, *rest)  # three days ago
+            s.cfg.history_minutes = 0  # no time limit
+            assert [q for q, _, _ in s.history] == ["old task", "new task"]
+            s.cfg.history_minutes = 30
+            assert [q for q, _, _ in s.history] == ["new task"]
 
     asyncio.run(run())
 

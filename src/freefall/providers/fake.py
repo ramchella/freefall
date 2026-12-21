@@ -82,6 +82,14 @@ class FakeProvider:
         self.first_token_s = first_token_s  # simulated prefill: request -> headers and first token
         self.calls: list[dict] = []
         self.timing = StreamTiming()
+        # What a done check (verify_visible) hears. Before this the check fell
+        # back to `stream` and used up the next scripted plan as its verdict.
+        self.verdict = "YES"
+        self.questions: list[list[Message]] = []
+
+    async def stream_answer(self, messages: list[Message], *, images: Sequence[Frame] = (), max_tokens: int = 80):
+        self.questions.append(messages)
+        yield self.verdict
 
     async def stream(
         self,
