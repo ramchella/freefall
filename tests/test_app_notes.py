@@ -629,7 +629,7 @@ def test_other_permission_errors_are_not_retried(tmp_path, monkeypatch):
         raise PermissionError(13, "Permission denied")  # no winerror: not a sharing violation
 
     monkeypatch.setattr(module.os, "replace", denied)
-    with pytest.raises(PermissionError):
+    with pytest.raises(AppNotesError, match="Permission denied"):
         AppNotes.in_data_dir(tmp_path).add("Mail", "Sign with Sam")
     assert len(calls) == 1 and not list(tmp_path.glob("*.tmp"))
 
@@ -665,3 +665,12 @@ def test_a_notes_file_saved_with_a_utf8_bom_is_read(store):
     store.path.parent.mkdir(parents=True)
     store.path.write_bytes(b"\xef\xbb\xbf" + json.dumps({"version": 1, "apps": {"Mail": ["Sign"]}}).encode())
     assert store.all() == {"Mail": ["Sign"]}
+
+
+def test_a_data_folder_that_is_a_file_is_a_plain_error(tmp_path):
+    # upstream #457, #1874: an OSError while changing notes was a traceback.
+    (tmp_path / "data").write_text("not a folder")
+    store = AppNotes.in_data_dir(tmp_path / "data")
+    for change in (lambda: store.add("Mail", "Sign"), lambda: store.remove("Mail"), store.clear):
+        with pytest.raises(AppNotesError, match="cannot change"):
+            change()

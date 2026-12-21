@@ -215,7 +215,17 @@ class AppNotes:
         an exclusive lock on a lock file next to the notes for the whole
         read-modify-write, flock on macOS and Linux and msvcrt.locking on
         Windows. Writes go through a unique temp file and an atomic replace,
-        so a reader never sees half a file."""
+        so a reader never sees half a file. A storage OSError (also one from
+        the change inside) is an AppNotesError: a plain message for the CLI
+        and an object for --json, not a traceback."""
+        try:
+            with self._lock_file():
+                yield
+        except OSError as exc:
+            raise AppNotesError(f"cannot change {self.path}: {exc}") from exc
+
+    @contextmanager
+    def _lock_file(self):
         # Private like the rest of the data folder (tasks, control endpoint).
         make_private_dirs(self.path.parent)
         fd = os.open(self.path.with_name(self.path.name + ".lock"), os.O_CREAT | os.O_RDWR, 0o600)
