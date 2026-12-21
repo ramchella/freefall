@@ -93,3 +93,17 @@ def test_an_empty_or_unsupported_answer_keeps_the_saved_list(tmp_path, vendor, e
     assert stale.source.startswith("stale cache") and "no models" in stale.source
     assert stale.fetched_at == 1000 and [m.id for m in stale.models] == ["old"]
     assert path.read_bytes() == before
+
+
+def test_only_a_list_of_names_turns_a_capability_on():
+    # upstream #1895: `in` on a table or a string matched keys and substrings.
+    [m] = catalog.parse(
+        "openrouter",
+        {"data": [{"id": "a/b", "architecture": {"input_modalities": {"image": False}}, "supported_parameters": "no-tools"}]},
+    )
+    assert (m.vision, m.tools) == (False, False)
+    [m] = catalog.parse(
+        "vercel",
+        {"data": [{"id": "a/b", "tags": "no-vision", "modalities": {"input": {"image": False}}, "supported_parameters": "no-tools"}]},
+    )
+    assert (m.vision, m.tools) == (False, False)

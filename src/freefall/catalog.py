@@ -86,13 +86,20 @@ def _context(value: Any) -> int:
     return size
 
 
+def _names(value: Any) -> list[Any]:
+    """A capability field as a list of names. Only a list can turn a
+    capability on: `"image" in {"image": False}` or `"tools" in "no-tools"`
+    would be true, and the wrong answer would be cached."""
+    return value if isinstance(value, list) else []
+
+
 def _openrouter(entry: dict[str, Any]) -> Model | None:
     arch = _object(entry.get("architecture"))
-    inputs = arch.get("input_modalities") or []
+    inputs = _names(arch.get("input_modalities"))
     outputs = arch.get("output_modalities") or ["text"]
     if "text" not in outputs:
         return None
-    params = entry.get("supported_parameters") or []
+    params = _names(entry.get("supported_parameters"))
     return Model(
         id=str(entry["id"]),
         name=str(entry.get("name") or entry["id"]),
@@ -105,15 +112,15 @@ def _openrouter(entry: dict[str, Any]) -> Model | None:
 def _vercel(entry: dict[str, Any]) -> Model | None:
     if entry.get("type", "language") != "language":
         return None
-    tags = entry.get("tags") or []
+    tags = _names(entry.get("tags"))
     mods = _object(entry.get("modalities"))
     if "text" not in (mods.get("output") or ["text"]):
         return None
     return Model(
         id=str(entry["id"]),
         name=str(entry.get("name") or entry["id"]),
-        vision="vision" in tags or "image" in (mods.get("input") or []),
-        tools="tool-use" in tags or "tools" in (entry.get("supported_parameters") or []),
+        vision="vision" in tags or "image" in _names(mods.get("input")),
+        tools="tool-use" in tags or "tools" in _names(entry.get("supported_parameters")),
         context=_context(entry.get("context_window")),
     )
 
