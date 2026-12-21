@@ -646,3 +646,21 @@ def test_session_create_rejects_malformed_displays(display):
             await session.close()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "http, token, says",
+    [
+        ("127.0.0.1:99999", "x" * 32, "port must be 0-65535"),
+        ("127.0.0.1:abc", "x" * 32, "port must be 0-65535"),
+        ("localhost:8766", "x" * 32, "requires 127.0.0.1"),
+        ("8766", "x" * 32, "requires 127.0.0.1"),
+        ("127.0.0.1:8766", "", "FREEFALL_MCP_TOKEN"),
+    ],
+)
+def test_mcp_http_reports_a_bad_address_or_token_as_an_error(monkeypatch, capsys, http, token, says):
+    from freefall.cli import main
+
+    monkeypatch.setenv("FREEFALL_MCP_TOKEN", token)
+    assert main(["mcp", "--http", http]) == 2
+    assert says in capsys.readouterr().err
