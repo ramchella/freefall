@@ -398,11 +398,20 @@ def match(
     if verb == "press" and rest:
         chord = re.sub(r"^(the\s+)", "", rest, flags=re.I)
         chord = re.sub(r"\s(key|keys)$", "", chord, flags=re.I).strip()
-        words = chord.replace("+", " ").split()
-        if not words or len(words) > 5:
+        # "+" is both the separator and a key: parse_combo reads "cmd++" as cmd
+        # and the + key. Replacing every "+" with a space dropped that key and
+        # pressed a bare modifier ("press cmd +" posted a lone cmd, which on
+        # Windows opens Start). A "+" standing alone is the key when it ends
+        # the chord and a separator between two keys otherwise. Words stay
+        # joined by "+" so "ctrl+f 4" never reads as F4.
+        words = chord.split()
+        if len(words) > 1 and words[-1] == "+":
+            words[-1] = "plus"
+        words = [w for w in words if w != "+"]
+        if not words:
             return None
         keys = parse_combo("+".join(words))
-        if keys is None:
+        if keys is None or len(keys) > 5:
             return None
         return Intent("press", keys=tuple(keys))
 
@@ -452,7 +461,8 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
     if k == "repeat":
         return [f"scroll {x} {y} {_scaled(intent.dx, intent.scale)} {_scaled(intent.dy, intent.scale)}"]
     if k == "press":
-        return ["press " + "+".join(intent.keys)]
+        # Joining ("cmd", "+") gives "cmd++"; a lone "+" needs its name.
+        return ["press " + ("plus" if intent.keys == ("+",) else "+".join(intent.keys))]
     if k == "type":
         return ["type " + quote(intent.text)]
     if k == "open":

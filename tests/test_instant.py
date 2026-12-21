@@ -620,3 +620,29 @@ def test_open_refusals_stay_instant_and_never_call_planner(
 ])
 def test_explicit_messaging_app_keeps_the_full_request_on_the_planner_path(request_text, app):
     assert instant.messaging_app(request_text) == app
+
+
+@pytest.mark.parametrize(
+    ("text", "keys", "line"),
+    [
+        ("press cmd++", ("cmd", "+"), "press cmd++"),
+        ("press cmd +", ("cmd", "+"), "press cmd++"),
+        ("press ctrl +", ("control", "+"), "press control++"),
+        ("press plus", ("+",), "press plus"),
+        ("press cmd + shift + t", ("cmd", "shift", "t"), "press cmd+shift+t"),
+        ("press ctrl+f 4", ("control", "f", "4"), "press control+f+4"),
+        ("press ctrl+f 4++", ("control", "f", "4", "+"), "press control+f+4++"),
+    ],
+)
+def test_press_keeps_a_literal_plus_key(text, keys, line):
+    # upstream #1161, #2293: "press cmd +" posted a bare cmd (the Windows key opens Start).
+    intent = instant.match(text, platform="macos")
+    assert intent is not None and intent.keys == keys
+    assert instant.plan(intent, 640, 400) == [line]
+    parsed = parse_line(line)
+    assert isinstance(parsed, Command) and parsed.args["keys"] == list(keys)
+
+
+@pytest.mark.parametrize("text", ["press +", "press cmd+++", "press +cmd++", "press cmd++shift++", "press a b c d e f"])
+def test_press_with_an_empty_or_extra_key_goes_to_the_model(text):
+    assert instant.match(text, platform="macos") is None
