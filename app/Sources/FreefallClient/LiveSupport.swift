@@ -92,7 +92,11 @@ public enum AXSearch {
             let title = n.title, label = n.label
             let namedContainer = containerRoles.contains(role) && !(title.isEmpty && label.isEmpty) && containers < containerLimit
             if roles.contains(role) || namedContainer, let f = n.frame, f.width > 1, f.height > 1,
-               let p0 = m.toShot(f.minX, f.minY), let p1 = m.toShot(min(f.maxX, m.display.x + m.display.widthPt - 0.5),
+               // Clipped to the capture on every side: a pane scrolled partly
+               // out of view (its top above the window) is listed by its
+               // visible part, not dropped (final sanity run: "scroll the
+               // changelog" right after a page scroll found no pane).
+               let p0 = m.toShot(max(f.minX, m.display.x), max(f.minY, m.display.y)), let p1 = m.toShot(min(f.maxX, m.display.x + m.display.widthPt - 0.5),
                                                                      min(f.maxY, m.display.y + m.display.heightPt - 0.5))
             {
                 let id = n.identifier

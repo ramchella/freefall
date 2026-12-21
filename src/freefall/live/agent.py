@@ -344,6 +344,8 @@ class LiveAgent:
         self.single_dispatched = False
         # (speech turn, text) typed successfully: the same text is never typed twice for one request.
         self._typed_this_request: set[tuple[int, str]] = set()
+        self._approval_seg = None  # Segmenter while an announced approval waits
+        self._answer_tasks: set[asyncio.Task] = set()
         self.declined_turn: int | None = None
         self.last_page_scroll = float("-inf")
         self.last_click: tuple[int, str] | None = None
@@ -462,6 +464,7 @@ class LiveAgent:
                 if now - self.last_voice_t > VOICE_GAP_S:
                     self.voice_run_t = now - len(pcm) / 2 / 24000
                 self.last_voice_t = now
+            self._approval_audio(pcm)
             started = self.s.clock.now()
             await self.backend.send_audio(pcm, 24000)
             now = self.s.clock.now()
@@ -825,6 +828,50 @@ class LiveAgent:
         the current utterance said before this never answer it."""
         self.ann = (self.utterance_no, self.user_text)
         self.after_ann_run = None
+
+    def _approval_audio(self, pcm: bytes) -> None:
+        """While an announced approval waits, the microphone's utterances are
+        also transcribed on this Mac, so a spoken yes or no reaches the pill
+        when the provider sends no transcript for it (final sanity run: Gemini
+        heard the second "yes" as voice activity, sent no words, and the
+        approval expired). Same rules as a provider transcript
+        (Session.voice_answer): first answer wins, timing checked there.
+        Nothing leaves the Mac; without a downloaded model nothing happens."""
+        c = getattr(self.s, "confirming", None)
+        if c is None or getattr(c, "announced_t", None) is None:
+            if self._approval_seg is not None:
+                self._approval_seg = None
+            return
+        if self._approval_seg is None:
+            from ..audio.handsfree import Segmenter
+
+            self._approval_seg = Segmenter()
+        for seg in self._approval_seg.feed(pcm):
+            end = self.s.clock.now()
+            task = asyncio.get_running_loop().create_task(self._local_answer(seg.pcm, end - seg.total_s, end))
+            self._answer_tasks.add(task)  # not self.tasks: that set makes Live count as busy
+            task.add_done_callback(self._answer_tasks.discard)
+
+    async def _local_answer(self, pcm: bytes, start: float, end: float) -> None:
+        from ..audio import local_speech
+        from ..audio.stt import make_stt
+
+        cfg = self.s.cfg
+        spec = cfg.stt if local_speech.is_local(cfg.stt) else local_speech.downloaded()
+        answer = getattr(self.s, "voice_answer", None)
+        if spec is None or answer is None or getattr(self.s, "confirming", None) is None:
+            return
+        try:
+            async with asyncio.timeout(10):
+                text = await make_stt(spec, cfg).transcribe(pcm, 24000)
+        except Exception as exc:
+            await self._diagnostic("approval_local_stt", outcome=type(exc).__name__)
+            return
+        if confirm_answer(text) is None:
+            return
+        speaking = "freefall_speaking" if start < self.voice_out_until + PLAYBACK_SLACK_S else None
+        result = await answer(text, start, end, speaking=speaking, path="local_stt")
+        await self._diagnostic("approval_local_stt", outcome=result or "no_question")
 
     async def _voice_answer(self) -> str | None:
         """The user's finished utterance (a final transcript or VAD end) for

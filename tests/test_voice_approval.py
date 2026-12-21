@@ -291,6 +291,10 @@ def test_the_first_answer_wins_a_click_after_a_spoken_yes_changes_nothing(monkey
             await ack(ws, seen[-1][1]["cmds"][0])
             assert await work == [f"{DELETE} (ok)"]
             assert s.confirms_closed[q["confirm_id"]][1:] == ("approved", "voice")
+            # The same yes heard a second time (the Mac's own speech model after
+            # the provider's transcript) is no new answer: nothing is said.
+            assert await s.voice_answer("Yes.", None, s.clock.now(), path="local_stt") == "duplicate"
+            assert await s.voice_answer("No.", None, s.clock.now(), path="local_stt") == "stale"
 
     asyncio.run(run())
 

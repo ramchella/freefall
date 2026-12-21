@@ -677,6 +677,12 @@ class Session:
             if closed is None or not bare_answer(text) or is_stop(text):
                 return None
             key, (t, how, by) = closed
+            if by == "voice" and how == ("approved" if answer else "declined"):
+                # The same spoken answer heard twice (the provider's transcript
+                # and the Mac's own speech model, LiveAgent._approval_audio):
+                # the second copy is no new answer and gets no reply.
+                self.diag.ev("approval.voice_duplicate", confirm=key, approved=answer, path=path)
+                return "duplicate"
             log(f"approval: spoken answer after {key[:8]} closed ({how}): no question is waiting")
             self.diag.ev("approval.voice_late", confirm=key, approved=answer, closed=how, closed_by=by, path=path,
                          after_ms=round((self.clock.now() - t) * 1000))

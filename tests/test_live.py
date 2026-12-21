@@ -1866,3 +1866,38 @@ def test_scrolling_a_named_pane_targets_the_pane_not_its_heading():
     assert match_scroller("the", cands) is None
     # A click keeps preferring the control or text over a container of that name.
     assert match_ax("Changelog", cands)[0]["role"] == "AXStaticText"
+
+
+def test_a_spoken_yes_reaches_the_approval_when_the_provider_sends_no_words(monkeypatch):
+    """Final sanity run: Gemini heard "yes" as voice activity but sent no
+    transcript, and the approval expired. The Mac's own speech model hears it."""
+    from types import SimpleNamespace
+
+    import freefall.audio.local_speech as local_speech
+    import freefall.audio.stt as stt_mod
+
+    class STT:
+        async def transcribe(self, pcm, rate):
+            return "Yes."
+
+    monkeypatch.setattr(stt_mod, "make_stt", lambda spec, cfg: STT())
+    monkeypatch.setattr(local_speech, "is_local", lambda spec: True)
+
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        s.voice_answer = AsyncMock(return_value="answered")
+        speech = tone(0.6, rate=24000) + silence(1.0, rate=24000)
+        s.confirming = SimpleNamespace(announced_t=None)  # not said out loud yet: not listened for
+        agent._approval_audio(speech)
+        await asyncio.sleep(0.05)
+        assert not s.voice_answer.await_count
+        s.confirming = SimpleNamespace(announced_t=0.0)
+        for i in range(0, len(speech), 4800):
+            agent._approval_audio(speech[i:i + 4800])
+        await asyncio.gather(*agent._answer_tasks)
+        return s.voice_answer
+
+    answer = asyncio.run(run())
+    answer.assert_awaited_once()
+    assert answer.await_args.args[0] == "Yes." and answer.await_args.kwargs["path"] == "local_stt"
