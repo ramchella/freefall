@@ -52,6 +52,9 @@ def write_wav(path: str | Path, pcm: bytes, rate: int) -> None:
 
 def resample(pcm: bytes, src: int, dst: int) -> bytes:
     """Linear resampling of mono PCM16, good enough for speech."""
+    if len(pcm) % 2:
+        # Every rate pair rejects a half sample, the unchanged-rate path too.
+        raise ValueError("PCM16 audio must contain whole samples")
     if src == dst:
         return pcm
     s = array.array("h")
