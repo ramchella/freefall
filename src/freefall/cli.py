@@ -894,6 +894,16 @@ def watch_user_input(brain, executor, loop):
     return on_user_input
 
 
+def watch_foreground(executor, platform: str | None = None) -> None:
+    """On Windows, a live type line stops when another window takes the
+    foreground between its chunks (Executor.foreground). The window is read
+    as the refocus reader reads it (act/focus.py WindowsFrontApp)."""
+    if (platform or sys.platform) == "win32":
+        from .act.focus import WindowsFrontApp
+
+        executor.foreground = WindowsFrontApp().front_pid
+
+
 async def _run_async(args, cfg: Config) -> int:
     from .act.backend import make_input_backend
     from .act.executor import Executor
@@ -946,6 +956,7 @@ async def _run_async(args, cfg: Config) -> int:
     killswitch = KillSwitch()
     exec_backend = make_input_backend(live)
     executor = Executor(exec_backend, clock, killswitch, live=live)
+    watch_foreground(executor)
     call_soon = asyncio.get_running_loop().call_soon_threadsafe
 
     def capture_lost() -> None:
