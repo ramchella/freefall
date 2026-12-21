@@ -112,11 +112,17 @@ class Bridge:
                 async with asyncio.timeout(CONTROL_QUERY_TIMEOUT_S if op in CONTROL_QUERIES else None):
                     writer.write(json.dumps(request).encode() + b"\n")
                     await writer.drain()
-                    response = json.loads(await reader.readline())
+                    raw = await reader.readline()
             except TimeoutError:
                 raise ValueError("Brain control query timed out") from None
             finally:
                 writer.close()
+            try:
+                response = json.loads(raw)  # b"" when the brain closed early
+            except ValueError:  # JSONDecodeError and UnicodeDecodeError
+                response = None
+            if not isinstance(response, dict):
+                raise ValueError("The brain's control channel closed or sent an unreadable reply")
             if token is not None and response.get("error") == "unauthorized":
                 response = {}  # endpoint file from an older run: use the local session
             if "error" in response:

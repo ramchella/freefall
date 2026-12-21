@@ -48,6 +48,20 @@ def test_control_queries_time_out_without_local_fallback(monkeypatch, platform, 
 
 
 @pytest.mark.parametrize("platform", ["darwin", "win32"])
+@pytest.mark.parametrize("reply", [b"", b"not json\n", b"\xff\xfe\n", b"[1, 2]\n", b"null\n"])
+def test_an_empty_or_malformed_reply_is_a_clear_error(monkeypatch, platform, reply):
+    async def run():
+        reader = SimpleNamespace(readline=AsyncMock(return_value=reply))
+        writer = Mock(drain=AsyncMock())
+        connection(monkeypatch, platform, reader, writer)
+        with pytest.raises(ValueError, match="control channel"):
+            await mcp.Bridge().call("tasks")
+        writer.close.assert_called_once()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
 def test_control_query_returns_normal_reply(monkeypatch, platform):
     async def run():
         reader = SimpleNamespace(readline=AsyncMock(return_value=b'{"value": []}\n'))
