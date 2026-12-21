@@ -365,6 +365,45 @@ async def _local_servers(cfg: Config, transport=None) -> list[tuple[str, str]]:
     return out
 
 
+async def ollama_context_check(cfg: Config, transport=None) -> str | None:
+    """A fix when a model Ollama has loaded has a context window too small
+    for a planner turn (a stock install gives 4096 tokens, and every request
+    then fails with HTTP 400 "the prompt is longer than the context length").
+    Reads Ollama's native /api/ps (`context_length` of each loaded model) on
+    this computer only: a remote Ollama is never asked. A model that is not
+    loaded has no known context, so nothing is said about it."""
+    import httpx
+
+    from .providers.openai_compatible import OLLAMA_CONTEXT_FIX, OLLAMA_CONTEXT_MIN
+
+    try:
+        url = cfg.base_url("ollama")
+    except ValueError:
+        return None
+    if not url or not _is_loopback(url):
+        return None
+    root = url[: -len("/v1")] if url.endswith("/v1") else url
+    key = cfg.api_key("ollama")
+    headers = {"authorization": f"Bearer {key}"} if key else None
+    try:
+        async with httpx.AsyncClient(timeout=0.5, trust_env=False, transport=transport) as c:
+            r = await c.get(f"{root}/api/ps", headers=headers)
+        models = r.json().get("models") if r.status_code == 200 else None
+    except Exception:
+        return None
+    small = []
+    for m in models if isinstance(models, list) else []:
+        ctx = m.get("context_length") if isinstance(m, dict) else None
+        if isinstance(ctx, int) and 0 < ctx < OLLAMA_CONTEXT_MIN:
+            small.append(f"{m.get('name') or m.get('model') or 'a model'} ({ctx} tokens)")
+    if not small:
+        return None
+    return (
+        f"{OLLAMA_CONTEXT_FIX}. Ollama has loaded {', '.join(small)}; a Freefall request needs at least "
+        f"{OLLAMA_CONTEXT_MIN} tokens, so every request to it fails. Check with: ollama ps (CONTEXT column)."
+    )
+
+
 LOCAL_SERVERS = {
     "ollama": ("Ollama", "ollama serve"),
     "lmstudio": ("LM Studio", "start the server in LM Studio"),
@@ -864,6 +903,11 @@ def cmd_doctor(args) -> int:
         fixes.append(voice_fix)
     if plan_fix:
         fixes.append(plan_fix)
+    # Only when Freefall plans on Ollama (here or in the app's "Local"): a
+    # small context on a model it does not use is not a problem.
+    uses_ollama = "ollama" in (split_spec(cfg.provider)[0], APP_PROVIDERS.get((selection[0] or "").lower()))
+    if uses_ollama and "ollama" in up and (ctx_fix := asyncio.run(ollama_context_check(cfg))):
+        fixes.append(ctx_fix)
     for note in doctor_notes(cfg):
         print()
         print_report(f"Note: {note}", rest="  ")

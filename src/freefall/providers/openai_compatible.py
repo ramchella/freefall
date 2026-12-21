@@ -3,6 +3,7 @@ server that speaks /v1/chat/completions. OpenRouter subclasses this."""
 
 from __future__ import annotations
 
+import re
 from typing import AsyncIterator, Sequence
 from urllib.parse import urlsplit
 
@@ -18,6 +19,41 @@ OLLAMA_PORT = 11434
 # reads `think`. Ollama ignores fields it does not know, so both are sent and
 # whichever this Ollama version reads takes effect.
 OLLAMA_THINK_OFF = {"reasoning_effort": "none", "think": False}
+
+# Ollama's context window. A stock install gives a model 4096 tokens on a Mac
+# with less than 24 GiB of GPU memory (docs.ollama.com/context-length), and a
+# planner turn (system prompt, element table, screenshot, history) is longer,
+# so every request fails with HTTP 400 "the prompt is longer than the context
+# length currently available to the model". /v1/chat/completions has no field
+# for the context size (docs.ollama.com/api/openai-compatibility: "The OpenAI
+# API does not have a way of setting the context size"; its request has no
+# `options`, so `num_ctx` is dropped), so Freefall cannot ask for more per
+# request: the user sets it on the server. OLLAMA_CONTEXT_RECOMMENDED is what
+# the fix names; below OLLAMA_CONTEXT_MIN `freefall doctor` warns.
+OLLAMA_CONTEXT_RECOMMENDED = 32768
+OLLAMA_CONTEXT_MIN = 16384
+OLLAMA_CONTEXT_FIX = (
+    f"Ollama's context is too small for Freefall: quit Ollama and start it with "
+    f"OLLAMA_CONTEXT_LENGTH={OLLAMA_CONTEXT_RECOMMENDED}, or set Context length to "
+    f"{OLLAMA_CONTEXT_RECOMMENDED // 1024}k in the Ollama app's settings"
+)
+# Ollama's wording ("the prompt is longer than the context length currently
+# available to the model"), and the "exceeds the context length" form some
+# versions and llama.cpp servers use.
+_CONTEXT_TOO_SMALL = re.compile(
+    r"longer than the context length|exceeds? (the )?(available )?context (length|size)", re.I
+)
+
+
+def ollama_context_error(exc: ProviderError) -> ProviderError | None:
+    """The actionable error for Ollama's "prompt is longer than the context
+    length" reply, with the server's own words kept after the fix (the fix
+    first: the app shows only the first few hundred characters). None for
+    any other error. Status and Retry-After are kept for blip_delay."""
+    text = str(exc)
+    if not _CONTEXT_TOO_SMALL.search(text):
+        return None
+    return ProviderError(f"{OLLAMA_CONTEXT_FIX} ({text})", status=exc.status, retry_after=exc.retry_after)
 
 
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
@@ -94,29 +130,37 @@ class OpenAICompatibleProvider:
         if not self.base_url:
             raise ProviderError(f"no base URL for {self.vendor}")
         self.timing = StreamTiming()
-        async for ev in sse_json(
-            f"{self.base_url}/chat/completions",
-            headers=self.headers(),
-            payload=self.payload(messages, images, max_tokens),
-            timing=self.timing,
-            base_url=self.base_url,
-            model_spec=self.name,
-        ):
-            if "error" in ev:
-                err = ev["error"]
-                msg = err.get("message", "") if isinstance(err, dict) else str(err)
-                raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
-            for choice in ev.get("choices") or []:
-                text = (choice.get("delta") or {}).get("content")
-                if text:
-                    self.timing.mark_token()
-                    yield text
-                if choice.get("finish_reason") == "length":
-                    self.timing.truncated = True
-            usage = ev.get("usage")
-            if usage:
-                self.timing.input_tokens = usage.get("prompt_tokens")
-                self.timing.output_tokens = usage.get("completion_tokens")
+        try:
+            async for ev in sse_json(
+                f"{self.base_url}/chat/completions",
+                headers=self.headers(),
+                payload=self.payload(messages, images, max_tokens),
+                timing=self.timing,
+                base_url=self.base_url,
+                model_spec=self.name,
+            ):
+                if "error" in ev:
+                    err = ev["error"]
+                    msg = err.get("message", "") if isinstance(err, dict) else str(err)
+                    raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
+                for choice in ev.get("choices") or []:
+                    text = (choice.get("delta") or {}).get("content")
+                    if text:
+                        self.timing.mark_token()
+                        yield text
+                    if choice.get("finish_reason") == "length":
+                        self.timing.truncated = True
+                usage = ev.get("usage")
+                if usage:
+                    self.timing.input_tokens = usage.get("prompt_tokens")
+                    self.timing.output_tokens = usage.get("completion_tokens")
+        except ProviderError as exc:
+            # Only Ollama: other compatible servers set their context their
+            # own way, and the OLLAMA_CONTEXT_LENGTH fix would mislead there.
+            better = ollama_context_error(exc) if is_ollama(self.vendor, self.base_url) else None
+            if better is None:
+                raise
+            raise better from exc
         self.timing.mark_done()
 
 
