@@ -61,6 +61,15 @@ pub fn loopback_addr(url: &str) -> Result<SocketAddr, String> {
 /// up (at most 64 KiB each), so a busy brain is held back by TCP, not memory.
 const PIPE_CHUNKS: usize = 64;
 
+/// A frame write that cannot finish for this long means the brain stopped
+/// reading (a wedged brain with its socket open). Long enough for a busy
+/// brain to catch up; without it the write blocked forever, and with it the
+/// whole client loop, Esc twice included.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Said when a write to the brain timed out.
+const STOPPED_READING: &str = "the brain stopped reading (write timed out)";
+
 /// `timeout` from now, or a year from now when that would overflow.
 fn deadline_after(timeout: Duration) -> Instant {
     let now = Instant::now();
@@ -82,8 +91,10 @@ fn reader_gone() -> io::Error {
 /// and a later call failed with WSA_IO_PENDING ("Overlapped I/O operation is
 /// in progress", os error 997), which ended the session. Instead one thread
 /// blocks in `read` with no timeout and hands each chunk over a channel;
-/// `recv` waits on the channel for at most its timeout. Writes stay blocking
-/// writes on the socket, as before. Dropping the pipe shuts the socket down;
+/// `recv` waits on the channel for at most its timeout. Writes are blocking
+/// writes on the socket, bounded by a send timeout (SO_SNDTIMEO, which leaves
+/// reads alone): one that expires is an error that ends the session, and the
+/// socket is not used again. Dropping the pipe shuts the socket down;
 /// the thread ends when the brain closes its end (on Windows, a shutdown does
 /// not wake a read that is already blocked, so a brain that hangs with the
 /// socket open keeps one parked thread until it closes or exits).
@@ -202,7 +213,13 @@ impl Read for Pipe {
 
 impl Write for Pipe {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.tcp.write(bytes)
+        // The send timeout expired (WouldBlock on Unix, TimedOut on Windows).
+        // Never WouldBlock here: `recv` reads that as "nothing arrived yet"
+        // when Tungstenite flushes a pending reply while it reads.
+        self.tcp.write(bytes).map_err(|e| match e.kind() {
+            ErrorKind::WouldBlock | ErrorKind::TimedOut => io::Error::new(ErrorKind::TimedOut, STOPPED_READING),
+            _ => e,
+        })
     }
     fn flush(&mut self) -> io::Result<()> {
         self.tcp.flush()
@@ -223,9 +240,16 @@ pub struct WsTransport {
 
 impl WsTransport {
     pub fn connect(url: &str, timeout: Duration) -> Result<Self, String> {
+        Self::connect_with(url, timeout, WRITE_TIMEOUT)
+    }
+
+    fn connect_with(url: &str, timeout: Duration, write_timeout: Duration) -> Result<Self, String> {
         let addr = loopback_addr(url)?;
         let stream = TcpStream::connect_timeout(&addr, timeout).map_err(|e| format!("cannot reach the brain: {e}"))?;
         stream.set_nodelay(true).ok();
+        stream
+            .set_write_timeout(Some(write_timeout))
+            .map_err(|e| e.to_string())?;
         let mut pipe = Pipe::new(stream).map_err(|e| e.to_string())?;
         pipe.block_until = Some(deadline_after(timeout));
         let (mut ws, _resp) = tungstenite::client::client(url, pipe).map_err(|e| format!("handshake failed: {e}"))?;
@@ -579,6 +603,36 @@ mod tests {
                 Ok(Some(Incoming::Closed)) | Err(_) => break,
                 Ok(other) => assert!(std::time::Instant::now() < deadline, "still {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_brain_that_stops_reading_ends_a_write_with_a_reason() {
+        // A wedged brain holding its socket open: the client's frame writes
+        // blocked forever once the buffers filled (upstream #1547).
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let (url, _brain) = brain(move |ws| {
+            let _ = held.recv_timeout(Duration::from_secs(30));
+            drop(ws);
+        });
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut t = WsTransport::connect_with(&url, Duration::from_secs(5), Duration::from_millis(500)).unwrap();
+            let frame = vec![7u8; 256 * 1024];
+            for _ in 0..400 {
+                if let Err(e) = t.send_binary(frame.clone()) {
+                    let _ = tx.send(Some(e));
+                    return;
+                }
+            }
+            let _ = tx.send(None);
+        });
+        let outcome = rx.recv_timeout(Duration::from_secs(20));
+        let _ = release.send(());
+        match outcome {
+            Ok(Some(e)) => assert!(e.contains(STOPPED_READING), "{e}"),
+            Ok(None) => panic!("100 MiB went out to a brain that reads nothing"),
+            Err(_) => panic!("a write to a brain that stopped reading never returned"),
         }
     }
 }
