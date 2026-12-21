@@ -355,6 +355,18 @@ def test_small_changes_never_trigger_needs_replan():
     assert not brain._small_change(f)
 
 
+def test_a_changed_rect_that_is_not_four_numbers_is_not_small():
+    # Upstream #1377/#2267: a rect of strings or None was a TypeError inside
+    # the replan watcher, not a "not small".
+    brain, *_ = make(['done "x"\n'])
+    f = Frame(b"", 1000, 500, 0.0)
+    for rect in (["0", "0", "50", "50"], [0, 0, 50], [0, 0, 50, "50"], [0, 0, 50, None]):
+        f.meta["changed_rect"] = rect
+        assert not brain._small_change(f)
+    f.meta["changed_rect"] = [0, 0, 50.0, 50]
+    assert brain._small_change(f)
+
+
 def test_a_new_window_is_never_a_small_change():
     brain, *_ = make(['done "x"\n'])
     base = Frame(b"", 1000, 500, 0.0)
