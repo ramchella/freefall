@@ -1733,6 +1733,32 @@ def test_live_stop_tool_cancels_delegated_job_and_allows_followup():
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("previous", [None, 7.0])
+def test_denied_act_does_not_reset_the_screen_check_wait(monkeypatch, previous):
+    """Upstream #2536: a denied line never ran, so a later check must not wait
+    for a frame taken after it."""
+
+    async def run():
+        s, sent = live_confirm_session(monkeypatch)
+        s.clock.now = Mock(return_value=10.0)
+        agent = LiveAgent(s, FakeLiveBackend(), None, None)
+        agent.last_act_t = previous
+        try:
+            async with asyncio.timeout(3):
+                action = asyncio.create_task(agent.tool_act(["press tab"]))
+                ask = await next_of(sent, "confirm.request")
+                await s.receive(
+                    json.dumps(dict(type="confirm.reply", data=dict(confirm_id=ask["confirm_id"], approved=False)))
+                )
+                assert not (await action)["ok"] and agent.denials == 1
+                assert not s.acted
+                assert agent.last_act_t == previous
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
 def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch):
     async def run():
         s, sent = live_confirm_session(monkeypatch)

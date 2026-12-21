@@ -1142,10 +1142,13 @@ class LiveAgent:
                     if page_scroll and not act_failed(status):
                         self.last_page_scroll = time.monotonic()
                     done.append(status)
-                    self.last_act_t = self.s.clock.now()
+                    if act_denied(status):
+                        # Nothing was posted: a later check still belongs to
+                        # the previous action, if any.
+                        self.denials += 1
+                    else:
+                        self.last_act_t = self.s.clock.now()
                     if act_failed(status):
-                        if act_denied(status):
-                            self.denials += 1
                         result = {"ok": False, "done": done, "error": status}
                         if self.declined_turn is not None:
                             result["note"] = WAIT_FOR_USER
