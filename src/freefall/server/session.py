@@ -709,6 +709,11 @@ class Session:
                 return
             if not self.guard_tripped():
                 await self.start(text, user=True, pointer=pointer)  # spoken by the user
+        except DryRunOnly as exc:
+            # Same refusal a typed request gets (Hub.websocket): the scripted
+            # model only runs in dry-run, so say that instead of "audio failed".
+            self.last_error = str(exc)
+            await self.emit("error", code="dry_run_only", message=str(exc))
         except MissingSTTKey as exc:
             await self.audio_error(
                 _fit(
