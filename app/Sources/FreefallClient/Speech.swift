@@ -209,7 +209,14 @@ public final class OpenAISpeech: SpeechEngine {
                 }
                 guard current(gen) else { return }
                 let even = pending.count - pending.count % 2
-                if even > 0 { sink.play(pending.prefix(even)); played = true }
+                if even > 0 {
+                    sink.play(pending.prefix(even))
+                } else if !played {
+                    // A successful stream can end without one PCM16 sample:
+                    // read the line on-device instead of dropping it.
+                    onError?("cloud voice returned no audio; using the on-device voice")
+                    fallback?.speak(text)
+                }
             } catch {
                 guard current(gen) else { return }
                 onError?("cloud voice failed: \(Self.describe(error)); using the on-device voice")
