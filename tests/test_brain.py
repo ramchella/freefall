@@ -67,6 +67,44 @@ def test_a_rejected_line_stops_the_rest_of_its_reply_but_not_the_run():
     assert "The 2 line(s) after the rejected line did not run: 'type \"hello\"'; 'done \"ok\"'" in told
 
 
+def test_a_release_after_a_rejected_line_still_runs():
+    # As after a refusal: the shift held before the rejected click is let go
+    # in the same turn, so the next turn's typing is not shifted (upstream #1885).
+    brain, provider, backend, _ = make(["hold shift\nclick 99999 10\nrelease shift\n", 'type "abc"\ndone "ok"\n'])
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "done"
+    assert [t.command for t in result.timings] == ["hold shift", "release shift", 'type "abc"', 'done "ok"']
+    kinds = [(e.kind, e.key) for e in backend.posted]
+    assert kinds.index(("key_up", "shift")) < next(i for i, e in enumerate(backend.posted) if e.kind == "unicode")
+    assert all(e.flags == 0 for e in backend.posted if e.kind == "unicode")
+    told = "\n".join(str(m.content) for m in provider.calls[1]["messages"])
+    assert "after the rejected line did not run" not in told
+
+
+def test_a_mouse_release_after_a_rejected_line_still_runs():
+    # A drag in progress when a line is rejected: the release lets go of the
+    # button instead of leaving it down into the next turn.
+    brain, provider, backend, _ = make(
+        ["move 10 10\nhold mouse left\nmove 40 40\nclick 99999 10\nrelease mouse\n", 'done "ok"\n']
+    )
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "done"
+    assert "release mouse" in [t.command for t in result.timings]
+    kinds = [e.kind for e in backend.posted]
+    assert kinds.count("mouse_down") == kinds.count("mouse_up") == 1
+
+
+def test_an_idle_mouse_release_after_a_rejected_line_is_still_skipped():
+    # Nothing is held: the release lets go of nothing, so it is skipped like
+    # any other line after the rejected one.
+    brain, provider, backend, _ = make(["click 99999 10\nrelease mouse\n", 'done "ok"\n'])
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "done"
+    assert [t.command for t in result.timings] == ['done "ok"']
+    told = "\n".join(str(m.content) for m in provider.calls[1]["messages"])
+    assert "The 1 line(s) after the rejected line did not run: 'release mouse'" in told
+
+
 def test_target_decider_sees_the_newest_frame():
     brain, _, _, decider = make('done "ok"\n', verify_done=False)
     brain.cursor = lambda: (50, 30)
