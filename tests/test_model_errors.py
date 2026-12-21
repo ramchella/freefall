@@ -215,3 +215,9 @@ def test_error_text_cuts_a_url_glued_to_cjk_text(prefix):
     # A Unicode \b saw no word boundary there, so path and query showed (upstream #1652).
     exc = ValueError(f"{prefix}https://service.example/v1/teams/alpha?region=cn timeout")
     assert error_text(exc) == f"ValueError: {prefix}https://service.example/… timeout"
+
+
+def test_error_text_keeps_the_host_when_the_path_holds_an_at_sign():
+    # Cutting at the path's "@" named "alice" as the host (upstream #1976).
+    text = error_text(RuntimeError("denied for https://example.org/users/@alice/profile"))
+    assert text == "RuntimeError: denied for https://example.org/…"

@@ -51,6 +51,9 @@ def _scrub_url_credentials(match: re.Match[str]) -> str:
     at = token.rfind("@")
     if at < start + 3:
         return token
+    userinfo = token[start + 3 : at]
+    if "/" in userinfo and ":" not in userinfo:
+        return token  # "https://h/users/@alice": an "@" in the path, no user:pass
     return token[:start] + "://" + MARK + token[at:]
 
 
@@ -421,8 +424,11 @@ def _url_origin(match: re.Match[str]) -> str:
         # The tail is outside the URL but may hold another one after a ")".
         tail = _URL.sub(_url_origin, tail) if "://" in tail else tail
     scheme_end = url.find("://")
-    at = url.rfind("@")
-    if at > scheme_end:  # user:password@ (already scrubbed by redact) is dropped
+    # user:password@ (already scrubbed by redact) is dropped; an "@" in the
+    # path ("https://h/users/@alice") is not userinfo, so look only in the authority.
+    authority_end = min((j for j in (url.find(c, scheme_end + 3) for c in "/?#") if j >= 0), default=len(url))
+    at = url.rfind("@", scheme_end + 3, authority_end)
+    if at > scheme_end:
         url = url[: scheme_end + 3] + url[at + 1 :]
     try:
         parts = urlsplit(url)
