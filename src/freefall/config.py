@@ -403,7 +403,13 @@ def _checked(key: str, current: Any, value: Any) -> Any:
     elif isinstance(current, float):
         expected, ok = "a number", isinstance(value, (int, float)) and not isinstance(value, bool)
         if ok:
-            value = float(value)
+            try:
+                value = float(value)
+            except OverflowError:
+                expected, ok = "a finite number", False
+            else:
+                if not math.isfinite(value):
+                    expected, ok = "a finite number", False
     elif isinstance(current, str):
         expected, ok = "a string", isinstance(value, str)
     elif isinstance(current, list):
@@ -614,7 +620,11 @@ def load_config(
             setattr(cfg, name, _coerce(getattr(cfg, name), os.environ[env], env))
             named.add(name)
     if overrides:
-        named |= _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
+        try:
+            named |= _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
+        except ValueError as exc:
+            # `--fps nan` says so as an error line, not a traceback.
+            raise ConfigError(str(exc)) from None
     if app_provider and not (overrides or {}).get("provider"):
         _app_provider(cfg, app_provider, "provider" in named)
         named.add("provider")
