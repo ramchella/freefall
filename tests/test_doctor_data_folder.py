@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 
 import pytest
 
@@ -97,6 +98,40 @@ def test_a_folder_where_no_file_can_be_created_is_reported(tmp_path, monkeypatch
     monkeypatch.setattr(datadir.tempfile, "mkstemp", refuse)
     text = joined(datadir.report(tmp_path))
     assert "not writable (Access is denied)" in text
+
+
+def test_a_runs_folder_that_cannot_be_listed_is_named_not_counted_as_empty(tmp_path, monkeypatch):
+    # Simulated so it holds on every OS and for any user: the folder is there,
+    # only listing it fails (a runs/ made under sudo, for example).
+    Telemetry(str(tmp_path / "runs"), SessionClock())
+    runs = tmp_path / "runs"
+    real = datadir.Path.iterdir
+
+    def iterdir(self):
+        if self == runs:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self)
+
+    monkeypatch.setattr(datadir.Path, "iterdir", iterdir)
+    text = joined(datadir.report(tmp_path))
+    assert "runs/" in text and "cannot be read (Permission denied)" in text
+    assert "timing log(s)" not in text
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="POSIX mode bits, not root")
+@pytest.mark.skipif(
+    sys.version_info >= (3, 14), reason="Python 3.14+ Path.exists() returns False instead of raising: no crash"
+)
+def test_a_data_folder_that_cannot_be_read_is_one_line_not_a_traceback(tmp_path):
+    locked = tmp_path / "data"
+    locked.mkdir()
+    os.chmod(locked, 0)
+    try:
+        text = joined(datadir.report(locked))
+    finally:
+        os.chmod(locked, 0o700)
+    assert str(locked) in text and "cannot be read (Permission denied)" in text
+    assert "nothing stored yet" not in text
 
 
 def test_reporting_writes_nothing(tmp_path):

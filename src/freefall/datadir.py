@@ -95,6 +95,10 @@ def _writable(folder: Path) -> str:
     return "writable"
 
 
+def _unreadable(exc: OSError) -> str:
+    return f"cannot be read ({exc.strerror or type(exc).__name__})"
+
+
 def _notes_problem(path: Path) -> str:
     try:
         text = path.read_text(encoding="utf-8")
@@ -161,8 +165,12 @@ def stores(data_dir: str | Path) -> list[Store]:
         )
     runs = folder / RUNS_DIR
     if runs.is_dir():
-        logs = [p for p in runs.iterdir() if p.is_file() and LOG_NAME.fullmatch(p.name)]
-        out.append(Store(RUNS_DIR + "/", f"{len(logs)} timing log(s)", _tree_size(runs)))
+        try:
+            logs = [p for p in runs.iterdir() if p.is_file() and LOG_NAME.fullmatch(p.name)]
+        except OSError as exc:  # e.g. made under sudo: say so, not "0 timing logs"
+            out.append(Store(RUNS_DIR + "/", "timing logs", 0, _unreadable(exc)))
+        else:
+            out.append(Store(RUNS_DIR + "/", f"{len(logs)} timing log(s)", _tree_size(runs)))
     return out
 
 
@@ -171,7 +179,11 @@ def report(data_dir: str | Path) -> list[str]:
     folder = Path(data_dir).expanduser()
     privacy, why = _privacy(folder)
     lines = [f"\nData folder: {folder} ({privacy}, {_writable(folder)}; {why})"]
-    items = stores(folder)
+    try:
+        items = stores(folder)
+    except OSError as exc:  # the folder itself cannot be searched, e.g. made under sudo
+        lines.append(f"  its contents {_unreadable(exc)}")
+        return lines
     if not items:
         lines.append("  nothing stored yet")
         return lines
