@@ -1717,3 +1717,17 @@ def test_live_start_error_hides_proxy_passwords_with_slash_or_at(monkeypatch, ca
     for text in (shown, log):
         assert "InvalidProxy" in text and "127.0.0.1:9" in text
         assert "Pr0xy" not in text and "S3cret" not in text, text
+
+
+def test_this_stays_a_stop_word_in_ax_matching():
+    # "this" used to be depluralised to "thi" before the stop-word filter, so
+    # it prefix-matched an unrelated control (upstream #1633, #2308).
+    from freefall.live.resolve import words
+
+    assert words("this buttons") == ["this", "button"]
+    save = dict(role="AXButton", title="Save", x=10, y=10, w=80, h=30)
+    think = dict(role="AXButton", title="Think", x=10, y=50, w=80, h=30)
+    third = dict(role="AXButton", title="Third Party", x=10, y=90, w=80, h=30)
+    assert match_ax("click this", [save, think]) is None
+    assert match_ax("this button", [think, save, third]) == match_ax("that button", [think, save, third])
+    assert match_ax("this button", [save])[0] is save

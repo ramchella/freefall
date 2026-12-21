@@ -106,7 +106,10 @@ INTERACTIVE = (
 def words(text: str) -> list[str]:
     out = []
     for w in re.findall(r"[^\W_]+", text.casefold()):
-        out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
+        # Keep stop words whole: "this" depluralised to "thi" would slip past
+        # the STOP filter and prefix-match a control such as "Think".
+        stem = w not in STOP and len(w) > 3 and w.endswith("s") and not w.endswith("ss")
+        out.append(w[:-1] if stem else w)
     return out
 
 
