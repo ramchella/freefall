@@ -337,3 +337,22 @@ def test_a_dropped_recording_never_uses_its_early_transcript(monkeypatch):
             assert not s.tasks.list()
 
     asyncio.run(run())
+
+
+def test_a_failed_early_run_replaced_by_a_new_one_is_retrieved():
+    """Upstream #966: no 'Task exception was never retrieved' for a superseded failed run."""
+    import gc
+
+    async def run():
+        unretrieved = []
+        asyncio.get_running_loop().set_exception_handler(lambda loop, ctx: unretrieved.append(ctx))
+        early = EarlyTranscriber(CountingSTT(fail=True), RATE)
+        feed_all(early, voiced(500), quiet(300))
+        await asyncio.sleep(0.01)  # the first run fails
+        feed_all(early, voiced(400), quiet(300))
+        assert early.stats.started == 2
+        await early.take()
+        gc.collect()
+        assert unretrieved == []
+
+    asyncio.run(run())

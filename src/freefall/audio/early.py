@@ -154,6 +154,9 @@ class EarlyTranscriber:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             return  # no event loop: the caller transcribes at the end as before
+        old = self._task
+        if old is not None and old.done() and not old.cancelled():
+            old.exception()  # retrieved: no "never retrieved" warning for a failed run
         self._snap_noise_db = self.noise_db
         self._valid = True
         self.stats.started += 1
