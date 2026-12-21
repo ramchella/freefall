@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -57,6 +57,13 @@ const DENIED: &[&str] = &[
     r#"powershell -Command "kill 1""#,
     r"cmd /c kill 1234",
     r"Get-Process; kill -Name notepad",
+    // A quoted path with spaces before the command (#1351).
+    r#"cmd /c "C:\Program Files\Git\usr\bin\rm.exe" -rf C:\x"#,
+    r#"cmd /c "C:\Program Files\Git\usr\bin\del.exe" C:\x"#,
+    r#"& "C:\Program Files\x\taskkill.exe" /f /im a"#,
+    r"& 'C:\Program Files\x\shutdown.exe' /s /t 0",
+    r#""C:\Program Files\x\diskpart.exe""#,
+    r#"& "C:\Program Files\PowerShell\7\pwsh.exe" -enc SQBFAFgA"#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -89,6 +96,11 @@ const ALLOWED: &[&str] = &[
     r#"pwsh -Command "Get-Process notepad""#,
     r"echo kill 1234",
     r"skill -Id 1",
+    r#"& "C:\Program Files\PowerShell\7\pwsh.exe" -File build.ps1"#,
+    r#"cmd /c "C:\Program Files\Git\usr\bin\git.exe" status"#,
+    r#"Get-Content "C:\Program Files\app\readme.txt""#,
+    r#"Start-Process "C:\Program Files\app\app.exe""#,
+    r#"echo "C:\Program Files\x\rm.exe""#,
     "git status",
 ];
 
@@ -107,6 +119,9 @@ const UNITS: &[&str] = &[
     r"kill -x ",
     r"kill 1, ",
     r"spps",
+    r#""a\"#,
+    r#""\"#,
+    r"'a b\",
 ];
 
 #[test]

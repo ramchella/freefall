@@ -268,6 +268,9 @@ DENY_TEXT = re.compile(
 # soft hyphen in a folder name; a URL such as https://e.x/del is not a path),
 # and may start at a PowerShell environment variable (`$env:windir\system32\del`,
 # `${env:windir}\del`).
+# The path may also be quoted, spaces inside (`cmd /c "C:\Program
+# Files\Git\usr\bin\rm.exe" -rf x`); its folders are read possessively, one
+# at a time, so a long quoted text is read once.
 # A shell is cmd, powershell or pwsh (also quoted or at a quoted path:
 # `"C:\Windows\System32\cmd.exe" /c del`), %COMSPEC% or $env:ComSpec, with
 # switches attached or apart (`cmd/c del`, `cmd /s/c del`, `cmd /v:on /c
@@ -375,7 +378,8 @@ WINDOWS_DENY_TEXT = re.compile(
     rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
     rf"""|{_START_AFTER}{_WIN_START_WORD})"""
     r"""
-        @?(?:(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?
+        @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
+           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?
         (?:
             (?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher\s+/w|
                remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|

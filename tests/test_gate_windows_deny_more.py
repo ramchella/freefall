@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -70,6 +70,13 @@ DENIED = [
     'powershell -Command "kill 1"',
     "cmd /c kill 1234",
     "Get-Process; kill -Name notepad",
+    # A quoted path with spaces before the command (#1351).
+    'cmd /c "C:\\Program Files\\Git\\usr\\bin\\rm.exe" -rf C:\\x',
+    'cmd /c "C:\\Program Files\\Git\\usr\\bin\\del.exe" C:\\x',
+    '& "C:\\Program Files\\x\\taskkill.exe" /f /im a',
+    "& 'C:\\Program Files\\x\\shutdown.exe' /s /t 0",
+    '"C:\\Program Files\\x\\diskpart.exe"',
+    '& "C:\\Program Files\\PowerShell\\7\\pwsh.exe" -enc SQBFAFgA',
 ]
 
 ALLOWED = [
@@ -102,11 +109,16 @@ ALLOWED = [
     'pwsh -Command "Get-Process notepad"',
     "echo kill 1234",
     "skill -Id 1",
+    '& "C:\\Program Files\\PowerShell\\7\\pwsh.exe" -File build.ps1',
+    'cmd /c "C:\\Program Files\\Git\\usr\\bin\\git.exe" status',
+    'Get-Content "C:\\Program Files\\app\\readme.txt"',
+    'Start-Process "C:\\Program Files\\app\\app.exe"',
+    'echo "C:\\Program Files\\x\\rm.exe"',
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps"]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\"]
 
 
 @pytest.mark.parametrize("text", DENIED)
