@@ -1295,7 +1295,11 @@ class LiveAgent:
                     page_scroll = line in ("scroll up", "scroll down")
                     if page_scroll and requested_turn == self.speech_turn:
                         turn, done_pages = self.page_scrolls
-                        if turn == requested_turn and done_pages >= pages_asked(self.user_text):
+                        # turn_complete clears user_text after the model's first
+                        # call; last_utterance keeps this request's words (final
+                        # sanity run: "five pages" ran one page).
+                        asked = pages_asked(self.user_text.strip() or self.last_utterance)
+                        if turn == requested_turn and done_pages >= asked:
                             await self._diagnostic("action_skipped", outcome="pages_already_scrolled")
                             return {"ok": True, "done": done,
                                     "note": "The page already scrolled as far as the user asked. Wait for a new request."}

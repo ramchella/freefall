@@ -1931,8 +1931,12 @@ def test_a_page_scroll_request_scrolls_only_the_pages_it_asks_for():
         first = await agent.tool_scroll_page("down")
         second = await agent.tool_scroll_page("down")
         agent.speech_turn += 1
+        # As the provider delivers it: the words, then turn_complete clears
+        # user_text after the first call (last_utterance keeps them).
         agent.user_text = "Scroll down five pages."
-        many = [await agent.tool_scroll_page("down") for _ in range(6)]
+        many = [await agent.tool_scroll_page("down")]
+        agent.last_utterance, agent.user_text = agent.user_text, ""
+        many += [await agent.tool_scroll_page("down") for _ in range(5)]
         return first, second, many, sent
 
     first, second, many, sent = asyncio.run(run())
