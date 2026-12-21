@@ -19,12 +19,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     KEYBDINPUT, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS, MOUSEINPUT, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VkKeyScanExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GUITHREADINFO, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindowThreadProcessId,
-    PostMessageW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WindowFromPoint,
+    CS_DBLCLKS, GCL_STYLE, GUITHREADINFO, GetClassLongW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo,
+    GetSystemMetrics, GetWindowThreadProcessId, PostMessageW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WindowFromPoint,
 };
 
 use super::{monitor, probe};
-use crate::background::{self, Msg};
+use crate::background::{self, KeyRoute, Msg};
 use crate::keys::{self, EXTRA_INFO, Record};
 use crate::winlist;
 
@@ -32,6 +33,8 @@ use crate::winlist;
 /// skips it and `release_all` lets go of it.
 #[derive(Default)]
 pub struct WinInput {
+    /// Whether a successful Drive post may still bring a window forward (#939).
+    focus: keys::FocusInput,
     held: Held,
     /// The layout the keys in `held` went down with (public #1561).
     held_layout: keys::HeldLayout<HKL>,
@@ -42,15 +45,24 @@ fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
 }
 
 /// The window is the bound instance's (same pid, same start time).
+/// Resolves Store app frames (`ApplicationFrameWindow` and their frame-host
+/// children) through `probe::window_owner_pid` so Private mode recognizes a
+/// foreground or clicked Store app without matching other Store apps.
 fn owned_by(h: HWND, target: TargetBinding) -> bool {
-    !h.0.is_null() && probe::pid_of(h) == target.pid && probe::start_time(target.pid) == Some(target.start_time)
+    !h.0.is_null()
+        && probe::window_owner_pid(h) == target.pid
+        && probe::start_time(target.pid) == Some(target.start_time)
 }
 
-/// The target's control that takes keys: the thread's focus window; when
-/// that is null (the app is in the background, so Windows reports no
-/// focus), the caret's window, then the thread's active window, then the
-/// topmost window. Each candidate must belong to the target.
-fn focus_window(target: TargetBinding) -> Result<HWND, String> {
+/// The target's control that takes keys or background text.
+///
+/// For key presses (`for_text == false`), keeps the thread's focused, caret,
+/// or active window (so Enter stays on an active dialog in the same process).
+/// For background text (`for_text == true`), drills through focused wrapper
+/// containers and falls back to the largest visible editable child belonging
+/// to the target (for example Windows 11 Notepad's `RichEditD2DPT`, #1966).
+/// Every chosen handle must belong to the target.
+fn focus_window(target: TargetBinding, for_text: bool) -> Result<HWND, String> {
     let windows = probe::windows();
     let top = winlist::paint_order(&windows, target)
         .last()
@@ -65,12 +77,33 @@ fn focus_window(target: TargetBinding) -> Result<HWND, String> {
             cbSize: size_of::<GUITHREADINFO>() as u32,
             ..Default::default()
         };
-        let candidates = if GetGUIThreadInfo(thread, &mut gui).is_ok() {
-            [gui.hwndFocus, gui.hwndCaret, gui.hwndActive].map(|h| h.0 as isize)
+        let (focus, caret, active) = if GetGUIThreadInfo(thread, &mut gui).is_ok() {
+            (
+                gui.hwndFocus.0 as isize,
+                gui.hwndCaret.0 as isize,
+                gui.hwndActive.0 as isize,
+            )
         } else {
-            [0; 3]
+            (0, 0, 0)
         };
-        let h = probe::hwnd(winlist::first_window(&candidates, top.0 as isize));
+        let h = if for_text {
+            let child_root = if active != 0 && owned_by(probe::hwnd(active), target) {
+                probe::hwnd(active)
+            } else {
+                top
+            };
+            let children = probe::child_windows(child_root);
+            probe::hwnd(winlist::text_target(
+                focus,
+                caret,
+                active,
+                top.0 as isize,
+                target.pid,
+                &children,
+            ))
+        } else {
+            probe::hwnd(winlist::key_target(focus, caret, active, top.0 as isize))
+        };
         if !owned_by(h, target) {
             return Err("off_target_window".into());
         }
@@ -84,9 +117,11 @@ fn post(h: HWND, msg: u32, wparam: usize, lparam: isize) -> Result<(), String> {
 }
 
 fn background(events: &[PlannedEvent], target: TargetBinding) -> Result<&'static str, String> {
-    let msgs = background::messages(events)?;
-    let mut focus: Option<HWND> = None;
-    for m in msgs {
+    let msgs = background::routed_messages(events)?;
+    let mut key_focus: Option<HWND> = None;
+    let mut text_focus: Option<HWND> = None;
+    let mut first_down = None;
+    for (route, m) in msgs {
         match m {
             Msg::Mouse { msg, x, y, wparam } => {
                 let screen = POINT {
@@ -98,12 +133,18 @@ fn background(events: &[PlannedEvent], target: TargetBinding) -> Result<&'static
                 if !owned_by(h, target) {
                     return Err("off_target_window".into());
                 }
+                let msg = background::mouse_message(msg, h, &mut first_down, |h| {
+                    // SAFETY: read the receiving control's class style. A failed query returns zero.
+                    unsafe { GetClassLongW(h, GCL_STYLE) & CS_DBLCLKS.0 != 0 }
+                });
                 let mut client = screen;
                 // SAFETY: valid window and out pointer.
                 unsafe {
                     let _ = ScreenToClient(h, &mut client);
                 }
                 post(h, msg, wparam, background::point_lparam(client.x, client.y))?;
+                key_focus = None;
+                text_focus = None;
             }
             Msg::Wheel { msg, x, y, delta } => {
                 let screen = POINT {
@@ -123,9 +164,11 @@ fn background(events: &[PlannedEvent], target: TargetBinding) -> Result<&'static
                 )?;
             }
             Msg::Key { msg, vk } => {
-                let h = match focus {
+                let for_text = route == KeyRoute::Text;
+                let slot = if for_text { &mut text_focus } else { &mut key_focus };
+                let h = match *slot {
                     Some(h) => h,
-                    None => *focus.insert(focus_window(target)?),
+                    None => *slot.insert(focus_window(target, for_text)?),
                 };
                 // SAFETY: a pure mapping call.
                 let scan = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) };
@@ -133,9 +176,11 @@ fn background(events: &[PlannedEvent], target: TargetBinding) -> Result<&'static
                 post(h, msg, vk as usize, background::key_lparam(msg, scan, extended))?;
             }
             Msg::Char { unit } => {
-                let h = match focus {
+                let for_text = route == KeyRoute::Text;
+                let slot = if for_text { &mut text_focus } else { &mut key_focus };
+                let h = match *slot {
                     Some(h) => h,
-                    None => *focus.insert(focus_window(target)?),
+                    None => *slot.insert(focus_window(target, for_text)?),
                 };
                 post(h, background::WM_CHAR, unit as usize, 1)?;
             }
@@ -188,17 +233,27 @@ fn send(records: &[Record]) -> usize {
 
 /// The virtual screen and the foreground thread's keyboard layout.
 fn screen_and_layout() -> (keys::VirtualScreen, HKL) {
-    // SAFETY: system metrics and the foreground thread's layout are plain reads.
-    unsafe {
-        let screen = [
-            GetSystemMetrics(SM_XVIRTUALSCREEN),
-            GetSystemMetrics(SM_YVIRTUALSCREEN),
-            GetSystemMetrics(SM_CXVIRTUALSCREEN),
-            GetSystemMetrics(SM_CYVIRTUALSCREEN),
-        ];
-        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
-        (screen, GetKeyboardLayout(thread))
-    }
+    // SAFETY: system metrics and the foreground window handle are plain reads.
+    let (screen, front) = unsafe {
+        (
+            [
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_YVIRTUALSCREEN),
+                GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                GetSystemMetrics(SM_CYVIRTUALSCREEN),
+            ],
+            GetForegroundWindow(),
+        )
+    };
+    // A Store app's input thread is its CoreWindow's, not the frame host's.
+    let input_win = if front.0.is_null() {
+        front
+    } else {
+        probe::hwnd(probe::owner_of(front).1)
+    };
+    // SAFETY: querying the thread and keyboard layout of a window handle is a plain read.
+    let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(input_win, None)) };
+    (screen, layout)
 }
 
 fn layout_fn(layout: HKL) -> impl Fn(char) -> Option<i16> {
@@ -256,19 +311,21 @@ impl WinInput {
         // SAFETY: a plain read.
         let front = || unsafe { GetForegroundWindow() }.0 as isize;
         let on_target = |w: isize| target.is_none_or(|t| owned_by(HWND(w as *mut _), t));
-        let mut watch = keys::TypingWatch::new(&user_input, &modifiers, &front, &on_target);
-        let driven = keys::drive(
-            events,
-            screen,
-            &layout_fn(layout),
-            &mut self.held,
-            &mut send,
-            &mut |ms| std::thread::sleep(Duration::from_millis(ms)),
-            &mut |ms, held| {
-                std::thread::sleep(Duration::from_millis(ms));
-                watch.check(held)
-            },
-        );
+        let watch = keys::TypingWatch::new(&user_input, &modifiers, &front, &on_target);
+        let driven = self.focus.post(events, watch, |watch| {
+            keys::drive(
+                events,
+                screen,
+                &layout_fn(layout),
+                &mut self.held,
+                &mut send,
+                &mut |ms| std::thread::sleep(Duration::from_millis(ms)),
+                &mut |ms, held| {
+                    std::thread::sleep(Duration::from_millis(ms));
+                    watch.check(held)
+                },
+            )
+        });
         self.held_layout.after_batch(&self.held, layout);
         driven?;
         Ok("hid-events")

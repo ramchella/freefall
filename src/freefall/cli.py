@@ -2256,12 +2256,17 @@ def cmd_serve(args):
             file=sys.stderr,
         )
         return 2
-    print(
-        f"brain listening on ws://{args.host}:{args.port}/v1/session (provider={cfg.provider} decider={cfg.decider})",
-        flush=True,
-    )
+    # An IPv6 literal needs brackets in the client's URL, but not in the bind address.
+    url_host = f"[{args.host}]" if ":" in args.host and not args.host.startswith("[") else args.host
+
+    def listening():
+        print(
+            f"brain listening on ws://{url_host}:{args.port}/v1/session (provider={cfg.provider} decider={cfg.decider})",
+            flush=True,
+        )
+
     try:
-        asyncio.run(until_terminated(serve(args.host, args.port, cfg)))
+        asyncio.run(until_terminated(serve(args.host, args.port, cfg, on_listening=listening)))
     except OSError as exc:
         # 48 on macOS, 98 on Linux; Windows sockets report WSAEADDRINUSE (10048).
         # (getattr's default must not be None: an OSError without an errno would match it.)

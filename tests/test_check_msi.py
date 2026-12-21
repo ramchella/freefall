@@ -378,8 +378,8 @@ def test_ci_and_release_check_the_tables_before_installing():
 
 def test_the_build_links_the_c_runtime_in_and_checks_the_client():
     script = (ROOT / "clients/windows/packaging/build-msi.ps1").read_text(encoding="utf-8")
-    flags = re.search(r'\$env:RUSTFLAGS = "([^"]*)"', script).group(1)
-    assert "-C target-feature=+crt-static" in flags
+    flags = re.search(r"\$env:CARGO_ENCODED_RUSTFLAGS = @\((.*?)\) -join", script, re.S).group(1)
+    assert re.findall(r'"([^"]*)"', flags)[:2] == ["-C", "target-feature=+crt-static"]
     copied = script.index('-Destination (Join-Path $Stage "bin")')
     check = script.index('check_msi.py") imports (Join-Path $Stage "bin\\freefall-windows.exe")')
     assert copied < check < script.index("4/4 MSI")

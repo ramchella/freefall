@@ -11,13 +11,15 @@ use windows::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
     QueryFullProcessImageNameW, WaitForSingleObject,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, GWL_EXSTYLE, GetClassNameW, GetWindowLongPtrW, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    EnumChildWindows, EnumWindows, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetParent, GetWindowLongPtrW,
+    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, WS_EX_APPWINDOW,
+    WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR};
 
-use crate::winlist::{self, RawWindow};
+use crate::winlist::{self, ChildWindow, RawWindow};
 
 struct Process(HANDLE);
 
@@ -141,20 +143,77 @@ fn hosted(h: HWND, class: &str) -> Vec<(String, u32, isize)> {
         .collect()
 }
 
-/// The app process a top-level window belongs to, and the window UI
-/// Automation starts from (a Store app's CoreWindow, else the window).
-pub fn owner_of(h: HWND) -> (u32, isize) {
+/// A window's child windows as pure [`ChildWindow`] records (for background
+/// typing target resolution, #1966).
+pub fn child_windows(h: HWND) -> Vec<ChildWindow> {
+    let mut children: Vec<HWND> = Vec::new();
+    // SAFETY: the callback only pushes into `children`, which outlives the call.
+    let _ = unsafe { EnumChildWindows(Some(h), Some(collect), LPARAM(&mut children as *mut Vec<HWND> as isize)) };
+    children
+        .into_iter()
+        .map(|c| {
+            let mut r = RECT::default();
+            // SAFETY: read-only queries on a child HWND; stale handles fail harmlessly.
+            let (parent, visible, enabled) = unsafe {
+                let _ = GetWindowRect(c, &mut r);
+                (
+                    GetParent(c).map(|p| p.0 as isize).unwrap_or(0),
+                    IsWindowVisible(c).as_bool(),
+                    IsWindowEnabled(c).as_bool(),
+                )
+            };
+            let w = i64::from(r.right.saturating_sub(r.left).max(0));
+            let h_px = i64::from(r.bottom.saturating_sub(r.top).max(0));
+            ChildWindow {
+                hwnd: c.0 as isize,
+                parent,
+                pid: pid_of(c),
+                class: class_name(c),
+                visible,
+                enabled,
+                area: w.saturating_mul(h_px),
+            }
+        })
+        .collect()
+}
+
+fn raw_owner_window(h: HWND, pid: u32) -> RawWindow {
     let class = class_name(h);
-    let pid = pid_of(h);
-    let raw = RawWindow {
+    RawWindow {
         hwnd: h.0 as isize,
         pid,
         hosted: hosted(h, &class),
         frame_host: frame_host(pid, &class),
         class,
         ..Default::default()
-    };
-    winlist::owner(&raw)
+    }
+}
+
+/// The app process a top-level window belongs to, and the window UI
+/// Automation starts from (a Store app's CoreWindow, else the window).
+pub fn owner_of(h: HWND) -> (u32, isize) {
+    winlist::owner(&raw_owner_window(h, pid_of(h)))
+}
+
+/// The owning app process of any window (top-level or child): resolves a
+/// Store app's `ApplicationFrameWindow` and its frame-host children to the
+/// hosted `CoreWindow`'s process; any other window keeps its own pid.
+pub fn window_owner_pid(h: HWND) -> u32 {
+    if h.0.is_null() {
+        return 0;
+    }
+    let pid = pid_of(h);
+    if pid == 0 {
+        return 0;
+    }
+    // SAFETY: plain read on a window handle; returns null if stale or desktop.
+    let root = unsafe { GetAncestor(h, GA_ROOT) };
+    let root = if root.0.is_null() { h } else { root };
+    let root_pid = if root == h { pid } else { pid_of(root) };
+    if root_pid != pid {
+        return pid;
+    }
+    winlist::window_owner_pid(pid, &raw_owner_window(root, root_pid))
 }
 
 /// The window's process is ApplicationFrameHost.exe; only asked for windows
@@ -237,12 +296,14 @@ mod tests {
 
     #[test]
     fn an_ordinary_window_is_its_own_owner() {
+        assert_eq!(window_owner_pid(hwnd(0)), 0);
         for w in raw_windows()
             .into_iter()
             .filter(|w| w.class != winlist::FRAME_HOST_CLASS)
             .take(20)
         {
             assert_eq!(owner_of(hwnd(w.hwnd)), (w.pid, w.hwnd));
+            assert_eq!(window_owner_pid(hwnd(w.hwnd)), w.pid);
         }
     }
 }

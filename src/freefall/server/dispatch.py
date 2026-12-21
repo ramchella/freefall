@@ -400,6 +400,11 @@ RECOVERY_HINTS = {
     "background_focus": "focusing that element would bring its app to the front, which Background mode never "
     "does. Click it by its position, or type into it with type #N; if it really needs focus, say so with say "
     "and ask the user to switch to Drive mode.",
+    # Windows UI Automation refuses `type #N` on an element with no value
+    # pattern before anything is written (clients/windows/src/uia.rs), so
+    # nothing reached the app. Other bad_command errors still stop the task.
+    "bad_command: element takes no text": "that element takes no text. Find an editable field in the element "
+    "list and type into it instead; do not repeat the same element.",
 }
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
@@ -416,7 +421,7 @@ def recoverable(error, mode):
     """The planner hint for a client refusal it may recover from, else None."""
     if not isinstance(error, str) or mode not in ("background", "dry-run"):
         return None
-    return RECOVERY_HINTS.get(error.split(":")[0].strip())
+    return RECOVERY_HINTS.get(error.strip()) or RECOVERY_HINTS.get(error.split(":")[0].strip())
 
 
 def client_to_session(at, frame):

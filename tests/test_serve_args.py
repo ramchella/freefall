@@ -48,7 +48,7 @@ def test_a_loopback_host_needs_no_opt_in(host, tmp_path, monkeypatch):
 
     started = []
 
-    async def fake_serve(h, port, cfg):
+    async def fake_serve(h, port, cfg, on_listening=None):
         started.append(h)
 
     monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path / "data"))

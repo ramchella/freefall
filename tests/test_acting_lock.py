@@ -171,3 +171,34 @@ def test_the_cli_says_why_it_refused(monkeypatch, capsys):
     args = cli.build_parser().parse_args(["run", "--text", "x", "--provider", "fake:s"])
     assert cli.cmd_run(args) == 2
     assert "Another Freefall agent is acting" in capsys.readouterr().err
+
+
+class _Msvcrt:
+    """msvcrt.locking that clashes `clashes` times, as Windows does for a
+    moment after the previous holder exited (upstream #1512)."""
+
+    LK_NBLCK = 2
+
+    def __init__(self, clashes):
+        self.clashes = clashes
+        self.calls = 0
+
+    def locking(self, fd, mode, nbytes):
+        self.calls += 1
+        if self.calls <= self.clashes:
+            raise OSError("locked")
+
+
+def test_windows_retries_a_lock_a_dead_holder_has_not_let_go_yet(monkeypatch, tmp_path):
+    fake = _Msvcrt(clashes=3)
+    monkeypatch.setattr(acting, "fcntl", None)
+    monkeypatch.setattr(acting, "msvcrt", fake)
+    fd = os.open(tmp_path / "lock", os.O_CREAT | os.O_RDWR)
+    try:
+        assert acting._try_lock(fd)
+        assert fake.calls == 4
+        held = _Msvcrt(clashes=10**9)
+        monkeypatch.setattr(acting, "msvcrt", held)
+        assert not acting._try_lock(fd), "a live holder is still refused"
+    finally:
+        os.close(fd)

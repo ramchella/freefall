@@ -8,6 +8,17 @@
 
 use freefall_client_core::privacy::{TargetBinding, WindowInfo};
 
+/// Private mode keeps the display ids announced at startup. A new monitor
+/// cannot take over an old id, even if Windows puts it in the same slot.
+/// Full screen follows the current primary monitor (index zero).
+pub fn display_id(private_handles: Option<&[isize]>, index: usize, handle: isize) -> Option<u32> {
+    let index = match private_handles {
+        Some(initial) => initial.iter().position(|&h| h == handle)?,
+        None => index,
+    };
+    Some(index as u32 + 1)
+}
+
 /// Which monitor streams a re-enumerated layout invalidates (#748), pure:
 /// a stream (keyed by -(display index + 1)) survives only when its monitor
 /// still exists at the same index with the same handle and rect. Handles
@@ -126,6 +137,17 @@ pub fn owner(w: &RawWindow) -> (u32, isize) {
     (w.pid, w.hwnd)
 }
 
+/// The owning app process of a window (top-level or child) whose own process
+/// is `pid` and whose top-level ancestor is `root`. A Store app's
+/// `ApplicationFrameWindow` and its frame-host children (such as
+/// `ApplicationFrameTitleBarWindow`) share `root.pid`
+/// (`ApplicationFrameHost.exe`) and are attributed to the hosted
+/// `CoreWindow`'s process through [`owner`]. Any other window (including a
+/// child from another process) keeps its own `pid`.
+pub fn window_owner_pid(pid: u32, root: &RawWindow) -> u32 {
+    if pid == root.pid { owner(root).0 } else { pid }
+}
+
 impl RawWindow {
     pub fn on_screen(&self) -> bool {
         self.visible
@@ -142,10 +164,11 @@ impl RawWindow {
 
 /// Visible windows (not cloaked, not minimized) with their owning app
 /// instance; windows whose process start time cannot be read are left out
-/// (they can never match a binding). Order kept: topmost first.
+/// (they can never match a binding), and so are the shell's surfaces
+/// ([`SHELL_CLASSES`]). Order kept: topmost first.
 pub fn window_infos(raws: &[RawWindow], start_time: &dyn Fn(u32) -> Option<u64>) -> Vec<(isize, WindowInfo)> {
     raws.iter()
-        .filter(|w| w.visible)
+        .filter(|w| w.visible && !is_shell_window(&w.class))
         .filter_map(|w| {
             let (pid, _) = owner(w);
             let start_time = start_time(pid)?;
@@ -178,20 +201,163 @@ pub fn first_window(candidates: &[isize], fallback: isize) -> isize {
     candidates.iter().copied().find(|h| *h != 0).unwrap_or(fallback)
 }
 
-/// `--private NAME`: the executable's file stem, case-insensitive
-/// (`notepad`, `Notepad.exe` and a full path all match notepad.exe).
+/// One child window of a target's top-level window (from EnumChildWindows),
+/// pure so background typing target resolution compiles and tests on any OS
+/// (#1966, #2069).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChildWindow {
+    pub hwnd: isize,
+    pub parent: isize,
+    pub pid: u32,
+    pub class: String,
+    pub visible: bool,
+    pub enabled: bool,
+    pub area: i64,
+}
+
+/// Known Win32 and Windows 11 text-editing child classes that consume posted
+/// WM_CHAR / WM_KEYDOWN messages when the outer frame ignores them (for
+/// example Windows 11 Notepad's `RichEditD2DPT` and classic `Edit`).
+pub fn is_edit_child_class(class: &str) -> bool {
+    let lower = class.to_ascii_lowercase();
+    matches!(lower.as_str(), "edit" | "scintilla") || lower.starts_with("richedit")
+}
+
+/// Choose the target window for background key presses (`press return`,
+/// `press escape`, etc.): focus, then caret, then the thread's active window
+/// (for example an active dialog in the same process), then `top`. Never
+/// substitutes an editable child control for a key press.
+pub fn key_target(focus: isize, caret: isize, active: isize, top: isize) -> isize {
+    first_window(&[focus, caret, active], top)
+}
+
+fn is_descendant_of(child: &ChildWindow, ancestor: isize, children: &[ChildWindow]) -> bool {
+    let mut cur = child.parent;
+    // Bounded walk prevents infinite loops on synthetic or cyclic parent chains.
+    for _ in 0..=children.len() {
+        if cur == 0 {
+            return false;
+        }
+        if cur == ancestor {
+            return true;
+        }
+        let Some(parent) = children.iter().find(|n| n.hwnd == cur) else {
+            return false;
+        };
+        if !parent.visible || !parent.enabled {
+            return false;
+        }
+        cur = parent.parent;
+    }
+    false
+}
+
+/// Choose the child or top-level window that receives background text
+/// (`type "..."`, #1966).
+///
+/// When `focus` or `caret` already names a child control (not the outer
+/// `top`), keep it unless it is a non-editable container with one or more
+/// visible, enabled editable descendants of `target_pid` (at any nesting depth,
+/// such as Notepad's `NotepadTextBox` or nested wrapper containers above
+/// `RichEditD2DPT`). When drilling from a wrapper into multiple editable
+/// descendants, an eligible descendant reported as `caret` takes priority over
+/// area; otherwise the largest eligible descendant wins, keeping the first
+/// child in `children` (topmost `EnumChildWindows` Z-order) on equal-area ties.
+/// When neither `focus` nor `caret` names a child control, if `active` is a
+/// distinct window (such as an active dialog in the same process), only drill
+/// into `active`'s own editable descendants before keeping `active`; otherwise
+/// prefer the largest visible, enabled, non-zero-area editable child belonging
+/// to `target_pid` before falling back to `top`.
+pub fn text_target(
+    focus: isize,
+    caret: isize,
+    active: isize,
+    top: isize,
+    target_pid: u32,
+    children: &[ChildWindow],
+) -> isize {
+    let best_edit = |ancestor_filter: Option<isize>| -> Option<isize> {
+        let mut best: Option<(i64, isize)> = None;
+        for c in children {
+            if c.hwnd == 0
+                || c.pid != target_pid
+                || !c.visible
+                || !c.enabled
+                || c.area <= 0
+                || !is_edit_child_class(&c.class)
+            {
+                continue;
+            }
+            if let Some(ancestor) = ancestor_filter
+                && !is_descendant_of(c, ancestor, children)
+            {
+                continue;
+            }
+            if caret != 0 && caret != top && c.hwnd == caret {
+                return Some(c.hwnd);
+            }
+            if best.is_none_or(|(area, _)| c.area > area) {
+                best = Some((c.area, c.hwnd));
+            }
+        }
+        best.map(|(_, h)| h)
+    };
+
+    for specific in [focus, caret] {
+        if specific != 0 && specific != top {
+            let already_editor = children
+                .iter()
+                .any(|c| c.hwnd == specific && is_edit_child_class(&c.class));
+            if !already_editor && let Some(edit) = best_edit(Some(specific)) {
+                return edit;
+            }
+            return specific;
+        }
+    }
+    if active != 0 && active != top {
+        return best_edit(Some(active)).unwrap_or(active);
+    }
+    if let Some(edit) = best_edit(None) {
+        return edit;
+    }
+    top
+}
+
+/// Only the file name belongs in the session. A directory supplied to
+/// `--private` is a local constraint on which process we may bind.
+pub(crate) fn app_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+fn exe_stem(file: &str) -> &str {
+    match file.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case("exe") => stem,
+        _ => file,
+    }
+}
+
+/// Bare names select the topmost matching app. A path must also match the
+/// directory reported by Windows. Never resolve a path or fall back to a
+/// different copy if the requested executable is not running.
 pub fn exe_matches(image_path: &str, name: &str) -> bool {
-    let file = image_path.rsplit(['\\', '/']).next().unwrap_or(image_path);
-    let stem = file
-        .strip_suffix(".exe")
-        .or_else(|| file.strip_suffix(".EXE"))
-        .unwrap_or(file);
-    let want = name.rsplit(['\\', '/']).next().unwrap_or(name);
-    let want = want
-        .strip_suffix(".exe")
-        .or_else(|| want.strip_suffix(".EXE"))
-        .unwrap_or(want);
-    !want.is_empty() && stem.eq_ignore_ascii_case(want)
+    let name = name.trim();
+    let file = app_name(image_path);
+    let want = app_name(name);
+    let stem = exe_stem(want);
+    if stem.is_empty() || !exe_stem(file).eq_ignore_ascii_case(stem) {
+        return false;
+    }
+    let Some((requested, _)) = name.rsplit_once(['\\', '/']) else {
+        return true;
+    };
+    let Some((dir, _)) = image_path.rsplit_once(['\\', '/']) else {
+        return false;
+    };
+    // An explicit Editor.exe must not bind an extensionless Editor.
+    (want == stem || file.eq_ignore_ascii_case(want))
+        && dir
+            .replace('/', "\\")
+            .eq_ignore_ascii_case(&requested.replace('/', "\\"))
 }
 
 /// Pick the app instance for `--private NAME`: the process of the topmost
@@ -202,6 +368,7 @@ pub fn find_target(
     name: &str,
     image: &dyn Fn(u32) -> Option<String>,
 ) -> Result<TargetBinding, String> {
+    let name = name.trim();
     if let Some(refused) = refusal(name) {
         return Err(refused);
     }
@@ -282,6 +449,7 @@ pub fn find_target_in(
     image: &dyn Fn(u32) -> Option<String>,
     title: &dyn Fn(isize) -> String,
 ) -> Result<TargetBinding, String> {
+    let name = name.trim();
     if let Some(refused) = refusal(name) {
         return Err(refused);
     }
@@ -319,6 +487,8 @@ fn considered(
                 .unwrap_or_else(|| "(process not readable)".to_string());
             let state = if start_time(pid).is_none() {
                 "process not readable, so never matched"
+            } else if is_shell_window(&w.class) {
+                "the desktop or a taskbar, never shared"
             } else if w.class == FRAME_HOST_CLASS && w.frame_host && pid == w.pid {
                 "Store app frame whose app was not found (suspended or starting)"
             } else if w.cloaked {
@@ -427,6 +597,46 @@ mod tests {
         let mut other = raw(2, 7, [0, 0, 1, 1]);
         other.hosted = vec![(CORE_WINDOW_CLASS.into(), 42, 12)];
         assert_eq!(owner(&other), (7, 2));
+    }
+
+    #[test]
+    fn window_owner_pid_attributes_store_frames_and_host_children_only() {
+        let mut frame = raw(1, 500, [0, 0, 300, 400]);
+        frame.class = FRAME_HOST_CLASS.into();
+        frame.frame_host = true;
+        frame.hosted = vec![
+            ("ApplicationFrameTitleBarWindow".into(), 500, 11),
+            (CORE_WINDOW_CLASS.into(), 42, 12),
+        ];
+        // 1. Store app ApplicationFrameWindow itself -> 42.
+        assert_eq!(window_owner_pid(500, &frame), 42);
+        // 2. Store app frame-host child (ApplicationFrameTitleBarWindow) -> 42.
+        assert_eq!(window_owner_pid(500, &frame), 42);
+        // 3. Store app CoreWindow or child -> 42.
+        assert_eq!(window_owner_pid(42, &frame), 42);
+        // 4. Unrelated third-party process child inside Store frame -> 999.
+        assert_eq!(window_owner_pid(999, &frame), 999);
+
+        // 5. Another Store app's frame -> 43 (never 42).
+        let mut other_frame = frame.clone();
+        other_frame.hwnd = 2;
+        other_frame.hosted = vec![(CORE_WINDOW_CLASS.into(), 43, 13)];
+        assert_eq!(window_owner_pid(500, &other_frame), 43);
+
+        // 6. Suspended Store app frame (no CoreWindow child) -> 500.
+        let mut suspended = frame.clone();
+        suspended.hosted.truncate(1);
+        assert_eq!(window_owner_pid(500, &suspended), 500);
+
+        // 7. Imposter ApplicationFrameWindow (frame_host: false) -> 500.
+        let mut imposter = frame;
+        imposter.frame_host = false;
+        assert_eq!(window_owner_pid(500, &imposter), 500);
+
+        // 8. Ordinary window and out-of-process child.
+        let ordinary = raw(10, 10, [0, 0, 200, 200]);
+        assert_eq!(window_owner_pid(10, &ordinary), 10);
+        assert_eq!(window_owner_pid(11, &ordinary), 11);
     }
 
     #[test]
@@ -637,6 +847,23 @@ mod tests {
     }
 
     #[test]
+    fn private_trims_whitespace_around_the_app_name() {
+        assert!(exe_matches(r"C:\Windows\System32\notepad.exe", "  Notepad  "));
+        assert!(!exe_matches(r"C:\x\notepad.exe", "   "));
+        let binding = TargetBinding { pid: 1, start_time: 5 };
+        let list = vec![(
+            1,
+            WindowInfo {
+                owner: binding,
+                rect: [0.0, 0.0, 1.0, 1.0],
+                on_screen: true,
+            },
+        )];
+        let image = |_| Some(r"C:\Windows\System32\notepad.exe".to_string());
+        assert_eq!(find_target(&list, "  notepad  ", &image).unwrap(), binding);
+    }
+
+    #[test]
     fn finds_the_target_by_executable_name() {
         assert!(exe_matches(r"C:\Windows\System32\notepad.exe", "Notepad"));
         assert!(exe_matches(r"C:\x\freefall-fixture.exe", "freefall-fixture.exe"));
@@ -662,6 +889,42 @@ mod tests {
             find_target(&list, "word", &image)
                 .unwrap_err()
                 .ends_with("start it first")
+        );
+    }
+
+    #[test]
+    fn private_path_selects_only_the_requested_copy() {
+        let first = TargetBinding { pid: 1, start_time: 5 };
+        let second = TargetBinding { pid: 2, start_time: 6 };
+        let window = |owner| WindowInfo {
+            owner,
+            rect: [0.0, 0.0, 20.0, 30.0],
+            on_screen: true,
+        };
+        let list = [(1, window(first)), (2, window(second))];
+        let image = |pid| match pid {
+            1 => Some(r"C:\Portable\Editor.exe".into()),
+            2 => Some(r"D:\工具 新版\Editor.exe".into()),
+            _ => None,
+        };
+        assert_eq!(find_target(&list, "editor", &image).unwrap(), first);
+        for name in [
+            r"D:\工具 新版\Editor.exe",
+            "d:/工具 新版/editor.EXE",
+            r"D:\工具 新版\Editor",
+        ] {
+            assert_eq!(find_target(&list, name, &image).unwrap(), second, "{name}");
+        }
+        for name in [r"C:\Other\Editor.exe", r"C:\工具 新版\Editor.exe", r".\Editor.exe"] {
+            assert!(find_target(&list, name, &image).is_err(), "{name}");
+        }
+        assert!(!exe_matches(r"C:\Portable\Editor", r"C:\Portable\Editor.exe"));
+        assert!(!exe_matches(r"\\server\a\Editor.exe", r"\\server\b\Editor.exe"));
+        assert!(exe_matches(r"\\server\a\Editor.exe", "//SERVER/a/editor.exe"));
+        assert!(
+            find_target(&list, r"C:\Apps\WindowsTerminal.Exe", &image)
+                .unwrap_err()
+                .contains("cannot share Windows Terminal")
         );
     }
 
@@ -746,6 +1009,49 @@ mod tests {
         assert_eq!(find_target(&list, "powershell", &image).unwrap(), shell);
         assert_eq!(find_target(&list, "PowerShell.exe", &image).unwrap(), shell);
     }
+
+    #[test]
+    fn the_taskbar_and_desktop_never_belong_to_an_app() {
+        // Seen on Windows 11: the shell (pid 10) draws the always-on-top
+        // taskbar and the desktop; File Explorer (pid 20) is below the taskbar.
+        let shell = |class: &str, bounds| RawWindow {
+            class: class.into(),
+            ..raw(1, 10, bounds)
+        };
+        let explorer = RawWindow {
+            class: "CabinetWClass".into(),
+            ..raw(2, 20, [673, 0, 1798, 634])
+        };
+        let mut raws = vec![
+            shell("Shell_TrayWnd", [0, 0, 48, 1080]),
+            explorer,
+            shell("Shell_SecondaryTrayWnd", [1920, 1040, 3840, 1080]),
+            shell("WorkerW", [0, 0, 1920, 1080]),
+            shell("Progman", [0, 0, 1920, 1080]),
+        ];
+        for (i, w) in raws.iter_mut().enumerate() {
+            w.hwnd = i as isize + 1;
+        }
+        let list = window_infos(&raws, &|pid| Some(pid as u64));
+        assert_eq!(list.iter().map(|(h, _)| *h).collect::<Vec<_>>(), [2], "{list:?}");
+        let image = |_| Some(r"C:\Windows\explorer.exe".to_string());
+        let target = find_target(&list, "explorer", &image).unwrap();
+        assert_eq!(target.pid, 20, "the File Explorer window, not the taskbar");
+        // Even when File Explorer runs in the shell's own process, only its
+        // own window is captured and read.
+        let same = window_infos(
+            &raws
+                .iter()
+                .map(|w| RawWindow { pid: 10, ..w.clone() })
+                .collect::<Vec<_>>(),
+            &|pid| Some(pid as u64),
+        );
+        let shell_binding = TargetBinding {
+            pid: 10,
+            start_time: 10,
+        };
+        assert_eq!(paint_order(&same, shell_binding), [(2, [673.0, 0.0, 1125.0, 634.0])]);
+    }
 }
 
 #[cfg(test)]
@@ -822,10 +1128,37 @@ mod shell_tests {
 
 #[cfg(test)]
 mod layout_tests {
-    use super::stale_monitor_keys;
+    use super::{display_id, stale_monitor_keys};
 
     fn m(handle: isize, rect: [i32; 4]) -> (isize, [i32; 4]) {
         (handle, rect)
+    }
+
+    #[test]
+    fn private_display_tracks_the_original_monitor_after_an_insertion() {
+        let initial = [10, 20];
+        let live = [
+            m(10, [0, 0, 100, 100]),
+            m(30, [-100, 0, 0, 100]),
+            m(20, [100, 20, 300, 120]),
+        ];
+        let (_, bounds) = live
+            .iter()
+            .enumerate()
+            .find_map(|(i, m)| (display_id(Some(&initial), i, m.0) == Some(2)).then_some(m))
+            .unwrap();
+        assert_eq!(*bounds, [100, 20, 300, 120]);
+    }
+
+    #[test]
+    fn a_replacement_monitor_cannot_take_over_a_private_display_id() {
+        assert_eq!(display_id(Some(&[10, 20]), 1, 30), None);
+    }
+
+    #[test]
+    fn only_full_screen_follows_a_new_primary_monitor() {
+        assert_eq!(display_id(None, 0, 20), Some(1));
+        assert_eq!(display_id(Some(&[10, 20]), 0, 20), Some(2));
     }
 
     #[test]
@@ -848,5 +1181,187 @@ mod layout_tests {
         assert_eq!(stale_monitor_keys(&old, &new), vec![-1, -2]);
         let shorter = vec![m(1, [0, 0, 100, 100])];
         assert_eq!(stale_monitor_keys(&old, &shorter), vec![-2]);
+    }
+}
+
+#[cfg(test)]
+mod key_target_tests {
+    use super::{ChildWindow, is_edit_child_class, key_target, text_target};
+
+    fn child(hwnd: isize, parent: isize, pid: u32, class: &str, area: i64) -> ChildWindow {
+        ChildWindow {
+            hwnd,
+            parent,
+            pid,
+            class: class.to_string(),
+            visible: true,
+            enabled: true,
+            area,
+        }
+    }
+
+    #[test]
+    fn background_notepad_routes_to_visible_richedit_child_instead_of_top_frame() {
+        let mut hidden_tab = child(11, 10, 42, "RichEditD2DPT", 900_000);
+        hidden_tab.visible = false;
+        let children = vec![
+            child(10, 1, 42, "NotepadTextBox", 800_000),
+            hidden_tab,
+            child(12, 10, 42, "RichEditD2DPT", 800_000),
+        ];
+        // Background window: hwndFocus=0, hwndCaret=0, hwndActive=top(1).
+        assert_eq!(text_target(0, 0, 1, 1, 42, &children), 12);
+        // Focus on the outer top frame still routes into the visible editor child.
+        assert_eq!(text_target(1, 0, 1, 1, 42, &children), 12);
+        // Focus on the NotepadTextBox container drills into its RichEditD2DPT child.
+        assert_eq!(text_target(10, 0, 1, 1, 42, &children), 12);
+    }
+
+    #[test]
+    fn foreign_pid_and_disabled_or_zero_area_children_are_skipped() {
+        let mut disabled = child(21, 1, 42, "Edit", 500_000);
+        disabled.enabled = false;
+        let foreign = child(22, 1, 99, "RichEditD2DPT", 900_000);
+        let empty = child(23, 1, 42, "Edit", 0);
+        let real = child(24, 1, 42, "Edit", 10_000);
+        assert_eq!(text_target(0, 0, 1, 1, 42, &[disabled, foreign, empty, real]), 24);
+        // Foreign-only children fall back to active/top rather than leaving target pid.
+        let foreign_only = vec![child(22, 1, 99, "RichEditD2DPT", 900_000)];
+        assert_eq!(text_target(0, 0, 5, 1, 42, &foreign_only), 5);
+        assert_eq!(text_target(0, 0, 0, 1, 42, &foreign_only), 1);
+    }
+
+    #[test]
+    fn focused_non_container_child_is_never_hijacked() {
+        let children = vec![
+            child(30, 1, 42, "Button", 4_000),
+            child(31, 1, 42, "Edit", 2_000),
+            child(32, 1, 42, "RichEditD2DPT", 800_000),
+        ];
+        // Focused button keeps focus (Space/Return presses it).
+        assert_eq!(text_target(30, 0, 1, 1, 42, &children), 30);
+        // Focused smaller Find Edit keeps focus over the larger main document.
+        assert_eq!(text_target(31, 0, 1, 1, 42, &children), 31);
+        // Caret in Find Edit keeps focus over the larger main document.
+        assert_eq!(text_target(0, 31, 1, 1, 42, &children), 31);
+        assert!(is_edit_child_class("RichEditD2DPT"));
+        assert!(is_edit_child_class("RICHEDIT50W"));
+        assert!(is_edit_child_class("Edit"));
+        assert!(is_edit_child_class("Scintilla"));
+        assert!(!is_edit_child_class("NotepadTextBox"));
+        assert!(!is_edit_child_class("Button"));
+    }
+
+    #[test]
+    fn caret_child_beats_area_when_focus_is_wrapper() {
+        let wrapper = child(10, 1, 42, "NotepadTextBox", 800_000);
+        let find = child(11, 10, 42, "Edit", 2_000);
+        let doc = child(12, 10, 42, "RichEditD2DPT", 800_000);
+        let button = child(30, 1, 42, "Button", 4_000);
+
+        for children in [
+            vec![wrapper.clone(), find.clone(), doc.clone(), button.clone()],
+            vec![wrapper.clone(), doc.clone(), find.clone(), button.clone()],
+        ] {
+            // Caret in smaller Find Edit wins whether focus is absent or on its wrapper.
+            assert_eq!(text_target(0, 11, 1, 1, 42, &children), 11);
+            assert_eq!(text_target(10, 11, 1, 1, 42, &children), 11);
+            // Without a caret, wrapper focus still falls back to the larger editor.
+            assert_eq!(text_target(10, 0, 1, 1, 42, &children), 12);
+            // A focused non-container sibling is never hijacked by a caret elsewhere.
+            assert_eq!(text_target(30, 11, 1, 1, 42, &children), 30);
+        }
+
+        // An ineligible caret child (disabled, hidden, or foreign PID) falls back to area.
+        for bad_find in [
+            {
+                let mut c = find.clone();
+                c.enabled = false;
+                c
+            },
+            {
+                let mut c = find.clone();
+                c.visible = false;
+                c
+            },
+            {
+                let mut c = find;
+                c.pid = 99;
+                c
+            },
+        ] {
+            let children = vec![wrapper.clone(), bad_find, doc.clone()];
+            assert_eq!(text_target(10, 11, 1, 1, 42, &children), 12);
+        }
+    }
+
+    #[test]
+    fn equal_area_children_keep_topmost_enumeration_order() {
+        let wrapper = child(10, 1, 42, "NotepadTextBox", 800_000);
+        let first = child(41, 10, 42, "RichEditD2DPT", 500_000);
+        let second = child(42, 10, 42, "RichEditD2DPT", 500_000);
+
+        let forward = vec![wrapper.clone(), first.clone(), second.clone()];
+        let reversed = vec![wrapper, second, first];
+        // Equal-area ties preserve EnumChildWindows topmost-first Z-order.
+        assert_eq!(text_target(10, 0, 1, 1, 42, &forward), 41);
+        assert_eq!(text_target(10, 0, 1, 1, 42, &reversed), 42);
+        assert_eq!(text_target(0, 0, 1, 1, 42, &forward), 41);
+        assert_eq!(text_target(0, 0, 1, 1, 42, &reversed), 42);
+        // Caret still overrides Z-order on equal-area ties.
+        assert_eq!(text_target(10, 42, 1, 1, 42, &forward), 42);
+    }
+
+    #[test]
+    fn key_presses_stay_on_active_dialog_instead_of_editor_fallback() {
+        // Main window (top=1) holds a large editor, while an active dialog (50)
+        // in the same process has no focus or caret yet.
+        let main_children = vec![
+            child(10, 1, 42, "NotepadTextBox", 800_000),
+            child(12, 10, 42, "RichEditD2DPT", 800_000),
+        ];
+        // Background key presses (such as Enter) stay on the active dialog,
+        // never substituting the main window's editor.
+        assert_eq!(key_target(0, 0, 50, 1), 50);
+        assert_eq!(key_target(0, 0, 1, 1), 1);
+        assert_eq!(key_target(30, 0, 50, 1), 30);
+        assert_eq!(key_target(0, 31, 50, 1), 31);
+        // Background text also refuses to jump behind an active dialog into the
+        // main window's editor, while still routing into an Edit owned by the dialog.
+        assert_eq!(text_target(0, 0, 50, 1, 42, &main_children), 50);
+        let dialog_children = vec![child(51, 50, 42, "Edit", 10_000)];
+        assert_eq!(text_target(0, 0, 50, 1, 42, &dialog_children), 51);
+    }
+
+    #[test]
+    fn text_routes_to_editor_two_levels_below_focused_wrapper() {
+        let outer = child(10, 1, 42, "NotepadTextBox", 800_000);
+        let inner = child(11, 10, 42, "ScrollViewer", 800_000);
+        let doc = child(12, 11, 42, "RichEditD2DPT", 800_000);
+        let find = child(13, 11, 42, "Edit", 2_000);
+
+        let nested = vec![outer.clone(), inner.clone(), doc.clone()];
+        assert_eq!(text_target(10, 0, 1, 1, 42, &nested), 12);
+
+        // Caret still beats area two levels below the focused wrapper.
+        let with_find = vec![outer.clone(), inner.clone(), doc.clone(), find];
+        assert_eq!(text_target(10, 13, 1, 1, 42, &with_find), 13);
+
+        // A hidden or disabled intermediate wrapper blocks drilling into its subtree.
+        let mut hidden_inner = inner.clone();
+        hidden_inner.visible = false;
+        assert_eq!(
+            text_target(10, 0, 1, 1, 42, &[outer.clone(), hidden_inner, doc.clone()]),
+            10
+        );
+
+        let mut disabled_inner = inner;
+        disabled_inner.enabled = false;
+        assert_eq!(text_target(10, 0, 1, 1, 42, &[outer.clone(), disabled_inner, doc]), 10);
+
+        // Cyclic parent links terminate cleanly without hanging.
+        let cyc_a = child(61, 62, 42, "ScrollViewer", 100_000);
+        let cyc_b = child(62, 61, 42, "RichEditD2DPT", 100_000);
+        assert_eq!(text_target(10, 0, 1, 1, 42, &[outer, cyc_a, cyc_b]), 10);
     }
 }

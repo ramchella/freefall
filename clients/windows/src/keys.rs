@@ -68,14 +68,17 @@ const NAMED: &[(&str, u16)] = &[
     ("cmd", 0x5B),
     ("win", 0x5B),
     ("rightcmd", 0x5C),
+    ("rightwin", 0x5C),
     ("shift", 0xA0),
     ("rightshift", 0xA1),
     ("control", 0xA2),
     ("ctrl", 0xA2),
     ("rightcontrol", 0xA3),
+    ("rightctrl", 0xA3),
     ("option", 0xA4),
     ("alt", 0xA4),
     ("rightoption", 0xA5),
+    ("rightalt", 0xA5),
     ("mute", 0xAD),
     ("volumedown", 0xAE),
     ("volumeup", 0xAF),
@@ -94,8 +97,11 @@ const EXTENDED: &[&str] = &[
     "cmd",
     "win",
     "rightcmd",
+    "rightwin",
     "rightcontrol",
+    "rightctrl",
     "rightoption",
+    "rightalt",
     "mute",
     "volumedown",
     "volumeup",
@@ -218,6 +224,47 @@ pub fn pace_typing(events: &[PlannedEvent]) -> (Vec<PlannedEvent>, Vec<bool>) {
     (out, gap)
 }
 
+/// Whether the text of a Drive post follows a click or key that may still
+/// bring its window forward (#939 review). The brain posts one command at a
+/// time and sends `click` then `type` back to back, so the window the click
+/// activates may come to the front while the next post types its first
+/// character. Such text takes its window at the first pause; any other text
+/// keeps the window from before its first character.
+#[derive(Debug, Default)]
+pub struct FocusInput {
+    /// A successful post clicked or pressed a key since the last text.
+    pending: bool,
+}
+
+impl FocusInput {
+    /// A click in this post can bring its window forward during the first
+    /// character. Only carry it into a later post if this one succeeded.
+    pub fn post(
+        &mut self,
+        events: &[PlannedEvent],
+        mut watch: TypingWatch,
+        send: impl FnOnce(&mut TypingWatch) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let (mut moving, mut typed) = (self.pending, false);
+        for event in events {
+            match event {
+                PlannedEvent::MouseDown { .. } | PlannedEvent::KeyDown { .. } => moving = true,
+                PlannedEvent::Unicode { .. } => {
+                    if moving && !typed {
+                        watch.take_window_at_first_pause();
+                    }
+                    (moving, typed) = (false, true);
+                }
+                _ => {}
+            }
+        }
+        // A failed send or an interruption may never have reached the click.
+        let result = send(&mut watch);
+        self.pending = result.is_ok() && moving;
+        result
+    }
+}
+
 /// What drive mode checks before each typed character after the first
 /// (#939 review): a 2,000-character line types for seconds, and Esc twice,
 /// a takeover, held modifiers and the window in front are otherwise only
@@ -238,7 +285,9 @@ pub struct TypingWatch<'a> {
 }
 
 impl<'a> TypingWatch<'a> {
-    /// Takes the user-input count now: create it before the batch is sent.
+    /// Takes the user-input count and the window in front now: create it
+    /// before the batch is sent. A window that comes forward right after the
+    /// first character is then caught at the first pause (#939).
     pub fn new(
         user_input: &'a dyn Fn() -> u64,
         modifiers: &'a dyn Fn(&Held) -> Result<(), String>,
@@ -251,13 +300,20 @@ impl<'a> TypingWatch<'a> {
             front,
             on_target,
             input_at_start: user_input(),
-            window: None,
+            window: Some(front()),
         }
     }
 
-    /// Ok while typing may go on. The window in front is taken at the first
-    /// check, after the line's first character, so a click earlier in the
-    /// same batch may still bring a window forward.
+    /// Takes the window at the first pause instead, after the first
+    /// character: a click or key just before the text may still be bringing
+    /// its window forward ([`FocusInput`]).
+    pub fn take_window_at_first_pause(&mut self) {
+        self.window = None;
+    }
+
+    /// Ok while typing may go on: the user has not touched anything, no
+    /// modifier is held, and the window in front is still the one the text
+    /// started in.
     pub fn check(&mut self, held: &Held) -> Result<(), String> {
         let input = (self.user_input)();
         if input == u64::MAX {
@@ -393,7 +449,7 @@ pub fn drive(
             if !gaps[i] {
                 sleep(ms);
             } else if let Err(e) = pause(ms, held) {
-                let release = release_records(held, screen, layout);
+                let release = let_go_records(held, screen, layout);
                 held.clear();
                 if !release.is_empty() {
                     send(&release);
@@ -426,7 +482,7 @@ pub fn drive(
         }
         if sent < batch.len() {
             let mut release = dangling;
-            release.extend(release_records(held, screen, layout));
+            release.extend(let_go_records(held, screen, layout));
             held.clear();
             if !release.is_empty() {
                 send(&release);
@@ -641,6 +697,10 @@ mod tests {
     fn named_letters_function_and_layout_keys() {
         assert_eq!(virtual_key("return").unwrap(), Vk::Code(0x0D));
         assert_eq!(virtual_key("cmd").unwrap(), Vk::Code(0x5B));
+        assert_eq!(virtual_key("rightwin").unwrap(), Vk::Code(0x5C));
+        assert_eq!(virtual_key("rightctrl").unwrap(), Vk::Code(0xA3));
+        assert_eq!(virtual_key("rightalt").unwrap(), Vk::Code(0xA5));
+        assert!(is_extended("rightwin") && is_extended("rightctrl") && is_extended("rightalt"));
         assert_eq!(virtual_key("a").unwrap(), Vk::Code(0x41));
         assert_eq!(virtual_key("7").unwrap(), Vk::Code(0x37));
         assert_eq!(virtual_key("F12").unwrap(), Vk::Code(0x7B));
@@ -1232,6 +1292,278 @@ mod tests {
         assert_eq!(typed, 3, "h, e, l; the rest never goes to the other app");
     }
 
+    /// Drives `events` with a watch whose window in front changes from 10 to
+    /// 11 once `change(calls, typed)` holds after a SendInput call, given the
+    /// calls so far and the characters typed. Both windows belong to the
+    /// target app unless `other_app`. `focus` is what WinInput keeps across
+    /// posts (None: the strict window from before the first character).
+    /// Returns the result, the typed characters and the pauses.
+    fn watched_drive(
+        events: &[PlannedEvent],
+        change: &dyn Fn(usize, usize) -> bool,
+        other_app: bool,
+        focus: Option<&mut FocusInput>,
+    ) -> (Result<(), String>, usize, Vec<u64>) {
+        watched_drive_with_limit(events, change, other_app, focus, usize::MAX)
+    }
+
+    fn watched_drive_with_limit(
+        events: &[PlannedEvent],
+        change: &dyn Fn(usize, usize) -> bool,
+        other_app: bool,
+        focus: Option<&mut FocusInput>,
+        first_send_limit: usize,
+    ) -> (Result<(), String>, usize, Vec<u64>) {
+        use std::cell::Cell;
+        let front = Cell::new(10isize);
+        let (user_input, modifiers) = (|| 0u64, |_: &Held| Ok(()));
+        let front_now = || front.get();
+        let on_target = |w: isize| !other_app || w == 10;
+        let mut watch = TypingWatch::new(&user_input, &modifiers, &front_now, &on_target);
+        let (mut held, mut calls, mut typed, mut pauses) = (Held::default(), 0, 0, Vec::new());
+        let mut post = |watch: &mut TypingWatch| {
+            drive(
+                events,
+                SCREEN,
+                &no_layout,
+                &mut held,
+                &mut |records| {
+                    calls += 1;
+                    let records = if calls == 1 {
+                        &records[..records.len().min(first_send_limit)]
+                    } else {
+                        records
+                    };
+                    typed += records
+                        .iter()
+                        .filter(|r| matches!(r, Record::Key { flags, .. } if *flags == KEYEVENTF_UNICODE))
+                        .count();
+                    if change(calls, typed) {
+                        front.set(11);
+                    }
+                    records.len()
+                },
+                &mut |_| {},
+                &mut |ms, held| {
+                    pauses.push(ms);
+                    watch.check(held)
+                },
+            )
+        };
+        let result = match focus {
+            Some(focus) => focus.post(events, watch, post),
+            None => post(&mut watch),
+        };
+        (result, typed, pauses)
+    }
+
+    #[test]
+    fn a_window_change_right_after_the_first_or_second_character_stops_the_line() {
+        // Public #939: the window is taken before the first character, so a
+        // window of the same app that comes forward right after it is caught
+        // at the first pause, not adopted as the window to type into.
+        let line = [PlannedEvent::Unicode { text: "abcdef".into() }];
+        for change_after in [1, 2] {
+            let (result, typed, pauses) = watched_drive(
+                &line,
+                &|_, typed| typed == change_after,
+                false,
+                Some(&mut FocusInput::default()),
+            );
+            assert!(
+                result.unwrap_err().contains("another window came to the front"),
+                "change after character {change_after}"
+            );
+            assert_eq!(typed, change_after, "no text goes out after the change");
+            assert_eq!(pauses, vec![TYPE_GAP_MS; change_after], "caught at that pause");
+        }
+        // Another app coming forward is reported as leaving the target.
+        let (result, typed, _) = watched_drive(&line, &|_, typed| typed == 1, true, Some(&mut FocusInput::default()));
+        assert!(result.unwrap_err().contains("no longer in front"));
+        assert_eq!(typed, 1);
+    }
+
+    #[test]
+    fn stable_typing_keeps_every_character_and_the_measured_pause() {
+        let (result, typed, pauses) = watched_drive(
+            &[PlannedEvent::Unicode { text: "abc".into() }],
+            &|_, _| false,
+            false,
+            Some(&mut FocusInput::default()),
+        );
+        assert!(result.is_ok());
+        assert_eq!(typed, 3);
+        assert_eq!(pauses, vec![TYPE_GAP_MS; 2]);
+        // A 1,000-character line, the longest the brain sends Windows Drive.
+        let line = [PlannedEvent::Unicode {
+            text: "a".repeat(1_000),
+        }];
+        let (result, typed, pauses) = watched_drive(&line, &|_, _| false, false, Some(&mut FocusInput::default()));
+        assert!(result.is_ok());
+        assert_eq!(typed, 1_000);
+        assert_eq!(pauses.len(), 999);
+        assert!(pauses.iter().all(|&ms| ms == TYPE_GAP_MS));
+    }
+
+    #[test]
+    fn a_click_or_key_before_the_text_may_bring_its_window_forward() {
+        let click_then_type = [
+            PlannedEvent::MouseMove { x: 10.0, y: 10.0 },
+            PlannedEvent::MouseDown { button: Button::Left },
+            PlannedEvent::MouseUp { button: Button::Left },
+            PlannedEvent::Unicode { text: "hey".into() },
+        ];
+        let key_then_type = [
+            PlannedEvent::KeyDown { key: "tab".into() },
+            PlannedEvent::KeyUp { key: "tab".into() },
+            PlannedEvent::Unicode { text: "hey".into() },
+        ];
+        for events in [&click_then_type[..], &key_then_type[..]] {
+            // The click or key goes out in one call with the first character
+            // and brings its window forward; that window then stays: every
+            // character goes out.
+            let before_text = |calls: usize, _: usize| calls == 1;
+            let (result, typed, pauses) = watched_drive(events, &before_text, false, Some(&mut FocusInput::default()));
+            assert!(result.is_ok(), "{events:?}");
+            assert_eq!(typed, 3);
+            assert_eq!(pauses, vec![TYPE_GAP_MS; 2]);
+            // Without the allowance the same change stops the text at the
+            // first pause.
+            let (result, typed, _) = watched_drive(events, &before_text, false, None);
+            assert!(result.unwrap_err().starts_with("off_target_window"));
+            assert_eq!(typed, 1);
+            // The window taken at the first pause is then kept: a change
+            // after the second character stops the rest.
+            let (result, typed, _) =
+                watched_drive(events, &|_, typed| typed == 2, false, Some(&mut FocusInput::default()));
+            assert!(result.unwrap_err().contains("another window came to the front"));
+            assert_eq!(typed, 2);
+        }
+    }
+
+    #[test]
+    fn text_before_a_click_keeps_the_window_taken_before_the_first_character() {
+        // The allowance looks only at what comes before the first text.
+        let events = [
+            PlannedEvent::Unicode { text: "ab".into() },
+            PlannedEvent::MouseMove { x: 10.0, y: 10.0 },
+            PlannedEvent::MouseDown { button: Button::Left },
+            PlannedEvent::MouseUp { button: Button::Left },
+        ];
+        let (result, typed, pauses) =
+            watched_drive(&events, &|_, typed| typed == 1, false, Some(&mut FocusInput::default()));
+        assert!(result.unwrap_err().contains("another window came to the front"));
+        assert_eq!((typed, pauses.len()), (1, 1));
+    }
+
+    #[test]
+    fn a_failed_click_or_key_cannot_relax_the_next_window_check() {
+        let click = [
+            PlannedEvent::MouseDown { button: Button::Left },
+            PlannedEvent::MouseUp { button: Button::Left },
+        ];
+        let key = [
+            PlannedEvent::KeyDown { key: "tab".into() },
+            PlannedEvent::KeyUp { key: "tab".into() },
+        ];
+        let typing = [PlannedEvent::Unicode { text: "hey".into() }];
+        for first in [&click[..], &key[..]] {
+            for accepted in [0, 1, 2] {
+                let mut focus = FocusInput::default();
+                let (sent, _, _) = watched_drive_with_limit(first, &|_, _| false, false, Some(&mut focus), accepted);
+                let (result, typed, _) = watched_drive(&typing, &|_, n| n == 1, false, Some(&mut focus));
+                if accepted == 2 {
+                    sent.unwrap();
+                    result.unwrap();
+                    assert_eq!(typed, 3);
+                } else {
+                    assert!(sent.unwrap_err().contains("SendInput was blocked"));
+                    assert_eq!(typed, 1, "{first:?}, accepted {accepted}");
+                    assert!(result.unwrap_err().contains("another window came to the front"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_after_interrupted_text_never_reaches_the_next_post() {
+        let typing = [PlannedEvent::Unicode { text: "hey".into() }];
+        let mixed = [
+            typing[0].clone(),
+            PlannedEvent::MouseDown { button: Button::Left },
+            PlannedEvent::MouseUp { button: Button::Left },
+        ];
+        let mut focus = FocusInput::default();
+        for events in [&mixed[..], &typing[..]] {
+            let (result, typed, _) = watched_drive(events, &|_, n| n == 1, false, Some(&mut focus));
+            assert_eq!(typed, 1, "{events:?}");
+            assert!(result.unwrap_err().contains("another window came to the front"));
+        }
+    }
+
+    #[test]
+    fn a_click_or_key_command_then_a_type_command_may_bring_its_window_forward() {
+        // #939 review: the brain posts `click` then `type` back to back, and
+        // the clicked window may come forward while the type post sends its
+        // first character, which already went to that window.
+        let click = [
+            PlannedEvent::MouseMove { x: 10.0, y: 10.0 },
+            PlannedEvent::MouseDown { button: Button::Left },
+            PlannedEvent::MouseUp { button: Button::Left },
+        ];
+        let key = [
+            PlannedEvent::KeyDown { key: "win".into() },
+            PlannedEvent::KeyUp { key: "win".into() },
+        ];
+        let wait = [PlannedEvent::Sleep { ms: 1 }];
+        let typing = [PlannedEvent::Unicode { text: "hey".into() }];
+        let at_first_send = |_: usize, typed: usize| typed == 1;
+        for first in [&click[..], &key[..]] {
+            let mut focus = FocusInput::default();
+            assert!(watched_drive(first, &|_, _| false, false, Some(&mut focus)).0.is_ok());
+            let (result, typed, pauses) = watched_drive(&typing, &at_first_send, false, Some(&mut focus));
+            assert!(result.is_ok(), "{first:?}");
+            assert_eq!(typed, 3, "every character goes to the clicked window");
+            assert_eq!(pauses, vec![TYPE_GAP_MS; 2]);
+            // The next text has no click before it: strict again.
+            let (result, typed, _) = watched_drive(&typing, &at_first_send, false, Some(&mut focus));
+            assert!(result.unwrap_err().contains("another window came to the front"));
+            assert_eq!(typed, 1);
+
+            // A post with no text, click or key in between keeps the allowance.
+            let mut focus = FocusInput::default();
+            watched_drive(first, &|_, _| false, false, Some(&mut focus)).0.unwrap();
+            watched_drive(&wait, &|_, _| false, false, Some(&mut focus)).0.unwrap();
+            assert!(
+                watched_drive(&typing, &at_first_send, false, Some(&mut focus))
+                    .0
+                    .is_ok()
+            );
+
+            // The window taken at the first pause is kept: a change after the
+            // second character still stops the rest.
+            let mut focus = FocusInput::default();
+            watched_drive(first, &|_, _| false, false, Some(&mut focus)).0.unwrap();
+            let (result, typed, _) = watched_drive(&typing, &|_, typed| typed == 2, false, Some(&mut focus));
+            assert!(result.unwrap_err().contains("another window came to the front"));
+            assert_eq!(typed, 2);
+        }
+        // Text first, then a click: the text stays strict, the next text may
+        // follow the click.
+        let mut focus = FocusInput::default();
+        let mixed = [&typing[..], &click[..]].concat();
+        let (result, typed, _) = watched_drive(&mixed, &at_first_send, false, Some(&mut focus));
+        assert!(result.unwrap_err().contains("another window came to the front"));
+        assert_eq!(typed, 1);
+        let mut focus = FocusInput::default();
+        watched_drive(&mixed, &|_, _| false, false, Some(&mut focus)).0.unwrap();
+        assert!(
+            watched_drive(&typing, &at_first_send, false, Some(&mut focus))
+                .0
+                .is_ok()
+        );
+    }
+
     #[test]
     fn long_lines_keep_the_measured_typing_pause() {
         // Public #939: squeezing long lines down to 6 ms corrupted Windows 11
@@ -1363,6 +1695,63 @@ mod tests {
             .is_err()
         );
         assert_eq!(calls, 0);
+    }
+
+    /// A button the agent holds (a drag) goes up where it went down when a typed
+    /// line is stopped or Windows cuts a batch short, as for every other stop.
+    #[test]
+    fn a_stopped_line_lets_a_held_drag_go_where_it_began() {
+        let drag = || {
+            let mut held = Held::default();
+            for e in [
+                PlannedEvent::MouseMove { x: 10.0, y: 10.0 },
+                PlannedEvent::MouseDown { button: Button::Left },
+                PlannedEvent::MouseMove { x: 500.0, y: 500.0 },
+            ] {
+                held.apply(&e);
+            }
+            held
+        };
+        let back_then_up = |sent: &[Vec<Record>]| {
+            let release = sent.last().unwrap().clone();
+            assert!(
+                matches!(release.as_slice(), [Record::Mouse { flags: f, .. }, Record::Mouse { flags: 0x0004, .. }] if f & 0x0001 != 0),
+                "{release:?}"
+            );
+        };
+        let text = [PlannedEvent::Unicode { text: "ab".into() }];
+        // The typing watch stops the line.
+        let (mut held, mut sent) = (drag(), Vec::new());
+        let r = drive(
+            &text,
+            SCREEN,
+            &no_layout,
+            &mut held,
+            &mut |b| {
+                sent.push(b.to_vec());
+                b.len()
+            },
+            &mut |_| {},
+            &mut |_, _| Err("interrupted: user input while typing".into()),
+        );
+        assert!(r.is_err() && held.is_empty());
+        back_then_up(&sent);
+        // Windows takes none of the first batch.
+        let (mut held, mut sent, mut first) = (drag(), Vec::new(), true);
+        let r = drive(
+            &text,
+            SCREEN,
+            &no_layout,
+            &mut held,
+            &mut |b| {
+                sent.push(b.to_vec());
+                if std::mem::take(&mut first) { 0 } else { b.len() }
+            },
+            &mut |_| {},
+            &mut |_, _| Ok(()),
+        );
+        assert!(r.is_err() && held.is_empty());
+        back_then_up(&sent);
     }
 
     #[test]

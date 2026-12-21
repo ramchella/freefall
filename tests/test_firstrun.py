@@ -238,8 +238,9 @@ def test_serve_parser_accepts_provider_flags():
 
 
 def test_serve_treats_off_and_none_pointer_as_disabled(monkeypatch, capsys):
-    async def fake_serve(*args, **kwargs):
-        return None
+    async def fake_serve(*args, on_listening=None, **kwargs):
+        if on_listening is not None:
+            on_listening()
 
     monkeypatch.setattr("freefall.server.serve", fake_serve)
     for value in ("off", "none"):
@@ -247,6 +248,25 @@ def test_serve_treats_off_and_none_pointer_as_disabled(monkeypatch, capsys):
         assert args.func(args) in (None, 0)
     captured = capsys.readouterr()
     assert "unknown pointer" not in captured.err and captured.out.count("brain listening on") == 2
+
+
+@pytest.mark.parametrize("host", ["::1", "127.0.0.1", "localhost"])
+def test_serve_prints_a_client_url_but_binds_the_bare_host(host, monkeypatch, capsys):
+    from urllib.parse import urlsplit
+
+    bound = []
+
+    async def fake_serve(h, port, cfg, on_listening=None, **kwargs):
+        bound.append(h)
+        if on_listening is not None:
+            on_listening()
+
+    monkeypatch.setattr("freefall.server.serve", fake_serve)
+    args = build_parser().parse_args(["serve", "--host", host, "--port", "8799", "--provider", "fake:demo", "--decider", "local"])
+    assert args.func(args) in (None, 0)
+    assert bound == [host]
+    url = urlsplit(capsys.readouterr().out.split("brain listening on ")[1].split()[0])
+    assert (url.scheme, url.hostname, url.port, url.path) == ("ws", host, 8799, "/v1/session")
 
 
 def test_demo_script_is_valid_and_harmless():

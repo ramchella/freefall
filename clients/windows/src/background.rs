@@ -19,15 +19,30 @@ pub const WM_KEYUP: u32 = 0x0101;
 pub const WM_CHAR: u32 = 0x0102;
 pub const WM_LBUTTONDOWN: u32 = 0x0201;
 pub const WM_LBUTTONUP: u32 = 0x0202;
+pub const WM_LBUTTONDBLCLK: u32 = 0x0203;
 pub const WM_RBUTTONDOWN: u32 = 0x0204;
 pub const WM_RBUTTONUP: u32 = 0x0205;
+pub const WM_RBUTTONDBLCLK: u32 = 0x0206;
 pub const WM_MBUTTONDOWN: u32 = 0x0207;
 pub const WM_MBUTTONUP: u32 = 0x0208;
+pub const WM_MBUTTONDBLCLK: u32 = 0x0209;
 pub const WM_MOUSEWHEEL: u32 = 0x020A;
 pub const WM_MOUSEHWHEEL: u32 = 0x020E;
 pub const MK_LBUTTON: usize = 0x0001;
 pub const MK_RBUTTON: usize = 0x0002;
 pub const MK_MBUTTON: usize = 0x0010;
+
+/// Which window target resolution a background message uses: pointer messages
+/// hit-test under the cursor, key presses keep the thread's focus/caret/active
+/// window (so Enter stays on an active dialog), and typed text
+/// (`PlannedEvent::Unicode`, including its embedded newlines/tabs) may route
+/// into an editable child control (#1966).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyRoute {
+    Pointer,
+    Key,
+    Text,
+}
 
 /// One message to post. Mouse messages carry the global point; the backend
 /// finds the window under it, checks its owner and converts to client
@@ -41,54 +56,110 @@ pub enum Msg {
     Sleep { ms: u64 },
 }
 
-fn button_msgs(b: Button) -> (u32, u32, usize) {
+fn button_msgs(b: Button) -> (u32, u32, u32, usize) {
     match b {
-        Button::Left => (WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON),
-        Button::Right => (WM_RBUTTONDOWN, WM_RBUTTONUP, MK_RBUTTON),
-        Button::Middle => (WM_MBUTTONDOWN, WM_MBUTTONUP, MK_MBUTTON),
+        Button::Left => (WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK, MK_LBUTTON),
+        Button::Right => (WM_RBUTTONDOWN, WM_RBUTTONUP, WM_RBUTTONDBLCLK, MK_RBUTTON),
+        Button::Middle => (WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MBUTTONDBLCLK, MK_MBUTTON),
     }
 }
 
-const MODIFIER_NAMES: [&str; 12] = [
+/// PostMessage does not generate double clicks. Only a class with CS_DBLCLKS
+/// that received the first click gets DBLCLK in place of the second DOWN.
+pub fn mouse_message<W: Copy + Eq>(
+    msg: u32,
+    window: W,
+    first_down: &mut Option<W>,
+    double_clicks: impl FnOnce(W) -> bool,
+) -> u32 {
+    if *first_down != Some(window) {
+        *first_down = None;
+    }
+    let down = match msg {
+        WM_LBUTTONDBLCLK => WM_LBUTTONDOWN,
+        WM_RBUTTONDBLCLK => WM_RBUTTONDOWN,
+        WM_MBUTTONDBLCLK => WM_MBUTTONDOWN,
+        WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
+            *first_down = Some(window);
+            return msg;
+        }
+        _ => return msg,
+    };
+    if first_down.take().is_some() && double_clicks(window) {
+        msg
+    } else {
+        down
+    }
+}
+
+const MODIFIER_NAMES: [&str; 15] = [
     "cmd",
     "win",
     "rightcmd",
+    "rightwin",
     "shift",
     "rightshift",
     "control",
     "ctrl",
     "rightcontrol",
+    "rightctrl",
     "option",
     "alt",
     "rightoption",
+    "rightalt",
     "fn",
 ];
 
-/// The messages for planned events. Mouse events need a point first (every
-/// planned click starts with a move); modifier keys are refused.
-pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
+// The session posts one plan per line. Independent clicks include another
+// move, and drags are refused.
+fn is_multi_click(events: &[PlannedEvent]) -> bool {
+    use PlannedEvent::*;
+    let [MouseMove { .. }, MouseDown { button }, ..] = events else {
+        return false;
+    };
+    let button = *button;
+    let pair = [MouseDown { button }, MouseUp { button }];
+    matches!(events.len(), 5 | 7) && events[1..].chunks_exact(2).all(|p| p == pair)
+}
+
+/// The messages for planned events paired with their target routing kind.
+/// Mouse events need a point first (every planned click starts with a move);
+/// modifier keys are refused.
+pub fn routed_messages(events: &[PlannedEvent]) -> Result<Vec<(KeyRoute, Msg)>, String> {
     let mut out = Vec::new();
     let mut at: Option<(f64, f64)> = None;
     let mut buttons = 0usize;
-    for e in events {
+    for (i, e) in events.iter().enumerate() {
         match e {
-            PlannedEvent::MouseMove { x, y } => at = Some((*x, *y)),
+            PlannedEvent::MouseMove { x, y } => {
+                // A posted button down and up land in whichever windows are
+                // under their points: a drag could leave the down unmatched
+                // in one child window. The whole plan is refused before
+                // anything is posted.
+                if buttons != 0 {
+                    return Err("bad_command: dragging with a button held needs drive mode on Windows".into());
+                }
+                at = Some((*x, *y));
+            }
             PlannedEvent::MouseDown { button } | PlannedEvent::MouseUp { button } => {
                 let (x, y) = at.ok_or("bad_command: no point for the click")?;
-                let (down, up, mk) = button_msgs(*button);
+                let (down, up, double, mk) = button_msgs(*button);
                 let msg = if matches!(e, PlannedEvent::MouseDown { .. }) {
                     buttons |= mk;
-                    down
+                    if i == 3 && is_multi_click(events) { double } else { down }
                 } else {
                     buttons &= !mk;
                     up
                 };
-                out.push(Msg::Mouse {
-                    msg,
-                    x,
-                    y,
-                    wparam: buttons,
-                });
+                out.push((
+                    KeyRoute::Pointer,
+                    Msg::Mouse {
+                        msg,
+                        x,
+                        y,
+                        wparam: buttons,
+                    },
+                ));
             }
             PlannedEvent::Scroll { dx, dy } => {
                 let (x, y) = at.ok_or("bad_command: no point for the scroll")?;
@@ -102,7 +173,7 @@ pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
                     .ok_or("scroll distance exceeds the Windows wheel range")?;
                 for (msg, delta) in [(WM_MOUSEWHEEL, up), (WM_MOUSEHWHEEL, right)] {
                     if delta != 0 {
-                        out.push(Msg::Wheel { msg, x, y, delta });
+                        out.push((KeyRoute::Pointer, Msg::Wheel { msg, x, y, delta }));
                     }
                 }
             }
@@ -118,7 +189,7 @@ pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
                             out.extend(
                                 keys::utf16_units(&c.to_string())
                                     .into_iter()
-                                    .map(|unit| Msg::Char { unit }),
+                                    .map(|unit| (KeyRoute::Key, Msg::Char { unit })),
                             );
                         }
                         continue;
@@ -129,23 +200,29 @@ pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
                 } else {
                     WM_KEYUP
                 };
-                out.push(Msg::Key { msg, vk });
+                out.push((KeyRoute::Key, Msg::Key { msg, vk }));
             }
             PlannedEvent::Unicode { text } => {
                 for piece in keys::typed(text) {
                     match piece {
                         keys::Typed::Key(vk) => {
-                            out.push(Msg::Key { msg: WM_KEYDOWN, vk });
-                            out.push(Msg::Key { msg: WM_KEYUP, vk });
+                            out.push((KeyRoute::Text, Msg::Key { msg: WM_KEYDOWN, vk }));
+                            out.push((KeyRoute::Text, Msg::Key { msg: WM_KEYUP, vk }));
                         }
-                        keys::Typed::Unit(unit) => out.push(Msg::Char { unit }),
+                        keys::Typed::Unit(unit) => out.push((KeyRoute::Text, Msg::Char { unit })),
                     }
                 }
             }
-            PlannedEvent::Sleep { ms } => out.push(Msg::Sleep { ms: *ms }),
+            PlannedEvent::Sleep { ms } => out.push((KeyRoute::Pointer, Msg::Sleep { ms: *ms })),
         }
     }
     Ok(out)
+}
+
+/// The messages for planned events. Mouse events need a point first (every
+/// planned click starts with a move); modifier keys are refused.
+pub fn messages(events: &[PlannedEvent]) -> Result<Vec<Msg>, String> {
+    routed_messages(events).map(|v| v.into_iter().map(|(_, m)| m).collect())
 }
 
 /// lParam of a WM_KEYDOWN or WM_KEYUP: repeat count 1, the scan code, and
@@ -169,6 +246,58 @@ pub fn point_lparam(x: i32, y: i32) -> isize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use freefall_client_core::{lines, plan};
+
+    // Window 1 accepts double clicks. Window 2 belongs to the same app but does not.
+    fn mouse(lines: &[&str], windows: &[u8]) -> Vec<(u32, usize)> {
+        let map = plan::Mapping {
+            region: [0.0, 0.0, 100.0, 100.0],
+            frame: [100, 100],
+        };
+        let events: Vec<_> = lines
+            .iter()
+            .flat_map(|line| plan::plan(&lines::parse(line).unwrap(), &map).unwrap())
+            .collect();
+        let mut first_down = None;
+        messages(&events)
+            .unwrap()
+            .into_iter()
+            .zip(windows.iter().cycle())
+            .map(|(m, &window)| {
+                let Msg::Mouse { msg, x, y, wparam } = m else {
+                    panic!("expected a mouse message");
+                };
+                assert_eq!((x, y), (40.5, 50.5));
+                (mouse_message(msg, window, &mut first_down, |h| h == 1), wparam)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn double_click_replaces_only_the_second_down_for_each_button() {
+        for (line, down, up, double, mask) in [
+            ("double 40 50", 0x201, 0x202, 0x203, 1),
+            ("click 40 50 x2", 0x201, 0x202, 0x203, 1),
+            ("click 40 50 right x2", 0x204, 0x205, 0x206, 2),
+            ("click 40 50 middle x2", 0x207, 0x208, 0x209, 16),
+        ] {
+            let single = [(down, mask), (up, 0)];
+            assert_eq!(mouse(&[line], &[1]), [(down, mask), (up, 0), (double, mask), (up, 0)]);
+            assert_eq!(mouse(&[line], &[2]), single.repeat(2));
+        }
+        let mut triple = mouse(&["double 40 50"], &[1]);
+        triple.extend([(WM_LBUTTONDOWN, MK_LBUTTON), (WM_LBUTTONUP, 0)]);
+        assert_eq!(mouse(&["click 40 50 x3"], &[1]), triple);
+    }
+
+    #[test]
+    fn separate_clicks_and_changes_of_window_stay_ordinary_presses() {
+        let single = [(WM_LBUTTONDOWN, MK_LBUTTON), (WM_LBUTTONUP, 0)];
+        assert_eq!(mouse(&["click 40 50"], &[1]), single);
+        assert_eq!(mouse(&["click 40 50", "click 40 50"], &[1]), single.repeat(2));
+        assert_eq!(mouse(&["double 40 50"], &[2, 2, 1, 1]), single.repeat(2));
+        assert_eq!(mouse(&["double 40 50"], &[1, 2, 1, 1]), single.repeat(2));
+    }
 
     #[test]
     fn a_click_is_down_and_up_at_the_planned_point() {
@@ -219,6 +348,12 @@ mod tests {
             }
         );
         assert_eq!(m[5], Msg::Char { unit: ';' as u16 });
+        for alias in ["rightwin", "rightctrl", "rightalt"] {
+            assert!(
+                messages(&[PlannedEvent::KeyDown { key: alias.into() }]).is_err(),
+                "{alias}"
+            );
+        }
     }
 
     #[test]
@@ -228,6 +363,62 @@ mod tests {
             PlannedEvent::KeyDown { key: "s".into() },
         ];
         assert!(messages(&ev).unwrap_err().contains("drive mode"));
+    }
+
+    #[test]
+    fn a_drag_is_refused_before_anything_is_posted() {
+        // `drag x1 y1 x2 y2` plans move, down, move, up. Posted, the down
+        // and up would land in the windows under two different points.
+        for button in [Button::Left, Button::Right, Button::Middle] {
+            let drag = [
+                PlannedEvent::MouseMove { x: 10.0, y: 10.0 },
+                PlannedEvent::MouseDown { button },
+                PlannedEvent::MouseMove { x: 300.0, y: 200.0 },
+                PlannedEvent::MouseUp { button },
+            ];
+            assert_eq!(
+                messages(&drag).unwrap_err(),
+                "bad_command: dragging with a button held needs drive mode on Windows"
+            );
+            // A move while held is refused even without the release.
+            assert!(messages(&drag[..3]).unwrap_err().contains("drive mode"));
+            // Drive mode still sends the drag.
+            assert!(keys::records(&drag, [0, 0, 1920, 1080]).is_ok());
+        }
+    }
+
+    #[test]
+    fn moves_with_no_button_held_still_work() {
+        let at = |x: f64| PlannedEvent::MouseMove { x, y: 5.0 };
+        let click = |button| (PlannedEvent::MouseDown { button }, PlannedEvent::MouseUp { button });
+        let (ld, lu) = click(Button::Left);
+        let (rd, ru) = click(Button::Right);
+        // A standalone move posts nothing.
+        assert_eq!(messages(&[at(1.0)]).unwrap(), vec![]);
+        // Moves before a click: the click is at the last point.
+        let m = messages(&[at(1.0), at(2.0), ld.clone(), lu.clone()]).unwrap();
+        assert_eq!(m.len(), 2);
+        assert!(m.iter().all(|m| matches!(m, Msg::Mouse { x, .. } if *x == 2.0)));
+        // A double click, a right click, then a move after the buttons are up.
+        let m = messages(&[at(3.0), ld.clone(), lu.clone(), ld, lu, at(4.0), rd, ru, at(5.0)]).unwrap();
+        let kinds: Vec<u32> = m
+            .iter()
+            .map(|m| match m {
+                Msg::Mouse { msg, .. } => *msg,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                WM_LBUTTONDOWN,
+                WM_LBUTTONUP,
+                WM_LBUTTONDOWN,
+                WM_LBUTTONUP,
+                WM_RBUTTONDOWN,
+                WM_RBUTTONUP
+            ]
+        );
     }
 
     #[test]
@@ -301,6 +492,53 @@ mod tests {
                 key(WM_KEYDOWN, keys::VK_TAB),
                 key(WM_KEYUP, keys::VK_TAB),
                 Msg::Char { unit: b'c' as u16 },
+            ]
+        );
+    }
+
+    #[test]
+    fn routed_messages_separates_key_presses_from_background_text() {
+        let ev = [
+            PlannedEvent::Unicode { text: "a\n".into() },
+            PlannedEvent::KeyDown { key: "return".into() },
+            PlannedEvent::KeyUp { key: "return".into() },
+            PlannedEvent::KeyDown { key: ";".into() },
+            PlannedEvent::KeyUp { key: ";".into() },
+        ];
+        let got = routed_messages(&ev).unwrap();
+        assert_eq!(
+            got,
+            vec![
+                (KeyRoute::Text, Msg::Char { unit: b'a' as u16 }),
+                (
+                    KeyRoute::Text,
+                    Msg::Key {
+                        msg: WM_KEYDOWN,
+                        vk: keys::VK_RETURN
+                    }
+                ),
+                (
+                    KeyRoute::Text,
+                    Msg::Key {
+                        msg: WM_KEYUP,
+                        vk: keys::VK_RETURN
+                    }
+                ),
+                (
+                    KeyRoute::Key,
+                    Msg::Key {
+                        msg: WM_KEYDOWN,
+                        vk: keys::VK_RETURN
+                    }
+                ),
+                (
+                    KeyRoute::Key,
+                    Msg::Key {
+                        msg: WM_KEYUP,
+                        vk: keys::VK_RETURN
+                    }
+                ),
+                (KeyRoute::Key, Msg::Char { unit: b';' as u16 }),
             ]
         );
     }

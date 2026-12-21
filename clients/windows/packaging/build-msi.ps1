@@ -56,15 +56,38 @@ Write-Host "1/4 client (release)"
 # start there. The CI runners have it installed, so only the import check
 # below catches that.
 $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".cargo" }
-$PreviousRustFlags = $env:RUSTFLAGS
+# Cargo splits RUSTFLAGS at spaces, so a checkout or CARGO_HOME path with a
+# space broke the remaps (#797): the encoded form keeps each flag whole. Cargo
+# reads only the first flags source it finds, and the encoded one comes first,
+# so the C runtime flag goes in it too.
+$PreviousEncodedRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$PreviousConsoleOutputEncoding = [Console]::OutputEncoding
 try {
-  $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$Root=freefall --remap-path-prefix=$CargoHome=cargo"
-  cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows
+  $env:CARGO_ENCODED_RUSTFLAGS = @(
+    "-C"
+    "target-feature=+crt-static"
+    "--remap-path-prefix=$Root=freefall"
+    "--remap-path-prefix=$CargoHome=cargo"
+  ) -join [char]0x1f
+  # Cargo writes UTF-8 JSON on stdout. Windows PowerShell otherwise decodes
+  # native output with the caller's code page, which corrupts non-ASCII paths.
+  [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  # Cargo may put the release in a short CARGO_TARGET_DIR (the build guide
+  # recommends one) or a target-specific subfolder, and a stale client can sit
+  # in clients\target\release: only stage the executable this build reported.
+  $Client = @(
+    cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows --message-format=json-render-diagnostics |
+      ForEach-Object { $_ | ConvertFrom-Json } |
+      Where-Object { $_.reason -eq "compiler-artifact" -and $_.target.name -eq "freefall-windows" -and $_.executable } |
+      Select-Object -ExpandProperty executable
+  )
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
-  $env:RUSTFLAGS = $PreviousRustFlags
+  $env:CARGO_ENCODED_RUSTFLAGS = $PreviousEncodedRustFlags
+  [Console]::OutputEncoding = $PreviousConsoleOutputEncoding
 }
-Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
+if ($Client.Count -ne 1) { throw "cargo did not report exactly one freefall-windows executable" }
+Copy-Item -LiteralPath $Client[0] -Destination (Join-Path $Stage "bin")
 & $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "bin\freefall-windows.exe")
 if ($LASTEXITCODE -ne 0) { throw "the client needs a Visual C++ runtime DLL (see above)" }
 
@@ -233,6 +256,9 @@ if ($LASTEXITCODE -ne 0) { throw "the bundled brain does not import" }
 # What mcp needs of the pruned pywin32 (Job Objects for stdio child processes).
 & $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('pywin32 ok')"
 if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
+# freefall.cmd asks for tasks with the bundled Python (public #1292, #1061).
+& $Python -I -B -c "import freefall.windows_launcher"
+if ($LASTEXITCODE -ne 0) { throw "the Start menu task prompt does not import" }
 # The launchers: freefall.cmd (the Start menu entry) starts the brain through
 # freefall-brain.cmd and asks for tasks; bin\freefall-brain.cmd runs that one
 # from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no
