@@ -469,6 +469,25 @@ import Testing
                row(500, layer: 0, 80, 60, 1100, 860, number: 40, name: "Google Chrome for Testing", title: "Freefall Scroll Test")]
     }
 
+    /// Sanity run: Freefall.app ran next to Freefall Development, and its
+    /// full-screen overlay refused every Drive click and scroll. Another
+    /// Freefall build's full-display window passes where the hit test reaches
+    /// the target; its small pill window still blocks.
+    @Test func anotherFreefallBuildsOverlayPassesButItsPillBlocks() {
+        let display = [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+        let other = [row(800, layer: 1000, 0, 0, 1920, 1080, number: 50, name: "Freefall"),
+                     row(800, layer: 1001, 860, 480, 120, 30, number: 51, name: "Freefall")]
+        let stack = Executor.clickStack(liveDriveRows(over: other), target: 500, own: 700, ownClickThrough: [11, 12],
+                                        ownTakingClicks: [], displays: display)
+        func at(_ x: Double, _ y: Double, hit: Int32?) -> StackedWindow? {
+            CaptureSource.offTarget([OSEvent(.scroll, x: x, y: y, dy: -9)], stack: stack, pointer: (0, 0), hitTest: { _, _ in hit })?.blocker
+        }
+        #expect(at(300, 300, hit: 500) == nil)  // through the other build's overlay to the target
+        #expect(at(300, 300, hit: 800)?.owner == "Freefall")  // the hit test lands on it: refused
+        #expect(at(900, 490, hit: 500)?.owner == "Freefall")  // its pill takes clicks
+        #expect(Executor.isFreefallBuild("Freefall Development") && !Executor.isFreefallBuild("Freefallish"))
+    }
+
     /// Sanity run on the final build: Drive moved the real pointer over the pill,
     /// the overlay panel turned mouse events on (not click-through), and the whole
     /// screen-sized panel blocked every point ("Blocked by another app"). An overlay
