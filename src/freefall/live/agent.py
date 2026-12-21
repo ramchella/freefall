@@ -201,6 +201,18 @@ def diff_box(
 
 
 WAIT_FOR_USER = "Action canceled. Wait for a new spoken request before acting again."
+# The answer to a call the model makes after the user declined: it failed, and
+# why, in words that ask for one short acknowledgement. Answered "ok", the model
+# read it as a success that changed nothing and retried and narrated about 20
+# times in 70 s (a declined reply in a mail page, 2026-12-21).
+DECLINED_HOLD = (
+    "declined: the user declined the last action, so it and every later action are canceled. "
+    "Do not retry it or any other action and do not describe retrying. Say once, in a few words, "
+    "that you stopped, then wait silently for the user's next spoken request."
+)
+# Held calls after a decline before the agent's voice and captions are dropped
+# until the user speaks: the first gets its short acknowledgement.
+QUIET_AFTER_HELD = 2
 QUEUED_AFTER_DENY = "skipped: an earlier action was denied, so this one did not run"
 
 # Outcome words that mean the line did not run. They also appear inside text
@@ -336,6 +348,11 @@ class LiveAgent:
         # (speech turn, text) typed successfully: the same text is never typed twice for one request.
         self._typed_this_request: set[tuple[int, str]] = set()
         self.declined_turn: int | None = None
+        # Calls held for the current decline, and the declined turn the agent
+        # went quiet for (its voice and captions dropped until new speech).
+        self.held_calls: tuple[int | None, int] = (None, 0)
+        self.quiet_turn: int | None = None
+        self.suppressed_text = ""
         self.last_page_scroll = float("-inf")
         self.last_click: tuple[int, str] | None = None
         self.visual_retry: tuple[int, str] | None = None
@@ -592,7 +609,8 @@ class LiveAgent:
                 # A terminal no-op acknowledges late provider retries without
                 # running the canceled work or starting a fresh model session.
                 await self._diagnostic("tool_held", tool=ev.name, outcome="waiting_for_new_request")
-                await self._reply(ev, {"ok": True, "done": [], "note": WAIT_FOR_USER})
+                await self._reply(ev, {"ok": False, "done": [], "error": DECLINED_HOLD})
+                await self._held_after_decline()
                 return
             if self.heard_stop:
                 self.trace.append({"t": round(s.clock.now(), 3), "refused_after_stop": ev.name})
@@ -701,10 +719,13 @@ class LiveAgent:
         elif ev.kind == "transcript_out":
             if self.heard_stop:
                 return
+            if self._quiet():
+                self.suppressed_text += ev.text
+                return
             self.agent_text += ev.text
             await s.emit("live.transcript", role="agent", text=self.agent_text[-400:], final=False)
         elif ev.kind == "audio_out":
-            if self.speak and not self.heard_stop:
+            if self.speak and not self.heard_stop and not self._quiet():
                 now = s.clock.now()
                 self.playing_until = max(now, self.playing_until) + len(ev.audio) / 2 / OUT_RATE
                 self.voice_out_until = max(self.voice_out_until, self.playing_until)
@@ -754,6 +775,11 @@ class LiveAgent:
                 self.user_text = ""
                 self.vad_start = self.text_run = None
                 self.after_ann_run = None
+            if self.suppressed_text.strip():
+                # Not played or shown, but kept in the trace to tune against.
+                self._diag("live.reply_suppressed", reason="declined_retry_loop", text=self._red(self.suppressed_text))
+                self.trace.append({"t": round(s.clock.now(), 3), "agent_suppressed": self.suppressed_text[-200:]})
+            self.suppressed_text = ""
             if self.agent_text.strip():
                 self.trace.append({"t": round(s.clock.now(), 3), "agent": self.agent_text[-200:]})
                 await s.emit("live.transcript", role="agent", text=self.agent_text[-400:], final=True)
@@ -790,6 +816,35 @@ class LiveAgent:
             self.metrics.interrupts += 1
             self.trace.append({"t": round(s.clock.now(), 3), "barge_in": True})
             await s.emit("live.activity", who="agent", active=False, interrupted=True)
+
+    def _quiet(self) -> bool:
+        """Quiet while the decline it went quiet for still holds."""
+        return self.quiet_turn is not None and self.quiet_turn == self.declined_turn
+
+    def _red(self, text: str):
+        diag = getattr(self.s, "diag", None)
+        return diag.red(text) if diag is not None else text
+
+    async def _held_after_decline(self) -> None:
+        """Count a call held after a decline; from QUIET_AFTER_HELD on, the
+        agent's voice and captions are dropped until the user speaks again,
+        and a reply still playing is cut off."""
+        turn, n = self.held_calls
+        n = n + 1 if turn == self.declined_turn else 1
+        self.held_calls = (self.declined_turn, n)
+        if n < QUIET_AFTER_HELD or self._quiet():
+            return
+        self.quiet_turn = self.declined_turn
+        self._diag("live.quiet_after_decline", held_calls=n, declined_turn=self.declined_turn)
+        await self._diagnostic("quiet_after_decline", outcome="voice_muted_until_new_request")
+        s = self.s
+        if s.clock.now() < self.playing_until + PLAYBACK_SLACK_S:
+            self.playing_until = NOT_PLAYING
+            self.voice_out_until = min(self.voice_out_until, s.clock.now())
+            await self._reply_audio_end("interrupted")
+            await s.emit("live.activity", who="agent", active=False, interrupted=True)
+        if self.agent_text.strip():
+            self.suppressed_text, self.agent_text = self.agent_text, ""
 
     async def _reply_audio_end(self, outcome: str) -> None:
         if self.reply_audio_bytes:
