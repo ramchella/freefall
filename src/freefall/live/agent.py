@@ -832,6 +832,15 @@ class LiveAgent:
             found.query = target
         source = "not_found" if found is None else "accessibility" if found.via.startswith("ax") else "vision"
         await self._diagnostic("target_resolved", outcome=source, ms=round(1000 * (time.monotonic() - start)))
+        diag = getattr(self.s, "diag", None)
+        if diag is not None and diag.enabled:
+            # What a spoken name matched and how: distinguishes "the model chose the wrong
+            # box" from "the right box, but the executor acted elsewhere" (the act's own
+            # dispatch/ack records follow with the same turn).
+            diag.ev("live.target", query=diag.red(target), via=source,
+                    matched=diag.red(found.label) if found else None, role=found.role if found else None,
+                    score=round(found.score, 2) if found else None, at_px=[found.x, found.y] if found else None,
+                    ms=round(1000 * (time.monotonic() - start)))
         return found
 
     async def tool_find(self, target: str = "") -> dict:

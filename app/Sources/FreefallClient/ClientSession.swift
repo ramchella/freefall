@@ -830,13 +830,23 @@ public final class ClientSession {
     func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool) {
         guard connection.isOpen else { return }
         let size = [mapping.shotW, mapping.shotH]
-        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries),
-           !foregroundElementTables || zip(last.entries, entries).allSatisfy({ CFEqual($0.ref.element, $1.ref.element) }) {
-            send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
-            return
+        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries) {
+            let sameHandles = zip(last.entries, entries).allSatisfy({ CFEqual($0.ref.element, $1.ref.element) })
+            if !foregroundElementTables || sameHandles {
+                if !sameHandles {
+                    // Same contents, new elements (the page re-rendered): keep the id the
+                    // brain holds, but act on the live elements, never the destroyed ones.
+                    tables.refresh(last.id, with: entries)
+                    lastTable = (last.id, entries, size)
+                    events.trace("client.table.refreshed", ["table": last.id, "rows": String(entries.count)])
+                }
+                send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
+                return
+            }
         }
         let id = tables.add(entries)
         lastTable = (id, entries, size)
+        events.trace("client.table.sent", ["table": id, "rows": String(entries.count), "frame_seq": String(seq)])
         send(EventType.axElements, AXElements(table: id, frameSeq: seq, frame: size, elements: entries.map(\.info),
                                               truncated: truncated ? true : nil))
     }
@@ -1447,6 +1457,9 @@ public final class ClientSession {
     /// re-read and act on the executor's queue (never on the main thread).
     func runElement(_ cmd: WireCommand, _ command: Command, backend: Executor, ticket: UUID) {
         guard let ref = cmd.element, ref.n == command.element, let entry = tables.lookup(table: ref.table, n: ref.n) else {
+            events.trace("client.cmd.stale_reason", ["act": cmd.cmd_id, "why": cmd.element == nil ? "no element ref"
+                : tables.lookup(table: cmd.element!.table, n: cmd.element!.n) == nil ? "table \(cmd.element!.table) or #\(cmd.element!.n) not held (latest \(tables.latest ?? "none"))"
+                : "element number mismatch"])
             // An unknown or dropped table: the brain replans on a newer one.
             finish(cmd, ExecOutcome(ok: false, error: "stale_target", via: "none"))
             return
@@ -1492,7 +1505,7 @@ public final class ClientSession {
         if let st = startedAt.removeValue(forKey: cmd.cmd_id) { fields["exec_ms"] = String(Int((end - st) * 1000)) }
         if let rc = receivedAt.removeValue(forKey: cmd.cmd_id) { fields["total_ms"] = String(Int((end - rc) * 1000)) }
         if case .object(let o) = out.observedJSON {
-            for (k, v) in o where k.hasPrefix("scroll") || k.hasPrefix("focus") || k.hasPrefix("verified") {
+            for (k, v) in o where k.hasPrefix("scroll") || k.hasPrefix("focus") || k.hasPrefix("verified") || k == "detail" {
                 if case .string(let sv) = v { fields["obs_" + k] = String(sv.prefix(60)) }
                 else if case .number(let nv) = v { fields["obs_" + k] = String(nv) }
                 else if case .bool(let bv) = v { fields["obs_" + k] = String(bv) }
