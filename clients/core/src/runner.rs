@@ -348,6 +348,10 @@ fn wait_for_task<T: Transport>(
     mut elapsed: impl FnMut() -> Duration,
 ) -> Result<(), String> {
     let mut last_frame = Duration::ZERO;
+    // The first task to go active is this run's request (the brain activates
+    // the submitted text at once). After that, a task the model added or
+    // finished on the side does not end the wait (upstream #1305, #294).
+    let mut ours: Option<serde_json::Value> = None;
     loop {
         let remaining = budget.saturating_sub(elapsed());
         if remaining.is_zero() {
@@ -362,7 +366,9 @@ fn wait_for_task<T: Transport>(
             return Ok(()); // Esc twice while a batch ran
         }
         match event {
+            Some(BrainEvent::TaskUpdated(t)) if ours.as_ref().is_some_and(|id| *id != t.task_id) => {}
             Some(BrainEvent::TaskUpdated(t)) => match t.state.as_str() {
+                "active" => ours = Some(t.task_id),
                 "done" => return Ok(()),
                 "stopped" => return Err("task stopped".into()),
                 _ => {}
@@ -764,6 +770,46 @@ mod tests {
         check(&["stopped"], 2, Err("task stopped".into()), 1);
         check(&["active"], 1, Err(TASK_TIMEOUT.into()), 1);
         check(&["active", "done"], 2, Ok(()), 2);
+    }
+
+    #[test]
+    fn only_the_runs_own_task_ends_the_wait() {
+        // Upstream #1305, #294: a task the model added and finished ended
+        // the wait with success while the run's own request still ran.
+        use crate::protocol::{encode, ev};
+        use crate::transport::mem_pair;
+        use serde_json::json;
+
+        let run = |updates: &[(u64, &str)]| {
+            let (transport, mut brain) = mem_pair();
+            let mut c = Client::new(ClientConfig::new("test"), transport, fakes::backends(None).0);
+            let created = json!({"session": "s_1", "brain": "test"});
+            brain
+                .send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created))
+                .unwrap();
+            c.start(Duration::from_secs(1)).unwrap();
+            for (i, (id, state)) in updates.iter().enumerate() {
+                let task = json!({"task_id": id, "state": state, "title": "t"});
+                brain
+                    .send_text(encode(ev::TASK_UPDATED, Some("s_1"), 1.0, i as u64 + 2, &task))
+                    .unwrap();
+            }
+            let budget = Duration::from_secs(5);
+            // Two clock reads per event; then the budget is spent.
+            let mut clock = (0..2 * updates.len()).map(|_| Duration::ZERO);
+            wait_for_task(&mut c, budget, || clock.next().unwrap_or(budget))
+        };
+        // Another task's done or stopped is not this run's outcome.
+        assert_eq!(run(&[(1, "active"), (2, "done")]), Err(TASK_TIMEOUT.into()));
+        assert_eq!(run(&[(1, "active"), (2, "stopped"), (1, "done")]), Ok(()));
+        assert_eq!(
+            run(&[(1, "active"), (2, "done"), (1, "stopped")]),
+            Err("task stopped".into())
+        );
+        // Re-sent active for the same task, then its own end.
+        assert_eq!(run(&[(1, "active"), (1, "active"), (1, "done")]), Ok(()));
+        // A brain that ends a request without an active update still ends it.
+        assert_eq!(run(&[(1, "done")]), Ok(()));
     }
 
     #[test]
