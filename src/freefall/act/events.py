@@ -7,7 +7,7 @@ import sys
 from dataclasses import dataclass, field
 
 from ..commands import Command
-from .keys import KEY_CODES, MODIFIERS, flags_for
+from .keys import KEY_CODES, MODIFIERS, flags_for, normalize_key
 from .mapping import Mapping
 
 
@@ -183,6 +183,28 @@ def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[
         return [OSEvent("sleep", ms=a["ms"])]
 
     return []  # say, done, note, task, inspect: no OS input
+
+
+MOUSE_BUTTONS = ("left", "right", "middle")
+
+
+def sync_held(held: HeldState, names: list[str]) -> HeldState:
+    """Mirror a client's held report (client.state `held`) into `held`.
+
+    Clients list a held mouse button as ``mouse_<button>`` after the keys
+    (Swift HeldState.names, Rust plan.rs). Copied raw into `keys`, it made
+    release_all look up KEY_CODES["mouse_left"] and the run died with a
+    KeyError at its end (upstream #2582). Keys are stored under their
+    canonical name (``ctrl`` -> ``control``) and names no backend could
+    release are dropped. A reported button replaces the tracked one; a
+    report without one leaves the tracked button alone, as before, since the
+    client does not report while it is busy."""
+    held.keys = [k for k in (normalize_key(n) for n in names if not n.lower().startswith("mouse")) if k]
+    buttons = [n[len("mouse_") :] for n in names if n.lower().startswith("mouse_")]
+    reported = next((b.lower() for b in reversed(buttons) if b.lower() in MOUSE_BUTTONS), None)
+    if reported is not None:
+        held.button = reported
+    return held
 
 
 def release_all(held: HeldState) -> list[OSEvent]:
