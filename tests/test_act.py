@@ -2,14 +2,14 @@ import asyncio
 
 import pytest
 
-from freefall.act.events import HeldState, plan_events, release_all
+from freefall.act.events import TYPE_CHUNK, HeldState, plan_events, release_all
 from freefall.act.executor import Executor
 from freefall.act.interrupt import ESC_KEYCODE, UserInputMonitor
 from freefall.act.keys import KEY_CODES, MODIFIER_FLAGS, parse_combo
 from freefall.act.mapping import Mapping
 from freefall.act.quartz import DryRunBackend
 from freefall.clock import SessionClock
-from freefall.commands import parse_line
+from freefall.commands import parse_line, quote
 from freefall.safety.killswitch import KillSwitch
 from freefall.types import DisplayGeometry, Frame
 from brain_host import as_brain_host
@@ -203,6 +203,22 @@ def test_type_chunks_and_scroll_direction():
     sc = plan("scroll 10 10 0 400")[1]
     assert sc.kind == "scroll" and sc.dy < 0  # positive DY = scroll down = negative wheel
     assert plan("scroll 10 10 0 -5")[1].dy == 1
+
+
+def test_type_chunks_respect_the_utf16_unit_cap():
+    # Upstream #1622, #1262: an astral emoji is two UTF-16 units; no chunk may
+    # pass TYPE_CHUNK units, or macOS drops the end of it.
+    text = "a" * 19 + "\U0001f600" + "b"
+    units = [len(e.text.encode("utf-16-le")) // 2 for e in plan("type " + quote(text))]
+    assert all(u <= TYPE_CHUNK for u in units), units
+    assert sum(units) == len(text.encode("utf-16-le")) // 2
+
+
+def test_type_chunks_keep_crlf_together():
+    # A CRLF split across chunks types two Returns on Windows.
+    assert [e.text for e in plan("type " + quote("a" * 19 + "\r\nb"))] == ["a" * 19, "\r\nb"]
+    first, second = "\u4e2d" * 19, "\r\n" + "\u6587" * 17
+    assert [e.text for e in plan("type " + quote(first + second + "\U0001f600"))] == [first, second, "\U0001f600"]
 
 
 def test_drag_has_down_moves_up():
