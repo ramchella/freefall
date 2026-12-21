@@ -53,6 +53,16 @@ _TASKY = re.compile(
     r"\b(and|then|in|into|on|onto|to|with|for|from|at|about|after|before|until|so|that|which|if)\b|[,;:!?]", re.I
 )
 _ARTICLE = re.compile(r"^(a|an|the|my|some|this|that|new)\b", re.I)
+# Words that name something on screen, not an app: "open the first Gmail
+# message" or "open the result" is a task for the planner (public #1944).
+_UI_TARGET = re.compile(
+    r"\b(first|second|third|fourth|fifth|last|latest|newest|oldest|top|bottom|unread|"
+    r"message|messages|email|emails|thread|threads|inbox|post|link|result|item|row|card|"
+    r"menu|sidebar|dialog|modal|dropdown|button|video|report)\b",
+    re.I,
+)
+# App names that are also such words: "open Messages" stays an app launch.
+_UI_TARGET_APPS = {"messages"}
 _OPEN_NAME = re.compile(r"^[\w .'&+~/-]+$")
 _POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+|can you\s+|could you\s+)+", re.I)
 # For trailing words (also app, folder and key below), match only the last
@@ -361,6 +371,7 @@ def match(
         return Intent("type", text=body)
 
     if verb == "open" and rest:
+        has_kind = bool(re.search(r"\s(app|application|folder)$", rest, flags=re.I))
         name = re.sub(r"^(the|my)\s+", "", rest, flags=re.I).strip()
         name = re.sub(r"\s(app|application)$", "", name, flags=re.I).strip()
         name = re.sub(r"\sfolder$", "", name, flags=re.I).strip()
@@ -371,6 +382,7 @@ def match(
             or not _OPEN_NAME.match(name)
             or _ARTICLE.match(name)
             or _TASKY.search(name)
+            or (not has_kind and name.lower() not in _UI_TARGET_APPS and _UI_TARGET.search(name))
             or name.lower() in {"tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}
         ):
             return None
