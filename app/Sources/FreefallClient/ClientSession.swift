@@ -1172,9 +1172,13 @@ public final class ClientSession {
         text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
     }
 
-    /// Whether `key` was already spoken whole, within one of `keys`.
+    /// Whether `key` was already spoken whole, within one of `keys`. A short
+    /// line (under four words, "Done.") counts only as an exact repeat, so it
+    /// is never silenced because the same word appeared inside a longer card.
     static func covered(_ key: String, by keys: Set<String>) -> Bool {
-        !key.isEmpty && keys.contains { " \($0) ".contains(" \(key) ") }
+        guard !key.isEmpty else { return false }
+        if key.split(separator: " ").count < 4 { return keys.contains(key) }
+        return keys.contains { " \($0) ".contains(" \(key) ") }
     }
 
     /// Where ink may land: the target app's windows (the process the capture
