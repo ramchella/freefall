@@ -95,4 +95,37 @@ import Testing
         try await Task.sleep(nanoseconds: 1_200_000_000)
         #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("tool.completed").path))
     }
+
+    /// Picking Cloud during a download keeps Cloud; the model is only made
+    /// available (upstream #1938).
+    @Test func aFinishingDownloadDoesNotOverwriteALaterVoiceChoice() async throws {
+        let state = onboardingState()
+        let m = try models("sleep 0.3; echo ready")
+        state.speechModel = "whisper:small"
+        state.downloadSpeechModel("parakeet:v3", using: m)
+        state.speechModel = ""  // the user picks Cloud before the tool finishes
+        await wait(m) { m.working == nil }
+        #expect(m.state("parakeet:v3") == .ready)
+        #expect(state.speechModel.isEmpty)
+    }
+
+    @Test func aFinishingDownloadIsSelectedWhenNothingElseWasChosen() async throws {
+        let state = onboardingState()
+        let m = try models("echo ready")
+        state.speechModel = ""
+        state.downloadSpeechModel("parakeet:v3", using: m)
+        await wait(m) { m.working == nil }
+        #expect(state.speechModel == "parakeet:v3")
+    }
+
+    @Test func anInstallerWithoutItsToolLeavesThePendingChoice() async throws {
+        let state = onboardingState()
+        let first = try models("sleep 0.3; echo ready")
+        let unavailable = SpeechModels()
+        unavailable.tool = { _ in throw CocoaError(.fileNoSuchFile) }
+        state.downloadSpeechModel("whisper:small", using: first)
+        state.downloadSpeechModel("parakeet:v3", using: unavailable)
+        await wait(first) { first.working == nil }
+        #expect(state.speechModel == "whisper:small")
+    }
 }
