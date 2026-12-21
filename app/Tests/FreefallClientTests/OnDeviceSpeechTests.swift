@@ -119,6 +119,44 @@ final class FakeRecognizer: OnDeviceRecognizer {
         #expect(s.talkPCM.isEmpty)  // not kept after use
     }
 
+    /// #1731: B, refused as busy while A was transcribing, replaced A's copy.
+    /// A's fallback must not transcribe B and send it as a request: with A's
+    /// copy gone, the brain's message shows instead.
+    @Test func aRecordingRefusedAsBusyIsNeverSentForAnEarlierOne() async throws {
+        let r = FakeRecognizer()
+        let (s, sent, errors) = session(r)
+        talk(s)  // A
+        s.beginTalk()
+        s.sendAudio(PCMChunker.littleEndian([7, 8]), seq: 3)  // B
+        s.endAudio()
+        s.handle(Envelope(type: EventType.error, ts: 0, data: [
+            "code": .string("audio_busy"), "message": .string("Still transcribing, try again"),
+        ]))
+        audioError(s, fallback: true)  // A
+        try await waitFor { errors().count == 2 }
+        #expect(r.heard.isEmpty)
+        #expect(!sent().contains { $0.type == EventType.inputTextAppend })
+        #expect(errors().map(\.code) == ["audio_busy", "audio"])
+    }
+
+    /// #1731: A fails while B is still held. A's fallback must not take the
+    /// first part of B; B, once released, keeps its whole recording.
+    @Test func aFallbackWhileTheNextTalkIsHeldLeavesThatRecordingWhole() async throws {
+        let r = FakeRecognizer()
+        let (s, _, errors) = session(r)
+        talk(s)  // A
+        s.beginTalk()
+        s.sendAudio(PCMChunker.littleEndian([7, 8]), seq: 3)  // B, key still held
+        audioError(s, fallback: true)  // A
+        try await waitFor { !errors().isEmpty }
+        #expect(r.heard.isEmpty)
+        s.sendAudio(PCMChunker.littleEndian([9]), seq: 4)
+        s.endAudio()
+        audioError(s, fallback: true)  // B
+        try await waitFor { !r.heard.isEmpty }
+        #expect(r.heard == [PCMChunker.littleEndian([7, 8, 9])])
+    }
+
     @Test func stoppingDiscardsAnOutstandingFallbackTranscript() async throws {
         let recognizer = FakeRecognizer()
         let (s, sent, errors) = session(recognizer)

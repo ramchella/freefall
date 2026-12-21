@@ -543,8 +543,21 @@ public final class ClientSession {
                 if keeping, pcm.count + chunk.count <= SpeechFallback.maxBytes { pcm.append(chunk) }
             }
         }
-        /// The recording, emptied: used once.
-        func take() -> Data { lock.withLock { defer { pcm = Data() }; return pcm } }
+        /// The recording, emptied: used once. Empty while a push to talk is
+        /// still held: the brain transcribes only released recordings, so an
+        /// error that arrives then is about an earlier one, whose copy the
+        /// held one has replaced (upstream #1731).
+        func take() -> Data {
+            lock.withLock {
+                guard !keeping else { return Data() }
+                defer { pcm = Data() }
+                return pcm
+            }
+        }
+        /// The brain refused the last released recording (busy or empty):
+        /// it was never transcribed, so it must never be offered to the
+        /// fallback of an earlier one. A push to talk begun since is kept.
+        func refused() { lock.withLock { if !keeping { pcm = Data() } } }
         var copy: Data { lock.withLock { pcm } }
     }
 
@@ -1025,6 +1038,8 @@ public final class ClientSession {
                         Task { await self.transcribeOnDevice(pcm, after: e, generation: expected) }
                         return
                     }
+                } else if e.code == "audio_busy" || e.code == "audio_empty" {
+                    talk.refused()
                 }
                 if e.code == "insert" || e.code == "bad_event" { insertPending = false }  // that Insert will not come down
                 // A plain line that fits; the app puts the whole reason in the answer card.
