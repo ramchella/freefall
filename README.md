@@ -571,7 +571,6 @@ Replace the example URL with your gateway URL; for a gateway on another host, us
 - Signed and notarized app downloads, so you do not need to build the app yourself.
 - MCP server: more tools and remote brains.
 - More providers and decision backends.
-- Published latency benchmarks across models.
 
 ## Contributing
 
