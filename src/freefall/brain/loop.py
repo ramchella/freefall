@@ -477,6 +477,11 @@ class Brain:
         self.timings: list[ActionTiming] = []
         self.extra_images: list[Frame] = []
         self.interrupted = asyncio.Event()
+        # Why the pending interrupt was raised: a user takeover ("user ..."),
+        # the stale-plan watch (needs_replan) or a line the client rejected
+        # (command rejected) are recovered differently (upstream #1460).
+        self._interrupt_reasons: list[str] = []
+        self._interrupt_count = 0
         # A terminal confirmation is open, and when the last one opened and
         # closed (time.monotonic): see ANSWER_KEY and _answers_prompt.
         self._answering = False
@@ -570,8 +575,17 @@ class Brain:
                 self._target_pending = False
                 self._refocus_target = None
                 self._log("refocus", line="", result="pending_cleared", reason=reason)
+        if not self.interrupted.is_set():
+            self._interrupt_reasons = []
+        self._interrupt_reasons = [*self._interrupt_reasons[-7:], reason]
+        self._interrupt_count += 1
         self.interrupted.set()
         self._log("interrupt", reason=reason)
+
+    def _took_over(self) -> bool:
+        """The pending interrupt includes a user takeover. A flag set without
+        a reason (what the flag meant before reasons were kept) counts as one."""
+        return not self._interrupt_reasons or any(r.startswith("user") for r in self._interrupt_reasons)
 
     def add_utterance(self, text: str) -> None:
         """Final transcript. If the task started from a partial, upgrade it."""
@@ -1739,7 +1753,7 @@ class Brain:
         deadline = self.clock.now() + self.cfg.frames_held_max_s
         while self.frames_held and (held := self.frames_held()) is not None:
             reason, since = held
-            if self.clock.now() >= deadline or self.killswitch.stopped:
+            if self.clock.now() >= deadline or self._stopping():
                 return reason
             await asyncio.sleep(0.1)
         # A clear just before the deadline still gets a fair wait. A session
@@ -1747,7 +1761,7 @@ class Brain:
         # or a restarted capture sequence; other callers keep the time check.
         fresh = await self.ring.wait_for(
             lambda f: (
-                self.killswitch.stopped
+                self._stopping()
                 or (
                     not (self.frames_held and self.frames_held())
                     and (self.frame_ready(f) if self.frame_ready else f.t > since)
@@ -1756,7 +1770,7 @@ class Brain:
             max(2.0, deadline - self.clock.now()),
             poll=0.1,
         )
-        return None if fresh is not None and not self.killswitch.stopped else reason
+        return None if fresh is not None and not self._stopping() else reason
 
     def _frames_held_now(self) -> bool:
         frame = self.ring.newest()
@@ -2498,20 +2512,42 @@ class Brain:
                 result.status = "timeout"
                 break
             if self.interrupted.is_set():
+                # What this pass handles is fixed up front: an interrupt that
+                # lands while held input is let go is a new one, kept pending.
+                seen = self._interrupt_count
+                took_over = self._took_over()
                 await self._let_go_before_exit("interrupted")
                 released = self.executor.release_all()
                 if released:
                     self.print(f"released held input: {' '.join(e.describe() for e in released)}")
-                self.print("interrupted: waiting for the user to be idle for 1.5 s")
-                while self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
-                    await asyncio.sleep(0.1)
-                self.interrupted.clear()
-                self.feedback.append("The user interrupted; re-check the screen before acting.")
+                # Only a user takeover waits for the keyboard and is reported to
+                # the model as one: a stale-plan replan or a line the client
+                # rejected already queued its own feedback. The wait never
+                # outlives the run's time budget (checked at the top).
+                if took_over and self.user_idle:
+                    self.print("interrupted: waiting for the user to be idle for 1.5 s")
+                    while (
+                        self.user_idle() < 1.5
+                        and not self.killswitch.stopped
+                        and self.clock.now() - start <= self.cfg.max_seconds
+                    ):
+                        await asyncio.sleep(0.1)
+                if (newer := self._interrupt_count - seen) > 0:
+                    self._interrupt_reasons = self._interrupt_reasons[-newer:]
+                else:
+                    self.interrupted.clear()
+                    self._interrupt_reasons = []
+                if took_over:
+                    self.feedback.append("The user interrupted; re-check the screen before acting.")
                 # Check again from the top: Esc twice (or the time limit)
                 # while the user was busy ends the run here, before a new turn
                 # sends the screen to the model or to the step_done check.
                 continue
             if (why := await self._wait_frames()) is not None:
+                if self._stopping():
+                    # Esc twice or a takeover ended the wait, not the hold: the
+                    # checks at the top report it, not a capture error.
+                    continue
                 result.status, result.error = "error", f"the app stopped sending the screen: {why}"
                 self.print(f"stopped: {result.error}")
                 break
@@ -2721,6 +2757,14 @@ class Brain:
                 break
             if self._after_repeat(changes0, result):
                 break
+        if self.interrupted.is_set():
+            # A takeover with no turn left to plan again ends the run as the
+            # user stopping it, not as max_turns (CLI exit 0).
+            if result.status == "max_turns" and self._took_over():
+                result.status, result.summary = "stopped", "the user took over"
+                self._log("takeover", turns=turn)
+            self.interrupted.clear()
+            self._interrupt_reasons = []
         result.turns = turn
         # Clocks still waiting for a screen change are not worth waiting for.
         for w in self._watchers:
