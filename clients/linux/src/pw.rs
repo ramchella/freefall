@@ -43,6 +43,10 @@ const MOD_LINEAR: i64 = 0;
 /// `SPA_VIDEO_FLAG_MODIFIER`: the negotiated format carries a modifier.
 /// Spelled out: libspa's constant sits behind a version feature.
 const VIDEO_FLAG_MODIFIER: u32 = 1 << 2;
+/// Compositors such as COSMIC offer one fixed frame rate (60/1) instead of
+/// a range; 360/1 covers fixed-rate and high-refresh monitors while 5/1
+/// stays the preferred rate when a range is offered (public #1003, #1977).
+const MAX_FRAMERATE: u32 = 360;
 
 pub struct PipeWireFrames {
     latest: Latest,
@@ -166,7 +170,10 @@ fn format_pod(linear: bool) -> Result<Vec<u8>, String> {
             Fraction,
             spa::utils::Fraction { num: 5, denom: 1 },
             spa::utils::Fraction { num: 0, denom: 1 },
-            spa::utils::Fraction { num: 30, denom: 1 }
+            spa::utils::Fraction {
+                num: MAX_FRAMERATE,
+                denom: 1
+            }
         ),
     ];
     if linear {
