@@ -1552,6 +1552,9 @@ def cmd_bench(args) -> int:
             return asyncio.run(bench_live(args, cfg))
         except KeyboardInterrupt:
             return 130
+    if args.provider is not None and not args.provider.strip():
+        print("--provider cannot be blank", file=sys.stderr)
+        return 2
     if args.n < 1:
         print("-n must be at least 1", file=sys.stderr)
         return 2
@@ -1587,9 +1590,13 @@ def cmd_bench(args) -> int:
         f"jpeg q{cfg.jpeg_quality} median {med(encs):.1f} ms, {int(med(sizes)) // 1024} KB"
     )
     if args.provider:
+        any_succeeded = False
         for _ in range(args.provider_n):
-            _, message = asyncio.run(_ping(args.provider, cfg))
+            ok, message = asyncio.run(_ping(args.provider, cfg))
+            any_succeeded = any_succeeded or ok
             print(f"{args.provider}: {message}")
+        if not any_succeeded:
+            return 1
     return 0
 
 
@@ -1715,7 +1722,7 @@ def build_parser() -> argparse.ArgumentParser:
     common(b)
     b.add_argument("target", nargs="?", default="capture", choices=["capture", "live"])
     b.add_argument("-n", type=int, default=10)
-    b.add_argument("--provider", help="also ping this provider")
+    b.add_argument("--provider", help="also ping this provider (exit 1 if every ping fails)")
     b.add_argument("--provider-n", type=int, default=3)
     lb = b.add_argument_group("bench live (FixtureApp, background mode, scripted WAV request)")
     lb.add_argument("--runs", type=int, default=10)
