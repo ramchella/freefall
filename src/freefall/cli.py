@@ -610,7 +610,8 @@ def _model_fixes(
         # The key's vendor, not the spec's: claude:... and openai-responses:...
         # need the Anthropic and OpenAI keys the app's providers use.
         key_vendor = _key_vendor(cfg.provider) or vendor
-        env = KEY_ENV_FOR.get(key_vendor, f"the {key_vendor} key")
+        # A --key-env name the user set is checked first, so name it first.
+        env = (cfg.key_envs.get(key_vendor) or [KEY_ENV_FOR.get(key_vendor, f"the {key_vendor} key")])[0]
         alt = next((DEFAULT_PING_MODELS[v] for v in DEFAULT_PING_MODELS if v in key_vendors), None)
         hint = f", or use a model you have a key for: --provider {alt}" if alt else ""
         fix = f"The configured model {cfg.provider} needs {env}, which is not set. Set {env} in your environment{hint}."

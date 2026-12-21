@@ -114,6 +114,14 @@ def test_doctor_marks_the_selected_model_without_key_as_fail(monkeypatch):
     assert len(fixes) == 1 and "needs OPENROUTER_API_KEY, which is not set" in fixes[0]
 
 
+
+def test_doctor_names_a_custom_key_env(monkeypatch):
+    _clear_keys(monkeypatch)
+    cfg = Config(provider="openrouter:google/gemini-3.1-flash-lite", decider="local")
+    cfg.set_key_env("openrouter", "MY_ROUTER_KEY")
+    fixes = doctor_fixes(ALL_OK, set(), {"ollama"}, cfg)
+    assert len(fixes) == 1 and "needs MY_ROUTER_KEY, which is not set" in fixes[0]
+
 def test_doctor_says_the_terminal_fix_does_not_apply_to_the_app(monkeypatch):
     """The reporter's case: the terminal default is OpenRouter, the app uses Local."""
     _clear_keys(monkeypatch)
