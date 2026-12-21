@@ -826,7 +826,7 @@ class SessionBrain(Brain):
                             self._focus = None
                         self._plan_app = None if self._client_stale else await self.front_bundle()
                     t = self.clock.now()
-                    await self._dispatch(cmd, ActionTiming(1, i, cmd.raw, frame.t, t, t, t, t), frame)
+                    await self._dispatch(cmd, ActionTiming.unplanned(1, i, cmd.raw, frame.t, t), frame)
                     last = self.timings[-1].extra
                     if self.interrupted.is_set() or last["verdict"] == "deny" and not last.get("soft"):
                         break
