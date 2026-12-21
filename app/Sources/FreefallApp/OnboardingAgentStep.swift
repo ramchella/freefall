@@ -47,6 +47,7 @@ extension OnboardingView {
         if state.provider != before {
             keyDraft = KeychainDraft()
             keyCheck = .idle
+            keyCheckRun = nil
         }
     }
 
@@ -277,8 +278,9 @@ extension OnboardingView {
                         .obLabel(verdict.message)
                     if (verdict == .unreachable || verdict == .refused) && keyDraft.canSave {
                         Button("Save without checking") {
-                            saveKey()
-                            if hasKey { keyCheck = .done(.notVerified) }
+                            // Only this write counts: a key saved earlier is not this one.
+                            // On failure the button stays for another try.
+                            if saveKey() { keyCheck = .done(.notVerified) }
                         }
                         .buttonStyle(OBTextButton(accent: true))
                             .obControl("Save without checking", hint: "Saves the key to the login Keychain without asking \(chosen.name)")
@@ -315,25 +317,32 @@ extension OnboardingView {
     /// the user may save it anyway.
     func checkAndSaveKey() {
         guard chosen.keyAccount != nil, keyDraft.canSave, keyCheck != .checking else { return }
-        let provider = chosen.name, key = keyDraft.value
+        let provider = chosen.name, key = keyDraft.value, run = UUID()
         keyCheck = .checking
+        keyCheckRun = run
         Task { @MainActor in
             // Where the brain will send this key: a custom base URL (a gateway) when one is set.
             let base = KeyCheck.vendor(provider: provider).flatMap { state.brainBaseURL(vendor: $0) }
             let cleartext = ProcessInfo.processInfo.environment["FREEFALL_ALLOW_CLEARTEXT_BASE_URL"] == "1"
             let verdict = await KeyCheck.check(provider: provider, key: key, baseURL: base, allowCleartext: cleartext,
                                                send: Self.send)
-            guard state.provider == provider, keyDraft.value == key else { return }  // changed meanwhile
-            keyCheck = .done(verdict)
-            if verdict.saves { saveKey() }
+            guard keyCheckRun == run else { return }  // a newer check or another provider owns the form
+            keyCheckRun = nil
+            // The key was edited meanwhile: this answer is not about it. Free
+            // the button instead of leaving it on Checking (upstream #845).
+            guard state.provider == provider, keyDraft.value == key else { keyCheck = .idle; return }
+            // A key that works but could not be written is not "saved": the
+            // Keychain error shows instead, and the user can try again.
+            if verdict.saves && !saveKey() { keyCheck = .idle } else { keyCheck = .done(verdict) }
         }
     }
 
-    func saveKey() {
-        guard let account = chosen.keyAccount else { return }
-        if keyDraft.save(using: { KeychainStore.save($0, account: account) }) {
-            state.keySaved(account: account)
-        }
+    @discardableResult
+    func saveKey() -> Bool {
+        guard let account = chosen.keyAccount else { return false }
+        guard keyDraft.save(using: { KeychainStore.save($0, account: account) }) else { return false }
+        state.keySaved(account: account)
+        return true
     }
 
     /// The key check's network: an ephemeral session (no cookies, no cache).
