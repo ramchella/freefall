@@ -115,6 +115,19 @@ def _check_line(line: str) -> str:
     return line
 
 
+def _one_of_each(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """json keeps the last of two equal keys and drops the first without a
+    word. In a hand-edited notes file that loses notes, and the next edit
+    (even for another app) would save the reduced table over the file. So the
+    file is refused instead, like any other one that cannot be read."""
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"{key!r} is written twice")
+        out[key] = value
+    return out
+
+
 class AppNotes:
     def __init__(self, path: str | Path):
         self.path = Path(path).expanduser()
@@ -127,7 +140,7 @@ class AppNotes:
     def _read(self) -> dict[str, list[str]]:
         """The stored notes; raises AppNotesError when the file is unreadable."""
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            raw = json.loads(self.path.read_text(encoding="utf-8"), object_pairs_hook=_one_of_each)
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as exc:
