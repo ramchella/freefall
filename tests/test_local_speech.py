@@ -471,3 +471,22 @@ def test_a_model_file_that_cannot_be_stat_ed_is_not_installed(files, monkeypatch
     monkeypatch.setattr(Path, "stat", flaky)
     monkeypatch.setattr(Path, "is_file", lambda self: True)
     assert not local_speech.installed(SPEC)
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
+        ({"LC_ALL": "fr.UTF-8", "LANG": "en_US.UTF-8"}, "fr"),
+        ({"LC_ALL": "", "LC_MESSAGES": "de_DE.UTF-8", "LANG": "en_US.UTF-8"}, "de"),
+        ({"LANG": "es.UTF-8"}, "es"),
+        ({"LANG": "fr_FR@euro"}, "fr"),
+    ],
+)
+def test_language_follows_posix_locale_variables(monkeypatch, env, expected):
+    """Upstream #601: LC_ALL, then LC_MESSAGES, then LANG; codeset and modifier are not the language."""
+    monkeypatch.setattr(local_speech.sys, "platform", "linux")
+    for k in ("FREEFALL_SPEECH_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert local_speech.language(("en", "de", "es", "fr")) == expected

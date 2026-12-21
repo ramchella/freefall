@@ -18,6 +18,7 @@ import asyncio
 import hashlib
 import importlib.metadata
 import os
+import re
 import shutil
 import stat
 import sys
@@ -397,9 +398,11 @@ def language(supported: tuple[str, ...]) -> str:
             wanted += list(NSLocale.preferredLanguages())
         except ImportError:
             pass
-    wanted.append(os.environ.get("LANG", ""))
+    # POSIX precedence: the first non-empty of LC_ALL, LC_MESSAGES, LANG.
+    wanted.append(next((v for k in ("LC_ALL", "LC_MESSAGES", "LANG") if (v := os.environ.get(k))), ""))
     for tag in wanted:
-        code = tag.replace("_", "-").split("-")[0].lower()
+        # "fr_FR.UTF-8@euro", "fr.UTF-8", "fr-FR": the language is before any of _ - . @
+        code = re.split(r"[-_.@]", tag, maxsplit=1)[0].lower()
         if code in supported:
             return code
     return supported[0]
