@@ -47,11 +47,16 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Sequence
 
 from .. import __version__
+from ..commands import MAX_TYPE_CHARS, _clean
 from .base import Delta, Frame, Message, ProviderError, StreamTiming, ToolSpec
 
 TOOL_NAME = "freefall_commands"
 MAX_LINES_PER_CALL = 24
 MAX_LINE_CHARS = 2000
+# A full-length `type` line: one escape per character plus the verb, element
+# id, quotes and optional numbering. Cutting one at MAX_LINE_CHARS would drop
+# its closing quote (or type a prefix of the text).
+MAX_TYPE_LINE_CHARS = 2 * MAX_TYPE_CHARS + 32
 
 TOOL_DESCRIPTION = (
     "Hand Freefall the next command lines to run on the user's Mac. Each string is one command in the "
@@ -727,9 +732,16 @@ def split_lines(raw: Any) -> list[str]:
             continue
         for line in item.replace("\r", "\n").split("\n"):
             line = line.strip()
-            if line:
-                out.append(line[:MAX_LINE_CHARS])
-    return out[:MAX_LINES_PER_CALL]
+            if not line:
+                continue
+            prefix = line[:MAX_LINE_CHARS]
+            if len(line) > MAX_LINE_CHARS and re.match(r"(?:type|write)\b", _clean(prefix.lstrip("`")), re.I):
+                # A cut `type` line can still parse as a shorter text: keep it
+                # whole, or drop it (keeping its slot) when it is too long.
+                out.append(line if len(line) <= MAX_TYPE_LINE_CHARS else "")
+            else:
+                out.append(prefix)
+    return [line for line in out[:MAX_LINES_PER_CALL] if line]
 
 
 def build_input(messages: Sequence[Message], images: Sequence[Frame], *, answer_only: bool = False) -> tuple[str, list[dict]]:
