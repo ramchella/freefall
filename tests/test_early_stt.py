@@ -87,18 +87,20 @@ def test_speaking_again_after_the_pause_discards_the_early_transcript():
     asyncio.run(run())
 
 
-def test_a_soft_last_word_over_a_fan_drops_the_early_transcript():
+@pytest.mark.parametrize("levels", [(-40,) * 6, (-45, -44, -43, -42, -41, -40)], ids=["steady", "rising"])
+def test_a_soft_last_word_over_a_fan_drops_the_early_transcript(levels):
     """The reviewer's probe on #280: a fan at -48 dBFS, the request at -30, a
-    pause, then its end said softly at -40. -40 is under the voice threshold
-    the fan's floor sets (-36), but the full recording counts it as sound
-    (above SILENCE_DBFS, -55), so the early transcript of everything before
-    it must not be used."""
+    pause, then its end said softly, reaching -40 at once or gradually
+    (upstream #870). That is under the voice threshold the fan's floor sets
+    (-36), but more than 6 dB above the fan, so the early transcript of
+    everything before it must not be used."""
 
     async def run():
         stt = CountingSTT()
         early = EarlyTranscriber(stt, RATE)
         fan = lambda ms: tone(ms, -48, hz=120)  # noqa: E731
-        audio = feed_all(early, fan(1000), tone(800, -30), fan(500), tone(600, -40), fan(400))
+        last_word = b"".join(tone(100, db) for db in levels)
+        audio = feed_all(early, fan(1000), tone(800, -30), fan(500), last_word, fan(400))
         assert len(audio) == 158_400
         assert early.stats.started >= 1 and early.stats.discarded >= 1
         assert await early.take() is None  # the caller transcribes all 158,400 bytes
@@ -333,5 +335,24 @@ def test_a_dropped_recording_never_uses_its_early_transcript(monkeypatch):
             await send(ws, "input.audio.end")
             assert (await until(ws, "error"))["code"] == "audio_empty"
             assert not s.tasks.list()
+
+    asyncio.run(run())
+
+
+def test_a_failed_early_run_replaced_by_a_new_one_is_retrieved():
+    """Upstream #966: no 'Task exception was never retrieved' for a superseded failed run."""
+    import gc
+
+    async def run():
+        unretrieved = []
+        asyncio.get_running_loop().set_exception_handler(lambda loop, ctx: unretrieved.append(ctx))
+        early = EarlyTranscriber(CountingSTT(fail=True), RATE)
+        feed_all(early, voiced(500), quiet(300))
+        await asyncio.sleep(0.01)  # the first run fails
+        feed_all(early, voiced(400), quiet(300))
+        assert early.stats.started == 2
+        await early.take()
+        gc.collect()
+        assert unretrieved == []
 
     asyncio.run(run())

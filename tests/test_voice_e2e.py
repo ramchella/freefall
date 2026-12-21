@@ -74,6 +74,30 @@ def test_noise_tags_are_not_a_request():
 
 
 @pytest.mark.parametrize(
+    "request_text",
+    [
+        'Please type "Call (212) 555-0147".',
+        "Translate (hello) into French",
+        "Search for (2024) revenue",
+        "Type the formula (2 + 3) * 4",
+        "Open the file named Draft [2026].txt",
+        "Type the expression 2 * x * 4",
+    ],
+)
+def test_dictated_brackets_stay_in_the_request(request_text):
+    """Upstream #363, #1540, #2076: only recognizer annotations are dropped."""
+    assert clean_transcript(f"[BLANK_AUDIO] {request_text} (coughing) [Music]") == request_text
+
+
+def test_annotations_alone_are_still_noise_and_stops_still_stop():
+    for text in ("(upbeat music)", "[inaudible]", "(wind blowing)", "（音楽）", "[MUSIC PLAYING] (footsteps)"):
+        assert clean_transcript(text) == "", text
+    assert is_stop("Stop (coughing)")
+    assert is_stop("stop (wind blowing)")
+    assert not is_stop("stop the music")
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "Stop.",
@@ -99,10 +123,33 @@ def test_noise_tags_are_not_a_request():
         "قف!",
         "كفى",
         "停止。",
+        "停一下！",
+        "停一停",
+        "先停一下。",
+        "Freefall，請停一下。",
+        "请停一下",
+        "请停止。",
+        "請停止",
+        "停下来",
+        "停下來。",
+        "別動！",
         "やめて",
         "멈춰",
         "Стоп!",
         "रुको",
+        "ｽﾄｯﾌﾟ",
+        "ＳＴＯＰ！",
+        "\ufeffStop!",
+        "\u200fتوقف\u200f",
+        "\u2067توقف\u2069",
+        "Stop! Stop! Stop! Stop!",
+        "stop " * 12,
+        "Stop it! Stop it!",
+        "Stop! Stop it! Stop now!",
+        "Freefall, stop, stop, stop, stop, please.",
+        "never mind, never mind",
+        "Hör auf! Hör auf!",
+        "停止,停止,停止,停止",
     ],
 )
 def test_stop_words(text):
@@ -113,6 +160,13 @@ def test_stop_words(text):
     "text",
     [
         "stop the timer",
+        "ＳＴＯＰ the timer",
+        "停止播放",
+        "请不要停止。",
+        "先停一下音乐",
+        "請打開「停止」按鈕",
+        "取消订阅",
+        "输入停一下",
         "open the stopwatch",
         "type stop",
         "cancel my subscription",
@@ -122,6 +176,11 @@ def test_stop_words(text):
         "[BLANK_AUDIO]",
         "",
         "Open the notes fixture",
+        "stop stop stop stop the music",
+        "stop it stop it and open Mail",
+        "don't stop, don't stop",
+        "it",
+        "please",
     ],
 )
 def test_not_stop_words(text):
@@ -276,12 +335,12 @@ def test_spoken_stop_when_idle_plans_nothing(lang, offline, whisper, monkeypatch
     assert offline == []
 
 
-@pytest.mark.parametrize("how", ["voice-en", "voice-fr", "voice-ar", "esc"])
+@pytest.mark.parametrize("how", ["voice-en", "voice-fr", "voice-ar", "mandarin", "esc"])
 def test_stop_mid_task_stops_before_the_next_command(how, offline, whisper, monkeypatch):  # noqa: F811
     """Check 4: the first command waits for its ack; a spoken "stop" (or Esc
     twice) then ends the task and no later command comes down."""
     as_brain_host(monkeypatch, "macos")
-    lang = how.removeprefix("voice-") if how != "esc" else "en"
+    lang = how.removeprefix("voice-") if how.startswith("voice-") else "en"
     whisper.text = RECORDED[f"{lang}_open_type"]
 
     async def body(c, created, planner):
@@ -292,7 +351,9 @@ def test_stop_mid_task_stops_before_the_next_command(how, offline, whisper, monk
         if how == "esc":
             await c.send("computer.input.nack", scope="escape", cmd_ids=[], released=[])
         else:
-            whisper.text = RECORDED[f"{lang}_stop"]
+            # Reuse the English WAV for the speech gate. Only the fake
+            # transcriber's response changes for the Mandarin stop check.
+            whisper.text = "请停一下。" if how == "mandarin" else RECORDED[f"{lang}_stop"]
             await c.speak(f"{lang}_stop")
         await c.wait(paused, start=mark)
         c.hold.set()

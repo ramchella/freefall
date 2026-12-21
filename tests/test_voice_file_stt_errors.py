@@ -214,3 +214,35 @@ def test_a_later_utterance_that_works_still_runs_the_task(tmp_path, monkeypatch,
     assert any(LOUD // 4 < p <= LOUD // 2 for p in peaks), peaks  # the first utterance's tone reached the mock and failed
     assert any(p > LOUD // 2 for p in peaks), peaks
     assert "task: Open a new tab." in out and "speech-to-text failed" not in out
+
+
+def test_an_early_voice_exit_closes_the_run_log_and_task_store(tmp_path, monkeypatch, capsys):
+    """Upstream #2000/#2008: returning before the task ran must still close both."""
+    from freefall.tasks import TaskStore
+    from freefall.telemetry import Telemetry
+
+    closed = []
+    for cls in (Telemetry, TaskStore):
+        orig = cls.close
+        monkeypatch.setattr(cls, "close", lambda self, _o=orig, _c=cls: (closed.append(_c.__name__), _o(self))[1])
+    with mocked(lambda req: httpx.Response(503)):
+        code = run(tmp_path, monkeypatch, silence(2.0))
+    assert code == 1, capsys.readouterr().out
+    assert sorted(closed) == ["TaskStore", "Telemetry"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        lambda req: httpx.Response(200, json={}),
+        lambda req: httpx.Response(200, json={"text": None}),
+        lambda req: httpx.Response(200, json=["hello"]),
+        lambda req: httpx.Response(200, text="<html>proxy login</html>"),
+    ],
+)
+def test_a_2xx_reply_without_a_transcript_is_a_failure_not_silence(tmp_path, monkeypatch, capsys, reply):
+    with mocked(reply):
+        code = run(tmp_path, monkeypatch, SPEECH)
+    out = capsys.readouterr().out
+    assert code == 3, out
+    assert "could not transcribe 1 utterance (no transcript)" in out

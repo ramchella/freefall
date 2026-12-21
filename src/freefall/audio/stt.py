@@ -157,7 +157,18 @@ class OpenAITranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
-        return (resp.json().get("text") or "").strip()
+        return _transcript_text(resp)
+
+
+def _transcript_text(resp: httpx.Response) -> str:
+    """The "text" of a 2xx transcription reply. A body without one is a failure, not silence."""
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict) or not isinstance(text := payload.get("text"), str):
+        raise RuntimeError("STT returned no transcript")
+    return text.strip()
 
 
 class GeminiTranscription:
@@ -207,10 +218,31 @@ class GeminiTranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
+        try:
+            result = resp.json()
+        except ValueError:
+            result = None
+        if not isinstance(result, dict):
+            raise RuntimeError("STT returned no transcript")
+        block_reason = (result.get("promptFeedback") or {}).get("blockReason")
+        if block_reason and block_reason != "BLOCK_REASON_UNSPECIFIED":
+            raise RuntimeError("Gemini blocked the transcription request")
+        # Candidates are alternative transcripts: only the first is the
+        # answer, and joining them would make a command nobody said. A cut-off
+        # or filtered transcript could also be a different command, so only
+        # a finished one counts (a missing finish reason is accepted).
+        candidates = result.get("candidates") or []
+        if not candidates:
+            return ""
+        cand = candidates[0]
+        reason = cand.get("finishReason")
+        if reason == "MAX_TOKENS":
+            raise RuntimeError("Gemini cut off the transcription at the output limit")
+        if reason is not None and reason != "STOP":
+            raise RuntimeError("Gemini did not complete the transcription")
         parts = [
             part.get("text", "")
-            for cand in resp.json().get("candidates", [])
-            for part in cand.get("content", {}).get("parts", [])
+            for part in (cand.get("content") or {}).get("parts", [])
             if part.get("text") and not part.get("thought")
         ]
         return "".join(parts).strip()
@@ -226,20 +258,21 @@ def loopback_url(url: str) -> str:
     Only literal 127.0.0.0/8 or ::1 pass: a name such as "localhost" could be
     pointed elsewhere in /etc/hosts, and anything else would send the audio
     off the Mac."""
+    # Errors never echo the URL: it can carry a password or a query token.
     try:
         u = httpx.URL(url)
-    except Exception as exc:
-        raise LocalURLError(f"bad local speech-to-text URL {url!r}") from exc
+    except Exception:
+        raise LocalURLError("bad local speech-to-text URL") from None
+    if u.userinfo:
+        raise LocalURLError("local speech-to-text URL must not carry a user name or password")
     if u.scheme not in {"http", "https"} or not u.host:
-        raise LocalURLError(f"local speech-to-text URL must be http://127.0.0.1:PORT/v1, got {url!r}")
+        raise LocalURLError("local speech-to-text URL must be http://127.0.0.1:PORT/v1")
     try:
         ok = ipaddress.ip_address(u.host).is_loopback
     except ValueError:
         ok = False
     if not ok:
         raise LocalURLError(f"local speech-to-text must listen on 127.0.0.1 (this Mac only), got host {u.host!r}")
-    if u.userinfo:
-        raise LocalURLError("local speech-to-text URL must not carry a user name or password")
     return str(u).rstrip("/")
 
 
@@ -299,11 +332,14 @@ class LocalWhisper(OpenAITranscription):
                 f"Local Whisper error (HTTP {resp.status_code}). Try again or type.",
             )
         try:
-            return (resp.json().get("text") or "").strip()
-        except (ValueError, AttributeError):
-            raise LocalSpeechError(
-                "Local Whisper answer unreadable.", "Local Whisper returned an unreadable answer."
-            ) from None
+            payload = resp.json()
+            if isinstance(payload, dict) and isinstance(text := payload.get("text"), str):
+                # JSON accepts lone surrogates that cannot be stored in a task title.
+                text.encode("utf-8")
+                return text.strip()
+        except ValueError:
+            pass
+        raise LocalSpeechError("Local Whisper answer unreadable.", "Local Whisper returned an unreadable answer.")
 
 
 async def probe_local(base_url: str, timeout_s: float = 1.0) -> str:
@@ -377,7 +413,7 @@ class DeepSeekTranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
-        return (resp.json().get("text") or "").strip()
+        return _transcript_text(resp)
 
 
 class SpeechOff(RuntimeError):

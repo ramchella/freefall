@@ -817,7 +817,7 @@ def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
         return line, None
     if status.startswith("REFUSED"):
         return line, (
-            f"The local speech-to-text URL is not on {this_machine()} ({base}). Set "
+            f"The local speech-to-text URL is not on {this_machine()}. Set "
             "FREEFALL_WHISPER_LOCAL_BASE_URL=http://127.0.0.1:8178/v1."
         )
     return line, (
@@ -1330,6 +1330,9 @@ async def _run_async(args, cfg: Config) -> int:
             # Let the microphone and recognizer close before the shared clients do.
             await asyncio.gather(voice_task, return_exceptions=True)
         await aclose_all()
+        # Early returns (no utterance, failed speech) leave through here too.
+        tele.close()
+        tasks.close()
 
     if result.status == "unverified":
         out(
@@ -1355,8 +1358,6 @@ async def _run_async(args, cfg: Config) -> int:
     )
     if tele.path:
         print(f"log: {tele.path}")
-    tele.close()
-    tasks.close()
     # A dry run injects nothing, so it can neither verify its result nor finish a
     # task that needs input: unverified and max_turns fail a live run only.
     ok = {"done", "asked"} | (set() if live else {"unverified", "max_turns"})
@@ -2224,9 +2225,9 @@ def cmd_serve(args):
     from .audio import local_speech
 
     if local_speech.is_local(cfg.stt):
-        if why := local_speech.problem(cfg.stt):
-            print(f"note: push to talk will not work yet. {why}", flush=True)
-        local_speech.preload(cfg.stt)
+        local_speech.preload(
+            cfg.stt, on_problem=lambda why: print(f"note: push to talk will not work yet. {why}", flush=True)
+        )
     if cfg.pointer and cfg.pointer.strip().lower() not in ("off", "none"):
         from .point import PointerError, pointer_url
 

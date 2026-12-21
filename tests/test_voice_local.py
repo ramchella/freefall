@@ -369,7 +369,9 @@ def test_redirect_message_does_not_claim_nothing_was_sent(offline, monkeypatch):
         target.close()
 
 
-@pytest.mark.parametrize("raw", [b"not json", b'["a list"]', b'{"text": 7}'])
+@pytest.mark.parametrize(
+    "raw", [b"not json", b'["a list"]', b'{"text": 7}', b"{}", b'{"text": null}', b'{"text": "open \\ud800"}']
+)
 def test_unreadable_local_answer_is_a_plain_user_message(offline, monkeypatch, raw):
     fake = FakeWhisper(raw=raw)
     monkeypatch.setenv("FREEFALL_WHISPER_LOCAL_BASE_URL", fake.url)
@@ -807,3 +809,14 @@ def test_doctor_names_the_computer_it_runs_on(monkeypatch, platform, name):
     line, fix = cli.voice_check(Config(stt="whisper-local"), probe=down)
     assert f"audio stays on {name}:" in line and f"Voice is set to stay on {name}," in fix
     assert ("this Mac" in line + fix) == (platform == "darwin")
+
+
+def test_a_refused_local_stt_url_never_echoes_its_credentials(monkeypatch):
+    secret = "hunter2-do-not-print"
+    for bad in (f"ftp://me:{secret}@127.0.0.1/v1", f"http://me:{secret}@10.0.0.5:8178/v1", f"not a url {secret}"):
+        with pytest.raises(LocalURLError) as err:
+            loopback_url(bad)
+        assert secret not in str(err.value)
+    monkeypatch.setenv("FREEFALL_WHISPER_LOCAL_BASE_URL", f"http://me:{secret}@10.0.0.5:8178/v1")
+    line, fix = voice_check(Config(stt="whisper-local"))
+    assert "URL is not on this" in fix and secret not in fix and secret not in line

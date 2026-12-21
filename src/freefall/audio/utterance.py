@@ -19,7 +19,8 @@
                             instead of starting a task named "yes"
 
 Stop words and answers are whole utterances only, so "stop the timer" stays a
-task and "yes, and then open Mail" is not an answer.
+task and "yes, and then open Mail" is not an answer. Stop words can repeat
+any number of times ("stop! stop! stop it!").
 """
 
 from __future__ import annotations
@@ -41,26 +42,73 @@ def heard_speech(pcm: bytes, rate: int) -> bool:
     return any(rms_dbfs(pcm[i : i + step]) > SILENCE_DBFS for i in range(0, len(pcm), step))
 
 
-# [BLANK_AUDIO], [ Silence ], (coughs), (music), *laughs*, ♪ ... ♪
-_TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
+# [BLANK_AUDIO], [ Silence ], (coughs), (music), *laughs*, ♪ ... ♪, and the
+# fullwidth brackets Japanese and Chinese engines use.
+_TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|（[^）]*）|［[^］]*］|【[^】]*】|\*[^*]*\*|[♪♫]+")
+
+# The words a recognizer's annotations are made of. Any other bracketed group
+# in a request is something the user said ("translate (hello)", "search for
+# (2024) revenue", 'type "Call (212) 555-0147"') and stays in the request.
+_TAG_WORDS = frozenset(
+    """blank audio silence silent pause noise noises music laughs laughing laughter
+    cough coughs coughing sigh sighs sighing applause clapping claps beep beeps static
+    gunshot gunshots rustling shuffling unintelligible inaudible indistinct mumbling
+    humming singing breathing typing ringing barking sound sounds playing
+    音楽 雑音 拍手 無音 咳 笑い""".split()
+)
+_WORD = re.compile(r"[^\W_]+")  # a word, and BLANK_AUDIO as two
+
+
+def _is_speech(text: str) -> bool:
+    return any(unicodedata.category(ch)[0] in "LN" for ch in text)
+
+
+def _drop_tag(m: re.Match) -> str:
+    """" " for a recognizer's annotation, else the bracketed text itself.
+
+    An annotation is short and names a sound: every word is a known one
+    ("[BLANK_AUDIO]", "(coughs)"), or it is one or two words and one is known
+    ("(upbeat music)"). A group with a digit is always kept ("(2024)"); an
+    unknown annotation is kept too, as noise the planner can ignore, because
+    a word dropped here is a word the user said."""
+    text = m.group(0)
+    words = _WORD.findall(text)
+    if not words:
+        return " "
+    if any(ch.isdigit() for ch in text):
+        return text
+    known = [w for w in words if w.lower() in _TAG_WORDS]
+    if len(known) == len(words) or (len(words) <= 2 and known):
+        return " "
+    return text
 
 
 def clean_transcript(text: str) -> str:
-    """The spoken words only; "" when the transcript holds nothing but noise tags."""
-    words = _TAGS.sub(" ", text or "")
-    if not any(unicodedata.category(ch)[0] in "LN" for ch in words):
+    """The spoken words only; "" when the transcript holds nothing but tags.
+
+    A transcript made only of bracketed groups is noise whatever they say
+    ("(wind blowing)"), so nothing is planned for it."""
+    text = text or ""
+    if not _is_speech(_TAGS.sub(" ", text)):
         return ""
-    return " ".join(words.split())
+    return " ".join(_TAGS.sub(_drop_tag, text).split())
+
+
+def _strip_tags(text: str) -> str:
+    """Every bracketed group removed: a stop must still be heard as a stop
+    when the recognizer adds an annotation it does not know ("stop (wind)")."""
+    return " ".join(_TAGS.sub(" ", clean_transcript(text)).split())
 
 
 def _norm(text: str) -> str:
     """Lower case, no punctuation except ' and -, no combining marks (Arabic
-    short vowels, decomposed accents), single spaces."""
-    s = unicodedata.normalize("NFD", text.replace("’", "'").lower())
+    short vowels, decomposed accents), no format characters (bidi marks, BOM),
+    width-folded (fullwidth Latin, halfwidth katakana), single spaces."""
+    s = unicodedata.normalize("NFKD", text.replace("’", "'").lower())
     s = "".join(
         " " if unicodedata.category(ch)[0] == "P" and ch not in "'-" else ch
         for ch in s
-        if unicodedata.category(ch) != "Mn"
+        if unicodedata.category(ch) not in ("Mn", "Cf")
     )
     return " ".join(s.split()).strip(" '-")
 
@@ -122,7 +170,18 @@ _STOP_WORDS = {
     "停",
     "停止",
     "停下",
+    "停一下",
+    "停一停",
+    "先停一下",
+    "停下来",
+    "停下來",
+    # Mandarin usually joins “please” to the verb without a space.
+    "请停止",
+    "請停止",
+    "请停一下",
+    "請停一下",
     "别动",
+    "別動",
     "取消",
     "止めて",
     "やめて",
@@ -137,19 +196,27 @@ _STOP_WORDS = {
     "отмена",
 }
 _STOP_WORDS = {_norm(w) for w in _STOP_WORDS}
+_STOP_MAX_WORDS = max(len(w.split()) for w in _STOP_WORDS)
 _POLITE = r"hey|ok|okay|please|freefall|s'il te plait|por favor|bitte|من فضلك"
 _LEAD = re.compile(rf"^(?:(?:{_POLITE})\s+)+")
 _TRAIL = re.compile(rf"(?:\s+(?:{_POLITE}))+$")
 
 
 def is_stop(text: str) -> bool:
-    s = _norm(clean_transcript(text))
+    s = _norm(_strip_tags(text))
     s = _TRAIL.sub("", _LEAD.sub("", s)).strip()
-    if s in _STOP_WORDS:
-        return True
-    # "stop, stop" / "arrête arrête"
-    parts = s.split()
-    return len(parts) in (2, 3) and len(set(parts)) == 1 and parts[0] in _STOP_WORDS
+    # One stop phrase, or several in a row: people repeat themselves when the
+    # agent does the wrong thing ("stop stop stop stop", "stop it! stop it!").
+    # Every word must belong to a stop phrase, so "stop stop the music" is a task.
+    words = s.split()
+    ends = {0}  # word counts from the start that are stop phrases only
+    for end in range(1, len(words) + 1):
+        if any(
+            end - n in ends and " ".join(words[end - n : end]) in _STOP_WORDS
+            for n in range(1, min(end, _STOP_MAX_WORDS) + 1)
+        ):
+            ends.add(end)
+    return bool(words) and len(words) in ends
 
 
 # Spoken answers to a waiting approval (the pill). Whole utterances only, after

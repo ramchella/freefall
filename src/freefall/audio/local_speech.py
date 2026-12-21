@@ -18,12 +18,15 @@ import asyncio
 import hashlib
 import importlib.metadata
 import os
+import re
 import shutil
+import stat
 import sys
 import tempfile
 import threading
 import time
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -96,19 +99,19 @@ MODELS = {
     "canary:180m-flash": LocalModel(
         "canary-180m-flash-mix",
         "istupakov/canary-180m-flash-onnx",
-        "a9b578f6113a23995e1e75224ead44db1582e74b",
+        "a5a8427ca53ed2a2f3e7ef61b7bb5fe9c77b50cb",
         {
             "config.json": ("config.json", 193, "9aaa81c1b2c812b338e9ad4fbe008ce5e8f0dea54adcf7730b5409af0e494734"),
             "vocab.txt": ("vocab.txt", 53555, "2dae6fc7815f9640645e0c765522b278ee0cef49b482d91f6913e334628d3e77"),
             "decoder-model.mix.onnx": (
                 "decoder-model.int8.onnx",
-                85218444,
-                "e606b2a5560c1d6f2438c81bca47788ba2a23fa084d2175bb3671d164dc80a2a",
+                85230868,
+                "ee46ef52e0c998483814808e6fac5e7bb004e1356aadd478b237fb15798fc5bd",
             ),
             "encoder-model.mix.onnx": (
                 "encoder-model.onnx",
-                497039619,
-                "412ba7a5e2c8c4b925ac3a3d7c2447e631c4d19c7908311a0709c3db36eb051f",
+                497185209,
+                "26bb3b5d51019dc52ab2896204e39544b1df38612c36a9f653db44380fa37bff",
             ),
         },
         "nemo-conformer-aed",
@@ -198,15 +201,37 @@ def python_supported() -> bool:
     return (3, 12) <= sys.version_info[:2] < (3, 14)
 
 
-def runtime_available() -> bool:
-    """Whether the `local-stt` extra is installed. pip and uv write INSTALLER
-    after a package's files, so an interrupted install does not count."""
+_runtime_lock = threading.Lock()
+
+
+@cache
+def _runtime_imports() -> bool:
+    """Check once per brain, without loading a model or retrying broken native imports on every utterance."""
     try:
-        return all(
+        for module in ("numpy", "onnx_asr", "onnxruntime"):
+            importlib.import_module(module)
+    except Exception:
+        # Native extensions can fail to load even after a complete install.
+        return False
+    return True
+
+
+def runtime_available() -> bool:
+    """Whether the local speech packages are installed and can load."""
+    if not python_supported():
+        return False
+    # pip and uv write INSTALLER last. Avoid importing a partial installation.
+    try:
+        if not all(
             importlib.metadata.distribution(d).read_text("INSTALLER") for d in ("onnx-asr", "onnxruntime", "numpy")
-        )
+        ):
+            return False
     except importlib.metadata.PackageNotFoundError:
         return False
+    # Concurrent cache misses can both run the imports. Keep this lock
+    # separate because _run already holds the model lock here.
+    with _runtime_lock:
+        return _runtime_imports()
 
 
 def problem(spec: str) -> str | None:
@@ -225,7 +250,7 @@ def downloaded(exclude: str = "") -> str | None:
     """A speech model on this computer that can run now, other than `exclude`:
     push to talk's fallback when the configured speech-to-text cannot work."""
     for spec in MODELS:
-        if spec != exclude and problem(spec) is None:
+        if spec != exclude and installed(spec) and problem(spec) is None:
             return spec
     return None
 
@@ -233,9 +258,33 @@ def downloaded(exclude: str = "") -> str | None:
 def installed(spec: str) -> bool:
     """Sizes only: the hashes were checked when the files were written."""
     folder = model_dir(spec)
-    return all(
-        (folder / n).is_file() and (folder / n).stat().st_size == size for n, (_, size, _) in MODELS[spec].files.items()
-    )
+
+    def present(path: Path, size: int) -> bool:
+        # A file removed or locked between checks is simply not installed.
+        try:
+            info = path.stat()
+        except OSError:
+            return False
+        return stat.S_ISREG(info.st_mode) and info.st_size == size
+
+    return all(present(folder / n, size) for n, (_, size, _) in MODELS[spec].files.items())
+
+
+# Windows: another installer or a virus scan can briefly hold the destination
+# open; retry only the rename, never the download (same pattern as catalog.py).
+SHARING_RETRY_S = (0.001, 0.004, 0.016, 0.032, 0.064)
+
+
+def _replace_file(src: Path, dst: Path) -> None:
+    for delay in SHARING_RETRY_S:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(delay)
+    os.replace(src, dst)
 
 
 def install(
@@ -274,27 +323,47 @@ def install(
                             f.write(chunk)
                             digest.update(chunk)
                             progress(min(1.0, (done + got) / total))
-                    if digest.hexdigest() != sha:
+                    if got != size or digest.hexdigest() != sha:
                         return False
-                    part.replace(target)
+                    _replace_file(part, target)
                     return True
                 finally:
                     part.unlink(missing_ok=True)
 
-            def read(path: Path) -> Iterable[bytes]:
-                with path.open("rb") as f:
-                    while chunk := f.read(CHUNK):
-                        yield chunk
+            def read_copy(path: Path) -> Iterable[bytes]:
+                # An unreadable optional copy should fall back to a verified download.
+                # Any partial read fails the size/hash check in save().
+                try:
+                    with path.open("rb") as f:
+                        while chunk := f.read(CHUNK):
+                            yield chunk
+                except OSError:
+                    return
+
+            def usable_copy(path: Path, expected_size: int) -> bool:
+                try:
+                    info = path.stat()
+                    return stat.S_ISREG(info.st_mode) and info.st_size == expected_size
+                except OSError:
+                    return False
 
             sources = [target, *(d / model.folder / remote for d in (other_copies() if copies is None else copies))]
             try:
-                ok = any(p.is_file() and p.stat().st_size == size and save(read(p)) for p in sources)
+                ok = any(usable_copy(path, size) and save(read_copy(path)) for path in sources)
                 if not ok:
                     with client.stream(
                         "GET", f"https://huggingface.co/{model.repo}/resolve/{model.revision}/{remote}"
                     ) as resp:
                         resp.raise_for_status()
                         ok = save(resp.iter_bytes(CHUNK))
+            except httpx.HTTPStatusError as exc:
+                status = exc.response.status_code
+                if status in (404, 410):
+                    raise LocalSpeechError(
+                        f"Download failed (HTTP {status}): the model files were not found upstream. "
+                        "Update Freefall or choose another speech model."
+                    ) from exc
+                raise LocalSpeechError(f"Download failed (HTTP {status}). Check your connection and try again.") from exc
             except httpx.HTTPError as exc:
                 raise LocalSpeechError(
                     f"Download failed ({type(exc).__name__}). Check your connection and try again."
@@ -330,9 +399,11 @@ def language(supported: tuple[str, ...]) -> str:
             wanted += list(NSLocale.preferredLanguages())
         except ImportError:
             pass
-    wanted.append(os.environ.get("LANG", ""))
+    # POSIX precedence: the first non-empty of LC_ALL, LC_MESSAGES, LANG.
+    wanted.append(next((v for k in ("LC_ALL", "LC_MESSAGES", "LANG") if (v := os.environ.get(k))), ""))
     for tag in wanted:
-        code = tag.replace("_", "-").split("-")[0].lower()
+        # "fr_FR.UTF-8@euro", "fr.UTF-8", "fr-FR": the language is before any of _ - . @
+        code = re.split(r"[-_.@]", tag, maxsplit=1)[0].lower()
         if code in supported:
             return code
     return supported[0]
@@ -382,10 +453,17 @@ def _run(spec: str, pcm: bytes | None, rate: int = RATE, language_hint: str = ""
         return _model.transcribe(pcm, rate, language_hint) if pcm is not None else ""
 
 
-def preload(spec: str) -> None:
+def preload(spec: str, *, on_problem: Callable[[str], None] | None = None) -> None:
     """Load the model in the background, so the first request does not wait."""
-    if problem(spec) is None:
-        threading.Thread(target=_run, args=(spec, None), name="speech-model", daemon=True).start()
+
+    def load() -> None:
+        if why := problem(spec):
+            if on_problem is not None:
+                on_problem(why)
+            return
+        _run(spec, None)
+
+    threading.Thread(target=load, name="speech-model", daemon=True).start()
 
 
 class LocalTranscription:

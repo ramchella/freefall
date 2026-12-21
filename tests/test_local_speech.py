@@ -7,7 +7,10 @@ import os
 import re
 import subprocess
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier, Event, current_thread
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -72,6 +75,47 @@ def test_overlapping_speech_installs_keep_each_download_intact(files):
     assert not list(folder.glob("*.part"))
 
 
+@pytest.mark.parametrize("winerror", [5, 32])
+def test_transient_windows_lock_retries_replace_without_redownloading(files, monkeypatch, winerror):
+    real_replace = os.replace
+    attempts: list[Path] = []
+    seen: list[str] = []
+
+    def busy_once(src, dst):
+        attempts.append(src)
+        if len(attempts) == 1:
+            exc = PermissionError("file in use")
+            exc.winerror = winerror
+            raise exc
+        real_replace(src, dst)
+
+    monkeypatch.setattr(local_speech.os, "replace", busy_once)
+    monkeypatch.setattr(local_speech.time, "sleep", lambda _: None)
+    folder = local_speech.install(SPEC, http=web(files, seen))
+
+    assert local_speech.installed(SPEC)
+    assert len(seen) == len(files)
+    assert len(attempts) == len(files) + 1 and attempts[0] == attempts[1]
+    assert not list(folder.glob("*.part"))
+
+
+def test_non_sharing_permission_error_is_not_retried_and_cleans_up(files, monkeypatch):
+    attempts = 0
+
+    def denied(src, dst):
+        nonlocal attempts
+        attempts += 1
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(local_speech.os, "replace", denied)
+    monkeypatch.setattr(local_speech.time, "sleep", lambda _: None)
+    with pytest.raises(local_speech.LocalSpeechError, match="Cannot save the speech model"):
+        local_speech.install(SPEC, http=web(files))
+
+    assert attempts == 1
+    assert not list(local_speech.model_dir(SPEC).glob("*.part"))
+
+
 def test_a_wrong_or_failed_download_never_looks_installed(files):
     with pytest.raises(local_speech.LocalSpeechError, match="not the expected"):
         local_speech.install(SPEC, http=web({**files, "a.onnx": b"x" * 5000}))
@@ -88,6 +132,29 @@ def test_install_reuses_a_verified_copy(files, tmp_path):
     seen = []
     local_speech.install(SPEC, copies=[other], http=web(files, seen))
     assert local_speech.installed(SPEC) and [u.rsplit("/", 1)[-1] for u in seen] == ["vocab.txt"]
+
+
+def test_install_downloads_when_an_optional_local_copy_cannot_be_read(files, tmp_path, monkeypatch):
+    other = tmp_path / "other"
+    locked = other / "tiny/onnx/a.onnx"
+    locked.parent.mkdir(parents=True)
+    locked.write_bytes(files["a.onnx"])
+    (other / "tiny/vocab.txt").write_bytes(files["vocab.txt"])
+    old_open = Path.open
+
+    def open_path(path, *args, **kwargs):
+        if path == locked:
+            raise PermissionError("unreadable copy")
+        return old_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_path)
+    seen = []
+    with web(files, seen) as client:
+        local_speech.install(SPEC, copies=[other], http=client)
+
+    assert local_speech.installed(SPEC)
+    assert [url.rsplit("/", 1)[-1] for url in seen] == ["a.onnx"]
+    assert not list(local_speech.model_dir(SPEC).glob("*.part"))
 
 
 def test_speech_model_command(files, monkeypatch, capsys):
@@ -107,6 +174,159 @@ def test_speech_model_command(files, monkeypatch, capsys):
         main(["speech-model", "install", SPEC]) == 1
         and "error On-device speech needs Python 3.12" in capsys.readouterr().out
     )
+
+
+@pytest.fixture
+def speech_packages(monkeypatch):
+    """Simulate complete package metadata independently of native loading."""
+    monkeypatch.setattr(local_speech, "python_supported", lambda: True)
+    monkeypatch.setattr(local_speech, "installed", lambda spec: spec == SPEC)
+    package = SimpleNamespace(read_text=lambda name: "pip")
+    metadata = SimpleNamespace(distribution=lambda name: package)
+    calls = []
+    monkeypatch.setattr(local_speech, "importlib", SimpleNamespace(metadata=metadata, import_module=calls.append))
+    local_speech._runtime_imports.cache_clear()
+    yield package, calls
+    local_speech._runtime_imports.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("module", "error"),
+    [("numpy", ImportError), ("onnx_asr", RuntimeError), ("onnxruntime", OSError)],
+)
+def test_unloadable_runtime_is_neither_ready_nor_a_fallback(speech_packages, module, error, capsys):
+    _, calls = speech_packages
+
+    def load(name):
+        calls.append(name)
+        if name == module:
+            raise error("private native library path")
+
+    local_speech.importlib.import_module = load
+    assert main(["speech-model", "status"]) == 0
+    out, err = capsys.readouterr()
+    assert out.startswith("needs-runtime\n") and f"{SPEC} missing\n" in out
+    assert "private native library path" not in out + err
+    assert local_speech.installed(SPEC)
+    assert local_speech.problem(SPEC) == local_speech.NO_RUNTIME
+    assert local_speech.downloaded() is None
+    assert calls.count(module) == 1
+
+
+def test_runtime_imports_only_after_installation_and_only_once(speech_packages, capsys):
+    package, calls = speech_packages
+    package.read_text = lambda name: None
+    assert not local_speech.runtime_available()
+    assert calls == []
+    package.read_text = lambda name: "pip"
+    assert main(["speech-model", "status"]) == 0
+    assert f"{SPEC} ready\n" in capsys.readouterr().out
+    assert local_speech.downloaded() == SPEC
+    assert local_speech.problem(SPEC) is None
+    assert calls == ["numpy", "onnx_asr", "onnxruntime"]
+
+
+@pytest.mark.parametrize("present", [False, True])
+def test_fallback_keeps_the_loop_free_during_cold_imports(monkeypatch, speech_packages, present):
+    from freefall.server import session
+
+    _, calls = speech_packages
+    monkeypatch.setattr(local_speech, "installed", lambda spec: present and spec == SPEC)
+
+    async def fallback():
+        loop = asyncio.get_running_loop()
+        resumed = Event()
+
+        def load(name):
+            calls.append(name)
+            if name == "numpy":
+                loop.call_soon_threadsafe(resumed.set)
+                assert resumed.wait(2), "the event loop is waiting on the import"
+
+        local_speech.importlib.import_module = load
+        return await session.Session.transcribe(SimpleNamespace(cfg=Config(stt="off"), state={}), b"")
+
+    async def transcribe(pcm, rate):
+        return "local transcript"
+
+    def make(spec, cfg):
+        if spec == "off":
+            raise RuntimeError("configured speech failed")
+        assert spec == SPEC
+        return SimpleNamespace(transcribe=transcribe)
+
+    monkeypatch.setattr(session, "make_stt", make)
+    if present:
+        assert asyncio.run(fallback()) == "local transcript"
+        assert calls == ["numpy", "onnx_asr", "onnxruntime"]
+    else:
+        with pytest.raises(RuntimeError, match="configured speech failed"):
+            asyncio.run(fallback())
+        assert calls == []
+
+
+@pytest.mark.parametrize("works", [False, True])
+def test_serve_starts_before_the_speech_runtime_is_ready(monkeypatch, speech_packages, capsys, works):
+    from freefall import cli, server
+
+    started = Event()
+    importing = Event()
+    workers = []
+    loaded = []
+
+    def load(name):
+        if name == "numpy":
+            workers.append(current_thread())
+            importing.set()
+            assert started.wait(2), "speech import blocked server startup"
+            if not works:
+                raise OSError("private library path")
+
+    async def serve(host, port, cfg):
+        started.set()
+
+    local_speech.importlib.import_module = load
+    monkeypatch.setattr(local_speech, "_run", lambda spec, pcm: loaded.append(spec))
+    monkeypatch.setattr(cli, "_config_from_args", lambda args: Config(stt=SPEC, provider="fake:demo"))
+    monkeypatch.setattr(cli, "serve_notes", lambda cfg: [])
+    monkeypatch.setattr(server, "serve", serve)
+    cli.cmd_serve(SimpleNamespace(host="localhost", port=0))
+    assert importing.wait(2) and workers[0] is not current_thread()
+    workers[0].join(2)
+    assert not workers[0].is_alive()
+    out = capsys.readouterr().out
+    note = f"note: push to talk will not work yet. {local_speech.NO_RUNTIME}"
+    assert out.count(note) == (0 if works else 1)
+    assert "private library path" not in out
+    assert loaded == ([SPEC] if works else [])
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_overlapping_runtime_checks_share_the_first_result(speech_packages, works):
+    package, calls = speech_packages
+    ready = Barrier(2)
+    duplicate = Event()
+
+    def distribution(name):
+        if name == "numpy":  # Both callers have reached the last metadata check.
+            ready.wait(timeout=5)
+        return package
+
+    def load(name):
+        calls.append(name)
+        if name == "numpy":
+            if len(calls) > 1:
+                duplicate.set()
+            duplicate.wait(timeout=0.25)  # Keep the first import in flight during the other check.
+            if not works:
+                raise ImportError("broken runtime")
+
+    local_speech.importlib.metadata.distribution = distribution
+    local_speech.importlib.import_module = load
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        checks = [pool.submit(local_speech.runtime_available) for _ in range(2)]
+        assert [check.result(timeout=5) for check in checks] == [works, works]
+    assert calls == (["numpy", "onnx_asr", "onnxruntime"] if works else ["numpy"])
 
 
 @pytest.fixture
@@ -203,8 +423,70 @@ def test_the_catalog_is_pinned_and_each_spec_makes_a_recognizer():
         assert len(m.revision) == 40 and all(len(sha) == 64 and size > 0 for _, size, sha in m.files.values())
         assert make_stt(spec, Config()).name == spec
     assert len({m.folder for m in local_speech.MODELS.values()}) == len(local_speech.MODELS)
+    # Upstream #1720, #1724, #1809, #2147: the earlier revisions are gone from
+    # Hugging Face (404). Parakeet's files are unchanged; Canary was re-exported.
+    assert local_speech.MODELS["parakeet:v3"].revision == "676e7dfc730a954fba4463b3c03611ab513fa273"
+    canary = local_speech.MODELS["canary:180m-flash"]
+    assert canary.revision == "a5a8427ca53ed2a2f3e7ef61b7bb5fe9c77b50cb"
+    assert canary.files["decoder-model.mix.onnx"][1:] == (
+        85230868,
+        "ee46ef52e0c998483814808e6fac5e7bb004e1356aadd478b237fb15798fc5bd",
+    )
+    assert canary.files["encoder-model.mix.onnx"][1:] == (
+        497185209,
+        "26bb3b5d51019dc52ab2896204e39544b1df38612c36a9f653db44380fa37bff",
+    )
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_missing_upstream_model_files_report_not_found_not_connection(files, status):
+    """Upstream #2059, #2147: a 404/410 means the files are gone upstream, not a bad connection."""
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(status)))
+    with pytest.raises(local_speech.LocalSpeechError, match="not found upstream") as exc_info:
+        local_speech.install(SPEC, http=client)
+    assert "Check your connection" not in str(exc_info.value)
+
+
+def test_transient_http_error_still_suggests_checking_connection(files):
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    with pytest.raises(local_speech.LocalSpeechError, match="HTTP 503.*Check your connection"):
+        local_speech.install(SPEC, http=client)
 
 
 def test_language_follows_the_user(monkeypatch):
     monkeypatch.setenv("FREEFALL_SPEECH_LANGUAGE", "fr-FR")
     assert local_speech.language(("en", "de", "es", "fr")) == "fr"
+
+
+def test_a_model_file_that_cannot_be_stat_ed_is_not_installed(files, monkeypatch):
+    """Upstream #580: a file vanishing or denying access mid-check reads as not installed, not a crash."""
+    local_speech.install(SPEC, http=web(files))
+    real = Path.stat
+
+    def flaky(self, *a, **k):
+        if self.name == "a.onnx":
+            raise PermissionError(13, "Access is denied")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "stat", flaky)
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    assert not local_speech.installed(SPEC)
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
+        ({"LC_ALL": "fr.UTF-8", "LANG": "en_US.UTF-8"}, "fr"),
+        ({"LC_ALL": "", "LC_MESSAGES": "de_DE.UTF-8", "LANG": "en_US.UTF-8"}, "de"),
+        ({"LANG": "es.UTF-8"}, "es"),
+        ({"LANG": "fr_FR@euro"}, "fr"),
+    ],
+)
+def test_language_follows_posix_locale_variables(monkeypatch, env, expected):
+    """Upstream #601: LC_ALL, then LC_MESSAGES, then LANG; codeset and modifier are not the language."""
+    monkeypatch.setattr(local_speech.sys, "platform", "linux")
+    for k in ("FREEFALL_SPEECH_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert local_speech.language(("en", "de", "es", "fr")) == expected

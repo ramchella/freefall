@@ -311,6 +311,51 @@ def test_gemini_stt_mocked(monkeypatch):
     assert seen["mime"] == "audio/wav"
 
 
+def _gemini_reply(monkeypatch, body):
+    import httpx
+
+    from freefall.audio import stt as stt_mod
+
+    async def run():
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, json=body))
+        async with httpx.AsyncClient(transport=transport) as mock_client:
+            monkeypatch.setattr(stt_mod, "client", lambda _: mock_client)
+            return await stt_mod.GeminiTranscription("test", "fixture", "https://example.invalid").transcribe(
+                tone(0.1), RATE
+            )
+
+    return asyncio.run(run())
+
+
+def _cand(text, reason="STOP"):
+    return {"finishReason": reason, "content": {"parts": [{"text": text}]}}
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"candidates": [_cand("scroll down", "MAX_TOKENS")]}, "output limit"),
+        ({"candidates": [{"finishReason": "MAX_TOKENS"}]}, "output limit"),
+        ({"candidates": [_cand("scroll down", "SAFETY")]}, "did not complete"),
+        ({"promptFeedback": {"blockReason": "SAFETY"}}, "blocked"),
+    ],
+    ids=["truncated", "empty-truncated", "filtered", "blocked"],
+)
+def test_gemini_stt_rejects_unfinished_transcript(monkeypatch, body, message):
+    """Upstream #326: a cut-off or filtered transcript must not become a command."""
+    with pytest.raises(RuntimeError, match=message) as err:
+        _gemini_reply(monkeypatch, body)
+    assert "scroll" not in str(err.value)
+
+
+def test_gemini_stt_uses_one_candidate_only(monkeypatch):
+    """Upstream #897: alternatives are not joined into one command."""
+    parts = [{"text": "private", "thought": True}, {"text": "open "}, {"text": "settings"}]
+    body = {"candidates": [{"finishReason": "STOP", "content": {"parts": parts}}, _cand("open preferences")]}
+    assert _gemini_reply(monkeypatch, body) == "open settings"
+    assert _gemini_reply(monkeypatch, {"candidates": [_cand("")]}) == ""
+
+
 def _stt_capture(monkeypatch, spec, env=None):
     """Transcribe through a mocked endpoint and return (text, headers seen)."""
     from unittest.mock import patch
