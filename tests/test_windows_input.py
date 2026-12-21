@@ -346,6 +346,39 @@ def test_backend_factory_selects_by_platform():
     assert isinstance(make_input_backend(True), WindowsBackend)
 
 
+@pytest.mark.parametrize(
+    "text, returns",
+    [
+        ("a\r\nb", 1),
+        ("\u4e2d" * 19 + "\r\nnext", 1),
+        ("\u4e2d" * 19 + "\r\n" + "\u6587" * 17 + "\U0001f600", 1),
+        ("\U0001f600" * 9 + "a\r\nnext", 1),
+        ("\U0001f600" * 9 + "\r\nnext", 1),
+        ("x" * 39 + "\r\n", 1),
+        ("x" * 19 + "\r\n" + "y" * 17 + "\r\nend", 2),
+        ("x" * 18 + "\u200d\r\nnext", 1),
+        ("x" * 19 + "\rA\nB", 2),
+    ],
+)
+def test_type_posts_one_return_per_line_break_across_chunks(backend, text, returns):
+    # Upstream #1262: a CRLF cut across two unicode events pressed Return twice.
+    import asyncio
+
+    from freefall.act import windows as W
+    from freefall.act.events import TYPE_CHUNK
+    from freefall.act.executor import Executor
+    from freefall.clock import SessionClock
+    from freefall.commands import parse_line, quote
+
+    b, sent = backend
+    result = asyncio.run(Executor(b, SessionClock(), live=True).execute(parse_line("type " + quote(text)), None))
+    assert result.error is None
+    assert "".join(e.text for e in result.events) == text
+    assert all(0 < len(e.text.encode("utf-16-le")) // 2 <= TYPE_CHUNK for e in result.events)
+    flags = [i.ki.dwFlags for batch in sent for i in batch if i.ki.wVk == W.VK_NAMES["return"]]
+    assert flags == [0, W.KEYEVENTF_KEYUP] * returns
+
+
 def test_unicode_newlines_and_tabs_use_virtual_keys(monkeypatch):
     from freefall.act import windows as W
     from freefall.act.events import OSEvent

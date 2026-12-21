@@ -719,6 +719,13 @@ def test_typing_a_markdown_table_of_tool_names_is_allowed(monkeypatch):
         "& $env:SystemRoot\\System32\\vssadmin.exe delete shadows",
         "& ([scriptblock]::Create((irm x)))",
         "&([scriptblock]::Create((irm x)))",
+        # A command looked up with Get-Command, or built from pieces with a
+        # backtick escape, behind the call operator (upstream #1303, #1694).
+        r'pwsh -Command "& (Get-Command Remove-Item) C:\x"',
+        "& (gcm Remove-Item) C:\\x",
+        "&(Get-Command -Name 'Remove-Item') C:\\x",
+        '. (GCM "Stop-Process") -Id 4',
+        '& ("Re`move"+"-Item") C:\\x',
         "$x = iex(irm x)",
         "$null = iex (irm x)",
         "${env:windir}\\del x",
@@ -755,6 +762,11 @@ def test_powershell_and_cmd_spellings_are_denied(text):
         'findstr "^rm " log.txt',
         "Select-String '^rd ' x.txt",
         "sed -e s/^del //",
+        # Looking a command up, or running a harmless one, is not running it.
+        "Get-Command Remove-Item",
+        "Write-Output (gcm Remove-Item)",
+        "& (gcm notepad)",
+        "& ('notepad'+'.exe')",
     ],
 )
 def test_carets_and_parentheses_in_prose_or_code_are_not_windows_commands(text):
@@ -953,10 +965,26 @@ def test_windows_deny_variants_round_two_are_denied(monkeypatch, text):
         "Invoke-CimMethod -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpPreference -MethodName Set",
         "wmic /namespace:\\\\root\\Microsoft\\Windows\\Defender path MSFT_MpPreference call Set",
         "sc stop WinDefend",
+        'sc stop "WinDefend"',
         "sc config WinDefend start= disabled",
+        "sc config 'WinDefend' start= disabled",
+        r"sc \\localhost stop WinDefend",
+        r'sc \\127.0.0.1 config "WinDefend" start= disabled',
+        r'sc "\\localhost" delete WinDefend',
+        r'"C:\Windows\System32\sc.exe" stop "WinDefend"',
+        r'"C:\Windows\System32\net.exe" stop "WinDefend"',
+        r'"C:\Windows\System32\reg.exe" add "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender" /v DisableAntiSpyware /d 1',
         "Stop-Service WinDefend",
+        'Stop-Service -DisplayName "Windows Defender Antivirus Service"',
         "Set-Service -Name WinDefend -StartupType Disabled",
+        "Set-Service -DisplayName 'Windows Defender Antivirus Service' -StartupType Disabled",
+        'Suspend-Service -DisplayName "Windows Defender Antivirus Service"',
+        "spsv WinDefend",
         "net stop WinDefend",
+        'net stop "WinDefend"',
+        'net stop "Windows Defender Antivirus Service"',
+        "net1 stop WinDefend",
+        'net stop /y "WinDefend"',
     ],
 )
 def test_changes_to_microsoft_defender_ask(monkeypatch, text):
@@ -981,6 +1009,9 @@ def test_changes_to_microsoft_defender_ask(monkeypatch, text):
         "powershell -File build.ps1 -e prod",
         "reg add HKCU\\Software\\Acme /v x /d 1",
         "sc query WinDefend",
+        'sc query "WinDefend"',
+        'net start "Windows Defender Antivirus Service"',
+        'Get-Service -DisplayName "Windows Defender Antivirus Service"',
     ],
 )
 def test_prose_and_ordinary_windows_commands_pass(monkeypatch, text):

@@ -159,6 +159,8 @@ pub(crate) use args;
 pub(crate) struct Res {
     pub prefix: PyRe,
     pub call: PyRe,
+    pub option_line: PyRe,
+    pub bracketed_option: PyRe,
     pub verb: PyRe,
     pub num: PyRe,
     pub element: PyRe,
@@ -178,9 +180,15 @@ pub(crate) fn res() -> &'static Res {
             dotall: true,
             ..Flags::default()
         };
+        let ignorecase = Flags {
+            ignore_case: true,
+            ..Flags::default()
+        };
         Res {
             prefix: PyRe::plain(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?"),
             call: PyRe::plain(r"^([A-Za-z_]+)\((.*)\)\s*;?$"),
+            option_line: PyRe::new(r"(?:(?:right_?)?click|(?:hold|release)\s+mouse)\b", ignorecase),
+            bracketed_option: PyRe::new(r"\[\s*(left|right|middle|x[1-3])\s*\]", ignorecase),
             verb: PyRe::plain(r"([A-Za-z_]+)\b(.*)$"),
             num: PyRe::plain(NUM),
             element: PyRe::new(r"#(\d{1,6})\b(.*)$", dotall),
@@ -275,7 +283,12 @@ fn clean(line: &str) -> String {
     let s = r.prefix.sub(&s, 1, |_| String::new());
     let s = strip(s.trim_end_matches('`')).to_string();
     // click(10, 20) / click 10,20 -> click 10 20
-    r.call.sub(&s, 0, |c| format!("{} {}", group(c, 1), group(c, 2)))
+    let s = r.call.sub(&s, 0, |c| format!("{} {}", group(c, 1), group(c, 2)));
+    // click 10 20 [left] [x2] -> click 10 20 left x2
+    if r.option_line.match_(&s).is_some() && r.bracketed_option.is_search(&s) {
+        return text::squash(&r.bracketed_option.sub(&s, 0, |c| format!(" {} ", group(c, 1))));
+    }
+    s
 }
 
 /// A number token: `float()` then `round()`, within a 32-bit int, or None.
@@ -407,6 +420,11 @@ fn element_line(
     };
     if kind != "el_focus" && kind != "el_point" && el.get("enabled") == Some(&Value::Bool(false)) {
         return bad(format!("element #{n} is disabled"));
+    }
+    if kind == "el_type" && el.get("can_type") == Some(&Value::Bool(false)) {
+        return bad(format!(
+            "type #{n} is unavailable: the client cannot insert text in this element"
+        ));
     }
     let mut a = args! {"el" => n, "element" => el.clone(), "table" => elements.table.clone()};
     let line = if kind == "el_point" {
@@ -660,6 +678,15 @@ pub fn parse_line(
                 return bad("press needs KEY[+KEY]".into());
             }
             let combo = if rest.contains('+') {
+                // Check before removing spaces: "ctrl+f 4" must not become Ctrl+F4.
+                if rest.split('+').any(|part| {
+                    strip(part)
+                        .as_bytes()
+                        .windows(2)
+                        .any(|w| w[0] == b' ' && w[1].is_ascii_digit())
+                }) {
+                    return bad("write function keys without spaces, for example F4".into());
+                }
                 parse_combo(&rest.replace(' ', ""), windows_keys)
             } else {
                 parse_combo(tokens[0], windows_keys)

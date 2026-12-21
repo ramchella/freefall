@@ -105,14 +105,19 @@ from .terminal import ask_line
 # the target's own, about 0.7 s (now under 1 ms). The slowest input found
 # (`sh$(` repeated, every group left open) takes about 10-12 ms at the
 # 2,000-character `type` cap (Apple M-series, Python 3.11 and 3.13).
-_SHELL = r"(?:(?:ba|z|da|k|a|c|tc|mk|ya)?sh|fish)\b"
-_FETCH = r"\b(?:curl|wget)\b"
+# Shells: the sh family (also OpenBSD's oksh and Oils' osh and ysh), fish,
+# xonsh, elvish and nushell. Fetchers: curl and wget, and the downloaders
+# that print to stdout the same way (wget2, curlie, xh).
+_SHELL = r"(?:(?:ba|z|da|k|a|c|tc|mk|ya|ok|o|y|xon)?sh|fish|elvish|nu)\b"
+_FETCH = r"\b(?:curl|curlie|wget2?|xh)\b"
 # Script interpreters. After a pipe they run the fetched text when they read
 # their program from stdin: no argument at all (`curl x | python3`, `|
 # perl`, `| osascript`), or a stdin marker after the options (`-`,
 # `/dev/stdin`, `/dev/fd/0`, also after `--`), whatever follows it: the
 # installers' `curl -sSL x | python3 - --version 1.8.0`, `| perl -
-# App::cpanminus`, `| pwsh -NoProfile -`. An inline program (-c, -e, -m,
+# App::cpanminus`, `| pwsh -NoProfile -`, also through a redirection that
+# reads stdin again (`< /dev/stdin`, `0<&0`, `<(cat)`). A long option may
+# carry its value (`| node --input-type=module`). An inline program (-c, -e, -m,
 # -r, -Command, -File) or a script file makes the fetched text data
 # (`curl x | python3 -m json.tool`, `curl x | python3 parse.py`, `curl x |
 # perl -pe 's/a/b/'`). A bare interpreter counts only at the end of the
@@ -122,13 +127,44 @@ _FETCH = r"\b(?:curl|wget)\b"
 _INTERP = r"(?:python[0-9.]*|perl[0-9.]*|ruby|node(?:js)?|php[0-9.]*|osascript)\b"
 _PS = r"(?:pwsh|powershell)(?:\.exe)?\b"
 _STDIN = r"(?:-|/dev/stdin|/dev/fd/0|/proc/self/fd/0)(?=\s|$|[;&|)])"
+_STDIN_REDIR = (
+    r"(?:[0-9]?<\s*+(?:/dev/stdin|/dev/fd/0|/proc/self/fd/0)(?=\s|$|[;&|)])"
+    r"|[0-9]?<&\s*+0(?=\s|$|[;&|)])"
+    r"|<\s*+(?:<\s*+)?\(\s*+cat\s*+\))"
+)
 _END = r"(?=\s*+(?:[;&|)#\r\n]|[0-9]*+>(?!=)|$))"
+# The options of each interpreter that reads its program from stdin, where
+# they differ from the general ones (case is ignored, so -E and -e are one
+# letter here): Python takes its program only from -c and -m, and -W and -X
+# take a value (`| python3 -E`, `| python3 -X dev -`); Perl from -e and -E
+# (-n and -p are left out, as before), and -M, -m and -I name a module or a
+# folder (`| perl -Mstrict`, `| perl -I lib -`); PHP from -r, -f, -B, -R, -F
+# and -E, and -d and -c take a value (`| php -d display_errors=1`);
+# osascript from -e, and -l and -s take a value (`| osascript -l
+# JavaScript`). A value has no dot or slash, so `python3 -x parse.py` still
+# reads a script.
+_OPTION_VALUE = r"[\w:=,-]++(?=\s|$|[;&|)])"
+_LONG_OPTION = r"--(?!eval|print|command)[\w-]++(?:=[^\s;&|()<>]*+)?"
+_PYTHON_OPTIONS = (
+    rf"python[0-9.]*\b(?:\s++(?:-(?![a-z0-9]*[cm])[a-z0-9]*[wx]\s++{_OPTION_VALUE}"
+    rf"|-(?![a-z0-9]*[cm])[a-z0-9]++|{_LONG_OPTION}))*+"
+)
+_PERL_OPTIONS = (
+    rf"perl[0-9.]*\b(?:\s++(?:-m[^\s;&|()<>]++|-i(?:\s++{_OPTION_VALUE}|[^\s;&|()<>]++)"
+    rf"|-(?![a-z0-9]*[enp])[a-z0-9]++|{_LONG_OPTION}))*+"
+)
+_PHP_OPTIONS = (
+    rf"php[0-9.]*\b(?:\s++(?:-(?![a-z0-9]*[rfbe])[a-z0-9]*[dc]\s++(?!-)[^\s;&|()<>]++"
+    rf"|-(?![a-z0-9]*[rfbe])[a-z0-9]++|{_LONG_OPTION}))*+"
+)
+_OSASCRIPT_OPTIONS = r"osascript\b(?:\s++(?:-(?![a-z0-9]*e)[a-z0-9]*[ls]\s++\w++|-(?![a-z0-9]*e)[a-z0-9]++))*+"
 _STDIN_INTERP = (
-    rf"{_INTERP}(?:\s++(?:-(?![a-z0-9]*[cemrp])[a-z0-9]++|--(?!eval|print|command)[\w-]++))*+"
-    rf"(?:(?:\s++--)?\s++{_STDIN}|{_END})"
+    rf"(?:{_PYTHON_OPTIONS}|{_PERL_OPTIONS}|{_PHP_OPTIONS}|{_OSASCRIPT_OPTIONS}"
+    rf"|{_INTERP}(?:\s++(?:-(?![a-z0-9]*[cemrp])[a-z0-9]++|{_LONG_OPTION}))*+)"
+    rf"(?:(?:\s++--)?\s++(?:{_STDIN}|{_STDIN_REDIR})|{_END})"
     rf"|{_PS}(?:\s++-(?!(?:c|command|commandwithargs|cwa|e|ec|encodedcommand|f|file)\b)\w++"
     r"(?:\s++(?!-)[^\s;&|()<>]++)?)*+"
-    rf"(?:\s++(?:-(?:c|command|f|file)\s++)?{_STDIN}|{_END})"
+    rf"(?:\s++(?:-(?:c|command|f|file)\s++)?(?:{_STDIN}|{_STDIN_REDIR})|{_END})"
 )
 # Programs that run the command after them: `| env -i sh`, `| xargs -0 sh -c`,
 # `| arch -arm64 sh`, `| flock /tmp/l sh`.
@@ -192,9 +228,41 @@ _REMOTE_SCRIPT = (
     rf"|{_FETCH}\s++[^|\s](?:(?!{_FETCH})[^\r\n])*?(?:{_PIPE}|>\()\s*+{_INTERP_TARGET}"
     rf"|{_INTERP_RUNS}"
 )
+# rm with recursive and force in separate options, in either order and with
+# other options around them (`rm -r -f x`, `rm -v -R -f x`, `rm --recursive
+# --force x`), as `rm -rf x` is. A long option that merely holds the letter
+# (--preserve-root) is neither. Each lookahead reads options only, so it stops
+# at the first operand and a long run of options is read once.
+_RM_SPLIT_RF = (
+    r"\brm(?=(?:\s++-[\w-]++)*?\s++(?:-[a-z]*r|--recursive\b))"
+    r"(?=(?:\s++-[\w-]++)*?\s++(?:-[a-z]*f|--force\b))"
+)
+# dd reading or writing a file whatever the order of its key=value operands
+# (`dd of=/dev/disk0 if=/dev/zero`, `dd bs=1m if=...`), and writing with of=
+# alone (`cat img | dd of=/dev/disk0`).
+_DD_FILE = r"\bdd\s++(?:[a-z]++=\S*+\s++)*(?:if|of)="
+# find deleting what it finds (`find ~ -delete`, `find . -name x -delete`),
+# which removes trees as rm -rf does. The text read for -delete stops at the
+# next find, so a line of many finds is read once.
+_FIND_DELETE = r"\bfind\b(?:(?!\bfind\b)[^;&|\r\n])*?\s-delete(?=\s|$|[;&|)])"
+# eval of a command substitution that decodes base64 (`eval "$(echo cm0g... |
+# base64 -d)"`): the command it runs is hidden from every other rule. The
+# text read for base64 stops at the next bracket or backtick.
+_EVAL_BASE64 = r"\beval\s+\"?(?:\$\s*\(|`)[^()`]*?\bbase64\b"
+# Formatting or wiping a disk as mkfs and diskutil erase... do: the other
+# formatters (mke2fs, mkdosfs, mkntfs, mkswap), blkdiscard, wipefs erasing
+# every signature (-a, --all; plain wipefs only lists them) and diskutil's
+# other wiping verbs. The text read for -a stops at the next wipefs.
+_DISK_WIPE = (
+    r"\b(?:mke2fs|mkdosfs|mkntfs|mkswap|blkdiscard)\b"
+    r"|\bwipefs\b(?:(?!\bwipefs\b)[^;&|\r\n])*?\s(?:-[a-z]*a|--all\b)"
+    r"|\bdiskutil\s+(?:secureerase|zerodisk|randomdisk|reformat|partitiondisk)\b"
+)
 DENY_TEXT = re.compile(
-    r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|"
-    rf"{_REMOTE_SCRIPT}|\bdiskutil\s+erase|csrutil\s+disable)",
+    r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|"
+    rf"{_RM_SPLIT_RF}|"
+    rf"\bsudo\b|\bmkfs\b|{_DD_FILE}|:\(\)\s*\{{|"
+    rf"{_REMOTE_SCRIPT}|{_FIND_DELETE}|{_EVAL_BASE64}|{_DISK_WIPE}|\bdiskutil\s+erase|csrutil\s+disable)",
     re.I | re.M,
 )
 # Match command positions (including shell wrappers and pipelines) instead
@@ -204,6 +272,9 @@ DENY_TEXT = re.compile(
 # soft hyphen in a folder name; a URL such as https://e.x/del is not a path),
 # and may start at a PowerShell environment variable (`$env:windir\system32\del`,
 # `${env:windir}\del`).
+# The path may also be quoted, spaces inside (`cmd /c "C:\Program
+# Files\Git\usr\bin\rm.exe" -rf x`); its folders are read possessively, one
+# at a time, so a long quoted text is read once.
 # A shell is cmd, powershell or pwsh (also quoted or at a quoted path:
 # `"C:\Windows\System32\cmd.exe" /c del`), %COMSPEC% or $env:ComSpec, with
 # switches attached or apart (`cmd/c del`, `cmd /s/c del`, `cmd /v:on /c
@@ -212,14 +283,35 @@ DENY_TEXT = re.compile(
 # are possessive: what follows never starts with whitespace, so `cmd` plus
 # 1,996 spaces, or `cmd/c` repeated, cannot try every split (they once took
 # about 0.5 s).
+# Clear-Content empties a file as del removes it (its alias clc is also
+# MATLAB's clear-screen command, so only the full name).
+# Remove-ItemProperty deletes a registry value as reg delete does (its alias
+# rp also starts ordinary text, "RP ...", so only the full name).
+# Stop-Process's aliases stop a process too: spps, and kill when it names
+# one (`kill 1234`, `kill -Id 1`, `kill -Name x`), not "kill 2 birds".
+# wmic's call verbs stopservice, terminate and uninstall stop a service, kill
+# a process or uninstall a product (wmic queries such as get and list pass).
+# takeown takes ownership of files and folders (C:\Windows from
+# TrustedInstaller), which strips their protection and is not undone.
+# The .NET delete calls ([System.IO.File]::Delete(x), [IO.Directory]::Delete(x,
+# $true)) delete as del and rd do.
 # Invoke-Expression may take its argument in parentheses (`iex(iwr x)`,
 # `IEX(New-Object Net.WebClient).DownloadString(x)`) or follow an assignment
 # (`$x = iex (irm x)`), and a script block made from text runs it
 # (`& ([scriptblock]::Create((irm x)))`).
+# The Windows side of `curl ... | sh` and of taking protection away: built-in
+# tools that run or install code straight from the web (mshta, regsvr32 /i:,
+# msiexec /i URL, rundll32), the ones used to fetch it (certutil -urlcache,
+# bitsadmin /transfer), and firewall, event log and backup commands that take
+# protection or evidence away (also `wmic /node:x shadowcopy delete`).
+# robocopy /MIR and /PURGE delete every file in the destination that the
+# source lacks, as del does (a plain robocopy copy passes). Each
+# names the dangerous use, not the tool: `msiexec /i setup.msi` and
+# `certutil -hashfile` pass.
 _WIN_COMMANDS = (
     r"(?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher|remove-item|ri|rm|clear-disk|"
     r"initialize-disk|format-volume|remove-partition|remove-volume|stop-computer|restart-computer|stop-process|"
-    r"invoke-expression|iex|format|sc|reg|vssadmin|wmic)(?:\.exe|\.com)?\b"
+    r"invoke-expression|iex|format|sc|reg|vssadmin|wmic|clear-content|remove-itemproperty|spps|takeown|stop-service|restart-service|spsv)(?:\.exe|\.com)?\b"
 )
 # PowerShell reads a switch after -, / or a dash look-alike (en dash, em
 # dash, horizontal bar). Some of its switches take a value
@@ -236,8 +328,8 @@ _PS_VALUED = (
 _ARGS_SEP = r"""[\s'",@(]"""
 _WIN_SHELL = (
     r"(?:(?:\b(?:cmd|powershell|pwsh)(?:\.exe)?|%comspec%|\$env:comspec\b|\$\{env:comspec\})\"?"
-    rf"(?:(?:{_ARGS_SEP}*+(?:-{_PS_VALUED}|[/-](?!{_WIN_COMMANDS})[\w:]++))++\s*+"
-    rf"|(?:{_ARGS_SEP}*+[/-][\w:]++)++\s++|\s++))"
+    rf"(?:(?:{_ARGS_SEP}*+(?:-++{_PS_VALUED}|(?:-++|/)(?!{_WIN_COMMANDS})[\w:]++))++\s*+"
+    rf"|(?:{_ARGS_SEP}*+(?:-++|/)[\w:]++)++\s++|\s++))"
 )
 # Start-Process (also saps, and cmd's start) as the command starts the
 # program named after its own switches: -FilePath, -Verb RunAs, -WindowStyle
@@ -259,13 +351,15 @@ _START_AFTER = r"(?:@|=\s*+|\b(?:do|call|else)\s++|\bif\s[^;&|\r\n]{0,256}?\s)"
 # PowerShell with an encoded command, which nobody can read before it runs:
 # -EncodedCommand in any shortened form (-e, -ec, -en ... -EncodedC), also
 # quoted (-"enc") or with its value after a colon (-enc:x), after other
-# switches and what Start-Process passes on. A quoted path to it may hold
-# spaces ("C:\Program Files\PowerShell\7\pwsh.exe" -enc x).
-_PS_ENCODED = rf"""{_PS_DASH}['"]?e(?:c|n(?:c(?:o(?:d(?:ed?\w*+)?)?)?)?)?['"]?(?=[\s'",:])"""
+# switches and what Start-Process passes on. pwsh also reads a switch after
+# two dashes (--enc, --Command), so a run of dashes counts as one (also in
+# _WIN_SHELL). A quoted path to it may hold spaces
+# ("C:\Program Files\PowerShell\7\pwsh.exe" -enc x).
+_PS_ENCODED = rf"""{_PS_DASH}++['"]?e(?:c|n(?:c(?:o(?:d(?:ed?\w*+)?)?)?)?)?['"]?(?=[\s'",:])"""
 _PS_RUNS_ENCODED = (
     r"""(?:[a-z]:(?:[^"\r\n\\/:]*+[\\/])*+)?"""
     rf"""(?:powershell|pwsh)(?:\.exe)?['"]?{_ARGS_SEP}++"""
-    rf"(?:(?!{_PS_ENCODED}){_PS_DASH}(?:{_PS_VALUED}|[\w:]++){_ARGS_SEP}++)*+{_PS_ENCODED}"
+    rf"(?:(?!{_PS_ENCODED}){_PS_DASH}++(?:{_PS_VALUED}|[\w:]++){_ARGS_SEP}++)*+{_PS_ENCODED}"
 )
 # Turning Microsoft Defender off or excluding paths from it: Set-MpPreference
 # with a -Disable... switch (or its d... alias: -drtm) set to anything but
@@ -286,29 +380,87 @@ _INVISIBLE_MARKS = (
     r"\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f"
 )
 _MARKS = re.compile(f"[{_INVISIBLE_MARKS}]")
+# PowerShell runs the command on the right of an assignment: `$x =
+# Remove-Item x` and `$x += rm x` delete x. A variable (`$x`, `${x}`,
+# `$env:x`) and an assignment operator start a command.
+_PS_ASSIGN = r"\$(?:\{[^\r\n{}]++\}|[\w:]++)\s*+(?:\?\?|[-+*/%])?=\s*+"
+# cmd runs the command after `for ... in (...) do` and after an if
+# condition (`if [/i] [not] exist|defined|errorlevel x`, `if a==b`,
+# `if a equ b`), so the command word may follow those at a command position
+# or after `cmd /c` (`cmd /c for %f in (C:\x\*) do del %f`, `if exist C:\x
+# del C:\x`). Read as cmd writes them, so prose ("if you delete ...") is not
+# a condition; each piece is possessive.
+_WIN_FLOW_ARG = r"""(?:"[^"\r\n]*+"|[^\s;&|()="]++)"""
+_WIN_FLOW = (
+    rf"""for\s++(?:/[a-z]\s++(?:(?!%){_WIN_FLOW_ARG}\s++)?)*+%%?[a-z]\s++in\s*+\([^)\r\n]*+\)\s*+do\s++"""
+    rf"""|if\s++(?:/i\s++)?(?:not\s++)?(?:(?:exist|defined|errorlevel|cmdextversion)\s++{_WIN_FLOW_ARG}"""
+    rf"""|{_WIN_FLOW_ARG}(?:\s*+==\s*+|\s++(?:equ|neq|lss|leq|gtr|geq)\s++){_WIN_FLOW_ARG})\s++"""
+)
+# The folder path before the program (see above).
+_WIN_PROGRAM_PATH = r"""
+        @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
+           |(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?"""
+# A console host, a Windows Terminal tab or the compatibility launcher runs
+# the program named after it: `conhost.exe vssadmin delete shadows`,
+# `wt -w 0 nt reg delete ...`, `pcalua -a shutdown.exe -c /s`.
+_WIN_LAUNCHER = r"""
+        (?:conhost(?:\.exe)?['"]?
+          |wt(?:\.exe)?['"]?(?:\s++(?:-w|--window)\s++[^\s;&|]++)?(?:\s++(?:nt|new-tab))?
+          |pcalua(?:\.exe)?['"]?\s++-a)\s++['"]?"""
+# Stopping a Windows service stops its processes, as taskkill and
+# Stop-Process do: Stop-Service (spsv), Restart-Service, sc stop (also on
+# another machine, sc \\srv stop x) and net or net1 stop. sc delete removes
+# the service. Stopping Microsoft Defender asks instead (WINDOWS_ASK_TEXT),
+# so its service name is left out here. Start, query and config pass.
+_DEFENDER_SERVICE = r"(?:windefend|windows\s++defender\s++antivirus\s++service)\b"
+_WIN_SERVICE_STOP = (
+    rf"""(?:(?:stop|restart)-service|spsv)(?![^;&|\r\n]*\b{_DEFENDER_SERVICE})(?=[\s/;"']|$)"""
+    rf"""
+          | sc(?:\.exe)?\s+(?:\\\\[^\s]++\s++)?(?:delete\b|stop\b(?!\s++["']?{_DEFENDER_SERVICE}))
+          | net1?(?:\.exe)?\s+stop\b(?!\s++(?:/y(?:es)?\s++)*+["']?{_DEFENDER_SERVICE})"""
+)
 WINDOWS_DENY_TEXT = re.compile(
-    rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL})(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
+    rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})"""
+    rf"""(?:(?:\s|[{_INVISIBLE_MARKS}])*+@?(?:{_WIN_FLOW}))*+(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
     rf"""|{_START_AFTER}{_WIN_START_WORD})"""
+    rf"""{_WIN_PROGRAM_PATH}(?:{_WIN_LAUNCHER}{_WIN_PROGRAM_PATH})?"""
     r"""
-        @?(?:(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?
         (?:
             (?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher\s+/w|
                remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|
-               remove-volume|stop-computer|restart-computer|stop-process|invoke-expression|iex)
+               remove-volume|stop-computer|restart-computer|stop-process|invoke-expression|iex|
+               clear-content|remove-itemproperty|spps|takeown)
                (?:\.exe)?(?=[\s/;"']|$)
+          | kill(?:\.exe)?(?=(?:\s++-[\w-]++)*?\s++(?:-?\d++(?:\s*+,\s*+-?\d++)*+\s*+(?:$|[;&|)"'])
+                              |-(?:id|n\w*+|processname|inputobject)\b))
           | (?:invoke-expression|iex)\s*+\(
           | \[scriptblock\]::create\s*+\(
+          | \[(?:system\.)?io\.(?:file|directory)\]::delete\s*+\(
           | format(?:\.com|\.exe)?\s+(?:[a-z]:|/)
-          | sc(?:\.exe)?\s+delete\b
           | reg(?:\.exe)?\s+(?:delete|import|restore)\b
           | vssadmin(?:\.exe)?\s+delete\b
           | wmic(?:\.exe)?\s++shadowcopy\b[^;&|\r\n]*?\bdelete\b
+          | """
+    + _WIN_SERVICE_STOP
+    + r"""
+          | robocopy(?:\.exe)?\s[^;&|\r\n]*?\s/(?:mir|purge)\b
+          | wmic(?:\.exe)?\s[^;&|\r\n]*?\bcall\s++(?:stopservice|terminate|uninstall)\b
           | """
     + _PS_RUNS_ENCODED
     + r"""
           | """
     + _DEFENDER_OFF
     + r"""
+          | mshta(?:\.exe)?(?=[\s/;"']|$)
+          | (?:msiexec|regsvr32|rundll32|certutil|bitsadmin)(?:\.exe)?\s[^;&|\r\n]*?(?:https?|ftp)://
+          | certutil(?:\.exe)?\s[^;&|\r\n]*?[-/](?:urlcache|verifyctl)\b
+          | bitsadmin(?:\.exe)?\s[^;&|\r\n]*?/(?:transfer|addfile)\b
+          | netsh(?:\.exe)?\s+(?:advfirewall\s+set\s+(?:all|current|domain|private|public)profiles?\s+state\s+off|firewall\s+set\s+opmode\s+(?:mode=)?disable)
+          | set-netfirewallprofile\b[^;&|\r\n]*?-enabled\s*+:?\s*+\$?(?:false|0)\b
+          | wevtutil(?:\.exe)?\s+(?:cl|clear-log)\b
+          | clear-eventlog\b
+          | wbadmin(?:\.exe)?\s+delete\b
+          | wmic(?:\.exe)?(?:\s++/[^\s;&|]++)++\s++shadowcopy[ \t]++delete\b
         )
       | =\s*+(?:invoke-expression|iex)(?=[\s(])""",
     re.I | re.X,
@@ -382,13 +534,13 @@ def windows_deny_v1(text: str) -> bool:
 # through reg add, Set-ItemProperty or New-ItemProperty, its WMI or CIM class
 # MSFT_MpPreference, and stopping or reconfiguring its service WinDefend.
 WINDOWS_ASK_TEXT = re.compile(
-    r"\b(?:set|add)-mppreference\b"
-    r"|\breg(?:\.exe)?\s++add\b[^;&|\r\n]*windows\s*+defender"
-    r"|\b(?:set|new)-itemproperty\b[^;&|\r\n]*windows\s*+defender"
-    r"|\bmsft_mppreference\b"
-    r"|\bsc(?:\.exe)?\s++(?:stop|config|delete)\s++windefend\b"
-    r"|\b(?:stop|set|suspend)-service\b[^;&|\r\n]*\bwindefend\b"
-    r"|\bnet(?:\.exe)?\s++stop\s++windefend\b",
+    r'''\b(?:set|add)-mppreference\b'''
+    r'''|\breg(?:\.exe)?["']?\s++add\b[^;&|\r\n]*windows\s*+defender'''
+    r'''|\b(?:set|new)-itemproperty\b[^;&|\r\n]*windows\s*+defender'''
+    r'''|\bmsft_mppreference\b'''
+    r'''|\bsc(?:\.exe)?["']?\s++(?:["']?\\\\[^\s"'&|;]++["']?\s++)?(?:stop|config|delete)\s++["']?(?:windefend|windows\s++defender\s++antivirus\s++service)\b'''
+    r'''|\b(?:(?:stop|set|suspend)-service|spsv)\b[^;&|\r\n]*\b(?:windefend|windows\s++defender\s++antivirus\s++service)\b'''
+    r'''|\bnet1?(?:\.exe)?["']?\s++stop\s++(?:/y(?:es)?\s++)*+["']?(?:windefend|windows\s++defender\s++antivirus\s++service)\b''',
     re.I,
 )
 DEFENDER_REASON = "changes Microsoft Defender's protection"
@@ -647,13 +799,24 @@ WIN_SHELL_WORD = re.compile(r"cmd|comspec|powershell|pwsh", re.I)
 _WIN_VARS = (r"%[A-Za-z_][\w#$@.{}()-]*+(?::[^%\r\n]*+)?%", r"![A-Za-z_][\w#$@.{}()-]*+(?::[^!\r\n]*+)?!")
 _WIN_SPLIT_VAR = re.compile("|".join(rf"(?<=[A-Za-z]){v}|{v}(?=[A-Za-z])" for v in _WIN_VARS))
 # A command name built from strings and run by the call operator & or the
-# dot: & ('Remove'+'-Item') runs Remove-Item.
-_PS_STRING = r"""(?:'([\w./-]*+)'|"([\w./-]*+)")"""
+# dot: & ('Remove'+'-Item') runs Remove-Item. A double-quoted piece may hold
+# a backtick escape, which PowerShell drops before a letter ("Re`move").
+_PS_STRING = r"""(?:'([\w./-]*+)'|"([\w./`-]*+)")"""
 _PS_BUILT_CALL = re.compile(rf"""[&.]\s*+\(\s*+({_PS_STRING}(?:\s*+\+\s*+{_PS_STRING})++)\s*+\)""")
+# A command looked up by name and run by & or the dot: & (Get-Command
+# Remove-Item), & (gcm -Name 'Remove-Item') run Remove-Item.
+_PS_LOOKUP_CALL = re.compile(
+    r"""[&.]\s*+\(\s*+(?:get-command|gcm)\s++(?:-name\s++)?(?:'([\w.-]++)'|"([\w.-]++)"|([\w.-]++))\s*+\)""",
+    re.I,
+)
 
 
 def _ps_built_name(match: re.Match[str]) -> str:
-    return "& " + "".join(a or b for a, b in re.findall(_PS_STRING, match.group(1)))
+    return "& " + "".join(a or b for a, b in re.findall(_PS_STRING, match.group(1))).replace("`", "")
+
+
+def _ps_lookup_name(match: re.Match[str]) -> str:
+    return "& " + next(g for g in match.groups() if g)
 
 
 def normalize_windows_for_deny(text: str, expand: bool = False) -> str:
@@ -661,7 +824,8 @@ def normalize_windows_for_deny(text: str, expand: bool = False) -> str:
     splitting for the Windows deny check only; backslashes stay, as they are
     path separators. The gate checks the raw text too, so this only adds denies.
     With expand, also read a command name built from strings and run with
-    & or . (`& ('Remove'+'-Item')`) and drop cmd variables inside a word: windows_deny_texts checks that as a third text,
+    & or . (`& ('Remove'+'-Item')`) or looked up with Get-Command
+    (`& (gcm Remove-Item)`), and drop cmd variables inside a word: windows_deny_texts checks that as a third text,
     as it can also remove what made a deny (a %COMSPEC% touching a word)."""
     # cmd joins the next line on after a caret at the end of a line (d^ then
     # el on the next line runs del); a PowerShell backtick there continues
@@ -670,6 +834,7 @@ def normalize_windows_for_deny(text: str, expand: bool = False) -> str:
     out = re.sub(r"`\r?\n", " ", out)
     if expand:
         out = _PS_BUILT_CALL.sub(_ps_built_name, out)
+        out = _PS_LOOKUP_CALL.sub(_ps_lookup_name, out)
     # Quotes inside or around a bare word vanish: d"e"l, d""el and 'del' run del.
     out = re.sub(r"""(['"])([\w./-]*)\1""", r"\2", out)
     # cmd drops a caret and PowerShell a backtick before a letter: d^el, Re`move-Item.
@@ -757,15 +922,23 @@ _BREAKS = "".join(re.escape(ch) for ch in sorted(LINE_BREAKS))
 # as --no-confirm, so prefixes still count. A command typed in pieces is
 # checked again on Return (typed_line); history recall and aliases are not
 # seen here, and the acting lock (safety/acting.py) stops a second live run.
+_AGENT_PATH = rf"""(?:['"](?:[^'"\\/{_BREAKS}]*+[\\/])++|(?:[\w.~:%$-]*+[\\/])*+)"""
 _FREEFALL_AGENT = re.compile(
     rf"""(?:\A|(?<=[\s;&|(`'"{_BREAKS}]))
+        (?:(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run)\s+)?
+        {_AGENT_PATH}
         (?:
-            (?:[\w.~:%$-]*[\\/])*(?:python[\d.]*|py)(?:\.exe)?['"]?(?:\s+-[\w.]+)*
+            (?:pythonw?[\d.]*|pyw?)(?:\.exe)?['"]?(?:\s+-(?!m\s)[\w.-]++)*+
             \s+-m\s+(?:freefall|freefall)(?:\.cli)?
-          | (?:(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run)\s+)?
-            (?:['"][^'"{_BREAKS}]*[\\/]|(?:[\w.~:%$-]*[\\/])*)(?:freefall|freefall)(?:-client)?(?:\.exe)?['"]?
-        )
-        \s+(?:run|serve|connect|mcp)\b""",
+            \s+(?:run|serve|connect|mcp)\b
+          | (?:freefall|freefall)
+            (?:
+                (?:-client)?(?:\.(?:exe|cmd|bat))?['"]?\s+(?:run|serve|connect|mcp)\b
+              | -brain(?:\.(?:exe|cmd|bat))?['"]?(?=\s|[;&|`)]|\Z)
+              | -(?:windows(?:\.exe)?|linux)['"]?
+                (?=\s+(?:--fake\s+)?--(?:text|mode|private|brain|yes|confirm(?:ations)?|seconds)\b|\s+connect\b)
+            )
+        )""",
     re.I | re.X,
 )
 _COMMAND_LEAD = frozenset(" \t'\"(`")  # skipped back over before a command start (with any \s)
@@ -1373,9 +1546,32 @@ def join_continuations(text: str) -> str:
     return _CONTINUATION.sub("", re.sub(r"\\\r\n", "", text))
 
 
+# Brace expansion: bash and zsh turn {rm,-rf} into the two words rm -rf and
+# s{u,}do into sudo sdo. A group of two or more bare words joined to the bare
+# word around it reads as each word with that preamble and postscript. Only
+# at the start of a word (the look-behind), so a long word is read once.
+# Each word keeps at most the last BRACE_AFFIX characters of the preamble and
+# the first of the postscript: a command name is short, and a long preamble
+# times many items would otherwise make a megabyte of text from 2,000.
+_BRACE_GROUP = re.compile(r"(?<![\w./=-])([\w./=-]*)\{([\w./=-]*(?:,[\w./=-]*)+)\}([\w./=-]*)")
+BRACE_AFFIX = 32
+
+
+def _brace_words(m: re.Match) -> str:
+    pre, post = m[1][-BRACE_AFFIX:], m[3][:BRACE_AFFIX]
+    return " ".join(pre + item + post for item in m[2].split(","))
+
+
+DOLLAR_AT = re.compile(r"\$(?:[@*]|\{[@*]\})")
+
+
 def normalize_for_deny(text: str) -> str:
     """Undo shell obfuscation for the deny check only; the typed text is unchanged."""
     out = re.sub(r"\$\{IFS\}|\$IFS", " ", text)
+    # $@ and $* (also ${@}, ${*}, quoted) expand to nothing in a shell with
+    # no positional parameters, the shell Freefall types into: rm$@ -rf and
+    # s"$@"udo run rm -rf and sudo.
+    out = DOLLAR_AT.sub("", out)
     # A backslash before a line break continues the command on the next line.
     # The shell joins the two with nothing between them; this keeps a space,
     # and text_rules also checks the text joined the shell's way
@@ -1408,6 +1604,7 @@ def normalize_for_deny(text: str) -> str:
     done = []
     for r in readings:
         r = re.sub(r"""(['"])([\w./-]*)\1""", r"\2", r)
+        r = _BRACE_GROUP.sub(_brace_words, r)
         # The shell drops a backslash before a letter, digit, - . or /: s\udo
         # runs sudo and rm \-rf / runs rm -rf /. Not before _: sudo\_ is the
         # word sudo_, and keeping the backslash still reads it as sudo.
@@ -2068,13 +2265,20 @@ class SafetyGate:
             return True  # `hold return` presses the focused button like `press return`
         if self.mode != "off" and cmd.verb == "hold" and cmd.args.get("key") != "mouse":
             # A held key goes down like a press (public #332); a modifier or a
-            # navigation key alone does nothing.
-            return not cmd.args.get("modifier") and cmd.args.get("key") not in SAFE_KEYS
+            # navigation key alone does nothing, but combining with held keys
+            # makes a chord that needs checking.
+            down = self.keys_down(cmd, held)
+            if cmd.args.get("modifier") and down <= MODIFIER_KEYS:
+                return False
+            return not (cmd.args.get("key") in SAFE_KEYS and down <= SAFE_KEYS)
         if self.mode == "off" or cmd.verb not in CHECK_VERBS:
             return False
         if cmd.verb == "press":
-            keys = set(cmd.args["keys"])
-            return not (keys <= SAFE_KEYS or keys in self.safe_combos)
+            own = set(cmd.args["keys"])
+            down = self.keys_down(cmd, held)
+            own_safe = own <= SAFE_KEYS or own in self.safe_combos
+            down_safe = down <= SAFE_KEYS or down in self.safe_combos
+            return not (own_safe and down_safe)
         return True
 
     @staticmethod

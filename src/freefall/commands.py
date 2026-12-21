@@ -28,8 +28,8 @@ Coordinates are screenshot pixels. Element lines are valid only when the
 parser has the element table the model was shown (`elements=`); the id must
 be in it. They carry no coordinates: the client acts on the element itself. The parser is lenient with what models
 actually write: bullets, numbering, backticks, code fences, commas between
-numbers, `click(10, 20)` and smart quotes are accepted. Prose lines that do
-not start with a verb are ignored (kept in `LineParser.prose`).
+numbers, `click(10, 20)`, `click 10 20 [left]` and smart quotes are accepted.
+Prose lines that do not start with a verb are ignored (kept in `LineParser.prose`).
 """
 
 from __future__ import annotations
@@ -221,6 +221,10 @@ Parsed = Union[Command, Rejected]
 
 _PREFIX = re.compile(r"^\s*(?:[-*•>]+\s*|\d+[.)]\s+|`+)?")
 _NUM = r"-?\d+(?:\.\d+)?"
+# Options copied with the prompt's optional-argument brackets: `click X Y [left]`.
+# One choice per bracket; `[left|right]` names no button and is still refused.
+_OPTION_LINE = re.compile(r"(?:(?:right_?)?click|(?:hold|release)\s+mouse)\b", re.I)
+_BRACKETED_OPTION = re.compile(r"\[\s*(left|right|middle|x[1-3])\s*\]", re.I)
 _SMART = str.maketrans({"“": '"', "”": '"', "„": '"', "‘": "'", "’": "'"})
 
 
@@ -264,6 +268,9 @@ def _clean(line: str) -> str:
     s = s.rstrip("`").strip()
     # click(10, 20) / click 10,20 -> click 10 20
     s = re.sub(r"^([A-Za-z_]+)\((.*)\)\s*;?$", r"\1 \2", s)
+    # click 10 20 [left] [x2] -> click 10 20 left x2
+    if _OPTION_LINE.match(s) and _BRACKETED_OPTION.search(s):
+        s = " ".join(_BRACKETED_OPTION.sub(r" \1 ", s).split())
     return s
 
 
@@ -342,6 +349,8 @@ def _element_line(verb: str, verb_raw: str, verb_word: str, rest: str, raw: str,
         return bad(f"no element #{n} in the table")
     if kind not in {"el_focus", "el_point"} and el.get("enabled") is False:
         return bad(f"element #{n} is disabled")
+    if kind == "el_type" and el.get("can_type") is False:
+        return bad(f"type #{n} is unavailable: the client cannot insert text in this element")
     args: dict[str, Any] = {"el": n, "element": el, "table": getattr(elements, "table", None)}
     if kind == "el_point":
         args["label"] = label or element_name(el)[:MAX_LABEL_CHARS]
@@ -503,6 +512,9 @@ def parse_line(
     if verb == "press":
         if not tokens:
             return bad("press needs KEY[+KEY]")
+        # Check before removing spaces: "ctrl+f 4" must not become Ctrl+F4.
+        if "+" in rest and any(re.search(r" [0-9]", part.strip()) for part in rest.split("+")):
+            return bad("write function keys without spaces, for example F4")
         combo = parse_combo(rest.replace(" ", "")) if "+" in rest else parse_combo(tokens[0])
         if combo is None:
             return bad(f"unknown key in {rest!r}")

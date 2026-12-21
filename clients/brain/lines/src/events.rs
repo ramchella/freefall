@@ -11,7 +11,7 @@ use crate::mapping::Mapping;
 
 /// Pixels per scroll "line" in the screenshot space the model sees.
 pub const SCROLL_PX_PER_LINE: f64 = 40.0;
-/// Characters per `unicode` event.
+/// UTF-16 code units per `unicode` event.
 pub const TYPE_CHUNK: usize = 20;
 
 /// One input event (`OSEvent`).
@@ -283,15 +283,28 @@ pub fn plan_events(
         }
         "type" => {
             let text = a.get("text").and_then(Value::as_str).ok_or(PlanError::Invalid)?;
-            let chars: Vec<char> = text.chars().collect();
-            Ok(chars
-                .chunks(TYPE_CHUNK)
-                .map(|c| OsEvent {
-                    text: Some(c.iter().collect()),
-                    flags: f,
-                    ..OsEvent::new("unicode")
-                })
-                .collect())
+            let unicode = |part: &str| OsEvent {
+                text: Some(part.to_string()),
+                flags: f,
+                ..OsEvent::new("unicode")
+            };
+            // UTF-16 units per chunk, and a CRLF never cut in two (Python).
+            let mut evs = Vec::new();
+            let (mut start, mut units) = (0, 0);
+            for (i, ch) in text.char_indices() {
+                let width = ch.len_utf16();
+                let needed = if text[i..].starts_with("\r\n") { 2 } else { width };
+                if units + needed > TYPE_CHUNK {
+                    evs.push(unicode(&text[start..i]));
+                    start = i;
+                    units = 0;
+                }
+                units += width;
+            }
+            if start < text.len() {
+                evs.push(unicode(&text[start..]));
+            }
+            Ok(evs)
         }
         "press" => {
             let keys: Vec<&str> = a
@@ -304,6 +317,8 @@ pub fn plan_events(
             let mods: Vec<&str> = keys.iter().copied().filter(|k| MODIFIERS.contains(k)).collect();
             let mains: Vec<&str> = keys.iter().copied().filter(|k| !MODIFIERS.contains(k)).collect();
             let flags = f | flags_for(mods.iter().copied());
+            // A modifier already down from `hold` stays down (Python).
+            let mods: Vec<&str> = mods.into_iter().filter(|m| !held.keys.iter().any(|h| h == m)).collect();
             let mut evs = vec![];
             let mut acc = f;
             for m in &mods {
