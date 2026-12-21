@@ -51,6 +51,13 @@ def test_a_notes_file_that_cannot_be_read_is_named(tmp_path):
     assert "freefall notes clear" in text
 
 
+@pytest.mark.parametrize("content", [b"\xff\xfe not utf-8", b"", b"  ", b'{"version": 2, "apps": {}}'])
+def test_a_notes_file_the_app_would_reject_is_named(tmp_path, content):
+    (tmp_path / "app-notes.json").write_bytes(content)
+    text = joined(datadir.report(tmp_path))
+    assert "freefall notes clear" in text
+
+
 def test_a_task_store_that_is_not_a_database_is_named(tmp_path):
     (tmp_path / "tasks.sqlite").write_bytes(b"not a database at all\n" * 40)
     text = joined(datadir.report(tmp_path))
