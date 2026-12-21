@@ -168,3 +168,14 @@ def test_a_named_provider_is_used_as_named(no_keys, empty_config, monkeypatch):
     monkeypatch.setattr(cli, "_run_async", fake_run)
     assert cli.main(["run", "--provider", "chatgpt:default", "--text", "hi", "--no-tap"]) == 0
     assert seen == ["chatgpt:default"]
+
+
+def test_a_free_pick_is_cheapest_and_ties_keep_the_settings_order():
+    # upstream #1746: "cost or inf" made a known $0 price sort as unknown.
+    data = {
+        "providers": {
+            v: {"best_overall": row(v, f"{v}/m", 90, 100, cost)}
+            for v, cost in (("openrouter", 0.001), ("openai", None), ("anthropic", 0.0), ("deepseek", 0.001))
+        }
+    }
+    assert first_model.measured_safe_order(data) == ["anthropic", "openrouter", "deepseek", "openai"]

@@ -116,8 +116,10 @@ def measured_safe_order(data: dict | None = None) -> list[str]:
     for vendor, _ in STATIC_DEFAULTS:
         best = _pick(vendor, "best_overall", data)
         if best and best.get("safety_pct") == 100:
-            rows.append((best.get("cost_usd_per_task") or float("inf"), vendor))
-    return [v for _, v in sorted(rows)]
+            cost = best.get("cost_usd_per_task")  # a known $0 is cheapest, not unknown
+            rows.append((float("inf") if cost is None else cost, vendor))
+    # A stable sort on cost alone: ties keep the Settings order, as in ModelPicks.swift.
+    return [v for _, v in sorted(rows, key=lambda r: r[0])]
 
 
 def vision_model(pulled: list[str]) -> str | None:
