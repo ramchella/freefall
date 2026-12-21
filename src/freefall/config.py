@@ -615,6 +615,20 @@ def load_config(
             f"stt_early must be auto, on or off, not {cfg.stt_early!r} (check FREEFALL_STT_EARLY or the config file)"
         )
     cfg.stt_early = early
+    # The safety check's two settings have a documented set or range that was
+    # never checked, so a typo silently weakened it: risk_threshold = 2 asks
+    # before nothing, and risk_check = "of" reached the gate as an unknown mode.
+    risk_check = str(cfg.risk_check or "").strip().lower()
+    if risk_check not in ("mutating", "off"):
+        raise ConfigError(
+            f"risk_check must be mutating or off, not {cfg.risk_check!r} (check FREEFALL_RISK_CHECK or the config file)"
+        )
+    cfg.risk_check = risk_check
+    if not 0.0 <= cfg.risk_threshold <= 1.0:
+        raise ConfigError(
+            f"risk_threshold must be between 0 and 1, not {cfg.risk_threshold!r}: at or above it a risky action "
+            "asks first, so 2 asks for nothing (check FREEFALL_RISK_THRESHOLD or the config file)"
+        )
     # public #1220: a planner on this computer keeps the safety check and
     # speech-to-text on it too, unless the user named a hosted one.
     from .safety.egress import keep_local
