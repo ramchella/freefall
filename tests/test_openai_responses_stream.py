@@ -148,3 +148,10 @@ def test_a_reply_cut_at_max_output_tokens_is_a_truncated_reply_not_an_error(monk
 def test_an_incomplete_reply_for_another_reason_is_still_an_error(monkeypatch):
     with pytest.raises(ProviderError, match="response.incomplete"):
         _provider_after(CUT_BY_FILTER, monkeypatch)
+
+
+def test_a_top_level_error_event_keeps_its_code_and_message(monkeypatch):
+    """Upstream #871: the Responses `error` event has code and message at top level."""
+    body = b'data: {"type":"error","code":"rate_limit_exceeded","message":"Slow down"}\n\n'
+    with pytest.raises(ProviderError, match="rate_limit_exceeded"):
+        stream(body, monkeypatch)

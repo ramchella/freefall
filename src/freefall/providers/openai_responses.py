@@ -138,6 +138,9 @@ def _event_reason(event: dict) -> str:
     if not isinstance(err, dict):
         response = event.get("response")
         err = response.get("error") or response.get("incomplete_details") if isinstance(response, dict) else None
+    if not isinstance(err, dict) and event.get("type") == "error":
+        # The Responses `error` event carries code and message at top level.
+        err = {k: event[k] for k in ("code", "message") if k in event} or None
     if not isinstance(err, dict):
         return ""
     text = _safe_error_text(json.dumps({"error": err}).encode(), limit=200)
