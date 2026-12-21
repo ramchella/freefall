@@ -1022,9 +1022,14 @@ class LiveAgent:
                     else:
                         out = await self.s.live_act([resolved])
                     status = out[-1] if out else "no result"
+                    # A press the app did not confirm in time may already have run
+                    # (press_unconfirmed): for this request it counts as sent, so a
+                    # retry of the same line in this speech turn is refused, never
+                    # pressed again (pre-build review).
+                    unconfirmed = "press_unconfirmed" in status
                     if (
                         requested_turn == self.speech_turn
-                        and not act_failed(status)
+                        and (not act_failed(status) or unconfirmed)
                         and (
                             self.single_request == line
                             or (self.single_request == "click" and line.startswith("click @"))
@@ -1036,7 +1041,7 @@ class LiveAgent:
                         )
                     ):
                         self.single_dispatched = True
-                    if not act_failed(status) and not line.startswith("wait "):
+                    if (not act_failed(status) or unconfirmed) and not line.startswith("wait "):
                         self.last_click = (requested_turn, name.casefold()) if name else None
                     if page_scroll and not act_failed(status):
                         self.last_page_scroll = time.monotonic()
@@ -1046,6 +1051,9 @@ class LiveAgent:
                         if act_denied(status):
                             self.denials += 1
                         result = {"ok": False, "done": done, "error": status}
+                        if unconfirmed:
+                            result["note"] = ("The app did not confirm that press; it may already have happened. "
+                                              "Look at the screen before doing anything; do not press it again.")
                         if self.declined_turn is not None:
                             result["note"] = WAIT_FOR_USER
                         return result

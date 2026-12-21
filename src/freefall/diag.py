@@ -280,7 +280,10 @@ class Diag:
             return
         self._ended.add(task)
         t0 = self._task_t.get(task)
-        self.ev("task.end", task=task, status=status, reason=self.red(reason) if reason else None, turns=turns,
+        # A fixed code (superseded_by_new_request, spoken_stop) is not user text: keep it readable.
+        code = isinstance(reason, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,60}", reason) is not None
+        self.ev("task.end", task=task, status=status, reason=(reason if code else self.red(reason)) if reason else None,
+                turns=turns,
                 commands=commands, stopped_by=stopped_by,
                 ms=round((time.monotonic() - t0) * 1000) if t0 is not None else None)
 

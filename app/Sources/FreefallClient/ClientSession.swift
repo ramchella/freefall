@@ -354,12 +354,10 @@ public final class ClientSession {
             if self.traceOverlayText { f["text"] = String(text.prefix(200)) }
             self.events.trace("overlay.shown", f)
         }
-        let earlierLog = overlay?.model.onLog
         overlay?.model.onLog = { [weak self] line in
-            earlierLog?(line)
+            self?.events.log(line)
             self?.events.trace("overlay.log", ["line": String(line.prefix(160))])
         }
-        overlay?.model.onLog = { [weak self] line in self?.events.log(line) }
         overlay?.model.onConfirmDecision = { [weak self] id, decision in self?.events.confirmDecision(id, decision) }
         overlay?.model.onConfirm = { [weak self] id, ok in
             self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
@@ -1003,6 +1001,9 @@ public final class ClientSession {
                     takeoverPending = false
                     halt(nack: nil)
                 }
+                // Paused is a stop (spoken, a supersede, a takeover): the stopped task's
+                // spoken answer must not talk over what comes next (pre-build review).
+                if l.label == "Paused" { stopSpeaking(reason: "paused") }
                 overlay?.model.setLabel(Self.shownLabel(l.label, microphoneOpen: microphoneCapturing), detail: l.detail)
                 events.label(l)
             }

@@ -336,3 +336,24 @@ def test_dispatch_remembers_page_and_arrow_keys_as_scrolls():
 def test_half_pages_and_notches_become_arrow_keys_in_a_background_mac_browser(text):
     keys = page_keys(text, app=CHROME, platform="macos", mode="background")
     assert keys and set(keys) == {"press down"} and len(keys) <= _inst.MAX_ARROW_STEPS
+
+
+@pytest.mark.parametrize("text", ["scroll down a little", "Scroll down five pages", "scroll down"])
+def test_no_keys_reach_a_focused_form_control(monkeypatch, text):
+    """Pre-build review: arrow and page keys go to whatever has keyboard focus,
+    so with a number field (or a select, slider, text field) focused they would
+    change its value. Then the scroll keeps its wheel line instead."""
+    as_brain_host(monkeypatch, "macos")
+    NoNetwork(monkeypatch)
+
+    async def run():
+        async with client("background") as (ws, s):
+            s.cfg.app_response_timeout_s = 0.3
+            await private_chrome(ws, s)
+            s.state["ax_focus"] = {"role": "AXIncrementor", "title": "Quantity"}
+            assert s.focus_in_control()
+            await send(ws, "input.text.append", text=text)
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"].startswith("scroll "), c["line"]
+
+    asyncio.run(run())

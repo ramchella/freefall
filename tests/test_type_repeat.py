@@ -178,3 +178,10 @@ def test_the_same_text_is_not_retyped_blind_when_the_target_becomes_unknown():
     asyncio.run(brain.run("Type: The blue layout is easier to read."))
     assert sent.count(f'type "{TEXT}"') == 1, sent
     assert fields[16]["value"] == TEXT
+
+
+def test_the_same_text_after_tab_goes_into_the_next_field():
+    """Pre-build review: an email and its confirmation (type, Tab, type) are two fields."""
+    brain, provider, sent, fields = _brain(['press #16\ntype "a@b.com"\npress tab\ntype "a@b.com"\n'], max_turns=1)
+    asyncio.run(brain.run("Fill in the email and confirm it"))
+    assert sent.count('type "a@b.com"') == 2, sent

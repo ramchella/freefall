@@ -665,6 +665,7 @@ class Brain:
         self._typed_refusal: str | None = None  # why a repeat was refused: the task ends after this turn
         self._typed_streak = 0  # turns in a row of nothing but typing already there
         self._readable_fields: list[dict] = []  # fields whose text a table showed in this task
+        self._focus_moves = 0  # focus-moving lines sent so far (Tab, clicks): a retype after one is another field
 
     # ------------------------------------------------------------------ utils
     def _log(self, type_: str, **fields) -> None:
@@ -1668,6 +1669,7 @@ class Brain:
                     return
         timing.dispatched_t = res.posted_t if res.posted_t is not None else self.clock.now()
         if moves_focus(cmd):
+            self._focus_moves += 1
             self._note_focus_moved()
             self._focus_pressed = self._focus_held = None
         if res.error is None:
@@ -1676,7 +1678,7 @@ class Brain:
                 # Checked against the client's focus report next turn.
                 self._focus_pressed = (cmd.as_written, cmd.args["el"], cmd.args["element"])
             if typed_into is not None and not self.cfg.dry_run:
-                self._typed.append((cmd.args["text"], typed_into, frame.seq))
+                self._typed.append((cmd.args["text"], typed_into, frame.seq, self._focus_moves))
         if mouse and res.error is None:
             self._held_at = hold_at if cmd.verb == "hold" else None
         elif cmd.verb == "release" and cmd.args.get("key") == "all" and res.error is None:
@@ -2310,9 +2312,12 @@ class Brain:
             # Where a plain `type` lands is unknown (no focus known this turn). The same
             # text already typed in this task is then refused, never sent blind: after a
             # skip the plan's focus can be gone, and typing it "somewhere" doubled it.
-            same = cmd.verb in ("type", "el_type") and any(_plain_name(t) == text for t, _, _ in self._typed)
-            return "unreadable" if text and same else None
-        typed_at = [seq for t, el, seq in self._typed if _plain_name(t) == text and same_place(el, into)]
+            same = [fm for t, _, _, fm in self._typed if _plain_name(t) == text]
+            # After a Tab or a click moved focus since that typing, it is another field
+            # (an email and its confirmation): typing it there is the task (review).
+            moved = bool(same) and max(same) < self._focus_moves
+            return "unreadable" if text and same and not moved else None
+        typed_at = [seq for t, el, seq, _ in self._typed if _plain_name(t) == text and same_place(el, into)]
         if not text or not typed_at:
             return None
         newest = self.elements.for_frame(frame.width, frame.height) if self.elements else None

@@ -1599,16 +1599,17 @@ class Session:
                             "Open one, or share another app."
                         )
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
-                shortcut = (
-                    instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode)
-                    if self.private_capture
-                    else None
-                )
+                shortcut = instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode) if self.private_capture else None
+                if shortcut and shortcut.startswith("press page") and self.focus_in_control():
+                    shortcut = None  # a page key would act on the focused control, not the page
                 # Whole pages in a background Mac browser: one page key per
                 # page (its wheel events are acknowledged and ignored).
+                # Keys go to whatever has keyboard focus: in a focused form control an
+                # arrow or page key changes its value (a number, a select, a slider, a
+                # suggestion list) instead of scrolling. Only when focus is not in one.
                 pages = (
                     instant.browser_page_keys(intent, app=self.target_app, platform=self.platform, mode=self.mode)
-                    if self.private_capture and not shortcut
+                    if self.private_capture and not shortcut and not self.focus_in_control()
                     else None
                 )
                 lines = (
@@ -1628,6 +1629,16 @@ class Session:
                     await b.raw(lines)
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
                 ran = not failed and len(b.timings) >= sent
+                if ran and pages:
+                    # Keys standing in for a scroll are remembered as the whole scroll, so
+                    # "again" repeats all of it (not one 40 px step); a planner's own
+                    # `press down` never counts as a scroll (pre-build review).
+                    from .dispatch import scroll_key_dy
+                    from ..commands import Command, parse_line
+
+                    total = sum(scroll_key_dy(c) or 0 for c in map(parse_line, pages[:sent]) if isinstance(c, Command))
+                    if total:
+                        self.last_scroll = (self.clock.now(), 0, total)
                 # A scroll the client accepted can still move nothing (the
                 # point is over a part that does not scroll, or the app
                 # ignores the event): it is done only when the screen shows it.
@@ -1692,6 +1703,19 @@ class Session:
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    # Focused roles where an arrow, page or space key edits or moves a value.
+    CONTROL_ROLES = frozenset({
+        "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXPopUpButton", "AXSlider", "AXIncrementor",
+        "AXRadioButton", "AXCheckBox", "AXList", "AXListBox", "AXMenu", "AXMenuItem", "AXOutline", "AXTable",
+        "AXStepper", "AXDateField", "AXTimeField", "AXSecureTextField", "AXCell", "AXRow",
+    })
+
+    def focus_in_control(self) -> bool:
+        """The client reports keyboard focus in a form control or list (ax_focus).
+        Unknown focus counts as no control: the page itself has focus then."""
+        f = self.state.get("ax_focus")
+        return isinstance(f, dict) and f.get("role") in self.CONTROL_ROLES
 
     async def _page_keys(self, b, lines):
         """Page keys for a multi-page scroll (instant.browser_page_keys), one
@@ -2000,7 +2024,7 @@ class Session:
                 waits.append(asyncio.wait(tools, timeout=LIVE_TOOL_STOP_WAIT_S))
             await asyncio.gather(*waits)
             if self.current:
-                self.diag.task_ended(self.current, "superseded" if why == "superseded" else "stopped", why or caller,
+                self.diag.task_ended(self.current, "superseded" if (why or "").startswith("superseded") else "stopped", why or caller,
                                      stopped_by=why or caller)
                 self.stopped.add(self.current)
                 self.tasks.done(self.current)
