@@ -2366,6 +2366,11 @@ class Brain:
                         "In web browsers or background mode, Return may not submit the form: "
                         "try clicking the Search or Submit button or focusing the field first."
                     )
+                elif cmd.verb == "el_press" and focus_is(self.client_focus(), cmd.args.get("element")):
+                    # A press on a text field whose focus the client now reports there:
+                    # it worked even though the screen barely changes (review: do not
+                    # tell the planner to try a different control next to "focus moved").
+                    pass
                 elif cmd.verb in ("click", "double", "el_press"):
                     no_change = True
                     self.feedback.append(

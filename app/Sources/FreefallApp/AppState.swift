@@ -1049,11 +1049,13 @@ final class AppState: ObservableObject {
             // a session refused before it opened (Drive without Input
             // Monitoring) would only fail again.
             let lost = self.status == .connected || self.reconnectAttempt > 0
-            self.voiceTrace.record("disconnected")
+            self.voiceTrace.record("disconnected", ["why": String(why.prefix(80))])
             // A missing permission (Drive without Input Monitoring) is named
             // in the popover with a button to its switch, not only "Not reachable".
             if let problem = InputReadiness.problem(disconnectedBecause: why) { self.brainNote = problem.full }
             self.status = .unreachable(why)
+            // readiness.json (freefall doctor) must say so too, not only the popover (review).
+            if why == InputReadiness.driveNeedsInputMonitoring { self.recordStatus() }
             self.failPending(why)
             if self.live { self.endLive(notify: false) }
             if lost { self.recover(after: why) }
