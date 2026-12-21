@@ -55,30 +55,44 @@ def _scrub_url_credentials(match: re.Match[str]) -> str:
 
 
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    # Bearer/Basic <id>:<secret> (a gateway token, Basic user:pass): the whole
+    # pair goes, not only a prefix of 6+ characters before the ":" (upstream
+    # #213). A clock time ("Bearer 12:30:45") and a label ("Basic usage: run",
+    # nothing right after the ":") are not tokens.
+    (
+        re.compile(
+            r"\b(Bearer|Basic)\s+(?!\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?(?![A-Za-z0-9._~+/=:\-]))"
+            r"(?=[A-Za-z0-9._~+/=:\-]{6,})[A-Za-z0-9._~+/=\-]*:[A-Za-z0-9._~+/=:\-]*[A-Za-z0-9._~+/=\-]",
+            re.I,
+        ),
+        r"\1 " + MARK,
+    ),
     # Authorization: Bearer <token>, Basic <token>
     (re.compile(r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]{6,}", re.I), r"\1 " + MARK),
     # Authorization: <scheme> <token> — scrub the token, keep the scheme word, so
     # the value pattern below cannot eat the scheme and leave the token plain.
-    (re.compile(r"(authorization\"?\s*[:=]\s*\"?" + _AUTH_SCHEMES + r"\s+)[^\s\"',;&}]{6,}", re.I), r"\1" + MARK),
+    # A Python dict or repr quotes with "'": {'Authorization': 'Token ...'}.
+    (re.compile(r"(authorization[\"']?\s*[:=]\s*[\"']?" + _AUTH_SCHEMES + r"\s+)[^\s\"',;&}]{6,}", re.I), r"\1" + MARK),
     # Authorization: a scheme not listed above. An unknown scheme cannot be
     # told apart from the token, so nothing of the value survives (checking
     # only the first word let a long scheme be eaten and its token stay).
     (
         re.compile(
-            r"(authorization\"?\s*[:=]\s*\"?)"
-            r"(?!\s*(?:(?:Bearer|Basic)|" + _AUTH_SCHEMES + r")\b)[^\r\n\"']+",
+            r"(authorization[\"']?\s*[:=]\s*[\"']?)"
+            r"(?!\s*[\"']?\s*(?:(?:Bearer|Basic)|" + _AUTH_SCHEMES + r")\b)[^\r\n\"']+",
             re.I,
         ),
         r"\1" + MARK,
     ),
-    # ?key=... &api_key=... &access_token=..., and the signature of a signed
+    # ?key=... &api_key=... #access_token=... (an OAuth implicit-flow fragment),
+    # and the signature of a signed
     # URL (?sig=... in Azure SAS, X-Amz-Signature / X-Goog-Signature): anyone
     # holding a signed URL can use it until it expires.
     (
         re.compile(
-            r"([?&;](?:key|api[_-]?key|apikey|access[_-]?token|token|secret|sig|signature"
+            r"([?&;#](?:key|api[_-]?key|apikey|access[_-]?token|token|secret|sig|signature"
             r"|x-amz-signature|x-amz-security-token|x-amz-credential|x-goog-signature|x-goog-credential)=)"
-            r"[^&\s\"'<>]+",
+            r"[^&#\s\"'<>]+",
             re.I,
         ),
         r"\1" + MARK,
@@ -109,7 +123,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # api-key: ..., x-api-key=..., "api_key": "...", Authorization: <raw token>
     (
         re.compile(
-            r"((?:x-goog-api-key|x-api-key|api[_-]?key|access[_-]?token|authorization)\"?\s*[:=]\s*\"?)"
+            r"((?:x-goog-api-key|x-api-key|api[_-]?key|access[_-]?token|authorization)[\"']?\s*[:=]\s*[\"']?)"
             r"(?!Bearer\b|Basic\b|" + _AUTH_SCHEMES + r"\b)[^\s\"',;&}]{6,}",
             re.I,
         ),

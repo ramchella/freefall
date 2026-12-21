@@ -234,7 +234,14 @@ def _pem(kind: str = "PRIVATE KEY", close: bool = True) -> str:
 
 @pytest.mark.parametrize(
     "kind",
-    ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY", "OPENSSH PRIVATE KEY", "ENCRYPTED PRIVATE KEY", "PGP PRIVATE KEY BLOCK"],
+    [
+        "PRIVATE KEY",
+        "RSA PRIVATE KEY",
+        "EC PRIVATE KEY",
+        "OPENSSH PRIVATE KEY",
+        "ENCRYPTED PRIVATE KEY",
+        "PGP PRIVATE KEY BLOCK",
+    ],
 )
 def test_pem_private_key_block_is_scrubbed(kind):
     out = redact(f"provider rejected the request: {_pem(kind)} (status 401)")
@@ -349,3 +356,37 @@ def test_credential_labels_alone_leave_the_text_readable(text):
 
 def test_a_cookie_header_keeps_the_header_name():
     assert redact("Cookie: session=correcthorsebatterystaple") == f"Cookie: {MARK}"
+
+
+def test_bearer_and_basic_tokens_with_colons_are_scrubbed_whole():
+    # upstream #213: an id:secret gateway token or Basic user:pass.
+    short_prefix = "v1" + ":" + "super" + "secret999"
+    assert redact(f"Authorization: Bearer {short_prefix} (401)") == f"Authorization: Bearer {MARK} (401)"
+    long_prefix = "key12345" + ":" + "tail" + "secret999"
+    assert redact(f"Authorization: Bearer {long_prefix}") == f"Authorization: Bearer {MARK}"
+    basic_pair = "alice" + ":" + "pass" + "word999"
+    assert redact(f"Authorization: Basic {basic_pair}") == f"Authorization: Basic {MARK}"
+
+
+@pytest.mark.parametrize(
+    "benign", ["Basic usage: run", "Bearer 12:30:45", "Bearer 12:30:45Z", "Basic 09:15", "Bearer error: 401"]
+)
+def test_ordinary_text_after_bearer_and_basic_is_kept(benign):
+    assert redact(benign) == benign
+
+
+def test_single_quoted_python_dict_headers_are_scrubbed():
+    # upstream #213: repr() of a dict or httpx headers quotes with "'".
+    sec = "abc" + "def" + "1234567890"
+    api_hdr = redact(f"{{'x-api-key': '{sec}', 'host': 'api.example.com'}}")
+    assert api_hdr == f"{{'x-api-key': '{MARK}', 'host': 'api.example.com'}}"
+    tok_hdr = redact(f"{{'Authorization': 'Token {sec}', 'host': 'api.example.com'}}")
+    assert tok_hdr == f"{{'Authorization': 'Token {MARK}', 'host': 'api.example.com'}}"
+    custom_hdr = redact(f"{{'Authorization': 'CustomScheme {sec}', 'host': 'api.example.com'}}")
+    assert sec not in custom_hdr and "'host': 'api.example.com'" in custom_hdr
+
+
+def test_url_fragment_secrets_are_scrubbed_and_a_hash_ends_a_query_secret():
+    sec = "frag" + "token" + "987654"
+    assert f"#key={MARK}&state=ok" in redact(f"https://example.com/cb#key={sec}&state=ok")
+    assert f"?key={MARK}#section" in redact(f"https://example.com/v1?key={sec}#section")
