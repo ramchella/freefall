@@ -70,8 +70,24 @@ class Catalog:
 
 
 # ------------------------------------------------------------------ parsing
+# A row these reject is skipped. Anything the cache reader would refuse
+# (`_valid_cached_model`) must be refused here, or one row spoils the saved list.
+def _object(value: Any) -> dict[str, Any]:
+    value = value or {}
+    if not isinstance(value, dict):
+        raise ValueError("expected an object")
+    return value
+
+
+def _context(value: Any) -> int:
+    size = int(value or 0)
+    if size < 0:
+        raise ValueError("negative context length")
+    return size
+
+
 def _openrouter(entry: dict[str, Any]) -> Model | None:
-    arch = entry.get("architecture") or {}
+    arch = _object(entry.get("architecture"))
     inputs = arch.get("input_modalities") or []
     outputs = arch.get("output_modalities") or ["text"]
     if "text" not in outputs:
@@ -82,7 +98,7 @@ def _openrouter(entry: dict[str, Any]) -> Model | None:
         name=str(entry.get("name") or entry["id"]),
         vision="image" in inputs,
         tools="tools" in params,
-        context=int(entry.get("context_length") or 0),
+        context=_context(entry.get("context_length")),
     )
 
 
@@ -90,7 +106,7 @@ def _vercel(entry: dict[str, Any]) -> Model | None:
     if entry.get("type", "language") != "language":
         return None
     tags = entry.get("tags") or []
-    mods = entry.get("modalities") or {}
+    mods = _object(entry.get("modalities"))
     if "text" not in (mods.get("output") or ["text"]):
         return None
     return Model(
@@ -98,7 +114,7 @@ def _vercel(entry: dict[str, Any]) -> Model | None:
         name=str(entry.get("name") or entry["id"]),
         vision="vision" in tags or "image" in (mods.get("input") or []),
         tools="tool-use" in tags or "tools" in (entry.get("supported_parameters") or []),
-        context=int(entry.get("context_window") or 0),
+        context=_context(entry.get("context_window")),
     )
 
 
@@ -110,15 +126,20 @@ def parse(vendor: str, body: Any) -> list[Model]:
     if not isinstance(data, list):
         raise CatalogError(f"{vendor} catalog: no model list in the answer")
     out = []
+    well_formed = 0
     for entry in data:
-        if not isinstance(entry, dict) or not entry.get("id"):
+        if not isinstance(entry, dict) or not str(entry.get("id") or "").strip():
             continue
         try:
             model = PARSERS[vendor](entry)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
+        well_formed += 1  # an unsupported model (None) is a valid row too
         if model:
             out.append(model)
+    if data and not well_formed:
+        # Not an empty catalog: a broken answer, which must not replace the saved one.
+        raise CatalogError(f"{vendor} catalog: every model entry is malformed")
     return sorted(out, key=lambda m: m.id)
 
 
