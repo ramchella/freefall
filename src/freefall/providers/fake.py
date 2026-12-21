@@ -141,7 +141,23 @@ def create(model: str, config) -> FakeProvider:
     return FakeProvider(
         model,
         SCRIPTS.get(model) or script,
-        delay_s=float(os.environ.get("FREEFALL_FAKE_CHUNK_MS") or 0) / 1000,
-        first_token_s=float(os.environ.get("FREEFALL_FAKE_TTFT_MS") or 0) / 1000,
+        delay_s=_env_ms("FREEFALL_FAKE_CHUNK_MS"),
+        first_token_s=_env_ms("FREEFALL_FAKE_TTFT_MS"),
         unreliable_seed=int(seed) if seed and seed.strip().isdigit() else None,
     )
+
+
+def _env_ms(name: str) -> float:
+    """A delay setting in milliseconds, as seconds: finite and not negative,
+    so an offline run cannot wait forever."""
+    import math
+    import os
+
+    raw = os.environ.get(name) or "0"
+    try:
+        ms = float(raw)
+    except ValueError:
+        raise ValueError(f"{name}: {raw!r} is not a number of milliseconds") from None
+    if not math.isfinite(ms) or ms < 0:
+        raise ValueError(f"{name}: {raw!r} must be a finite, non-negative number of milliseconds")
+    return ms / 1000

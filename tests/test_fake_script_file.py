@@ -37,3 +37,11 @@ def test_script_file_with_a_byte_order_mark_keeps_its_first_verb(tmp_path, monke
     path.write_bytes(b'\xef\xbb\xbfsay "one"\n---\nsay "two"\n')
     monkeypatch.setenv("FREEFALL_FAKE_SCRIPT_FILE", str(path))
     assert create("bench", None).scripts == ['say "one"\n', 'say "two"\n']
+
+
+@pytest.mark.parametrize("value", ["inf", "nan", "-5", "soon"])
+def test_bad_fake_delay_names_the_setting(monkeypatch, value):
+    # upstream #233: inf/NaN/negative delays were accepted (inf waits forever).
+    monkeypatch.setenv("FREEFALL_FAKE_CHUNK_MS", value)
+    with pytest.raises(ValueError, match="FREEFALL_FAKE_CHUNK_MS"):
+        create("bench", None)
