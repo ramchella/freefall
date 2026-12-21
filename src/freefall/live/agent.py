@@ -30,6 +30,7 @@ from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..instant import browser_voice_key, is_browser, match as instant_match
 from ..platforms import resolve_platform
+from ..redact import redact
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
 from .resolve import Found, Resolver
@@ -291,6 +292,10 @@ class LiveAgent:
         busy_hold_s: float = 4.0,
         burst_s: float = 2.0,
         speak: bool = False,
+        # No new screen frame for this long ends Live: a client keeps a frame
+        # at least every `heartbeat_s` (2 s by default), so silence this long
+        # means its capture stopped (see `_watch_screen`).
+        stall_s: float = 30.0,
     ):
         self.s = session
         self.backend = backend
@@ -298,6 +303,7 @@ class LiveAgent:
         self.decider = decider
         self.crop_below = crop_below
         self.keepalive_s = keepalive_s
+        self.stall_s = stall_s
         # Frame pacing (LiveKit-style): the backend's max fps while the user
         # speaks or the agent acts, one frame per `idle_gap_s` otherwise.
         self.idle_gap_s = idle_gap_s
@@ -375,6 +381,7 @@ class LiveAgent:
             asyncio.create_task(self._run_stream("events", self._events)),
             asyncio.create_task(self._run_stream("frames", self._frames)),
             asyncio.create_task(self._run_stream("audio", self._audio)),
+            asyncio.create_task(self._run_stream("screen", self._watch_screen)),
         ]
 
     async def _diagnostic(self, stage: str, **fields) -> None:
@@ -531,6 +538,49 @@ class LiveAgent:
                 self.metrics.frames_sent += 1
                 last_sent = time.monotonic()
                 prev = img
+
+    async def _watch_screen(self) -> None:
+        """End Live when the client stops sending new screen frames.
+
+        A client keeps a frame at least every `heartbeat_s`, so a ring that
+        gets no new frame for `stall_s` means its capture stopped (the display
+        went away, Screen Recording was revoked, the target app exited, the
+        client is wedged). The frame pump reads that as "nothing changed" for
+        ever and, past `keepalive_s`, resends the stale frame, so Live would
+        stay on acting on a screen it can no longer see (upstream #1369).
+
+        A hold is not a stall: the client keeps the newest frame on purpose,
+        and the wait starts over once the hold clears.
+        """
+        newest = self.s.ring.newest()
+        last_seq = newest.seq if newest is not None else 0
+        fresh_t = self.s.clock.now()
+        while True:
+            await asyncio.sleep(max(0.05, min(1.0, self.stall_s / 2)))
+            if getattr(self.s, "frames_held", None) is not None:
+                fresh_t = self.s.clock.now()
+                continue
+            newest = self.s.ring.newest()
+            if newest is not None and newest.seq > last_seq:
+                last_seq, fresh_t = newest.seq, self.s.clock.now()
+                continue
+            if self.s.clock.now() - fresh_t >= self.stall_s:
+                await self._screen_stalled()
+                return
+
+    async def _screen_stalled(self) -> None:
+        """End Live because the client stopped sending screen frames, telling
+        the client why. Only the session's own agent may do this: one that was
+        replaced while ending must not stop the replacement or report it."""
+        if self.s.live is not self or self.closed:
+            return
+        reason = redact(f"Live screen stopped: no screen frame for {self.stall_s:.0f} s from {self.backend.name}")[:300]
+        self.metrics.errors.append(reason)
+        try:
+            await self.s.emit("live.state", on=False, provider=redact(self.backend.name), error=reason)
+        finally:
+            if self.s.live is self:
+                await self.s.live_stop(notify=False)
 
     def _crop(self, f: Frame, img: Image.Image, box) -> tuple[Frame, str]:
         x0, y0, x1, y1 = box
