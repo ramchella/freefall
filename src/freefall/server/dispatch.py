@@ -391,6 +391,8 @@ class WireSink(Executor):
 OPEN_KINDS = frozenset({"app", "folder", "url", "draft"})
 
 RECOVERY_HINTS = {
+    "press_unconfirmed": "the app did not confirm that press in time, so it may already have happened. Look at the "
+    "new screenshot first and do not press it again unless the screen shows it did not happen.",
     "no_target_app": 'no app is receiving input yet. Write open "App name" for the app you need, or click '
     "inside one of its windows first; system-wide shortcuts such as Spotlight do not work here.",
     "open_not_found": "no app or folder has that name on this computer. Use the exact app name, or do the job "

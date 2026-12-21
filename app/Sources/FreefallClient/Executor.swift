@@ -174,6 +174,9 @@ public final class Executor {
         return ("off_target_window: blocked by another app's window", name.map { "Blocked by \($0)" } ?? "Blocked by another window")
     }
 
+    /// An AX press the app did not confirm in time (it may still have run).
+    static let pressUnconfirmed = "press_unconfirmed: the app did not answer in time, so the press may already have happened; look at the screen before pressing again"
+
     /// The real pointer (Quartz points), where a press without a point lands.
     public var pointerLocation: () -> (x: Double, y: Double) = {
         let p = CGEvent(source: nil)?.location ?? .zero
@@ -1100,8 +1103,18 @@ public final class Executor {
         case .pressElement:
             if node.isText {
                 if focus() { return ExecOutcome(ok: true, via: "ax-focus", postedAt: t, observed: node.summary, cursor: center) }
-            } else if node.actions.contains(kAXPressAction), node.perform(kAXPressAction) {
-                return ExecOutcome(ok: true, via: "ax-press", postedAt: t, observed: node.summary, cursor: center)
+            } else if node.actions.contains(kAXPressAction) {
+                let r = node.performResult(kAXPressAction)
+                if r == .success {
+                    return ExecOutcome(ok: true, via: "ax-press", postedAt: t, observed: node.summary, cursor: center)
+                }
+                if r == .cannotComplete {
+                    // The app did not answer in time: the press may have run (a Send,
+                    // a toggle, a Delete). Clicking again could do it twice, so report it
+                    // and let the next turn look at the screen instead.
+                    return ExecOutcome(ok: false, error: Self.pressUnconfirmed, via: "ax-press", postedAt: t,
+                                       observed: node.summary, cursor: center)
+                }
             }
             if !axOnly, let outcome = activateWebControl(node, cursor: center) { return outcome }
             return atCenter(.click(x: 0, y: 0, button: .left, count: 1))
