@@ -1072,3 +1072,15 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
         f"\nDONE CHECK: {len(cmds)} dry-run command(s) {[c['line'] for c in cmds]}, "
         f"{len(safety)} safety check(s) allow, final state {final['state']}"
     )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX shell script")
+def test_codex_status_output_is_read_as_utf8_whatever_the_locale(tmp_path):
+    # upstream #1373: the locale codec (cp1252 on Windows) raised on UTF-8 output.
+    from freefall.providers import chatgpt
+
+    script = tmp_path / "codex"
+    script.write_bytes(b"#!/bin/sh\nprintf 'Connect\\303\\251 \\377\\n'\n")
+    script.chmod(0o755)
+    r = chatgpt._run([str(script)])
+    assert r is not None and r.stdout == "Connect\u00e9 \ufffd\n"
