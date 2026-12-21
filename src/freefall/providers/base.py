@@ -109,19 +109,54 @@ def _status(e: BaseException) -> int | None:
     return status
 
 
+def certificate_failure(exc: BaseException) -> bool:
+    """A TLS certificate verification failure anywhere in the chain: it needs
+    a configuration fix, so it is never retried, even when HTTPX wraps it in a
+    connect or read error."""
+    import ssl
+
+    import httpx
+
+    for e in _chain(exc):
+        if isinstance(e, ssl.SSLCertVerificationError):
+            return True
+        if isinstance(e, ssl.SSLError) and getattr(e, "reason", None) == "CERTIFICATE_VERIFY_FAILED":
+            return True
+        # Some transports keep only OpenSSL's error marker.
+        if isinstance(e, (ssl.SSLError, httpx.TransportError)) and "[SSL: CERTIFICATE_VERIFY_FAILED]" in str(e):
+            return True
+    return False
+
+
 def _network(e: BaseException) -> bool:
     # Timeouts (connect, read, write, pool), a refused or failed connection,
     # and a stream the server dropped part way. Imported here: the safety
     # gate imports this module, and the parity fixture generators import the
     # gate with the standard library only.
+    import ssl
+
     import httpx
 
+    # anyio re-raises a TLS bad-record alert unwrapped, so it reaches the
+    # planner as a raw ssl.SSLError; an abrupt TLS EOF is a dropped stream too.
+    # Other TLS errors (certificate, protocol version) need a configuration fix.
+    if isinstance(e, ssl.SSLError):
+        reason = getattr(e, "reason", None)
+        return (
+            isinstance(e, ssl.SSLEOFError)
+            or reason == "SSLV3_ALERT_BAD_RECORD_MAC"
+            or (not reason and "[SSL: SSLV3_ALERT_BAD_RECORD_MAC]" in str(e))
+        )
     return isinstance(e, (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError))
 
 
 def blip_delay(exc: BaseException) -> float | None:
     """Seconds to wait before planning the turn once more, or None when the
-    failure is not a blip. Retry-After is honoured up to BLIP_MAX_WAIT_S."""
+    failure is not a blip. Certificate verification failures are never
+    retried, even when wrapped by HTTPX. Retry-After is honoured up to
+    BLIP_MAX_WAIT_S."""
+    if certificate_failure(exc):
+        return None
     for e in _chain(exc):
         if _status(e) in BLIP_STATUS:
             wait = getattr(e, "retry_after", None)
@@ -133,6 +168,8 @@ def blip_delay(exc: BaseException) -> float | None:
 
 def next_step(exc: BaseException) -> str | None:
     """What the user can do about a failed model call, in one sentence."""
+    if certificate_failure(exc):
+        return "Check the model server's TLS certificate and the trust settings for your connection."
     for e in _chain(exc):
         status = _status(e)
         if status in (401, 403):
