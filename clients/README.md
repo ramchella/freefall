@@ -73,6 +73,8 @@ If the Wayland stop shortcut is removed or loses its keys, the shortcut
 session closes, or the portal restarts, the monitor stops the run. Rebinding
 the shortcut to another key combination keeps the session alive.
 Portal calls time out (10 s for a call, 120 s for a dialog answer).
+On Wayland, Freefall requests an embedded cursor only when the portal
+reports support for it. Cancelling source selection ends the request.
 After the Wayland portal opens the stream, Freefall waits up to 5 seconds
 for the first usable PipeWire frame. If the portal omits the stream size
 or reports an empty size, Freefall uses the frame dimensions.
