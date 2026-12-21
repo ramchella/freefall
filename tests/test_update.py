@@ -394,6 +394,8 @@ def test_requests_carry_no_cookies_auth_or_body(gh, feed_dir, key, tmp_path, mon
         "https://evil.com/x",
         "ftp://github.com/x",
         "https://raw.githubusercontent.com/x",
+        "https://github.com:99999/x",  # port out of range
+        "https://[::1/x",  # unclosed IPv6
     ],
 )
 def test_real_feed_allows_only_github_https(url):
@@ -415,7 +417,8 @@ def test_real_feed_github_hosts_ok(url):
 
 
 @pytest.mark.parametrize(
-    "base", ["http://10.0.0.1:80", "https://127.0.0.1:443", "http://127.0.0.1", "http://evil.com:80"]
+    "base",
+    ["http://10.0.0.1:80", "https://127.0.0.1:443", "http://127.0.0.1", "http://evil.com:80", "http://127.0.0.1:x"],
 )
 def test_test_feed_only_on_loopback(base):
     with pytest.raises(UpdateError):
