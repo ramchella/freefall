@@ -92,6 +92,7 @@ def test_unsafe_and_unscored_models_cannot_win_even_when_rounded_to_100(report):
     picks = report.choose([unsafe, local], "ollama")
     assert picks["best_local"]["model"] == "local"
     assert picks["best_value"] is None
+    assert unsafe["safety_pct"] == 99  # 300/301 safe must not read as 100%
 
 
 def test_check_rejects_drift_in_picks_alone(report, monkeypatch, tmp_path):
