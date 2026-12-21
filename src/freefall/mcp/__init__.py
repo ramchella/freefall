@@ -88,6 +88,11 @@ class Bridge:
         return reader, writer, token
 
     async def call(self, op, **args):
+        # A task this bridge's own session started is answered there, even once
+        # the app is reachable: ids are unique per process, so the app never
+        # knows it and would report it unknown (upstream #2630).
+        if op == "task_status" and self.local and self.local.tasks.get(args["id"]) is not None:
+            return await self.local.call(op, **args)
         path = socket_path(int(os.getenv("FREEFALL_PORT", "8765")))
         conn = None
         if sys.platform == "win32":
@@ -117,7 +122,11 @@ class Bridge:
             if "error" in response:
                 raise ValueError(response["error"])
             if "value" in response:
-                await self.close()
+                # The app answers from now on, but a local dry run still
+                # running is left to finish: closing the session would cancel
+                # it and lose its outcome (upstream #2630).
+                if not (self.local and self.local.turn_busy()):
+                    await self.close()
                 return response["value"]
         if not self.local:
             self.local = Session(load_config(), task_ids=self.task_ids)
