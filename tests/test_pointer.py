@@ -645,3 +645,10 @@ def test_a_bad_system_proxy_fails_cleanly_without_echoing_it(monkeypatch, proxy_
         asyncio.run(probe("wss://gpu.example.net/ws", key="k", timeout=5.0))
     assert str(err.value) == f"cannot reach wss://gpu.example.net/ws ({error})"
     assert "s3cret" not in str(err.value) and "alice" not in str(err.value)
+
+
+@pytest.mark.parametrize("box", ["10,10,5,20", "0,0,0,10", "-1,0,10,10"])
+def test_guard_box_must_be_a_box(box):
+    """upstream #1557/#1091: a reversed or empty box is refused at config time."""
+    with pytest.raises(PointerError, match="x0 < x1"):
+        guard_for(Config(pointer_guard_box=box))

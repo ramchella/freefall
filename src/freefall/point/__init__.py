@@ -58,6 +58,8 @@ def guard_for(cfg: Config) -> Callable[[bytes], None] | None:
         x0, y0, x1, y1 = (int(v) for v in cfg.pointer_guard_box.split(","))
     except ValueError as exc:
         raise PointerError("pointer_guard_box must be x0,y0,x1,y1") from exc
+    if not (0 <= x0 < x1 and 0 <= y0 < y1):
+        raise PointerError("pointer_guard_box must be x0,y0,x1,y1 with x0 < x1 and y0 < y1, all non-negative")
     from ..privacy import check
 
     return lambda jpeg: check(jpeg, (x0, y0, x1, y1))
