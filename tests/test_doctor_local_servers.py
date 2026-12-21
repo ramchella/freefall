@@ -114,3 +114,13 @@ def test_local_servers_keeps_fast_connect_and_generous_read_timeout(monkeypatch)
         assert isinstance(t, httpx.Timeout)
         assert t.connect == 0.5
         assert t.read >= 5.0
+
+
+def test_local_servers_count_only_rows_with_nonblank_model_ids():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [None, {}, {"id": ""}, {"id": "llama3"}, {"id": "qwen"}]})
+
+    cfg = Config()
+    status = asyncio.run(_local_servers(cfg, transport=httpx.MockTransport(handler)))
+    for vendor, message in status:
+        assert message == f"reachable at {cfg.base_url(vendor)} (2 models)"
