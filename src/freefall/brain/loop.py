@@ -2555,6 +2555,12 @@ class Brain:
                     # the stop, or replans from a fresh frame after a takeover.
                     if self.killswitch.stopped or self.interrupted.is_set():
                         turn -= 1  # the abandoned turn never acted
+                        # The cancelled call may have taken this turn's feedback
+                        # and extra pictures: the replanned turn gets them back.
+                        self.feedback = feedback_before + [f for f in self.feedback if f not in feedback_before]
+                        self.extra_images = images_before + [
+                            i for i in self.extra_images if not any(i is b for b in images_before)
+                        ]
                         continue
                     self._log("early_done", turn=turn, p=p)
                     result.status, result.verified_p = "done", p
