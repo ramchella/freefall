@@ -958,6 +958,7 @@ final class AppState: ObservableObject {
     func wire(_ s: ClientSession) {
         s.voiceDiagnostics = voiceLogging
         s.events.trace = { [weak self] stage, fields in self?.voiceTrace.record(stage, fields) }
+        s.traceOverlayText = logRecognizedSpeech
         s.events.liveDiagnostic = { [weak self] event in
             var fields: [String: String] = [:]
             fields["tool"] = event.tool

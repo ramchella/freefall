@@ -185,6 +185,8 @@ public final class ClientSession {
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
     lazy var voice = VoicePlayer()
+    /// Overlay text in the trace (synthetic test sessions only; see AppState.logRecognizedSpeech).
+    public var traceOverlayText = false
     var voiceDropped = 0
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
@@ -343,6 +345,20 @@ public final class ClientSession {
         }
         connection.connect()
         overlay?.model.onStop = { [weak self] in self?.requestStop() }
+        // Diagnostics: everything the pill and bubble show near the pointer
+        // (labels, "did not run" lines, approvals, auto-declines, local notes).
+        // Text only when the session logs synthetic text; otherwise its length.
+        overlay?.model.onShown = { [weak self] kind, text in
+            guard let self else { return }
+            var f = ["kind": kind, "chars": String(text.count)]
+            if self.traceOverlayText { f["text"] = String(text.prefix(200)) }
+            self.events.trace("overlay.shown", f)
+        }
+        let earlierLog = overlay?.model.onLog
+        overlay?.model.onLog = { [weak self] line in
+            earlierLog?(line)
+            self?.events.trace("overlay.log", ["line": String(line.prefix(160))])
+        }
         overlay?.model.onLog = { [weak self] line in self?.events.log(line) }
         overlay?.model.onConfirmDecision = { [weak self] id, decision in self?.events.confirmDecision(id, decision) }
         overlay?.model.onConfirm = { [weak self] id, ok in
