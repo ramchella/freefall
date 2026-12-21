@@ -456,3 +456,18 @@ def test_transient_http_error_still_suggests_checking_connection(files):
 def test_language_follows_the_user(monkeypatch):
     monkeypatch.setenv("FREEFALL_SPEECH_LANGUAGE", "fr-FR")
     assert local_speech.language(("en", "de", "es", "fr")) == "fr"
+
+
+def test_a_model_file_that_cannot_be_stat_ed_is_not_installed(files, monkeypatch):
+    """Upstream #580: a file vanishing or denying access mid-check reads as not installed, not a crash."""
+    local_speech.install(SPEC, http=web(files))
+    real = Path.stat
+
+    def flaky(self, *a, **k):
+        if self.name == "a.onnx":
+            raise PermissionError(13, "Access is denied")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "stat", flaky)
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    assert not local_speech.installed(SPEC)

@@ -256,9 +256,16 @@ def downloaded(exclude: str = "") -> str | None:
 def installed(spec: str) -> bool:
     """Sizes only: the hashes were checked when the files were written."""
     folder = model_dir(spec)
-    return all(
-        (folder / n).is_file() and (folder / n).stat().st_size == size for n, (_, size, _) in MODELS[spec].files.items()
-    )
+
+    def present(path: Path, size: int) -> bool:
+        # A file removed or locked between checks is simply not installed.
+        try:
+            info = path.stat()
+        except OSError:
+            return False
+        return stat.S_ISREG(info.st_mode) and info.st_size == size
+
+    return all(present(folder / n, size) for n, (_, size, _) in MODELS[spec].files.items())
 
 
 # Windows: another installer or a virus scan can briefly hold the destination
