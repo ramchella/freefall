@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522, #1517).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -119,6 +119,23 @@ DENIED = [
     "cmd /c takeown /f dir /r",
     "powershell -c \"takeown /f dir /r\"",
     "dir C:\\x & takeown /f C:\\x /r",
+    # Stopping a service stops its processes as taskkill does (Defender's asks) (#1517).
+    "Stop-Service spooler",
+    "Stop-Service -Name spooler -Force",
+    "Get-Service spooler | Stop-Service",
+    "spsv spooler",
+    "Restart-Service spooler",
+    "sc stop spooler",
+    "sc.exe stop spooler",
+    "sc \\\\srv stop spooler",
+    "sc.exe \\\\srv stop spooler",
+    "sc \\\\srv delete spooler",
+    "net stop spooler",
+    "net.exe stop spooler",
+    "net1 stop spooler",
+    "net stop /y spooler",
+    "cmd /c net stop spooler",
+    "powershell -c \"Stop-Service spooler\"",
 ]
 
 ALLOWED = [
@@ -182,10 +199,19 @@ ALLOWED = [
     "Get-Acl C:\\folder",
     "echo takeown /f dir /r",
     "use takeown to change the owner",
+    "Get-Service spooler",
+    "Start-Service spooler",
+    "sc query spooler",
+    "sc config spooler start= demand",
+    "sc start spooler",
+    "net start spooler",
+    "net use Z: \\\\srv\\share",
+    "echo Stop-Service spooler",
+    "stop the service first",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for ", "robocopy "]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for ", "robocopy ", "stop-service windefend ", "|spsv windefend ", "sc \\\\", "net stop windefend "]
 
 
 @pytest.mark.parametrize("text", DENIED)

@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522, #1517);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -106,6 +106,23 @@ const DENIED: &[&str] = &[
     r#"cmd /c takeown /f dir /r"#,
     r#"powershell -c "takeown /f dir /r""#,
     r#"dir C:\x & takeown /f C:\x /r"#,
+    // Stopping a service stops its processes as taskkill does (Defender's asks) (#1517).
+    r#"Stop-Service spooler"#,
+    r#"Stop-Service -Name spooler -Force"#,
+    r#"Get-Service spooler | Stop-Service"#,
+    r#"spsv spooler"#,
+    r#"Restart-Service spooler"#,
+    r#"sc stop spooler"#,
+    r#"sc.exe stop spooler"#,
+    r#"sc \\srv stop spooler"#,
+    r#"sc.exe \\srv stop spooler"#,
+    r#"sc \\srv delete spooler"#,
+    r#"net stop spooler"#,
+    r#"net.exe stop spooler"#,
+    r#"net1 stop spooler"#,
+    r#"net stop /y spooler"#,
+    r#"cmd /c net stop spooler"#,
+    r#"powershell -c "Stop-Service spooler""#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -169,6 +186,15 @@ const ALLOWED: &[&str] = &[
     r#"Get-Acl C:\folder"#,
     r#"echo takeown /f dir /r"#,
     r#"use takeown to change the owner"#,
+    r#"Get-Service spooler"#,
+    r#"Start-Service spooler"#,
+    r#"sc query spooler"#,
+    r#"sc config spooler start= demand"#,
+    r#"sc start spooler"#,
+    r#"net start spooler"#,
+    r#"net use Z: \\srv\share"#,
+    r#"echo Stop-Service spooler"#,
+    r#"stop the service first"#,
 ];
 
 const UNITS: &[&str] = &[
@@ -201,6 +227,10 @@ const UNITS: &[&str] = &[
     r"if a==",
     r"@for ",
     r"robocopy ",
+    r"stop-service windefend ",
+    r"|spsv windefend ",
+    r"sc \\",
+    r"net stop windefend ",
 ];
 
 #[test]

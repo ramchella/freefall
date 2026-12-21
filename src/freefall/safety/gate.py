@@ -305,7 +305,7 @@ DENY_TEXT = re.compile(
 _WIN_COMMANDS = (
     r"(?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher|remove-item|ri|rm|clear-disk|"
     r"initialize-disk|format-volume|remove-partition|remove-volume|stop-computer|restart-computer|stop-process|"
-    r"invoke-expression|iex|format|sc|reg|vssadmin|wmic|clear-content|remove-itemproperty|spps|takeown)(?:\.exe|\.com)?\b"
+    r"invoke-expression|iex|format|sc|reg|vssadmin|wmic|clear-content|remove-itemproperty|spps|takeown|stop-service|restart-service|spsv)(?:\.exe|\.com)?\b"
 )
 # PowerShell reads a switch after -, / or a dash look-alike (en dash, em
 # dash, horizontal bar). Some of its switches take a value
@@ -401,6 +401,18 @@ _WIN_LAUNCHER = r"""
         (?:conhost(?:\.exe)?['"]?
           |wt(?:\.exe)?['"]?(?:\s++(?:-w|--window)\s++[^\s;&|]++)?(?:\s++(?:nt|new-tab))?
           |pcalua(?:\.exe)?['"]?\s++-a)\s++['"]?"""
+# Stopping a Windows service stops its processes, as taskkill and
+# Stop-Process do: Stop-Service (spsv), Restart-Service, sc stop (also on
+# another machine, sc \\srv stop x) and net or net1 stop. sc delete removes
+# the service. Stopping Microsoft Defender asks instead (WINDOWS_ASK_TEXT),
+# so its service name is left out here. Start, query and config pass.
+_DEFENDER_SERVICE = r"(?:windefend|windows\s++defender\s++antivirus\s++service)\b"
+_WIN_SERVICE_STOP = (
+    rf"""(?:(?:stop|restart)-service|spsv)(?![^;&|\r\n]*\b{_DEFENDER_SERVICE})(?=[\s/;"']|$)"""
+    rf"""
+          | sc(?:\.exe)?\s+(?:\\\\[^\s]++\s++)?(?:delete\b|stop\b(?!\s++["']?{_DEFENDER_SERVICE}))
+          | net1?(?:\.exe)?\s+stop\b(?!\s++(?:/y(?:es)?\s++)*+["']?{_DEFENDER_SERVICE})"""
+)
 WINDOWS_DENY_TEXT = re.compile(
     rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})"""
     rf"""(?:(?:\s|[{_INVISIBLE_MARKS}])*+@?(?:{_WIN_FLOW}))*+(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
@@ -419,10 +431,12 @@ WINDOWS_DENY_TEXT = re.compile(
           | \[scriptblock\]::create\s*+\(
           | \[(?:system\.)?io\.(?:file|directory)\]::delete\s*+\(
           | format(?:\.com|\.exe)?\s+(?:[a-z]:|/)
-          | sc(?:\.exe)?\s+delete\b
           | reg(?:\.exe)?\s+(?:delete|import|restore)\b
           | vssadmin(?:\.exe)?\s+delete\b
           | wmic(?:\.exe)?\s++shadowcopy\b[^;&|\r\n]*?\bdelete\b
+          | """
+    + _WIN_SERVICE_STOP
+    + r"""
           | robocopy(?:\.exe)?\s[^;&|\r\n]*?\s/(?:mir|purge)\b
           | """
     + _PS_RUNS_ENCODED
