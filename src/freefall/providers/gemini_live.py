@@ -305,7 +305,8 @@ class GeminiLiveSession:
             msg = _decode_ws_message(raw)
             self._handle_control_fields(msg)
             if "error" in msg:
-                status = msg["error"].get("status") or msg["error"].get("code") or "unknown"
+                err = msg["error"] if isinstance(msg["error"], Mapping) else {}
+                status = err.get("status") or err.get("code") or "unknown"
                 raise ProviderError(f"Gemini Live setup error: {redact(str(status), (self._key,))}")
             if "setupComplete" in msg or "setup_complete" in msg:
                 return
@@ -568,7 +569,8 @@ class GeminiLiveSession:
             self._handle_control_fields(msg)
 
             if "error" in msg:
-                status = msg["error"].get("status") or msg["error"].get("code") or "unknown"
+                err = msg["error"] if isinstance(msg["error"], Mapping) else {}
+                status = err.get("status") or err.get("code") or "unknown"
                 raise ProviderError(f"Gemini Live error: {status}")
 
             usage = msg.get("usageMetadata") or msg.get("usage_metadata")
@@ -608,7 +610,11 @@ class GeminiLiveSession:
                     if isinstance(inline, Mapping) and self.on_audio is not None:
                         b64 = inline.get("data")
                         if isinstance(b64, str) and b64:
-                            self.on_audio(base64.b64decode(b64))
+                            try:
+                                audio = base64.b64decode(b64)
+                            except ValueError as exc:
+                                raise ProviderError("Gemini Live sent invalid audio data") from exc
+                            self.on_audio(audio)
                     text = part.get("text")
                     if isinstance(text, str) and text:
                         if timing is not None:

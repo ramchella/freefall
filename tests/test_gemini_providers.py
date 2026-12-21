@@ -1091,3 +1091,41 @@ def test_live_cancelled_turn_leaves_no_socket_reader_behind():
         return [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
 
     assert asyncio.run(run()) == []
+
+
+@pytest.mark.parametrize("error", ["RESOURCE_EXHAUSTED", ["bad"], None])
+def test_computer_use_non_object_error_is_a_provider_error(error):
+    # upstream #2243: a string or list `error` raised AttributeError.
+    body = f"data: {json.dumps({'error': error})}\n\n"
+
+    async def _run():
+        provider = GeminiComputerUseProvider(api_key="k")
+        with pytest.raises(ProviderError):
+            async for _ in provider.stream([Message("user", "hi")], images=[FRAME_1280]):
+                pass
+
+    with mock_http(lambda _: httpx.Response(200, text=body)):
+        asyncio.run(_run())
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        {"error": "UNAVAILABLE"},
+        {"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": "abc"}}]}}},
+    ],
+)
+def test_live_bad_error_or_audio_is_a_provider_error(msg):
+    # upstream #1398: a string error or broken base64 audio raised raw exceptions.
+    class Ws:
+        async def recv(self):
+            return json.dumps(msg)
+
+    async def run():
+        session = GeminiLiveSession(model="gemini-4-live", api_key="k", on_audio=lambda _: None)
+        session._ws = Ws()
+        with pytest.raises(ProviderError):
+            async for _ in session.receive_turn():
+                pass
+
+    asyncio.run(run())
