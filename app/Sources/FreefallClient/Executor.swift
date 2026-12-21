@@ -985,7 +985,7 @@ public final class Executor {
     /// refuse with `ax_focus_failed` instead, so the brain checks the line
     /// the normal way before it is sent again.
     public func executeElement(_ cmd: Command, node: AXNode, expected: ElementSnapshot, mapping: Mapping?,
-                               axOnly: Bool = false) -> ExecOutcome {
+                               axOnly: Bool = false, isCurrent: () -> Bool = { true }) -> ExecOutcome {
         injected.begin()
         defer { injected.end() }
         let selection = selectedAll
@@ -1007,9 +1007,19 @@ public final class Executor {
             pid = front
         }
         guard expected.pid == pid, node.pid == pid else { return fail("off_target_element") }
+        // An OK button keeps its name and frame when its dialog's question
+        // changes ("Open A?" became "Delete all?"): the gate judged the
+        // listed question, so read the dialog again, then the control. The
+        // detail never carries the dialog text.
+        if let listed = expected.dialog {
+            let current = ElementContext.currentDialogText(from: node.parent) { isCurrent() && $0.pid == pid }
+            if current != listed { return fail("stale_target", "dialog changed") }
+        }
         let now = ElementReader.snapshot(node)
         if let why = ElementCheck.changed(expected, now) { return fail("stale_target", why) }
         guard let now else { return fail("stale_target", "element gone") }
+        // Stopped during the re-read: act on nothing.
+        guard isCurrent() else { return fail("stale_target") }
         let center = now.center.map { CGPoint(x: $0.x, y: $0.y) }
         if cmd.isShow {
             // Re-read and checked like any element line; then only shown.

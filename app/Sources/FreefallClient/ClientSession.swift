@@ -1348,7 +1348,8 @@ public final class ClientSession {
             // Stopped while this waited on the queue: post nothing.
             guard let self, self.generation == ticket else { return }
             let out = backend.executeElement(command, node: entry.ref, expected: entry.snapshot, mapping: mapping,
-                                             axOnly: cmd.ax_only == true || self.foregroundElementTables)
+                                             axOnly: cmd.ax_only == true || self.foregroundElementTables,
+                                             isCurrent: { self.generation == ticket })
             DispatchQueue.main.async {
                 guard self.generation == ticket else { return }
                 if out.ok, case .draw(let d) = command, let area = out.area {

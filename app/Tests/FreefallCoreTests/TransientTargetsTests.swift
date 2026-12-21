@@ -88,6 +88,60 @@ import Testing
         #expect(ElementContext.inheritedDialogText(menu) == "")
     }
 
+    /// The gate judged a listed OK button by its dialog's question. The
+    /// client re-reads that question right before acting (Executor
+    /// `executeElement`) and refuses when it changed, though the button kept
+    /// its name, process and frame.
+    @Test func aListedButtonInADialogIsRecheckedAgainstItsQuestion() {
+        let app = FakeNode("AXApplication")
+        let sheet = app.add(FakeNode("AXWindow")).add(FakeNode("AXSheet"))
+        let ok = sheet.add(FakeNode("AXGroup")).add(FakeNode("AXButton", title: "OK"))
+        let question = sheet.add(FakeNode("AXStaticText", value: "Open   file A?"))
+        func listed() -> ElementSnapshot {
+            let text = ElementContext.inheritedDialogText(ok)
+            let info = AXElementInfo(role: "AXButton", title: "OK", x: 10, y: 20, w: 60, h: 20,
+                                     dialog: text.isEmpty ? nil : text, layer: "sheet")
+            let snap = ElementSnapshot(role: "AXButton", name: "OK", frame: [10, 20, 60, 20], enabled: true, pid: 42)
+            return ElementEntry(info: info, actionable: true, snapshot: snap, ref: 0).snapshot
+        }
+        let then = listed()
+        #expect(then.dialog == "Open file A?")
+        #expect(ElementContext.currentDialogText(from: ok.parent) { _ in true } == then.dialog)
+
+        sheet.children.removeAll { $0 === question }
+        sheet.add(FakeNode("AXStaticText", value: "Delete all files?"))
+        #expect(ElementContext.currentDialogText(from: ok.parent) { _ in true } != then.dialog)
+        // The question gone: a listed sheet without text is "" and still checked.
+        sheet.children.removeLast()
+        #expect(listed().dialog == "")
+        #expect(ElementContext.currentDialogText(from: ok.parent) { _ in true } != then.dialog)
+        // Outside a dialog nothing is re-read.
+        let plain = ElementEntry(info: AXElementInfo(role: "AXButton", title: "OK", x: 1, y: 2, w: 3, h: 4), actionable: true,
+                                 snapshot: ElementSnapshot(role: "AXButton", name: "OK", frame: [1, 2, 3, 4], enabled: true, pid: 42), ref: 0)
+        #expect(plain.snapshot.dialog == nil)
+    }
+
+    /// A recheck that cannot read the whole dialog (another process, a stop,
+    /// too deep, a password field above) has not verified it.
+    @Test func aDialogRecheckThatCannotFinishIsNotAMatch() {
+        let dialog = FakeNode("AXWindow", subrole: "AXDialog", label: "Review")
+        let ok = dialog.add(FakeNode("AXGroup")).add(FakeNode("AXButton", title: "OK"))
+        let question = dialog.add(FakeNode("AXStaticText", value: "Open file A?"))
+        let hidden = dialog.add(FakeNode("AXSecureTextField")).add(FakeNode("AXStaticText", value: "hunter2"))
+        #expect(ElementContext.currentDialogText(from: ok.parent) { $0 !== hidden } == "Review Open file A?")
+        #expect(ElementContext.currentDialogText(from: ok.parent) { $0 !== question } == nil)
+        #expect(ElementContext.currentDialogText(from: ok.parent, maxDepth: 1) { _ in true } == nil)
+        // No dialog up to the window: unverified, not "".
+        let window = FakeNode("AXWindow")
+        let button = window.add(FakeNode("AXGroup")).add(FakeNode("AXButton", title: "OK"))
+        #expect(ElementContext.currentDialogText(from: button.parent) { _ in true } == nil)
+        // Under a password field: never read.
+        let sheet = FakeNode("AXSheet")
+        let secure = sheet.add(FakeNode("AXSecureTextField")).add(FakeNode("AXButton"))
+        #expect(ElementContext.currentDialogText(from: secure.parent) { _ in true } == nil)
+        withExtendedLifetime(sheet) {}
+    }
+
     @Test func aMenuInASheetTakesTheNearestDialog() {
         let app = FakeNode("AXApplication")
         let window = app.add(FakeNode("AXWindow", subrole: "AXDialog", title: "Preferences"))
