@@ -153,7 +153,7 @@ def test_http_errors_carry_the_status_and_retry_after():
         _http._clients.clear()
         loop = asyncio.get_running_loop()
         c = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-        _http._clients["https://api.example.com"] = (loop, c)
+        _http._clients["https://api.example.com"] = (loop, _http._proxy_route(), c)
         try:
             with pytest.raises(ProviderError) as streamed:
                 async for _ in _http.sse_json("https://api.example.com/v1/chat", headers={}, payload={}):

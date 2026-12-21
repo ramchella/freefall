@@ -136,3 +136,26 @@ def test_loopback_forms_that_skip_the_proxy():
             await aclose_all()
 
     asyncio.run(check())
+
+
+def test_a_changed_proxy_gets_a_new_remote_client(monkeypatch):
+    # Upstream #980, #1049: httpx fixes the proxy when the client is made, so
+    # the pooled client kept sending through a proxy that had gone away.
+    from freefall.providers import _http
+
+    proxies = {"https": "http://127.0.0.1:9001"}
+    monkeypatch.setattr(_http, "getproxies", lambda: dict(proxies))
+
+    async def check():
+        remote = "https://api.example.com"
+        local = "http://127.0.0.1:11434"
+        first, first_local = client(remote), client(local)
+        assert client(remote) is first  # unchanged settings keep the pool
+        proxies["https"] = "http://127.0.0.1:9002"
+        second = client(remote)
+        assert second is not first and not first.is_closed  # a stream may still use it
+        assert client(local) is first_local  # loopback never uses a proxy
+        await aclose_all()
+        assert first.is_closed and second.is_closed and first_local.is_closed
+
+    asyncio.run(check())
