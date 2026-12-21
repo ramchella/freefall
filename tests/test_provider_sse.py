@@ -126,3 +126,9 @@ def test_a_usage_chunk_that_leaves_a_count_out_keeps_the_count_already_seen(monk
     provider, out = _stream_with_provider(monkeypatch, body)
     assert out == ["wait 5\n"]
     assert (provider.timing.input_tokens, provider.timing.output_tokens) == (120, 14)
+
+
+def test_a_leading_byte_order_mark_keeps_the_first_event(monkeypatch):
+    # upstream #458, #2369: the BOM hid the first `data:` line.
+    body = '\ufeffdata: {"choices": [{"delta": {"content": "hi"}}]}\n\ndata: [DONE]\n\n'
+    assert collect(monkeypatch, body) == ["hi"]
