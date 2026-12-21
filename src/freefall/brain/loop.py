@@ -321,12 +321,18 @@ def global_shortcut(cmd: Command, platform: str | None = None) -> bool:
     return keys in GLOBAL_COMBOS[resolve_platform(platform)]
 
 
-def same_app(opened: str, front: str) -> bool:
+def same_app(opened: str, front: str, kind: str | None = None) -> bool:
     """Is `front` (the frontmost app's name) what `open "opened"` asked for?
-    Loose: "Chrome" matches "Google Chrome"; a folder opens in Finder."""
+    Loose: "Chrome" matches "Google Chrome"; a folder opens in Finder. When
+    the client reports it opened an app (`kind` "app"), Finder in front
+    counts only for Finder itself: "Path Finder" or "Safari" is not open."""
     a = opened.strip().lower().removesuffix(".app").strip()
     b = front.strip().lower().removesuffix(".app").strip()
-    return bool(a and b) and (a in b or b in a or b == "finder")
+    if not (a and b):
+        return False
+    if b == "finder":
+        return kind != "app" or a in {"finder", "com.apple.finder"}
+    return a in b or b in a
 
 
 @dataclass
@@ -515,6 +521,7 @@ class Brain:
         self._stroke_points = 0
         self._stroke_capped = False
         self._opened: str | None = None  # name of the last `open "..."` that ran
+        self._opened_kind: str | None = None  # what it opened, as the client reports it
         self.said: list[str] = []  # say lines, in order (guide answers, follow-up context)
         # Verbs this turn ran (refused and denied lines included): a turn of
         # only say (and note/task) lines is a question to the user.
@@ -1524,6 +1531,7 @@ class Brain:
                 self._opened = None
             else:
                 self._opened = res.opened_app or cmd.args["text"]
+            self._opened_kind = res.opened_kind
             if self.cfg.background and res.opened_kind == "app":
                 # Background never brings an app forward, so the next
                 # screenshot still shows the old app in front. Without this a
@@ -2291,7 +2299,7 @@ class Brain:
         if self._opened is None or self.cfg.dry_run or self.cfg.background:
             return None
         front = self.frontmost_app()
-        if not front or same_app(self._opened, front):
+        if not front or same_app(self._opened, front, self._opened_kind):
             return None
         return f'"{self._opened}" is not in front (the frontmost app is "{front}")'
 
