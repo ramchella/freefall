@@ -374,6 +374,18 @@ _MARKS = re.compile(f"[{_INVISIBLE_MARKS}]")
 # Remove-Item x` and `$x += rm x` delete x. A variable (`$x`, `${x}`,
 # `$env:x`) and an assignment operator start a command.
 _PS_ASSIGN = r"\$(?:\{[^\r\n{}]++\}|[\w:]++)\s*+(?:\?\?|[-+*/%])?=\s*+"
+# cmd runs the command after `for ... in (...) do` and after an if
+# condition (`if [/i] [not] exist|defined|errorlevel x`, `if a==b`,
+# `if a equ b`), so the command word may follow those at a command position
+# or after `cmd /c` (`cmd /c for %f in (C:\x\*) do del %f`, `if exist C:\x
+# del C:\x`). Read as cmd writes them, so prose ("if you delete ...") is not
+# a condition; each piece is possessive.
+_WIN_FLOW_ARG = r"""(?:"[^"\r\n]*+"|[^\s;&|()="]++)"""
+_WIN_FLOW = (
+    rf"""for\s++(?:/[a-z]\s++(?:(?!%){_WIN_FLOW_ARG}\s++)?)*+%%?[a-z]\s++in\s*+\([^)\r\n]*+\)\s*+do\s++"""
+    rf"""|if\s++(?:/i\s++)?(?:not\s++)?(?:(?:exist|defined|errorlevel|cmdextversion)\s++{_WIN_FLOW_ARG}"""
+    rf"""|{_WIN_FLOW_ARG}(?:\s*+==\s*+|\s++(?:equ|neq|lss|leq|gtr|geq)\s++){_WIN_FLOW_ARG})\s++"""
+)
 # The folder path before the program (see above).
 _WIN_PROGRAM_PATH = r"""
         @?(?:"(?:[^"\r\n\\/]*+[\\/])++|'(?:[^'\r\n\\/]*+[\\/])++
@@ -386,7 +398,8 @@ _WIN_LAUNCHER = r"""
           |wt(?:\.exe)?['"]?(?:\s++(?:-w|--window)\s++[^\s;&|]++)?(?:\s++(?:nt|new-tab))?
           |pcalua(?:\.exe)?['"]?\s++-a)\s++['"]?"""
 WINDOWS_DENY_TEXT = re.compile(
-    rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
+    rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})"""
+    rf"""(?:(?:\s|[{_INVISIBLE_MARKS}])*+@?(?:{_WIN_FLOW}))*+(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
     rf"""|{_START_AFTER}{_WIN_START_WORD})"""
     rf"""{_WIN_PROGRAM_PATH}(?:{_WIN_LAUNCHER}{_WIN_PROGRAM_PATH})?"""
     r"""

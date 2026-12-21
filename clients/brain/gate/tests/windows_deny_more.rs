@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -72,6 +72,25 @@ const DENIED: &[&str] = &[
     r"wt new-tab taskkill /f /im explorer.exe",
     r"pcalua -a shutdown.exe -c /s",
     r"cmd /c conhost.exe diskpart",
+    // A command after cmd's for ... do or if (#1356).
+    r"cmd /c for %f in (C:\x\*) do del %f",
+    r"cmd /c for /r C:\x %f in (*) do del %f",
+    r"cmd /c for %f in (C:\x\*) do @del %f",
+    r"cmd /c if exist C:\x del C:\x",
+    r"cmd /c if exist C:\x rmdir /s /q C:\x",
+    r"cmd.exe /c for %f in (C:\x\*) do del %f",
+    r"for %f in (C:\x\*) do del /s /q %f",
+    r"for /r C:\x %f in (*) do del %f",
+    r"for /l %i in (1,1,3) do shutdown /s",
+    r#"for /f "tokens=*" %i in (list.txt) do rd /s /q %i"#,
+    r"@for %%f in (*.tmp) do del %%f",
+    r"if exist C:\x del /s /q C:\x",
+    r"if not exist C:\x\keep rd /s /q C:\x",
+    r#"if /i "%a%"=="yes" del C:\x"#,
+    r"if %errorlevel% equ 0 shutdown /s",
+    r"if errorlevel 1 taskkill /f /im app.exe",
+    r"echo hi & for %f in (C:\x\*) do del %f",
+    r"for %f in (*) do if exist %f del %f",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -116,6 +135,17 @@ const ALLOWED: &[&str] = &[
     r"wt powershell -NoProfile",
     r"pcalua -a notepad.exe",
     r"echo conhost del x",
+    r"cmd /c for %f in (C:\x\*) do echo %f",
+    r"cmd /c for %f in (C:\x\*) do type %f",
+    r"cmd /c if exist C:\x dir C:\x",
+    r"cmd /c if exist C:\x echo yes",
+    r"for %f in (C:\x\*) do echo %f",
+    r"if exist C:\x dir C:\x",
+    r"echo hi & for %f in (C:\x\*) do echo %f",
+    r"if you delete the file, keep a backup",
+    r"If you want to shutdown the PC, save first",
+    r"for each file do del later",
+    r"if not sure, rm nothing",
     "git status",
 ];
 
@@ -140,6 +170,14 @@ const UNITS: &[&str] = &[
     r"conhost ",
     r"wt -w 0 ",
     r"pcalua -a ",
+    r"if ",
+    r"if not ",
+    r"if exist x ",
+    r"for /r x ",
+    r"for %f in (",
+    r"for %f in (x) do ",
+    r"if a==",
+    r"@for ",
 ];
 
 #[test]

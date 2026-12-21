@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -85,6 +85,25 @@ DENIED = [
     "wt new-tab taskkill /f /im explorer.exe",
     "pcalua -a shutdown.exe -c /s",
     "cmd /c conhost.exe diskpart",
+    # A command after cmd's for ... do or if (#1356).
+    "cmd /c for %f in (C:\\x\\*) do del %f",
+    "cmd /c for /r C:\\x %f in (*) do del %f",
+    "cmd /c for %f in (C:\\x\\*) do @del %f",
+    "cmd /c if exist C:\\x del C:\\x",
+    "cmd /c if exist C:\\x rmdir /s /q C:\\x",
+    "cmd.exe /c for %f in (C:\\x\\*) do del %f",
+    "for %f in (C:\\x\\*) do del /s /q %f",
+    "for /r C:\\x %f in (*) do del %f",
+    "for /l %i in (1,1,3) do shutdown /s",
+    'for /f "tokens=*" %i in (list.txt) do rd /s /q %i',
+    "@for %%f in (*.tmp) do del %%f",
+    "if exist C:\\x del /s /q C:\\x",
+    "if not exist C:\\x\\keep rd /s /q C:\\x",
+    'if /i "%a%"=="yes" del C:\\x',
+    "if %errorlevel% equ 0 shutdown /s",
+    "if errorlevel 1 taskkill /f /im app.exe",
+    "echo hi & for %f in (C:\\x\\*) do del %f",
+    "for %f in (*) do if exist %f del %f",
 ]
 
 ALLOWED = [
@@ -129,11 +148,22 @@ ALLOWED = [
     "wt powershell -NoProfile",
     "pcalua -a notepad.exe",
     "echo conhost del x",
+    "cmd /c for %f in (C:\\x\\*) do echo %f",
+    "cmd /c for %f in (C:\\x\\*) do type %f",
+    "cmd /c if exist C:\\x dir C:\\x",
+    "cmd /c if exist C:\\x echo yes",
+    "for %f in (C:\\x\\*) do echo %f",
+    "if exist C:\\x dir C:\\x",
+    "echo hi & for %f in (C:\\x\\*) do echo %f",
+    "if you delete the file, keep a backup",
+    "If you want to shutdown the PC, save first",
+    "for each file do del later",
+    "if not sure, rm nothing",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a "]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for "]
 
 
 @pytest.mark.parametrize("text", DENIED)
