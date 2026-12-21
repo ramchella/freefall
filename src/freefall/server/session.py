@@ -1964,15 +1964,14 @@ class Session:
             self.validate_mode(args.get("mode") or self.mode)
         if self.local and op in ("observe", "run_task", "act", "decide") and not self.capture:
             self._start_local_capture()
-        if self.local and op in ("act", "decide") and not await self.ring.wait_first():
+        needs_frame = op in ("observe", "decide") or (self.local and op == "act")
+        if needs_frame and not await self.ring.wait_first():
             raise ValueError("no screen frame")
         if op in ("act", "observe", "decide") and self.frames_held is not None:
             # MCP: the newest frame may be stale, so nothing is shown, judged or acted on.
             raise ValueError(self.held_message())
         match op:
             case "observe":
-                if not await self.ring.wait_first():
-                    raise ValueError("no screen frame")
                 await self.fresh()
                 f = self.ring.newest()
                 return dict(
