@@ -423,6 +423,9 @@ final class AppState: ObservableObject {
     }
     /// Writes what the app found for `freefall-client doctor`; replaced in tests so no file is written.
     var recordReadiness: (InputReadiness.Status) -> Void = { InputReadiness.write($0) }
+    /// Gives focus back to the app the user was in; replaced in tests (no
+    /// NSApp there, hence the optional).
+    var yieldFocus: () -> Void = { (NSApp as NSApplication?)?.deactivate() }
     /// `--self-test` sessions: no screen capture (plain gray frames instead),
     /// no input tap, no Drop flight and no voice, so its dry run asks for no
     /// permission, records nothing, draws nothing on screen and stays silent.
@@ -1127,14 +1130,23 @@ final class AppState: ObservableObject {
             notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
             return  // the draft stays, so the request can be sent again once it is fixed
         }
+        // Typing here made Freefall the active app, and whole-screen Drive
+        // posts keys to the frontmost app: give focus back to the app the
+        // user was in before the request runs, or its keys land in this
+        // prompt. Not for History's replay (Dry run), nor when the request
+        // cannot go out (no disclosure, a failed connect: the reason stays in view).
+        let yieldsFocus = !replay && effectiveMode == .drive && disclosureAccepted
         if let session, status == .connected, disclosureAccepted {
+            draft = ""
+            if yieldsFocus { yieldFocus() }
             session.sendText(t, replay: replay)  // also resumes input after a stop
         } else {
             // Sent once the session is up (the brain may take a few seconds to start).
             pendingText.append(PendingText(text: t, replay: replay))
+            draft = ""
             if status != .connecting { connect() }
+            if yieldsFocus, status == .connecting || status == .connected { yieldFocus() }
         }
-        draft = ""
     }
 
     // MARK: - First-run dry run
