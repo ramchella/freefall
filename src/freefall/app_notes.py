@@ -141,7 +141,12 @@ class AppNotes:
         """The apps table exactly as the file holds it ({} without a file);
         raises AppNotesError when the file is unreadable."""
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"), object_pairs_hook=_one_of_each)
+            text = self.path.read_text(encoding="utf-8")
+            # An empty file (a power cut during an unflushed write can leave
+            # one) holds no notes; the next change writes it whole again.
+            # A file with content that does not parse is still refused and
+            # never overwritten: notes may be in it.
+            raw = json.loads(text, object_pairs_hook=_one_of_each) if text.strip() else {"apps": {}}
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as exc:
@@ -228,7 +233,8 @@ class AppNotes:
             os.close(fd)  # closing releases a flock
 
     def _write(self, notes: dict) -> None:
-        """Replace the file atomically. Call with the lock held."""
+        """Replace the file atomically, its new bytes flushed to the disk
+        first. Call with the lock held."""
         if not notes:
             self._unlink()
             return
@@ -237,6 +243,10 @@ class AppNotes:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:  # mkstemp makes it 0600
                 json.dump({"version": 1, "apps": notes}, fh, ensure_ascii=False, indent=2)
+                # On the disk before the rename: otherwise the rename can land
+                # first and a power cut leaves an empty notes file.
+                fh.flush()
+                os.fsync(fh.fileno())
             _while_shared(lambda: os.replace(tmp, self.path))
         except BaseException:
             Path(tmp).unlink(missing_ok=True)

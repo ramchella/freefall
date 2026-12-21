@@ -3,6 +3,7 @@ that app, stay capped, can be turned off, and never weaken safety."""
 
 import asyncio
 import json
+import os
 import sys
 
 import pytest
@@ -197,6 +198,38 @@ def test_the_same_key_in_different_objects_is_fine(store):
     store.add("apps", "First")
     assert store.add("version", "Second") == ("version", ["Second"])
     assert store.all() == {"apps": ["First"], "version": ["Second"]}
+
+
+def test_the_new_notes_reach_the_disk_before_they_replace_the_file(store, monkeypatch):
+    # Without a flush the rename can reach the disk before the bytes, and a
+    # power cut then leaves an empty notes file.
+    import freefall.app_notes as app_notes
+
+    events = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd):
+        events.append(("fsync", os.fstat(fd).st_size))
+        real_fsync(fd)
+
+    def replace(src, dst):
+        events.append(("replace", os.path.getsize(src)))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(app_notes.os, "fsync", fsync)
+    monkeypatch.setattr(app_notes.os, "replace", replace)
+    store.add("Mail", MAIL_NOTE)
+    size = store.path.stat().st_size
+    assert events == [("fsync", size), ("replace", size)]
+
+
+@pytest.mark.parametrize("content", ["", "  \n"])
+def test_a_file_a_crash_left_empty_reads_as_no_notes_and_is_written_again(store, content):
+    store.path.parent.mkdir(parents=True)
+    store.path.write_text(content, encoding="utf-8")
+    assert store.all() == {} and store.for_app("Mail") is None
+    assert store.add("Mail", MAIL_NOTE) == ("Mail", [MAIL_NOTE])
+    assert AppNotes(store.path).all() == {"Mail": [MAIL_NOTE]}
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
