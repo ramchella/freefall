@@ -141,6 +141,11 @@ _BROWSER_NAMES = frozenset(
     }
 )
 # Families with channels and editions: "Google Chrome Canary", "Firefox
+# The Linux client sends the matched --private name, which can be an
+# executable name or WM_CLASS (upstream #2465). Matched whole, Linux only.
+_LINUX_BROWSER_NAMES = frozenset(
+    {"google-chrome", "google-chrome-stable", "chromium-browser", "firefox-esr", "brave-browser", "microsoft-edge"}
+)
 # Developer Edition", "Safari Technology Preview", "Microsoft Edge Beta".
 _BROWSER_FAMILY = (
     r"(?:google\s+chrome|chromium|microsoft\s+edge|mozilla\s+firefox|firefox|safari|brave(?:\s+browser)?|opera)"
@@ -169,6 +174,8 @@ def is_browser(app: str | None, *, platform: str | None = None, private_target: 
             return False
         return stem in _BROWSER_NAMES or bool(re.fullmatch(_BROWSER_FAMILY, stem))
     name = name.removesuffix(".exe").strip()
+    if resolve_platform(platform) == "linux" and name in _LINUX_BROWSER_NAMES:
+        return True
     return name in _BROWSER_NAMES or bool(_BROWSER_DISPLAY_NAME.fullmatch(name))
 
 

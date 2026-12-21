@@ -248,3 +248,11 @@ def test_the_target_app_decides_over_the_frontmost_report(monkeypatch, platform,
     asyncio.run(run())
     assert seen == [target or front]
     assert bool(models) is not instant_reload
+
+
+@pytest.mark.parametrize("app", ["google-chrome", "google-chrome-stable", "chromium-browser", "firefox-esr"])
+def test_linux_browser_target_names_use_local_shortcuts(app):
+    """upstream #2465: the Linux client reports executable/WM_CLASS names."""
+    assert instant.match("find", platform="linux", app=app) is not None
+    assert instant.match("find", platform="macos", app=app) is None
+    assert instant.match("find", platform="linux", app=app + "-helper") is None
