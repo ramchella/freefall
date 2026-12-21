@@ -80,7 +80,10 @@ class AnthropicProvider:
                 usage = ev.get("message", {}).get("usage", {})
                 self.timing.input_tokens = usage.get("input_tokens")
             elif kind == "message_delta":
-                self.timing.output_tokens = ev.get("usage", {}).get("output_tokens")
+                # A delta without a count keeps the one already seen.
+                count = (ev.get("usage") or {}).get("output_tokens")
+                if count is not None:
+                    self.timing.output_tokens = count
                 stop = (ev.get("delta") or {}).get("stop_reason")
                 if stop == "max_tokens":
                     self.timing.truncated = True

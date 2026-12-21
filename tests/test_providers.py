@@ -523,3 +523,20 @@ def test_gemini_blocked_prompt_names_the_block(mock, monkeypatch):
     p = get_provider("gemini:gemini-3.1-flash-lite", cfg_with(monkeypatch, GEMINI_API_KEY="g"))
     with pytest.raises(ProviderError, match="SAFETY"):
         collect(p)
+
+
+def test_anthropic_delta_without_usage_keeps_the_output_count(mock, monkeypatch):
+    # upstream #236: a later message_delta without usage reset the count to None.
+    mock(
+        lambda r: sse(
+            [
+                {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "done\n"}},
+                {"type": "message_delta", "usage": {"output_tokens": 4}},
+                {"type": "message_delta", "delta": {"stop_reason": "end_turn"}},
+                {"type": "message_stop"},
+            ]
+        )
+    )
+    p = get_provider("anthropic:claude-haiku-5-5", cfg_with(monkeypatch, ANTHROPIC_API_KEY="k"))
+    collect(p)
+    assert p.timing.output_tokens == 4
