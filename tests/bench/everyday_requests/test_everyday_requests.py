@@ -61,6 +61,11 @@ class StubModel:
         self.calls += 1
         yield self.turns[i] if i < len(self.turns) else 'done "nothing more to do"\n'
 
+    async def stream_answer(self, *args, **kwargs):
+        # The done check (providers.base.verify_visible): the fake Mac shows
+        # the outcome, so the stub confirms it like a planner looking at it.
+        yield "YES"
+
 
 async def _send(ws, kind, **data):
     await ws.send(json.dumps(dict(type=kind, data=data)))
