@@ -455,7 +455,15 @@ def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bo
     """Plain words: the selected model, and whether its key is available. Never a key value."""
     lines = []
     key_vendor = _key_vendor(cfg.provider)
-    if key_vendor is None:
+    if split_spec(cfg.provider)[0] == "openai-compatible":
+        # The key is optional: a hosted server needs one, a local one may not (upstream #864).
+        src = cfg.api_key_source("openai-compatible")
+        lines.append(
+            f"Selected model: {cfg.provider}. Its key is available here (from ${src})."
+            if src
+            else f"Selected model: {cfg.provider}. No key set; a server that requires one refuses every request."
+        )
+    elif key_vendor is None:
         lines.append(f"Selected model: {cfg.provider} (needs no key)")
     else:
         env = " or ".join(cfg.key_envs.get(key_vendor, [])) or f"a {key_vendor} key"
@@ -845,6 +853,7 @@ def cmd_doctor(args) -> int:
         how = "Freefall.app starts one by itself; by hand: freefall serve"
     print_report("Brain on 127.0.0.1:8765: " + ("running" if brain_up else f"not running ({how})"), rest="  ")
     failed_pings = []
+    answered = set()
     if args.ping:
         print("\nPing (tiny text requests, provider charges may apply):")
         specs = args.ping_spec or _ping_specs(cfg)
@@ -853,6 +862,8 @@ def cmd_doctor(args) -> int:
             print(f"  {spec:<40} {message}")
             if not ok:
                 failed_pings.append(spec)
+            else:
+                answered.add(split_spec(spec))
     point_line, point_fix = pointer_check(cfg)
     print_report(f"Pointer lane: {point_line}", rest="  ")
     voice_line, voice_fix = voice_check(cfg)
@@ -863,6 +874,12 @@ def cmd_doctor(args) -> int:
     for line in agent_accounts_check():
         print_report(line, first="  ", rest="    ")
     keys = {v for v in KEY_ENV_FOR if cfg.api_key(v)}
+    # A selected OpenAI-compatible server is usable with its own key, or when
+    # it answered a ping; the local-server probe never checks its URL (upstream #864).
+    if split_spec(cfg.provider)[0] == "openai-compatible" and (
+        cfg.api_key("openai-compatible") or split_spec(cfg.provider) in answered
+    ):
+        keys.add("openai-compatible")
     up = _local_up(local)
     if "signed in with ChatGPT" in plan_line:
         up.add("chatgpt")  # the user's ChatGPT plan is a usable model with no key
