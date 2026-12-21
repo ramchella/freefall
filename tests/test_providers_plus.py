@@ -179,6 +179,20 @@ def test_vercel_chat_with_image_and_tool_call_round_trip(offline, server, monkey
     assert offline == []
 
 
+def test_vercel_tool_call_with_a_null_index_keeps_the_call(offline, server, monkeypatch):
+    """Upstream #2244/#1383: `int(None)` raised TypeError and dropped every
+    tool call of the turn; malformed fields must not escape as raw errors."""
+    events = list(tool_call_events())
+    events[1]["choices"][0]["delta"]["tool_calls"][0]["index"] = None
+    events[2]["choices"][0]["delta"]["tool_calls"][0]["index"] = None
+    events[1]["choices"][0]["delta"]["tool_calls"][0]["function"]["arguments"] = '{"x": 120, "y": 340}'
+    del events[2]["choices"][0]["delta"]["tool_calls"]
+    events.insert(0, {"choices": ["junk", {"delta": "junk"}], "usage": "junk"})
+    server.routes[("POST", "/v1/chat/completions")] = lambda body: sse(*events)
+    p = get_provider("vercel:google/gemini-3.1-flash-lite", vercel_cfg(monkeypatch, server))
+    assert collect(p, images=[FRAME], tools=[CLICK]).splitlines()[-1] == "click 120 340"
+
+
 def test_vercel_needs_a_named_model_and_a_key(monkeypatch):
     monkeypatch.delenv("AI_GATEWAY_API_KEY", raising=False)
     with pytest.raises(ValueError, match="needs a model"):

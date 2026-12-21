@@ -111,15 +111,29 @@ class VercelProvider(OpenAICompatibleProvider):
                 err = ev["error"]
                 msg = err.get("message", "") if isinstance(err, dict) else str(err)
                 raise ProviderError(f"vercel error: {redact_provider_text(msg)[:200]}")
-            for choice in ev.get("choices") or []:
-                delta = choice.get("delta") or {}
+            choices = ev.get("choices")
+            for choice in choices if isinstance(choices, list) else []:
+                if not isinstance(choice, dict):
+                    continue
+                delta = choice.get("delta")
+                if not isinstance(delta, dict):
+                    delta = {}
                 text = delta.get("content")
-                if text:
+                if isinstance(text, str) and text:
                     self.timing.mark_token()
                     yield text
-                for tc in delta.get("tool_calls") or []:
-                    slot = calls.setdefault(int(tc.get("index", len(calls))), {"name": "", "arguments": ""})
-                    fn = tc.get("function") or {}
+                tool_calls = delta.get("tool_calls")
+                for tc in tool_calls if isinstance(tool_calls, list) else []:
+                    if not isinstance(tc, dict):
+                        continue
+                    index = tc.get("index")
+                    # A missing, null or non-integer index starts a new slot.
+                    if not isinstance(index, int) or isinstance(index, bool):
+                        index = len(calls)
+                    slot = calls.setdefault(index, {"name": "", "arguments": ""})
+                    fn = tc.get("function")
+                    if not isinstance(fn, dict):
+                        fn = {}
                     slot["name"] += fn.get("name") or ""
                     slot["arguments"] += fn.get("arguments") or ""
                 reason = finish_reason(choice)
@@ -128,7 +142,7 @@ class VercelProvider(OpenAICompatibleProvider):
                 if reason == "length":
                     self.timing.truncated = True
             usage = ev.get("usage")
-            if usage:
+            if isinstance(usage, dict):
                 self.timing.input_tokens = usage.get("prompt_tokens")
                 self.timing.output_tokens = usage.get("completion_tokens")
         mark_finished(self.timing, reasons)
