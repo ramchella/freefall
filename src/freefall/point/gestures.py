@@ -18,6 +18,11 @@ before, so that is still one press: one click, one right click, or one drag
 from the row the button went down at to the row it came up at. The same
 goes for the second press of a double click that is still down when its
 step ends: it is part of the double click, not a third click.
+
+A held press can come up mid-step and the button go down again before the
+step ends. The rows after the release are read like a step of their own, so
+a click, double click or new hold there follows the drag instead of being
+lost or replacing it.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ class Gesture:
     right_down: bool = False  # the right button is still down at the step's end
     left_down: bool = False  # the left button is still down at the step's end
     left_kept: bool = False  # the left button was down on every row of the step
+    then: Gesture | None = None  # release: what the rows after the release do
 
 
 def _presses(down: list[bool], before: bool) -> int:
@@ -75,13 +81,16 @@ def classify(
         return Gesture("scroll", x, y, ticks, **buttons)
     # Count only new presses after a double click or a cancelled hold.
     presses = _presses(left, held or double_held)
+    if held and not all(left):
+        up = left.index(False)  # let go here, wherever the step then moves
+        # A click, double click or new hold after the release in this step.
+        after = classify(rows[up:], False, button_threshold, scroll_threshold, scroll_gain)
+        then = after if after.kind != "move" else None
+        return Gesture("release", rows[up][0], rows[up][1], then=then, **buttons)
     if presses >= 2:
         return Gesture("double", x, y, **buttons)
     if held:
-        if all(left):
-            return Gesture("hold", x, y, **buttons)
-        up = left.index(False)  # let go here, wherever the step then moves
-        return Gesture("release", rows[up][0], rows[up][1], **buttons)
+        return Gesture("hold", x, y, **buttons)
     if presses and left[-1]:
         # Went down in this step and is still down: a hold from the row it
         # last went down at (after a double click's own press came up).
@@ -158,6 +167,8 @@ class Lane:
             # after one is measured from there.
             self.cursor = (x, y)
         self.sent.extend(out)
+        if g.then is not None:
+            out += self.lines(g.then)
         return out
 
 
