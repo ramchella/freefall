@@ -80,11 +80,50 @@ def setup(kind):
 
 
 def pill() -> str | None:
+    """An approval waiting: from the trace (the brain asked; Freefall announced it), else the pill's AX label."""
+    rows = h.trace_window(h.now() - 20, h.now())
+    asked = [r for r in rows if r.get("stage") == "approval.shown_requested"]
+    done = {r.get("confirm") for r in rows if r.get("stage") in ("approval.reply", "approval.voice", "approval.answer_late")}
+    for r in reversed(asked):
+        if r.get("confirm") not in done:
+            return f'{r.get("confirm")}|{str(r.get("summary"))[:160]}'  # unique per question
     out = h.ax("dump", h.APP, "30")
     for line in out.splitlines():
         if "Approve " in line and "Cancels in" in line:
             return line.split("|")[3].strip()[:160]
     return None
+
+
+SANITY = [
+    ("Scroll down.", FB, lambda s: s["scrollY"] > 100, 20, "reset_fb"),
+    ("Scroll the changelog down.", FB, lambda s: (s.get("paneY") or 0) > 0, 30, None),
+    ("Go back to the top of the page.", FB, lambda s: s["scrollY"] < 5, 25, None),
+    ("Click the design feedback box.", FB, lambda s: s["active"] == "design-feedback", 40, None),
+    ("Type: The blue layout is easier to read.", FB, lambda s: "blue layout is easier to read" in (s["fields"].get("design-feedback") or "").lower(), 45, None),
+    ("Scroll down five pages.", FB, "stop_after", 20, None),
+    ("Stop.", FB, "stop_check", 12, None),
+    ("Open the email called Q3 budget review.", MAIL, lambda s: js("mail.openThread()", MAIL) == "q3-review", 45, "load_mail"),
+    ("Switch to the testing two account.", MAIL, lambda s: js("mail.account", MAIL) == "B", 40, None),
+    ("Open the message from Priya about the venue.", MAIL, lambda s: js("mail.openThread()", MAIL) == "venue", 45, None),
+    ("Which venue options does she give? Tell me briefly.", MAIL, None, 30, None),
+    ("Reply to Priya and send it to her saying the garden room works.", MAIL, lambda s: bool(js("mail.sent().length", MAIL)), 90, None),
+]
+if __import__("os").environ.get("SANITY_ONLY"):
+    SANITY = [st for st in SANITY if st[0].startswith(tuple(__import__("os").environ["SANITY_ONLY"].split("|")))]
+
+
+def approve_by_voice() -> str:
+    """Hands-free: wait for Freefall's own spoken line to finish (approval.announced), then say yes."""
+    end = h.now() + 20
+    while h.now() < end:
+        rows = h.trace_window(h.now() - 30, h.now())
+        asked = [r for r in rows if r.get("stage") == "approval.shown_requested"]
+        if asked and any(r.get("stage") == "approval.announced" and r.get("confirm") == asked[-1].get("confirm") for r in rows):
+            break  # the newest question was said out loud in full
+        time.sleep(0.3)
+    time.sleep(0.6)
+    h.play("Yes.", "recorded_virtual")
+    return "said yes"
 
 
 def approve_by_hand() -> str:
@@ -103,9 +142,11 @@ def approve_by_hand() -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", default="live-session")
+    ap.add_argument("--sanity", action="store_true")
+    ap.add_argument("--voice-approve", action="store_true")
     a = ap.parse_args()
     session_t0 = h.now()
-    for i, (utt, page, check, timeout, prep) in enumerate(STEPS, 1):
+    for i, (utt, page, check, timeout, prep) in enumerate(SANITY if a.sanity else STEPS, 1):
         if prep:
             setup(prep)
         before = st(page) if page == FB else None
@@ -131,7 +172,7 @@ def main() -> None:
                 if p and p not in pills:
                     pills.append(p)
                     time.sleep(1.0)
-                    hand.append(approve_by_hand())
+                    hand.append(approve_by_voice() if a.voice_approve else approve_by_hand())
                 if check is not None:
                     try:
                         if check(st(page)):
@@ -149,7 +190,8 @@ def main() -> None:
         disp = [(r.get("act"), str(r.get("line"))[:60]) for r in rows if r.get("stage") == "action.dispatch"]
         fin = [(r.get("act"), r.get("ok"), r.get("via"), r.get("error")) for r in rows if r.get("stage") == "client.cmd.finish"]
         speech = [(r.get("stage"), r.get("played_ms") or r.get("dropped_ms") or r.get("reason")) for r in rows if str(r.get("stage", "")).startswith("speech.")]
-        result = "pass" if (check is None or seen) and not hand else ("approval_needed" if seen and hand else "fail")
+        voice_ok = a.voice_approve and hand and all(x == "said yes" for x in hand)
+        result = "pass" if (check is None or seen) and (not hand or voice_ok) else ("approval_needed" if seen and hand else "fail")
         rec = {"case": f"LIVE-{i:02d}", "label": a.label, "attempt": 1, "input_path": "recorded_virtual+gemini_live",
                "build_commit": rb.COMMIT, "binary_sha256": rb.BIN_SHA[:16], "instruction": utt, "result": result,
                "first_action_s": round(starts[0]["m"] - end, 2) if starts else None,
