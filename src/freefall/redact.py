@@ -26,6 +26,12 @@ _AUTH_SCHEMES = (
     r"(?:Token|ApiKey|API-Key|OAuth|Digest|Negotiate|Hawk|Mutual|HOBA"
     r"|MAC|HMAC|AWS4-HMAC-SHA256|SCRAM-SHA-[0-9]+)"
 )
+# Labels whose value is a credential whatever it looks like (see _PATTERNS).
+_CREDENTIAL_LABELS = (
+    r"(?:password|passwd|client[_-]?secret|(?:access|refresh|id|auth|session)[_-]?token"
+    r"|private[_-]?key|secret[_-]?key|x-auth-token|private-token"
+    r"|aws_access_key_id|aws_secret_access_key|aws_session_token)"
+)
 # redact() looks at this much of a text and drops the rest: errors are cut to
 # a few hundred characters by every caller, and a provider's whole error body
 # must not cost the brain seconds.
@@ -77,6 +83,29 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
         ),
         r"\1" + MARK,
     ),
+    # Labelled credentials outside the key list above (upstream #1447, #1711):
+    # a password is often words and an OAuth refresh token or client secret is
+    # opaque, so neither looks random and neither need be this process's own
+    # key; the label is what makes it a credential. A label must be followed by
+    # ":" or "=" ("the password is too short" is prose), and may carry a prefix
+    # (DB_PASSWORD, MYSQL_PASSWORD) but not be the tail of a longer word
+    # ("invalid_token" holds no id_token). A quoted value is scrubbed to its
+    # closing quote, so a secret holding spaces, "&" or escaped quotes goes whole.
+    (
+        re.compile(
+            r"((?<![A-Za-z0-9])" + _CREDENTIAL_LABELS + r"[\"']?\s*[:=]\s*([\"']))(?:\\.|(?!\2)[^\\\r\n])+(?=\2)",
+            re.I,
+        ),
+        r"\1" + MARK,
+    ),
+    (
+        re.compile(r"((?<![A-Za-z0-9])" + _CREDENTIAL_LABELS + r"[\"']?\s*[:=]\s*[\"']?)[^\s\"',;&}]{6,}", re.I),
+        r"\1" + MARK,
+    ),
+    # Cookie: ... and Set-Cookie: ...: a session cookie is a credential, and a
+    # gateway that echoes request headers puts it in the error text. A value
+    # under 8 characters ("cookie: none") is left alone.
+    (re.compile(r"(\b(?:set-cookie|cookie)[\"']?\s*:\s*[\"']?)[^\r\n\"']{8,}", re.I), r"\1" + MARK),
     # api-key: ..., x-api-key=..., "api_key": "...", Authorization: <raw token>
     (
         re.compile(

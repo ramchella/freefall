@@ -284,3 +284,68 @@ def test_short_extra_values_and_key_envs_keep_the_floor(monkeypatch):
     # Key values under 8 characters are not keys and would scrub ordinary words.
     monkeypatch.setenv("SOME_API_KEY", "retry")
     assert redact("please retry", ("please",)) == "please retry"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "password=correcthorsebatterystaple",
+        '{"password": "correcthorsebatterystaple"}',
+        "?password=correcthorsebatterystaple&user=ana",
+        "Account password: correcthorsebatterystaple",
+        "DB_PASSWORD=correcthorsebatterystaple",
+        '{"client_secret": "correcthorsebatterystaple"}',
+        "refresh_token=correcthorsebatterystaple",
+        "X-Auth-Token: correcthorsebatterystaple",
+        "Private-Token: correcthorsebatterystaple",
+        "auth_token=correcthorsebatterystaple",
+        '{"secret_key": "correcthorsebatterystaple"}',
+        "AWS_SECRET_ACCESS_KEY=correcthorsebatterystaple",
+        "AWS_SESSION_TOKEN=correcthorsebatterystaple",
+        "Cookie: session=correcthorsebatterystaple; theme=dark",
+        "Set-Cookie: sid=correcthorsebatterystaple; HttpOnly",
+    ],
+)
+def test_a_labelled_credential_is_scrubbed_by_its_label(text):
+    # upstream #1447: a password made of words is not random-looking, so only
+    # its label marks it as a credential.
+    out = redact(text)
+    assert "correcthorsebatterystaple" not in out and MARK in out
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"refresh_token": "opaque-value", "error": "invalid_grant"}',
+        "{'client_secret': 'opaque-value', 'error': 'invalid_grant'}",
+        '{"id_token": "opaque-value"}',
+        "id_token=opaque-value&error=invalid_grant",
+        "?error=invalid_grant&refreshToken=opaque-value",
+        "error=invalid_grant&CLIENT-SECRET=opaque-value",
+        "access_token=opaque-value&error=invalid_grant",
+    ],
+)
+def test_oauth_error_fields_are_scrubbed(body):
+    # upstream #1711: OAuth token endpoints echo opaque tokens and secrets.
+    assert redact(body) == body.replace("opaque-value", MARK)
+
+
+def test_quoted_client_secret_is_scrubbed_whole_and_keeps_adjacent_fields():
+    body = json.dumps({"client_secret": 'opaque & "quoted" value', "status": 401})
+    assert json.loads(redact(body)) == {"client_secret": MARK, "status": 401}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password is too short",
+        "refresh_token_expires_in=3600&invalid_token=invalid_grant",
+        "cookie: none",
+    ],
+)
+def test_credential_labels_alone_leave_the_text_readable(text):
+    assert redact(text) == text
+
+
+def test_a_cookie_header_keeps_the_header_name():
+    assert redact("Cookie: session=correcthorsebatterystaple") == f"Cookie: {MARK}"
