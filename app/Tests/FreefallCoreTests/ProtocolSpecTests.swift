@@ -35,6 +35,8 @@ import Testing
         "ClientState": { _ = try JSONDecoder().decode(ClientState.self, from: $0) },
         "FrameMeta": { _ = try JSONDecoder().decode(FrameMeta.self, from: $0) },
         "LiveStart": { _ = try JSONDecoder().decode(LiveStart.self, from: $0) },
+        "HandsFreeSet": { _ = try JSONDecoder().decode(HandsFreeSet.self, from: $0) },
+        "HandsFreeState": { _ = try JSONDecoder().decode(HandsFreeState.self, from: $0) },
         "AXElementInfo": { _ = try JSONDecoder().decode(AXElementInfo.self, from: $0) },
         "AXResult": { _ = try JSONDecoder().decode(AXResult.self, from: $0) },
         "AXElements": { _ = try JSONDecoder().decode(AXElements.self, from: $0) },
@@ -98,5 +100,9 @@ import Testing
         #expect(try keys(el).isSubset(of: known("AXElement")))
         #expect(try keys(CommandResult(cmdID: "c", ok: true, at: 1, error: "x", observed: [:])).isSubset(of: known("CommandResult")))
         #expect(try keys(InputNack(scope: .escape, cmdIDs: [], released: [])).isSubset(of: known("InputNack")))
+        #expect(try keys(HandsFreeSet(on: true)) == known("HandsFreeSet"))
+        var speaking = state
+        speaking.speaking = true
+        #expect(try keys(speaking).isSubset(of: known("ClientState")))
     }
 }

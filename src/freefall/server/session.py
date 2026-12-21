@@ -20,6 +20,7 @@ from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.early import EarlyTranscriber, early_enabled
+from ..audio.handsfree import ECHO_TAIL_S, Segmenter
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig, RunResult
@@ -271,6 +272,13 @@ LIVE_TOOL_STOP_WAIT_S = 2.0
 
 # Longest push to talk transcribed (24 kHz PCM16 in the buffer); also DeepSeek's cap.
 MAX_TALK_S = 120
+# Hands-free utterances waiting while an earlier one is transcribed; more are dropped.
+HANDSFREE_QUEUE = 4
+# After hands-free is turned off, audio this soon is the open mic's last chunks.
+HANDSFREE_STRAY_S = 0.5
+HANDSFREE_LOCAL_ONLY = (
+    "Hands-free listens with a speech model on this Mac only. Pick one in Settings > Voice."
+)
 
 
 class Session:
@@ -333,6 +341,19 @@ class Session:
         self.warming = None  # the chosen provider getting ready (warm_provider)
         self.display = 0
         self.live = None
+        # Hands-free listening on this Mac (handsfree.set): the open mic's
+        # utterances go through listen() like push to talk. None when off.
+        self.handsfree: Segmenter | None = None
+        # (pcm, start, end on self.now's clock, diag turn) per utterance waiting its turn
+        self.handsfree_queue: deque = deque()
+        self.handsfree_worker = None
+        self.handsfree_off_t = None  # when it was turned off (self.now's clock)
+        # Freefall's own voice (client.state `speaking`): hands-free hears
+        # nothing while it plays and for ECHO_TAIL_S after.
+        self.speaking = False
+        # [start, end or None] per stretch of Freefall's voice (brain clock), newest last.
+        self.speech_spans: deque[list] = deque(maxlen=8)
+        self.now = time.monotonic  # replaced in tests
         # Live start attempts so far: a late stop of an older Live reports its
         # end only when no newer attempt came since (live_stop, public #1374).
         self.live_starts = 0
@@ -539,6 +560,9 @@ class Session:
             voice_local=voice_stays_local(self.cfg),
             **({"foreground_elements": True} if self.foreground_elements else {}),
             **({"routines": True} if "routines" in self.capabilities else {}),
+            # This brain understands handsfree.set (older ones do not: the
+            # app then hides the switch).
+            handsfree=True,
             **({"owner_proof": self.owner_proof} if self.owner_proof else {}),
         )
         await self.emit("computer.label.updated", label=self.status)
@@ -569,10 +593,17 @@ class Session:
                 raise ValueError("invalid PCM16")
             self.live.feed_audio(payload)
             return
+        if kind == 2 and self.handsfree is not None:
+            if len(payload) % 2:
+                raise ValueError("invalid PCM16")
+            self.handsfree_audio(payload)
+            return
         if kind == 2:
             if len(payload) % 2:
                 self.drop_audio()
                 raise ValueError("invalid PCM16")
+            if self.handsfree_off_t is not None and self.now() - self.handsfree_off_t < HANDSFREE_STRAY_S:
+                return  # the open mic's last chunks, sent before it closed
             if self.audio_overflow:
                 return  # past the cap: dropped until input.audio.end, which says so
             if len(self.audio) + len(payload) > 24000 * 2 * MAX_TALK_S:
@@ -697,13 +728,14 @@ class Session:
         tags dropped, a stop word stops, anything else is the user's task)."""
         await self.listen(b"", transcript=text)
 
-    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None):
+    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None, handsfree=False):
         # diag_turn: the recorder's turn for this recording (a newer turn can
-        # arrive while it is transcribed).
+        # arrive while it is transcribed). handsfree: an utterance of the
+        # open mic, not a push to talk: noise is not worth a message.
         with self.diag.for_turn(diag_turn):
-            await self._listen(pcm, early, transcript)
+            await self._listen(pcm, early, transcript, handsfree)
 
-    async def _listen(self, pcm, early=None, transcript: str | None = None):
+    async def _listen(self, pcm, early=None, transcript: str | None = None, handsfree=False):
         try:
             failure = None
             text = transcript
@@ -733,7 +765,8 @@ class Session:
             text = clean_transcript(text)
             if not text:
                 self.diag.refused("no_speech", silence=source is None)
-                await self.emit("error", code="audio", message="No speech heard")
+                if not handsfree:  # an open mic hears coughs and doors: say nothing
+                    await self.emit("error", code="audio", message="No speech heard")
                 return
             failure = "Speech recognized. Task did not start."
             if is_stop(text):
@@ -805,6 +838,98 @@ class Session:
         self.last_error = detail
         log(f"push to talk: {short} {redact(detail)}" if detail != short else f"push to talk: {short}")
         await self.emit("error", code="audio", message=short, **({"speech_fallback": True} if fallback else {}))
+
+    # ------------------------------------------------------------ hands-free
+
+    def handsfree_local(self) -> bool:
+        """Hands-free transcribes with speech-to-text on this Mac only (a speech
+        model the brain runs, or the loopback Whisper server): the same switch
+        that refuses Live, so no audio of the open mic ever leaves the Mac."""
+        return voice_stays_local(self.cfg) or split_spec(self.cfg.stt)[0] == "fake"
+
+    async def handsfree_set(self, on: bool) -> None:
+        if not on:
+            self.handsfree = None
+            self.handsfree_queue.clear()
+            # Audio still in flight from the open mic is never the start of
+            # the next push to talk.
+            self.handsfree_off_t = self.now()
+            self.drop_audio()
+            self.audio_overflow = False
+            await self.emit("handsfree.state", on=False)
+            return
+        if self.handsfree is None:
+            if not self.handsfree_local():
+                log(f"refused hands-free: speech-to-text {self.cfg.stt} is not on this computer")
+                await self.emit("handsfree.state", on=False, error=HANDSFREE_LOCAL_ONLY)
+                return
+            if self.live is not None:
+                await self.live_stop()  # one open mic: Live's or this one
+            self.drop_audio()
+            self.audio_overflow = False
+            self.handsfree = Segmenter()
+        await self.emit("handsfree.state", on=True)
+        if not self.turn_busy():
+            await self.label("Listening")
+
+    def echo_muted(self) -> bool:
+        """Freefall is speaking, or stopped less than ECHO_TAIL_S ago."""
+        if self.speaking:
+            return True
+        last = self.speech_spans[-1] if self.speech_spans else None
+        return last is not None and last[1] is not None and self.now() - last[1] < ECHO_TAIL_S
+
+    def spoke_during(self, start: float, end: float) -> bool:
+        """Freefall's voice was reported at any moment from start to end."""
+        return any(s <= end and (e is None or e >= start) for s, e in self.speech_spans)
+
+    def note_speaking(self, speaking) -> None:
+        if speaking is not None and not isinstance(speaking, bool):
+            raise ValueError("invalid speaking flag")
+        speaking = speaking is True
+        if speaking == self.speaking:
+            return
+        self.speaking = speaking
+        now = self.now()
+        if speaking:
+            self.speech_spans.append([now, None])
+            if self.handsfree is not None:
+                # What it heard so far may already hold Freefall's voice.
+                self.handsfree.drop()
+        elif self.speech_spans:
+            self.speech_spans[-1][1] = now
+
+    def handsfree_audio(self, payload: bytes) -> None:
+        if self.echo_muted():
+            self.handsfree.drop()
+            return
+        for seg in self.handsfree.feed(payload):
+            end = self.now()
+            if len(self.handsfree_queue) >= HANDSFREE_QUEUE:
+                self.diag.refused("handsfree_queue_full")
+                continue
+            turn = None
+            if self.diag.enabled:
+                turn = self.diag.new_turn("hands_free", audio_ms=round(seg.total_s * 1000),
+                                          speech_ms=round(seg.speech_s * 1000))
+            self.handsfree_queue.append((seg.pcm, end - seg.total_s, end, turn))
+            if self.handsfree_worker is None or self.handsfree_worker.done():
+                self.handsfree_worker = asyncio.get_running_loop().create_task(self.handsfree_run())
+
+    async def handsfree_run(self):
+        """One utterance at a time, in the order spoken, each through listen()
+        like a push to talk. `transcription` is the one running, so Esc and
+        stop cancel it as they cancel a push to talk."""
+        while self.handsfree_queue:
+            pcm, start, end, turn = self.handsfree_queue.popleft()
+            if self.spoke_during(start, end):
+                # Freefall's voice overlapped it: never a request.
+                self.diag.refused("echo", turn=turn)
+                continue
+            self.request_pointer = _point(self.state.get("pointer"))
+            task = asyncio.create_task(self.listen(pcm, diag_turn=turn, handsfree=True))
+            self.transcription = task
+            await asyncio.wait({task})
 
     async def receive(self, msg):
         if isinstance(msg, bytes):
@@ -925,6 +1050,9 @@ class Session:
                 # it (another app in front in Private mode) is unknown.
                 self.state.pop("voice_diagnostics", None)
                 self.state.pop("frontmost_bundle", None)
+                self.state.pop("speaking", None)
+                # Freefall's own voice playing: hands-free hears none of it.
+                self.note_speaking(d.get("speaking"))
                 self.state.update(d)
                 self.state_t = time.monotonic()
                 if "drive_consent" in d:
@@ -968,6 +1096,10 @@ class Session:
                     await self.live_start(d.get("provider"), speak=d.get("speak") is True)
             case "live.stop":
                 await self.live_stop()
+            case "handsfree.set":
+                if not isinstance(d.get("on"), bool):
+                    raise ValueError("invalid hands-free flag")
+                await self.handsfree_set(d["on"])
             case "ax.result":
                 self.resolve(d["query_id"], d)
             case "ax.elements":
@@ -1847,6 +1979,11 @@ class Session:
         if n:
             log(f"Live: {redact(spec)} did not connect; using {backend.name} (same company)")
         self.live = agent
+        if self.handsfree is not None:
+            # One open mic: Live's now.
+            self.handsfree = None
+            self.handsfree_queue.clear()
+            await self.emit("handsfree.state", on=False)
         self.drop_audio()
         self.audio_overflow = False
         await self.emit("live.state", on=True, provider=backend.name, fps=backend.max_fps, audio_rate=24000)
@@ -2004,6 +2141,13 @@ class Session:
             tools = []
             self.drop_audio()
             self.audio_overflow = False
+            if why not in ("superseded_by_new_request", "spoken_stop"):
+                # Esc, Stop, a takeover: what hands-free heard before it is
+                # dropped too. A new request or a spoken stop keeps what the
+                # user said after it.
+                self.handsfree_queue.clear()
+                if self.handsfree is not None:
+                    self.handsfree.drop()
             if self.live is not None:
                 # Live act/draw/delegate tools, not the one calling stop (the
                 # Live `task stop` tool runs this and must finish it).
@@ -2046,6 +2190,10 @@ class Session:
             if self.capture:
                 cleanup.callback(self.capture.stop)
             cleanup.push_async_callback(self.live_stop, notify=False)
+            self.handsfree = None
+            self.handsfree_queue.clear()
+            if self.handsfree_worker and not self.handsfree_worker.done():
+                self.handsfree_worker.cancel()
             if self.warming and not self.warming.done():
                 self.warming.cancel()  # a half-started app-server is closed by shared_client
                 with suppress(asyncio.CancelledError):

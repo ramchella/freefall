@@ -110,6 +110,8 @@ public struct SessionEvents {
     public var liveDiagnostic: (LiveDiagnostic) -> Void = { _ in }
     public var liveTranscript: (LiveTranscript) -> Void = { _ in }
     public var liveActivity: (LiveActivity) -> Void = { _ in }
+    /// The brain's answer to handsfree.set (or hands-free ended by Live).
+    public var handsFreeState: (HandsFreeState) -> Void = { _ in }
     public var axQuery: (AXQuery, Int, Double) -> Void = { _, _, _ in }  // (query, elements, ms)
     /// A point or ink line was shown on the overlay.
     public var guide: (GuideMark) -> Void = { _ in }
@@ -212,7 +214,7 @@ public final class ClientSession {
     var mayTalk: Bool { brainVerified || config.ownerToken == nil }
 
     /// Speaks `say` lines and shown answer cards; nil = silent. Replaceable (tests use a fake).
-    public var speaker: SpeechEngine?
+    public var speaker: SpeechEngine? { didSet { refreshSpeakingSource() } }
 
     /// For a drawing at a point: the window under it (the drawing follows it)
     /// and the password fields of the app to check (frames only). Tests
@@ -254,6 +256,51 @@ public final class ClientSession {
         }
         simulation.targetBrowser = browser
         if let s = config.speech { setSpeech(s, key: config.speechKey) }
+    }
+
+    // MARK: - Hands-free
+
+    /// Hands-free listening on this Mac: on, the open microphone's audio goes
+    /// to the brain only while Freefall is not speaking (and EchoGate.tail
+    /// after). The microphone's thread reads it, the main thread sets it.
+    final class HandsFreeAudio: @unchecked Sendable {
+        private let lock = NSLock()
+        private var on = false
+        private var gate = EchoGate()
+        private var speakingNow: () -> Bool = { false }
+
+        func set(on value: Bool) { lock.withLock { on = value; gate = EchoGate() } }
+        func set(speaking source: @escaping () -> Bool) { lock.withLock { speakingNow = source } }
+        var isOn: Bool { lock.withLock { on } }
+        var speaking: Bool { lock.withLock { on && speakingNow() } }
+        /// (send the chunk, speaking changed). Always send while off.
+        func admit(now: TimeInterval) -> (send: Bool, changed: Bool) {
+            lock.withLock { on ? gate.admit(speaking: speakingNow(), now: now) : (true, false) }
+        }
+    }
+
+    let handsFreeAudio = HandsFreeAudio()
+    /// The connected brain understands handsfree.set (session.created); nil before it says.
+    public private(set) var brainHandsFree: Bool?
+    public var handsFreeOn: Bool { handsFreeAudio.isOn }
+
+    /// Turn hands-free on or off on the brain. The app opens or closes the microphone.
+    public func setHandsFree(_ on: Bool) {
+        // An older brain would refuse an event it does not know.
+        guard brainHandsFree == true else { handsFreeAudio.set(on: false); return }
+        handsFreeAudio.set(on: on)
+        refreshSpeakingSource()
+        events.trace("handsfree.requested", ["on": String(on)])
+        send(EventType.handsFreeSet, HandsFreeSet(on: on))
+        publishState(force: true, pollFocus: false)
+    }
+
+    /// What says Freefall's voice is playing: the speaker of the moment
+    /// (spoken replies, answer cards). Live, with its own voice, is never on
+    /// together with hands-free.
+    func refreshSpeakingSource() {
+        let engine = speaker
+        handsFreeAudio.set(speaking: { [weak engine] in engine?.isSpeaking == true })
     }
 
     /// Swap the voice (Settings > Voice changed): stops the old one first.
@@ -614,6 +661,12 @@ public final class ClientSession {
 
     public func sendAudio(_ chunk: Data, seq: UInt32) {
         guard mayTalk else { return }
+        let echo = handsFreeAudio.admit(now: ProcessInfo.processInfo.systemUptime)
+        if echo.changed {
+            // Tell the brain at once: it drops what it was hearing.
+            DispatchQueue.main.async { [weak self] in self?.publishState(force: true, pollFocus: false) }
+        }
+        guard echo.send else { return }  // Freefall's own voice: never sent with the open mic
         talk.keep(chunk)
         connection.send(media: MediaFrame(kind: .pcm16, ts: clock.now(), seq: seq, payload: chunk))
     }
@@ -1018,6 +1071,7 @@ public final class ClientSession {
                                    hasTarget: config.isPrivate, targetPID: targetPID),
             frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil))
         s.voice_diagnostics = voiceDiagnostics ? true : nil
+        s.speaking = handsFreeAudio.isOn ? handsFreeAudio.speaking : nil
         s.frames_held = framesHeld?.why.rawValue
         s.frames_held_since = framesHeld?.since
         // Only on change, and the pointer only coarsely, to keep traffic low.
@@ -1044,6 +1098,7 @@ public final class ClientSession {
             guard !brainVerified else { return }  // one per session
             if let c = try? env.payload(SessionCreated.self), created(c) {
                 sessionID = c.session
+                brainHandsFree = c.handsfree == true
                 seenCmds.reset()  // a new session numbers its commands from 1 again
                 events.connected(c)
             }
@@ -1124,6 +1179,12 @@ public final class ClientSession {
                 overlay?.model.set(state: l.on && config.sendsMicrophone ? .listening : .idle)
                 if let e = l.error { overlay?.model.showError(e) }
                 events.liveState(l)
+            }
+        case EventType.handsFreeState:
+            if let h = try? env.payload(HandsFreeState.self) {
+                if !h.on { handsFreeAudio.set(on: false) }
+                events.trace("handsfree.state", ["on": String(h.on), "refused": String(h.error != nil)])
+                events.handsFreeState(h)
             }
         case EventType.liveDiagnostic:
             if voiceDiagnostics, let d = try? env.payload(LiveDiagnostic.self) { events.liveDiagnostic(d) }

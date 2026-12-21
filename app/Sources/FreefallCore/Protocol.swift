@@ -25,12 +25,15 @@ public enum EventType {
     public static let answerInsert = "answer.insert"
     /// The user cleared, dismissed or paused drawings, or one moved (docs/draw.md).
     public static let drawEvent = "draw.event"
+    /// Hands-free listening on this Mac on or off (only when session.created says handsfree).
+    public static let handsFreeSet = "handsfree.set"
     // brain -> client
     public static let liveState = "live.state"
     public static let liveTranscript = "live.transcript"
     public static let liveDiagnostic = "live.diagnostic"
     public static let liveActivity = "live.activity"
     public static let axQuery = "ax.query"
+    public static let handsFreeState = "handsfree.state"
     public static let sessionCreated = "session.created"
     public static let labelUpdated = "computer.label.updated"
     public static let commands = "computer.commands"
@@ -220,6 +223,24 @@ public struct LiveStart: Codable, Equatable, Sendable {
     public init(provider: String? = nil, speak: Bool? = nil) {
         self.provider = provider
         self.speak = speak
+    }
+}
+
+/// Hands-free listening on this Mac: the mic stays open and the brain cuts
+/// it into utterances, each handled like a push to talk.
+public struct HandsFreeSet: Codable, Equatable, Sendable {
+    public var on: Bool
+    public init(on: Bool) { self.on = on }
+}
+
+/// The brain's answer to `handsfree.set` (and hands-free ended by Live).
+/// `error`: why it did not turn on, in words for the user.
+public struct HandsFreeState: Codable, Equatable, Sendable {
+    public var on: Bool
+    public var error: String?
+    public init(on: Bool, error: String? = nil) {
+        self.on = on
+        self.error = error
     }
 }
 
@@ -444,6 +465,9 @@ public struct ClientState: Codable, Equatable, Sendable {
     /// While the app holds every frame (a password field it cannot hide,
     /// or no Accessibility access): the reason, and since when (session clock).
     public var voice_diagnostics: Bool? = nil
+    /// Freefall's own voice is playing; sent only with hands-free on (the
+    /// brain ignores the open mic then, and for 400 ms after).
+    public var speaking: Bool? = nil
     public var frames_held: String? = nil
     public var frames_held_since: Double? = nil
     public init(held: [String], frontmostApp: String?, pointerX: Double, pointerY: Double, axFocus: (role: String, title: String)? = nil,
@@ -491,6 +515,8 @@ public struct FrameMeta: Codable, Equatable, Sendable {
 
 public struct SessionCreated: Codable, Equatable, Sendable {
     public var routines: Bool? = nil
+    /// The brain accepts handsfree.set. Absent from older brains: hands-free is hidden.
+    public var handsfree: Bool? = nil
     public var foreground_elements: Bool? = nil
     public var session: String
     public var brain: String?

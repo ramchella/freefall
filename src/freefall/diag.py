@@ -333,6 +333,7 @@ class Diag:
                     "focus_role": focus.get("role") if isinstance(focus, dict) else None,
                     "frames_held": d.get("frames_held"),
                     "held": d.get("held") or None,
+                    "speaking": d.get("speaking") or None,
                 }
                 key = json.dumps(summary, sort_keys=True, default=str)
                 if key != getattr(self, "_last_state", None):
@@ -361,6 +362,8 @@ class Diag:
                         approved=d.get("approved"), waited_ms=self._waited(d.get("confirm_id")))
             case "computer.input.nack":
                 self.ev("cancel.requested", initiator="client_input", scope=d.get("scope"))
+            case "handsfree.set":
+                self.ev("client.handsfree.set", on=d.get("on"))
             case "live.start" | "live.stop" | "task.activate" | "task.dismiss" | "task.finish" | "answer.insert":
                 self.ev("client." + kind, provider=d.get("provider"), task=d.get("task_id"))
             case "ax.result":

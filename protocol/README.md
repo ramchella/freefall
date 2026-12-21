@@ -79,6 +79,21 @@ Wait for `session.created.routines == true` before sending `routines.set`.
 That message replaces the named plans in this session only. An empty list
 clears them. Registration never starts a task or reads another client's files.
 
+## Hands-free listening
+
+Wait for `session.created.handsfree == true` before sending `handsfree.set`
+(an older brain refuses events it does not know; the app hides the switch).
+`{"on": true}` asks the brain to cut the open microphone into utterances; the
+brain answers `handsfree.state`. It refuses (`on: false` with `error`) unless
+speech-to-text runs on this computer, so no audio leaves it. Open the
+microphone only after `on: true`, stream `audio_in` as in Live, and close it
+before sending `{"on": false}`. Each utterance (energy VAD: 120 ms of speech
+opens it, 700 ms of quiet ends it, 30 s at most, under 300 ms of speech is
+dropped) is handled like a push to talk: a stop word stops, anything else
+replaces the user's running task. Report `client.state.speaking` while
+Freefall's own voice plays and send no audio then: the brain drops what it was
+hearing and ignores audio until 400 ms after it stops.
+
 In Private mode, the last `task.updated` for a successful, user-started
 planner task can include a `routine` candidate. Offer it for review before
 saving. A done status alone is insufficient. Each step names a role and

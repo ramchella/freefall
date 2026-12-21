@@ -39,6 +39,8 @@ pub mod ev {
     /// TODO(draw): drawing feedback (docs/draw.md); sent only by clients with
     /// the `draw` capability, which this client does not have yet.
     pub const DRAW_EVENT: &str = "draw.event";
+    /// macOS app only so far: hands-free listening on this Mac.
+    pub const HANDSFREE_SET: &str = "handsfree.set";
     // brain -> client
     pub const SESSION_CREATED: &str = "session.created";
     pub const LABEL_UPDATED: &str = "computer.label.updated";
@@ -56,9 +58,10 @@ pub mod ev {
     pub const LIVE_DIAGNOSTIC: &str = "live.diagnostic";
     pub const LIVE_ACTIVITY: &str = "live.activity";
     pub const AX_QUERY: &str = "ax.query";
+    pub const HANDSFREE_STATE: &str = "handsfree.state";
 }
 
-pub const CLIENT_TO_BRAIN: [&str; 19] = [
+pub const CLIENT_TO_BRAIN: [&str; 20] = [
     ev::SESSION_CREATE,
     ev::INPUT_TEXT_APPEND,
     ev::INPUT_AUDIO_END,
@@ -78,8 +81,9 @@ pub const CLIENT_TO_BRAIN: [&str; 19] = [
     ev::ROUTINES_SET,
     ev::ANSWER_INSERT,
     ev::DRAW_EVENT,
+    ev::HANDSFREE_SET,
 ];
-pub const BRAIN_TO_CLIENT: [&str; 16] = [
+pub const BRAIN_TO_CLIENT: [&str; 17] = [
     ev::SESSION_CREATED,
     ev::LABEL_UPDATED,
     ev::COMMANDS,
@@ -96,6 +100,7 @@ pub const BRAIN_TO_CLIENT: [&str; 16] = [
     ev::LIVE_DIAGNOSTIC,
     ev::LIVE_ACTIVITY,
     ev::AX_QUERY,
+    ev::HANDSFREE_STATE,
 ];
 
 /// Capabilities this skeleton implements. `live` and `voice.out` come later.

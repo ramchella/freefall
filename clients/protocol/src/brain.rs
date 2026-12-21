@@ -177,6 +177,9 @@ pub struct ClientState {
     pub ax_focus: Option<AxFocus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_diagnostics: Option<bool>,
+    /// Freefall's own voice is playing: hands-free ignores the open mic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaking: Option<bool>,
     /// While the client holds frames (a password field it cannot hide, or
     /// no Accessibility access): the reason, and since when.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -217,6 +220,13 @@ pub struct LiveStart {
     /// Spoken replies are opt-in: anything but true keeps the voice silent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speak: Option<bool>,
+}
+
+/// Hands-free listening on this Mac on or off.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HandsFreeSet {
+    pub on: bool,
 }
 
 /// One row of the accessibility table. Role and names are untrusted app text.
@@ -387,6 +397,7 @@ pub enum ClientEvent {
     RoutinesSet(RoutinesSet),
     AnswerInsert(AnswerInsert),
     DrawEvent(DrawEvent),
+    HandsFreeSet(HandsFreeSet),
 }
 
 /// One received text frame: the envelope's fields and the decoded event.
@@ -425,6 +436,7 @@ impl ClientEvent {
             ev::ROUTINES_SET => ClientEvent::RoutinesSet(d(kind, data)?),
             ev::ANSWER_INSERT => ClientEvent::AnswerInsert(d(kind, data)?),
             ev::DRAW_EVENT => ClientEvent::DrawEvent(d(kind, data)?),
+            ev::HANDSFREE_SET => ClientEvent::HandsFreeSet(d(kind, data)?),
             other if BRAIN_TO_CLIENT.contains(&other) => return Err(format!("{other} goes brain to client")),
             other => return Err(format!("unknown event {other}")),
         })
@@ -452,6 +464,7 @@ impl ClientEvent {
             ClientEvent::RoutinesSet(_) => ev::ROUTINES_SET,
             ClientEvent::AnswerInsert(_) => ev::ANSWER_INSERT,
             ClientEvent::DrawEvent(_) => ev::DRAW_EVENT,
+            ClientEvent::HandsFreeSet(_) => ev::HANDSFREE_SET,
         }
     }
 }
@@ -568,6 +581,15 @@ pub struct LiveState {
     pub fps: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_rate: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// The brain's answer to `handsfree.set`; `error` says why it stayed off.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HandsFreeState {
+    pub on: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }

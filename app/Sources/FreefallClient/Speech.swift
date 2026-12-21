@@ -15,6 +15,8 @@ public protocol SpeechEngine: AnyObject {
     func speak(_ text: String)
     /// Stop now and drop everything queued.
     func stop()
+    /// A line is playing or queued (hands-free hears nothing then).
+    var isSpeaking: Bool { get }
 }
 
 /// What the user picked in Settings > Voice.
@@ -93,6 +95,8 @@ public final class SystemSpeech: SpeechEngine {
     }
 
     public func stop() { synth.stopSpeaking(at: .immediate) }
+
+    public var isSpeaking: Bool { synth.isSpeaking }
 
     /// Installed voices for the Settings picker: (identifier, "Name (language)").
     public static var voices: [(id: String, name: String)] {
@@ -222,6 +226,11 @@ public final class OpenAISpeech: SpeechEngine {
             return nil
         }
         return queue.removeFirst()
+    }
+
+    public var isSpeaking: Bool {
+        let pending = lock.withLock { worker != nil }
+        return pending || (sink as? VoicePlayer)?.isPlaying == true || fallback?.isSpeaking == true
     }
 
     func current(_ gen: Int) -> Bool {

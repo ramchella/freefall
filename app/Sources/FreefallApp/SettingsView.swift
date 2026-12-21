@@ -376,8 +376,16 @@ struct SettingsView: View {
                     }
                 }
                 LabeledContent("Format") { Text("24 kHz mono, 40 ms chunks").font(T.mono).foregroundStyle(P.ink2) }
-                Text("The microphone opens while you hold the talk keys, and stays open while Live is on. A chosen microphone that is unplugged falls back to the system default.")
+                Text("The microphone opens while you hold the talk keys, and stays open while Live or Hands-free is on. A chosen microphone that is unplugged falls back to the system default.")
                     .font(T.callout).foregroundStyle(P.ink2)
+                Toggle(isOn: Binding(get: { state.handsFree }, set: { state.setHandsFree($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hands-free (on this Mac)")
+                        Text("Off by default. The microphone stays open and each thing you say runs like a push to talk, without the talk keys. Say \u{201C}stop\u{201D} to stop. It works only with a speech model on this Mac (Speech recognition, below), so nothing you say goes to a cloud. Freefall does not listen while it speaks.")
+                            .font(T.callout).foregroundStyle(P.ink2)
+                    }
+                }
+                .disabled(!HandsFree.shown(brainSupports: state.brainHandsFree, on: state.handsFree))
             }
             Section(header: FormHeader("Speech to text")) {
                 Toggle(isOn: Binding(get: { state.voiceLocal }, set: { on in state.setVoiceLocal(on) })) {

@@ -275,6 +275,9 @@ public final class VoicePlayer {
         }
     }
 
+    /// Audio is scheduled that the output has not played back yet.
+    public var isPlaying: Bool { started && lock.withLock { scheduled > played } }
+
     /// Barge-in: drop whatever is still queued. `reason` names who asked.
     public func flush(reason: String) {
         guard started else { return }
