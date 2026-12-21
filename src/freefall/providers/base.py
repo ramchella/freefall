@@ -169,7 +169,8 @@ def unreadable_reply(exc: BaseException) -> bool:
     error on line 3: unexpected EOF" ("qwen tool call parsing failed" in its
     log). The request itself was fine, so planning the turn once more can
     work. Any other provider error is not this."""
-    if not isinstance(exc, ProviderError):
+    if not isinstance(exc, ProviderError) or _status(exc) in (401, 403):
+        # A refused key is not an unreadable reply, whatever its body quotes.
         return False
     text = str(exc).lower()
     return "xml syntax error" in text or "tool call parsing failed" in text
