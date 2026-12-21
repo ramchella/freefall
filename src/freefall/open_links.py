@@ -23,9 +23,17 @@ def instant_link(name: str) -> str | None:
     """
     host = re.split(r"[/#?]", name, maxsplit=1)[0]
     domain, _, port = host.partition(":")
+    # "localhost:3000" is a local dev server, not the URL scheme "localhost".
+    # Loopback servers rarely have a certificate, so use http (public #1116).
+    if domain.lower() in {"localhost", "127.0.0.1"} and port.isdecimal():
+        return "http://" + name
     # Preserve bundle identifiers and common local names such as Notes.app.
+    # A dual identity (.app, .md are real TLDs too) is decided by a port: an
+    # explicit decimal port can only follow a network host, never a local name.
     local = domain.lower().startswith(("com.", "org.", "net.", "io.")) and domain.count(".") >= 2
-    local |= domain.lower().endswith((".app", ".exe", ".txt", ".md", ".pdf", ".docx", ".xlsx"))
+    local |= domain.lower().endswith((".app", ".exe", ".txt", ".md", ".pdf", ".docx", ".xlsx")) and not (
+        port and port.isdecimal()
+    )
     # .zip and .mov are real TLDs, but "invoice.zip" or "clip.mov" after open
     # is a file, never a website anyone can register. An explicit https:// link
     # still opens.
