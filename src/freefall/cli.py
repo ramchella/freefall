@@ -1060,7 +1060,12 @@ async def _run_async(args, cfg: Config) -> int:
     live = bool(args.live)
     clock = SessionClock()
     out = Printer(clock)
-    tele = Telemetry(cfg.runs_dir, clock)
+    try:
+        tele = Telemetry(cfg.runs_dir, clock)
+    except OSError as exc:
+        # A runs dir that cannot be created is the user's to fix, not a crash.
+        print(f"error: cannot write the run log in {cfg.runs_dir}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
     mode = "LIVE" if live else "dry-run (nothing is injected)"
     out(f"freefall {__version__} | mode={mode} | session {tele.session_id}")
 
