@@ -95,6 +95,13 @@ ADOPT_NEVER = frozenset(
         "com.apple.coreservices.uiagent",
         "com.apple.usernotificationcenter",
         "com.apple.localauthentication.uiagent",
+        # Windows (the executable, as WindowsFrontApp.bundle_id names it):
+        # the credential prompt, UAC, SmartScreen, sign-in and lock screen.
+        "credentialuibroker.exe",
+        "consent.exe",
+        "smartscreen.exe",
+        "logonui.exe",
+        "lockapp.exe",
     }
 )
 RETARGET_POLL_S = 0.05
