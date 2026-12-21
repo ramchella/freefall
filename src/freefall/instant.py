@@ -224,6 +224,10 @@ def _quoted(s: str) -> str | None:
         return s[1:-1]
     if len(s) >= 2 and s[0] == "“" and s[-1] == "”":
         return s[1:-1]
+    # Curly single quotes (public #1092). match() has already turned ’ into ',
+    # so ‘hello’ arrives as ‘hello'.
+    if len(s) >= 2 and s[0] == "‘" and s[-1] in "’'":
+        return s[1:-1]
     return None
 
 
@@ -236,6 +240,8 @@ def _task_between_quotes(body: str, mark: str) -> bool:
     word apostrophes ("Don't") are ignored for this check only.
     """
     body = re.sub(r"\\.", "", body)
+    if mark == "‘":
+        body, mark = body.replace("‘", "'").replace("’", "'"), "'"
     if mark == "“":
         body = body.replace("”", mark)
     elif mark == "'":

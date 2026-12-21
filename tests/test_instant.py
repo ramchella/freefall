@@ -28,6 +28,8 @@ from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connect
     "text, kind, extra",
     [
         ("scroll down", "scroll", dict(dy=360)),
+        ("type ‘hello’", "type", dict(text="hello")),
+        ("type ‘don’t’", "type", dict(text="don't")),
         ("Scroll up 5", "scroll", dict(dy=-600)),
         ("scroll down by 2 notches", "scroll", dict(dy=240)),
         ("scroll down a bit", "scroll", dict(dy=120)),
@@ -762,6 +764,7 @@ def test_press_with_an_empty_or_extra_key_goes_to_the_model(text):
     [
         'type "Ada" then press Tab and type "Lovelace"',
         'type "Ada" into "First Name"',
+        "type ‘Ada’ into ‘First Name’",
         "type 'Ada' into John's 'First Name'",
         r'type "Say \"yes\"" then type "no"',
         "type “Ada”, THEN type “Lovelace”",
