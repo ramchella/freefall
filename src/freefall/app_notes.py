@@ -77,10 +77,12 @@ def app_key(name: str) -> str:
     """How app names are compared: case, spaces and a trailing .app or .exe
     do not matter ("Mail", "mail.app"). Matching is exact otherwise, so notes
     for "Mail" never reach "Mailspring"."""
-    key = name.strip().lower()
-    for suffix in (".app", ".exe"):
-        key = key.removesuffix(suffix)
-    return key.strip()
+    key = name.strip()
+    # One suffix only ("Mail.exe.app" is not Mail), and stripped before
+    # lowercasing: a final capital sigma lowers to "ς" only at the end.
+    if key[-4:].lower() in (".app", ".exe"):
+        key = key[:-4]
+    return key.lower().strip()
 
 
 def shown_name_hint(app: str, running) -> str | None:

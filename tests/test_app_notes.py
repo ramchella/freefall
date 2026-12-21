@@ -650,3 +650,11 @@ def test_versionless_app_notes_can_still_be_edited(store):
     store.path.write_text(json.dumps({"apps": {"Mail": ["First"]}}), encoding="utf-8")
 
     assert store.add("Mail", "Second") == ("Mail", ["First", "Second"])
+
+
+def test_app_key_strips_one_suffix_before_lowercasing():
+    # upstream #1842: a final capital sigma lowers differently before ".app".
+    assert app_key("ΦΩΣ.app") == app_key("ΦΩΣ")
+    # upstream #1987: two suffixes are a different app, not Mail.
+    assert app_key("Mail.exe.app") == "mail.exe" != app_key("Mail")
+    assert app_key("NOTEPAD.EXE") == app_key("Notepad")
