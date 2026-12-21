@@ -33,6 +33,9 @@ if "%CODE%"=="0" goto ready
 rem 3: another Freefall's brain answers and serves only the Freefall that
 rem started it. A second brain could not get the port: say so instead.
 if "%CODE%"=="3" goto other_freefall
+rem 1073751882: Windows refused to load the client (App Control or Smart App
+rem Control and the unsigned client, public #1826). It cannot print why itself.
+if "%CODE%"=="1073751882" goto policy_block
 if not "%CODE%"=="1" goto client_failed
 rem No brain answers: start one, but only when its files are there. A brain
 rem that already answers needs only the bundled Python (it asks for tasks).
@@ -55,6 +58,7 @@ start "Freefall brain" /min "%HERE%freefall-brain.cmd" --only-named-hosted
 for /l %%i in (1,1,60) do (
   timeout /t 1 /nobreak >nul
   "%CLIENT%" --fake >nul 2>&1 && goto ready
+  if errorlevel 1073751882 if not errorlevel 1073751883 goto policy_block
 )
 echo The brain did not answer within a minute. Open the "Freefall brain"
 echo window on the taskbar to see why.
@@ -77,6 +81,16 @@ goto stop
 echo Freefall cannot start: the Windows client is missing:
 echo   "%CLIENT%"
 echo Reinstall Freefall to put it back.
+goto stop
+
+:policy_block
+echo Freefall cannot start: the Windows client exited with code 1073751882:
+echo   "%CLIENT%"
+echo Windows App Control, including Smart App Control, may have blocked this
+echo unsigned file. Smart App Control has no per app override, and reinstalling
+echo will not change it. In Event Viewer, Applications and Services Logs,
+echo Microsoft, Windows, CodeIntegrity, Operational, event 3077 names the file
+echo when that is the cause.
 goto stop
 
 :client_failed

@@ -213,6 +213,12 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     assert 'if not "%CODE%"=="1" goto client_failed' in body
     assert "if not errorlevel 1 goto ready" not in body, "a negative code is not ready"
     assert '"%CLIENT%" --fake >nul 2>&1 && goto ready' in body
+    # Public #1826: Windows refusing to load the unsigned client (1073751882)
+    # is named, at the first check and while waiting for the brain.
+    assert 'if "%CODE%"=="1073751882" goto policy_block' in body
+    assert "if errorlevel 1073751882 if not errorlevel 1073751883 goto policy_block" in body
+    for phrase in ("Smart App Control", "no per app override", "CodeIntegrity", "event 3077"):
+        assert phrase in START, phrase
     probes = re.findall(r'"%CLIENT%"[^\n]*>nul', body)
     assert len(probes) == 2 and all("--fake" in p for p in probes), probes
     # Says plainly, before anything, that the Windows preview does not act yet.
@@ -302,6 +308,16 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     stopped(run([], client=False), "client is missing", client)
     stopped(run([2]), "code 2:", client)
     stopped(run([-1073741515]), "code -1073741515:", client)
+    # Public #1826: a policy block is named, first check or while waiting;
+    # its neighbours stay generic failures.
+    blocked = 1073751882
+    stopped(run([blocked]), f"code {blocked}:", client, "Smart App Control", "event 3077")
+    code, out, probes, _ = run([1, blocked])
+    assert code == 1 and probes == 2 and "Smart App Control" in out and "Freefall is ready" not in out, out
+    for other in (blocked - 1, blocked + 1):
+        result = run([other])
+        stopped(result, f"code {other}:", client)
+        assert "Smart App Control" not in result[1], result[1]
     # Another Freefall's brain answers and serves only its own Freefall (exit 3):
     # say so at once instead of starting a brain that cannot get the port.
     stopped(run([3]), "Freefall is already running", '"Freefall brain" window')
