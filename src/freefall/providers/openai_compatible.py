@@ -134,8 +134,10 @@ class OpenAICompatibleProvider:
             base_url=self.base_url,
             model_spec=self.name,
         ):
-            if "error" in ev:
-                err = ev["error"]
+            # Some servers send `"error": null` on every ordinary chunk: only
+            # an error value is an error.
+            err = ev.get("error")
+            if err is not None:
                 msg = err.get("message", "") if isinstance(err, dict) else str(err)
                 raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
             for choice in ev.get("choices") or []:
@@ -149,9 +151,13 @@ class OpenAICompatibleProvider:
                 if reason == "length":
                     self.timing.truncated = True
             usage = ev.get("usage")
-            if usage:
-                self.timing.input_tokens = usage.get("prompt_tokens")
-                self.timing.output_tokens = usage.get("completion_tokens")
+            if isinstance(usage, dict):
+                # A server can report the counts across several chunks: one
+                # that leaves a count out (or null) keeps the one already seen.
+                if usage.get("prompt_tokens") is not None:
+                    self.timing.input_tokens = usage["prompt_tokens"]
+                if usage.get("completion_tokens") is not None:
+                    self.timing.output_tokens = usage["completion_tokens"]
         mark_finished(self.timing, reasons)
         self.timing.mark_done()
 

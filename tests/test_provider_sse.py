@@ -94,3 +94,35 @@ def test_sse_lines_split_only_at_cr_lf_and_crlf_even_across_chunks():
         "data: d" + LS + "e",
     ]
     assert asyncio.run(lines(["x\r", "", "\ny\r\n\r\n"])) == ["x", "y", ""]
+
+
+def _stream_with_provider(monkeypatch, body: str):
+    async def stream():
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, text=body))
+        async with httpx.AsyncClient(transport=transport) as client:
+            monkeypatch.setattr(_http, "client", lambda base_url: client)
+            provider = OpenAICompatibleProvider("test", None, "https://example.invalid")
+            return provider, [s async for s in provider.stream([Message("user", "hello")])]
+
+    return asyncio.run(stream())
+
+
+def test_a_null_error_field_on_an_ordinary_chunk_is_not_an_error(monkeypatch):
+    """Upstream #253: some servers send `"error": null` on every chunk; the
+    reply was read as "error: None" and the turn failed."""
+    body = 'data: {"error": null, "choices": [{"delta": {"content": "click 10 20\\n"}}]}\n\ndata: [DONE]\n\n'
+    assert collect(monkeypatch, body) == ["click 10 20\n"]
+    with pytest.raises(ProviderError, match="rate limit exceeded"):
+        collect(monkeypatch, 'data: {"error": {"message": "rate limit exceeded"}}\n\n')
+
+
+def test_a_usage_chunk_that_leaves_a_count_out_keeps_the_count_already_seen(monkeypatch):
+    """Upstream #253: counts reported across chunks were overwritten with None."""
+    body = (
+        'data: {"choices": [{"delta": {"content": "wait 5\\n"}}], "usage": {"prompt_tokens": 120}}\n\n'
+        'data: {"choices": [], "usage": {"prompt_tokens": null, "completion_tokens": 14}}\n\n'
+        "data: [DONE]\n\n"
+    )
+    provider, out = _stream_with_provider(monkeypatch, body)
+    assert out == ["wait 5\n"]
+    assert (provider.timing.input_tokens, provider.timing.output_tokens) == (120, 14)
