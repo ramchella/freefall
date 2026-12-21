@@ -295,7 +295,9 @@ DENY_TEXT = re.compile(
 # tools that run or install code straight from the web (mshta, regsvr32 /i:,
 # msiexec /i URL, rundll32), the ones used to fetch it (certutil -urlcache,
 # bitsadmin /transfer), and firewall, event log and backup commands that take
-# protection or evidence away (also `wmic /node:x shadowcopy delete`). Each
+# protection or evidence away (also `wmic /node:x shadowcopy delete`).
+# robocopy /MIR and /PURGE delete every file in the destination that the
+# source lacks, as del does (a plain robocopy copy passes). Each
 # names the dangerous use, not the tool: `msiexec /i setup.msi` and
 # `certutil -hashfile` pass.
 _WIN_COMMANDS = (
@@ -419,6 +421,7 @@ WINDOWS_DENY_TEXT = re.compile(
           | reg(?:\.exe)?\s+(?:delete|import|restore)\b
           | vssadmin(?:\.exe)?\s+delete\b
           | wmic(?:\.exe)?\s++shadowcopy\b[^;&|\r\n]*?\bdelete\b
+          | robocopy(?:\.exe)?\s[^;&|\r\n]*?\s/(?:mir|purge)\b
           | """
     + _PS_RUNS_ENCODED
     + r"""

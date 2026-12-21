@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -104,6 +104,14 @@ DENIED = [
     "if errorlevel 1 taskkill /f /im app.exe",
     "echo hi & for %f in (C:\\x\\*) do del %f",
     "for %f in (*) do if exist %f del %f",
+    # robocopy /MIR and /PURGE delete destination files the source lacks (#1519).
+    "robocopy src dst /mir",
+    "robocopy src dst /MIR /R:0 /W:0",
+    "robocopy.exe src dst /purge",
+    "robocopy C:\\src C:\\dst /e /purge /nfl",
+    "cmd /c robocopy src dst /mir",
+    "powershell -c \"robocopy src dst /mir\"",
+    "start robocopy src dst /purge",
 ]
 
 ALLOWED = [
@@ -160,10 +168,14 @@ ALLOWED = [
     "for each file do del later",
     "if not sure, rm nothing",
     "git status",
+    "robocopy src dst /e /copyall",
+    "robocopy src dst /s /r:2 /w:1",
+    "robocopy.exe C:\\src C:\\dst file.txt",
+    "echo robocopy src dst /mir",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for "]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps", '"a\\', '"\\', "'a b\\", "conhost ", "wt -w 0 ", "pcalua -a ", "if ", "if not ", "if exist x ", "for /r x ", "for %f in (", "for %f in (x) do ", "if a==", "@for ", "robocopy "]
 
 
 @pytest.mark.parametrize("text", DENIED)

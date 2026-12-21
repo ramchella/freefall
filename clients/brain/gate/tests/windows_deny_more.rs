@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -91,6 +91,14 @@ const DENIED: &[&str] = &[
     r"if errorlevel 1 taskkill /f /im app.exe",
     r"echo hi & for %f in (C:\x\*) do del %f",
     r"for %f in (*) do if exist %f del %f",
+    // robocopy /MIR and /PURGE delete destination files the source lacks (#1519).
+    r#"robocopy src dst /mir"#,
+    r#"robocopy src dst /MIR /R:0 /W:0"#,
+    r#"robocopy.exe src dst /purge"#,
+    r#"robocopy C:\src C:\dst /e /purge /nfl"#,
+    r#"cmd /c robocopy src dst /mir"#,
+    r#"powershell -c "robocopy src dst /mir""#,
+    r#"start robocopy src dst /purge"#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -147,6 +155,10 @@ const ALLOWED: &[&str] = &[
     r"for each file do del later",
     r"if not sure, rm nothing",
     "git status",
+    r#"robocopy src dst /e /copyall"#,
+    r#"robocopy src dst /s /r:2 /w:1"#,
+    r#"robocopy.exe C:\src C:\dst file.txt"#,
+    r#"echo robocopy src dst /mir"#,
 ];
 
 const UNITS: &[&str] = &[
@@ -178,6 +190,7 @@ const UNITS: &[&str] = &[
     r"for %f in (x) do ",
     r"if a==",
     r"@for ",
+    r"robocopy ",
 ];
 
 #[test]
