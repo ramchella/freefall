@@ -1019,7 +1019,7 @@ public final class ClientSession {
         s.frontmost_bundle = Self.reportedBundle(
             Self.reportedFrontmost(name: front?.bundleIdentifier, pid: front?.processIdentifier,
                                    hasTarget: config.isPrivate, targetPID: targetPID),
-            frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil))
+            frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil, waitForLaunch: false))
         s.voice_diagnostics = voiceDiagnostics ? true : nil
         s.frames_held = framesHeld?.why.rawValue
         s.frames_held_since = framesHeld?.since

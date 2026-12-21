@@ -239,12 +239,19 @@ public final class Executor {
     // MARK: - Target resolution
 
     public func targetPID(at point: CGPoint?) -> pid_t? {
+        targetPID(at: point, waitForLaunch: true)
+    }
+
+    /// Only input may wait for a pending Background launch and consume it.
+    /// A state report runs on the main thread, which updates the running app
+    /// list the wait polls: waiting there would freeze the app every tick.
+    func targetPID(at point: CGPoint?, waitForLaunch: Bool) -> pid_t? {
         if targetApp != nil { return resolvedTargetPID() }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
         if let path = launchingPath {
             // A Background `open` of an app still launching: its keys wait for
             // it, and never go to the app used before or the one in front.
-            guard let pid = waitRunning(path) else { return nil }
+            guard waitForLaunch, let pid = waitRunning(path) else { return nil }
             launchingPath = nil
             lastPID = pid
             return pid
