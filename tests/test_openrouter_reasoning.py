@@ -17,6 +17,7 @@ import httpx
 import pytest
 
 from freefall.providers.base import Message, ProviderError
+from freefall.providers import openrouter
 from freefall.providers.openrouter import REASONING_HEADROOM, OpenRouterProvider
 
 MANDATORY = {"error": {"message": "Reasoning is mandatory for this endpoint and cannot be disabled.", "code": 400}}
@@ -50,6 +51,11 @@ def run(provider, replies, max_tokens=600):
         return asyncio.run(go()), seen
 
 
+@pytest.fixture(autouse=True)
+def _forget_mandatory_models(monkeypatch):
+    monkeypatch.setattr(openrouter, "_reasoning_mandatory_models", set())
+
+
 def provider(model="google/gemini-3.8-flash"):
     return OpenRouterProvider(model, "sk-or-test", "https://openrouter.ai/api/v1")
 
@@ -72,6 +78,21 @@ def test_mandatory_reasoning_retries_once_at_low_effort_with_headroom():
     # Later turns go straight to the working request.
     _, (third,) = run(p, [sse("done ok")])
     assert third["reasoning"] == {"effort": "low", "exclude": True}
+
+
+def test_a_new_provider_for_the_next_task_skips_the_known_refusal():
+    # Upstream #2532: every task builds a new provider (server/session.py), so
+    # remembering it on the instance alone resent the screen once per task.
+    run(provider(), [httpx.Response(400, json=MANDATORY), sse("click 1 2")])
+    _, (body,) = run(provider(), [sse("done ok")])
+    assert body["reasoning"] == {"effort": "low", "exclude": True}
+    assert body["max_tokens"] == 600 + REASONING_HEADROOM
+    # Only for that model and endpoint.
+    _, (other,) = run(provider("google/gemini-3.1-flash-lite"), [sse("done ok")])
+    assert other["reasoning"] == {"enabled": False}
+    elsewhere = OpenRouterProvider("google/gemini-3.8-flash", "k", "https://proxy.invalid/v1")
+    _, (body,) = run(elsewhere, [sse("done ok")])
+    assert body["reasoning"] == {"enabled": False}
 
 
 def test_other_400s_are_not_retried():
