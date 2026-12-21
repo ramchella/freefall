@@ -271,7 +271,9 @@ const CONTENT: [&str; 2] = ["text", "image"];
 /// Build the numbered element table of the bound target: enabled controls,
 /// then disabled ones, then text and images, each in reading order; at most
 /// 150 (`truncated` when more). Nodes of other processes, secure fields and
-/// their subtrees, and nodes whose centre is outside the frame are dropped.
+/// their subtrees are dropped. A node needs positive dimensions and a centre
+/// inside the frame to be listed (as the brain requires on receipt), but its
+/// children can qualify independently.
 pub fn element_table(roots: &[AxNode], binding: TargetBinding, frame: [u32; 2]) -> (Vec<AxElement>, bool) {
     let (entries, truncated) = table_entries(roots, binding, frame);
     (entries.into_iter().map(|e| e.element).collect(), truncated)
@@ -301,8 +303,9 @@ pub(crate) fn table_entries(roots: &[AxNode], binding: TargetBinding, frame: [u3
         if n.secure || n.owner != Some(binding) {
             return; // the whole subtree
         }
-        let (cx, cy) = (n.rect[0] + n.rect[2] / 2, n.rect[1] + n.rect[3] / 2);
-        let inside = cx >= 0 && cy >= 0 && cx < frame[0] as i64 && cy < frame[1] as i64;
+        let [x, y, w, h] = n.rect;
+        let (cx, cy) = (x + w / 2, y + h / 2);
+        let inside = w > 0 && h > 0 && cx >= 0 && cy >= 0 && cx < frame[0] as i64 && cy < frame[1] as i64;
         let group = if CONTROLS.contains(&n.role.as_str()) {
             Some(if n.enabled { 0 } else { 1 })
         } else if CONTENT.contains(&n.role.as_str()) {
@@ -593,6 +596,30 @@ mod tests {
             ok.dialog.as_deref(),
             Some("Confirm Delete Report 12? This cannot be undone. Keep title")
         );
+    }
+
+    #[test]
+    fn empty_controls_do_not_count_toward_the_element_limit() {
+        let mut roots = vec![node("button", "Empty", APP, [0; 4]); MAX_ELEMENTS];
+        roots.push(node("button", "Save", APP, [20, 20, 80, 30]));
+
+        let (table, truncated) = element_table(&roots, APP, [400, 300]);
+        assert!(!truncated);
+        assert_eq!(table.len(), 1);
+        assert_eq!(table[0].n, Some(1));
+        assert_eq!(table[0].title.as_deref(), Some("Save"));
+    }
+
+    #[test]
+    fn non_positive_bounds_skip_the_node_but_keep_visible_children() {
+        for (w, h) in [(0, 10), (10, 0), (-1, 10), (10, -1)] {
+            let mut parent = node("row", "Empty", APP, [10, 10, w, h]);
+            parent.children.push(node("button", "Child", APP, [20, 20, 1, 1]));
+
+            let (table, _) = element_table(&[parent], APP, [400, 300]);
+            assert_eq!(table.len(), 1);
+            assert_eq!(table[0].title.as_deref(), Some("Child"));
+        }
     }
 
     #[test]
