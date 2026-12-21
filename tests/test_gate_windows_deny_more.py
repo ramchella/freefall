@@ -36,6 +36,11 @@ DENIED = [
     "${x} = del C:\\tmp\\proof",
     "$env:x = Remove-Item C:\\tmp\\proof",
     "$x += Remove-Item C:\\tmp\\proof",
+    # Clear-Content empties a file (#1524).
+    "Clear-Content C:\\tmp\\proof",
+    "Clear-Content -Path C:\\tmp\\proof -Force",
+    'powershell -c "Clear-Content C:\\tmp\\proof"',
+    "Get-ChildItem *.log | %{ Clear-Content $_ }; echo ok",
 ]
 
 ALLOWED = [
@@ -47,11 +52,16 @@ ALLOWED = [
     "$x == Remove-Item",
     "Write-Output 'safe text'",
     "$name = 'notes'",
+    "Get-Content C:\\tmp\\proof",
+    "Add-Content C:\\tmp\\proof 'line'",
+    "Set-Content C:\\tmp\\notes.txt 'hello'",
+    "echo Clear-Content C:\\tmp\\proof",
+    "clc",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a"]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content"]
 
 
 @pytest.mark.parametrize("text", DENIED)

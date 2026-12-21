@@ -23,6 +23,11 @@ const DENIED: &[&str] = &[
     r"${x} = del C:\tmp\proof",
     r"$env:x = Remove-Item C:\tmp\proof",
     r"$x += Remove-Item C:\tmp\proof",
+    // Clear-Content empties a file (#1524).
+    r"Clear-Content C:\tmp\proof",
+    r"Clear-Content -Path C:\tmp\proof -Force",
+    r#"powershell -c "Clear-Content C:\tmp\proof""#,
+    r"Get-ChildItem *.log | %{ Clear-Content $_ }; echo ok",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -34,6 +39,11 @@ const ALLOWED: &[&str] = &[
     r"$x == Remove-Item",
     r"Write-Output 'safe text'",
     r"$name = 'notes'",
+    r"Get-Content C:\tmp\proof",
+    r"Add-Content C:\tmp\proof 'line'",
+    r"Set-Content C:\tmp\notes.txt 'hello'",
+    r"echo Clear-Content C:\tmp\proof",
+    r"clc",
     "git status",
 ];
 
@@ -44,6 +54,7 @@ const UNITS: &[&str] = &[
     "$x = ",
     "${a}",
     "$a",
+    "clear-content",
 ];
 
 #[test]
