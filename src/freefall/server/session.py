@@ -1591,6 +1591,13 @@ class Session:
                     raise instant.InstantError(f"Nothing was done: the app stopped sending the screen ({why}).")
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
+                    if self.private_capture and self.target_app:
+                        # Private mode shares only the target app's windows: with none open
+                        # there is no picture, and Screen Recording is not the cause (S101).
+                        raise instant.InstantError(
+                            f"Nothing to see yet: {self.target_app[:40]} has no window open to share. "
+                            "Open one, or share another app."
+                        )
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
                 shortcut = (
                     instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode)
