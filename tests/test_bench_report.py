@@ -100,3 +100,34 @@ def test_check_rejects_drift_in_picks_alone(report, monkeypatch, tmp_path):
     assert report.main() == 1
     report.PICKS.write_text("{}")
     assert report.main() == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        dict(stt_ms=10, ttft_ms=50, decide_ms=15, jitter=0, exec_ms=0, render_ms=20.5, ax_ms=12, timeout=30.00001),
+        dict(stt_ms=300.00001, ttft_ms=1200.0001, decide_ms=400.00001, jitter=0.15000001),
+    ],
+)
+def test_the_rerun_command_keeps_non_default_timings(report, args):
+    """A rerun must reproduce the simulated timings exactly (upstream #856)."""
+    words = report.command(args).split()
+    for key, value in args.items():
+        flag = "--" + key.replace("_", "-")
+        assert words.count(flag) == 1, flag
+        assert float(words[words.index(flag) + 1]) == value
+
+
+@pytest.mark.parametrize(("start", "busy"), [("111.375", "98.75"), ("1500", "100")])
+def test_the_rerun_command_keeps_codex_and_busy_timings(report, start, busy):
+    args = dict(planner="codex-stub", codex_start_ms=float(start), busy_screen=True, busy_ms=float(busy))
+    words = report.command(args).split()
+    for flag, value in (("--codex-start-ms", start), ("--busy-ms", busy)):
+        assert words.count(flag) == 1
+        assert words[words.index(flag) + 1] == value
+
+
+def test_the_rerun_command_leaves_default_timings_out(report):
+    cmd = report.command(dict(stt_ms=300, ttft_ms=1200, decide_ms=400, jitter=0.15, exec_ms=20, render_ms=150,
+                              ax_ms=100, timeout=30))
+    assert "-ms" not in cmd and "--jitter" not in cmd and "--timeout" not in cmd
