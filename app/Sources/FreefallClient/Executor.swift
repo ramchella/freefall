@@ -978,7 +978,7 @@ public final class Executor {
         let deadline = Date().addingTimeInterval(launchWait)
         while true {
             if let pid = runningPID(path) { return pid }
-            if Date() >= deadline { return nil }
+            if !(Date() < deadline) { return nil }  // `<` only: see #1167
             usleep(50_000)
         }
     }
