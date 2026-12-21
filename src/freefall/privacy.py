@@ -93,7 +93,7 @@ def _lit_outside_rects(g: Image.Image, rects: list[list[int]], pad: int = 6) -> 
     keep = Image.new("L", g.size, 255)
     draw = ImageDraw.Draw(keep)
     for x, y, w, h in rects:
-        draw.rectangle((x - pad, y - pad, x + w + pad, y + h + pad), fill=0)
+        draw.rectangle((x - pad, y - pad, x + w - 1 + pad, y + h - 1 + pad), fill=0)  # inclusive ends
     outside = keep.histogram()[255]
     lit = g.point(lambda v: 255 if v > LIT else 0)
     return ImageChops.multiply(lit, keep).histogram()[255] / max(1, outside)

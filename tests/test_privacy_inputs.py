@@ -125,3 +125,16 @@ def test_a_box_may_be_a_list_and_a_float_box_truncates():
     frame = jpeg((40, 30), (10, 10, 30, 30))
     assert lit_outside(frame, [10, 10, 30, 30]) == lit_outside(frame, (10, 10, 30, 30))
     assert lit_outside(frame, (10.9, 10.9, 30.9, 30.9)) == lit_outside(frame, (10, 10, 30, 30))
+
+
+def test_the_window_mask_pads_each_side_by_exactly_pad_pixels():
+    # upstream #1866: Pillow rectangles include their end point, so x+w+pad
+    # blanked one extra column and row past the pad on the right and bottom.
+    from freefall.privacy import _lit_outside_rects
+
+    g = Image.new("L", (40, 40), 0)
+    g.putpixel((10 + 10 + 2, 15), 255)  # window x=10 w=10 (cols 10..19), pad 2: col 22 is outside
+    assert _lit_outside_rects(g, [[10, 10, 10, 10]], pad=2) > 0
+    g = Image.new("L", (40, 40), 0)
+    g.putpixel((10 - 3, 15), 255)  # the matching column on the left side
+    assert _lit_outside_rects(g, [[10, 10, 10, 10]], pad=2) > 0
