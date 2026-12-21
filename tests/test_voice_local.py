@@ -774,3 +774,11 @@ def test_cli_flags_exist():
         ["doctor", "--stt", "whisper-local"],
     ):
         assert build_parser().parse_args(argv).stt_language in {"es", "fr", None}
+
+
+def test_doctor_voice_check_reports_an_unusable_server_url(monkeypatch):
+    # upstream #861: a refused hosted STT base URL is reported, not a traceback.
+    monkeypatch.setenv("FREEFALL_OPENAI_BASE_URL", "http://example.com/v1")
+    line, fix = voice_check(Config(stt="openai:gpt-4o-mini-transcribe"))
+    assert line.startswith("MISCONFIGURED")
+    assert fix and "speech-to-text server URL" in fix
