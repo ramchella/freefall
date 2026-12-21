@@ -405,5 +405,8 @@ Higher-severity ones (blocker in each line); the minor rest are mostly 'deferred
 - Linux runtime: 104 fixed items were type-checked or unit-tested only (no Linux host here).
 - Intel Mac runtime: 15 fixed items were type-checked or unit-tested only (no Intel host here).
 - Canary 180M speech model repin (upstream #2147, #1724, #1809, #2059, #2281): unit tests; one lane downloaded and transcribed fixtures on Apple silicon. Intel-Mac runtime pending.
+- Integrated branch sanity run (2026-12-22): full Python suite 8,638 passed, 89 skipped, 0 failed (work/final_pytest.txt);
+  `swift build` complete; cargo check of the Rust workspace, `make check-windows` and `make check-linux` clean;
+  `freefall --help` / `freefall run --help` start with the new entry point.
 - The user asked for sanity testing only at integration: lane fixes were each tested with their own test file; the merged branch got one full Python run, a Swift build, cargo check (workspace, Windows, Linux) and a CLI start.
 
