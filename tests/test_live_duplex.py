@@ -347,6 +347,114 @@ def test_a_drained_stream_reattaches_to_the_same_interaction():
     asyncio.run(run())
 
 
+def test_requires_reconnection_on_an_open_leg_flushes_then_reattaches():
+    """The server may ask for a new leg and keep this one open: events() used
+    to wait on it forever. Siblings in the same envelope still come first."""
+
+    async def run():
+        first = FakeSocket(
+            [
+                {
+                    "events": [
+                        {"event_type": "output.transcript.delta", "transcript_id": "t1", "source": "user", "text": "hi"},
+                        {"event_type": "interaction.requires_reconnection"},
+                    ]
+                }
+            ]
+        )
+        second = FakeSocket(
+            [{"event_type": "function_call", "call_id": "c9", "name": "say", "arguments": {"text": "hi"}}],
+            created=False,
+        )
+        second.q.put_nowait(json.dumps({"event_type": "interaction.completed"}))
+        second.q._queue.appendleft(json.dumps({"event_type": "interaction.connected"}))
+        b, conn = backend(first, second)
+        await b.connect("", TOOLS)
+        evs = await asyncio.wait_for(_collect(b), timeout=2)
+        await b.close()
+        assert second.sent[0] == {"event_type": "interaction.connect", "id": "int_1"}
+        assert b.reconnects == 1 and len(conn.calls) == 2
+        assert [e.kind for e in evs] == ["transcript_in", "tool_call", "closed"]
+
+    asyncio.run(run())
+
+
+def test_requires_reconnection_with_the_handshake_reattaches():
+    async def run():
+        first = FakeSocket(
+            [
+                {
+                    "events": [
+                        {"event_type": "interaction.created", "interaction_id": "int_1"},
+                        {"event_type": "interaction.requires_reconnection"},
+                    ]
+                }
+            ],
+            created=False,
+        )
+        second = FakeSocket([{"event_type": "interaction.completed"}], created=False)
+        second.q._queue.appendleft(json.dumps({"event_type": "interaction.connected"}))
+        b, _ = backend(first, second)
+        await b.connect("", TOOLS)
+        evs = await asyncio.wait_for(_collect(b), timeout=2)
+        await b.close()
+        assert b.reconnects == 1 and [e.kind for e in evs] == ["closed"]
+
+    asyncio.run(run())
+
+
+def test_a_failed_reattach_reports_error_and_closes_instead_of_hanging():
+    async def run():
+        first = FakeSocket([{"event_type": "interaction.requires_reconnection"}])
+        dead = FakeSocket([], created=False, close_after=True)  # recv raises at once
+        b, _ = backend(first, dead)
+        await b.connect("", TOOLS)
+        evs = await asyncio.wait_for(_collect(b), timeout=2)
+        await b.close()
+        assert b.reconnects == 0
+        assert [e.kind for e in evs] == ["error", "closed"]
+        assert "reconnect" in evs[0].text
+
+    asyncio.run(run())
+
+
+async def _collect(b):
+    return [ev async for ev in b.events()]
+
+
+def test_tool_call_arguments_always_arrive_as_a_dict():
+    """step.start passed a JSON-string `arguments` through, so the agent's
+    handler(**args) failed with "bad arguments"; both forms now agree."""
+
+    def step(arguments, **extra):
+        return {"event_type": "step.start", "step": {"type": "function_call", "name": "act", "arguments": arguments, **extra}}
+
+    def call(arguments):
+        return {"event_type": "function_call", "call_id": "c1", "name": "act", "arguments": arguments}
+
+    b = object.__new__(ia.GeminiInteractionsBackend)
+    cases = [
+        ('{"lines": ["click 1 2"]}', {"lines": ["click 1 2"]}),
+        ({"lines": ["click 1 2"]}, {"lines": ["click 1 2"]}),
+        ("not json", {"_raw": "not json"}),
+        ('["a", "b"]', {"_raw": ["a", "b"]}),
+        (42, {"_raw": 42}),
+        ("null", {}),
+        (" null ", {}),
+        ("", {}),
+        (None, {}),
+    ]
+    for arguments, expected in cases:
+        for make in (step, call):
+            (out,) = b._map(make(arguments), {})
+            assert out.kind == "tool_call" and out.args == expected, (make.__name__, arguments, out.args)
+    (out,) = b._map(step("{}", call_id="call_1", id="s1"), {})
+    assert out.call_id == "call_1"
+    (out,) = b._map(step("{}", id="s1"), {})
+    assert out.call_id == "s1"
+    assert b._map({"event_type": "step.start", "step": "oops"}, {}) == []
+
+
 def test_cumulative_usage_becomes_deltas():
     async def run():
         sock = FakeSocket(

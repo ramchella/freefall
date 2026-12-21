@@ -107,6 +107,23 @@ def fit_frame(frame: Frame, max_edge: int = MAX_EDGE) -> bytes:
     return buf.getvalue()
 
 
+def _tool_args(raw: Any) -> dict:
+    """A tool call's `arguments` as the dict `LiveAgent._tool` splats. The API
+    sends a mapping or a JSON string (on `function_call` and on `step.start`
+    alike); nothing, blank text or JSON null is {}, and anything that is still
+    not a mapping is kept under `_raw` so the model hears what it sent."""
+    if isinstance(raw, str):
+        if not raw.strip():
+            return {}
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return {"_raw": raw}
+    if raw is None:
+        return {}
+    return raw if isinstance(raw, dict) else {"_raw": raw}
+
+
 def usage_from(u: dict[str, Any]) -> Usage:
     """Cumulative usage on `interaction.status_update`. Duplex bills by
     session minute; token counts (thinking) are kept when the server sends them."""
@@ -338,11 +355,22 @@ class GeminiInteractionsBackend:
                     yield LiveEvent("closed")
                     return
                 batch = self._decode(raw)
+            reconnect = False
             for ev in batch:
                 for out in self._map(ev, sources):
                     yield out
                     if out.kind == "closed":
                         return
+                # The server wants the client on a fresh leg but may keep this
+                # one open: deliver the rest of the envelope, then reattach.
+                reconnect = reconnect or ev.get("event_type") == "interaction.requires_reconnection"
+            if reconnect:
+                if not self._closed and await self._reconnect():
+                    continue
+                if not self._closed:
+                    yield LiveEvent("error", text="Gemini Live asked to reconnect and reattaching failed")
+                yield LiveEvent("closed")
+                return
 
     def _map(self, ev: dict, sources: dict[str, str]) -> list[LiveEvent]:
         kind = ev.get("event_type", "")
@@ -354,29 +382,23 @@ class GeminiInteractionsBackend:
                 audio = b""
             return [LiveEvent("audio_out", audio=audio)] if audio else []
         if kind == "function_call":
-            args = ev.get("arguments")
-            if isinstance(args, str):
-                try:
-                    args = json.loads(args)
-                except ValueError:
-                    args = {"_raw": args}
             return [
                 LiveEvent(
                     "tool_call",
                     call_id=str(ev.get("call_id") or ev.get("id") or ""),
                     name=ev.get("name", ""),
-                    args=args or {},
+                    args=_tool_args(ev.get("arguments")),
                 )
             ]
         if kind == "step.start":
-            step = ev.get("step") or {}
-            if step.get("type") == "function_call":
+            step = ev.get("step")
+            if isinstance(step, dict) and step.get("type") == "function_call":
                 return [
                     LiveEvent(
                         "tool_call",
-                        call_id=str(step.get("id", "")),
+                        call_id=str(step.get("call_id") or step.get("id") or ""),
                         name=step.get("name", ""),
-                        args=step.get("arguments") or {},
+                        args=_tool_args(step.get("arguments")),
                     )
                 ]
             return []
