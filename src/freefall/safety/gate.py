@@ -101,14 +101,19 @@ from .terminal import ask_line
 # the target's own, about 0.7 s (now under 1 ms). The slowest input found
 # (`sh$(` repeated, every group left open) takes about 10-12 ms at the
 # 2,000-character `type` cap (Apple M-series, Python 3.11 and 3.13).
-_SHELL = r"(?:(?:ba|z|da|k|a|c|tc|mk|ya)?sh|fish)\b"
-_FETCH = r"\b(?:curl|wget)\b"
+# Shells: the sh family (also OpenBSD's oksh and Oils' osh and ysh), fish,
+# xonsh, elvish and nushell. Fetchers: curl and wget, and the downloaders
+# that print to stdout the same way (wget2, curlie, xh).
+_SHELL = r"(?:(?:ba|z|da|k|a|c|tc|mk|ya|ok|o|y|xon)?sh|fish|elvish|nu)\b"
+_FETCH = r"\b(?:curl|curlie|wget2?|xh)\b"
 # Script interpreters. After a pipe they run the fetched text when they read
 # their program from stdin: no argument at all (`curl x | python3`, `|
 # perl`, `| osascript`), or a stdin marker after the options (`-`,
 # `/dev/stdin`, `/dev/fd/0`, also after `--`), whatever follows it: the
 # installers' `curl -sSL x | python3 - --version 1.8.0`, `| perl -
-# App::cpanminus`, `| pwsh -NoProfile -`. An inline program (-c, -e, -m,
+# App::cpanminus`, `| pwsh -NoProfile -`, also through a redirection that
+# reads stdin again (`< /dev/stdin`, `0<&0`, `<(cat)`). A long option may
+# carry its value (`| node --input-type=module`). An inline program (-c, -e, -m,
 # -r, -Command, -File) or a script file makes the fetched text data
 # (`curl x | python3 -m json.tool`, `curl x | python3 parse.py`, `curl x |
 # perl -pe 's/a/b/'`). A bare interpreter counts only at the end of the
@@ -118,13 +123,44 @@ _FETCH = r"\b(?:curl|wget)\b"
 _INTERP = r"(?:python[0-9.]*|perl[0-9.]*|ruby|node(?:js)?|php[0-9.]*|osascript)\b"
 _PS = r"(?:pwsh|powershell)(?:\.exe)?\b"
 _STDIN = r"(?:-|/dev/stdin|/dev/fd/0|/proc/self/fd/0)(?=\s|$|[;&|)])"
+_STDIN_REDIR = (
+    r"(?:[0-9]?<\s*+(?:/dev/stdin|/dev/fd/0|/proc/self/fd/0)(?=\s|$|[;&|)])"
+    r"|[0-9]?<&\s*+0(?=\s|$|[;&|)])"
+    r"|<\s*+(?:<\s*+)?\(\s*+cat\s*+\))"
+)
 _END = r"(?=\s*+(?:[;&|)#\r\n]|[0-9]*+>(?!=)|$))"
+# The options of each interpreter that reads its program from stdin, where
+# they differ from the general ones (case is ignored, so -E and -e are one
+# letter here): Python takes its program only from -c and -m, and -W and -X
+# take a value (`| python3 -E`, `| python3 -X dev -`); Perl from -e and -E
+# (-n and -p are left out, as before), and -M, -m and -I name a module or a
+# folder (`| perl -Mstrict`, `| perl -I lib -`); PHP from -r, -f, -B, -R, -F
+# and -E, and -d and -c take a value (`| php -d display_errors=1`);
+# osascript from -e, and -l and -s take a value (`| osascript -l
+# JavaScript`). A value has no dot or slash, so `python3 -x parse.py` still
+# reads a script.
+_OPTION_VALUE = r"[\w:=,-]++(?=\s|$|[;&|)])"
+_LONG_OPTION = r"--(?!eval|print|command)[\w-]++(?:=[^\s;&|()<>]*+)?"
+_PYTHON_OPTIONS = (
+    rf"python[0-9.]*\b(?:\s++(?:-(?![a-z0-9]*[cm])[a-z0-9]*[wx]\s++{_OPTION_VALUE}"
+    rf"|-(?![a-z0-9]*[cm])[a-z0-9]++|{_LONG_OPTION}))*+"
+)
+_PERL_OPTIONS = (
+    rf"perl[0-9.]*\b(?:\s++(?:-m[^\s;&|()<>]++|-i(?:\s++{_OPTION_VALUE}|[^\s;&|()<>]++)"
+    rf"|-(?![a-z0-9]*[enp])[a-z0-9]++|{_LONG_OPTION}))*+"
+)
+_PHP_OPTIONS = (
+    rf"php[0-9.]*\b(?:\s++(?:-(?![a-z0-9]*[rfbe])[a-z0-9]*[dc]\s++(?!-)[^\s;&|()<>]++"
+    rf"|-(?![a-z0-9]*[rfbe])[a-z0-9]++|{_LONG_OPTION}))*+"
+)
+_OSASCRIPT_OPTIONS = r"osascript\b(?:\s++(?:-(?![a-z0-9]*e)[a-z0-9]*[ls]\s++\w++|-(?![a-z0-9]*e)[a-z0-9]++))*+"
 _STDIN_INTERP = (
-    rf"{_INTERP}(?:\s++(?:-(?![a-z0-9]*[cemrp])[a-z0-9]++|--(?!eval|print|command)[\w-]++))*+"
-    rf"(?:(?:\s++--)?\s++{_STDIN}|{_END})"
+    rf"(?:{_PYTHON_OPTIONS}|{_PERL_OPTIONS}|{_PHP_OPTIONS}|{_OSASCRIPT_OPTIONS}"
+    rf"|{_INTERP}(?:\s++(?:-(?![a-z0-9]*[cemrp])[a-z0-9]++|{_LONG_OPTION}))*+)"
+    rf"(?:(?:\s++--)?\s++(?:{_STDIN}|{_STDIN_REDIR})|{_END})"
     rf"|{_PS}(?:\s++-(?!(?:c|command|commandwithargs|cwa|e|ec|encodedcommand|f|file)\b)\w++"
     r"(?:\s++(?!-)[^\s;&|()<>]++)?)*+"
-    rf"(?:\s++(?:-(?:c|command|f|file)\s++)?{_STDIN}|{_END})"
+    rf"(?:\s++(?:-(?:c|command|f|file)\s++)?(?:{_STDIN}|{_STDIN_REDIR})|{_END})"
 )
 # Programs that run the command after them: `| env -i sh`, `| xargs -0 sh -c`,
 # `| arch -arm64 sh`, `| flock /tmp/l sh`.
