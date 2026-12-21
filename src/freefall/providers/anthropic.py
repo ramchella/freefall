@@ -77,21 +77,26 @@ class AnthropicProvider:
                     self.timing.mark_token()
                     yield text
             elif kind == "message_start":
-                usage = ev.get("message", {}).get("usage", {})
-                self.timing.input_tokens = usage.get("input_tokens")
+                message = ev.get("message")
+                usage = message.get("usage") if isinstance(message, dict) else None
+                if isinstance(usage, dict):
+                    self.timing.input_tokens = usage.get("input_tokens")
             elif kind == "message_delta":
                 # A delta without a count keeps the one already seen.
-                count = (ev.get("usage") or {}).get("output_tokens")
+                usage = ev.get("usage")
+                count = usage.get("output_tokens") if isinstance(usage, dict) else None
                 if count is not None:
                     self.timing.output_tokens = count
-                stop = (ev.get("delta") or {}).get("stop_reason")
+                delta = ev.get("delta")
+                stop = delta.get("stop_reason") if isinstance(delta, dict) else None
                 if stop == "max_tokens":
                     self.timing.truncated = True
                 elif stop == "refusal":
                     # A streaming classifier stopped the reply part way.
                     self.timing.finished = False
             elif kind == "error":
-                err_type = ev.get("error", {}).get("type", "unknown")
+                err = ev.get("error")
+                err_type = err.get("type", "unknown") if isinstance(err, dict) else "unknown"
                 # Anthropic says it is overloaded inside a stream that began
                 # with HTTP 200 too: the same busy server as an HTTP 529.
                 raise ProviderError(

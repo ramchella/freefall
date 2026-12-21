@@ -501,6 +501,25 @@ def test_anthropic_reports_invalid_text_delta_as_a_provider_error(mock, monkeypa
     assert provider.timing.done_at is None
 
 
+def test_anthropic_non_object_event_fields_are_not_raw_errors(mock, monkeypatch):
+    """Upstream #1430: a non-object message/usage/delta/error raised AttributeError."""
+    mock(
+        lambda _: sse(
+            [
+                {"type": "message_start", "message": "junk"},
+                {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "click 1 2\n"}},
+                {"type": "message_delta", "usage": [], "delta": "junk"},
+                {"type": "message_stop"},
+            ]
+        )
+    )
+    provider = get_provider("anthropic:test-model", cfg_with(monkeypatch, ANTHROPIC_API_KEY="fake-test-key"))
+    assert "".join(collect(provider, images=())) == "click 1 2\n"
+    mock(lambda _: sse([{"type": "error", "error": "overloaded"}]))
+    with pytest.raises(ProviderError, match="Anthropic error: unknown"):
+        collect(provider, images=())
+
+
 def test_openai_compatible_omits_temperature_for_claude_models():
     from freefall.providers.openai_compatible import build_payload
 
