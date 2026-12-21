@@ -1454,6 +1454,22 @@ def join_continuations(text: str) -> str:
     return _CONTINUATION.sub("", re.sub(r"\\\r\n", "", text))
 
 
+# Brace expansion: bash and zsh turn {rm,-rf} into the two words rm -rf and
+# s{u,}do into sudo sdo. A group of two or more bare words joined to the bare
+# word around it reads as each word with that preamble and postscript. Only
+# at the start of a word (the look-behind), so a long word is read once.
+# Each word keeps at most the last BRACE_AFFIX characters of the preamble and
+# the first of the postscript: a command name is short, and a long preamble
+# times many items would otherwise make a megabyte of text from 2,000.
+_BRACE_GROUP = re.compile(r"(?<![\w./=-])([\w./=-]*)\{([\w./=-]*(?:,[\w./=-]*)+)\}([\w./=-]*)")
+BRACE_AFFIX = 32
+
+
+def _brace_words(m: re.Match) -> str:
+    pre, post = m[1][-BRACE_AFFIX:], m[3][:BRACE_AFFIX]
+    return " ".join(pre + item + post for item in m[2].split(","))
+
+
 def normalize_for_deny(text: str) -> str:
     """Undo shell obfuscation for the deny check only; the typed text is unchanged."""
     out = re.sub(r"\$\{IFS\}|\$IFS", " ", text)
@@ -1489,6 +1505,7 @@ def normalize_for_deny(text: str) -> str:
     done = []
     for r in readings:
         r = re.sub(r"""(['"])([\w./-]*)\1""", r"\2", r)
+        r = _BRACE_GROUP.sub(_brace_words, r)
         # The shell drops a backslash before a letter, digit, - . or /: s\udo
         # runs sudo and rm \-rf / runs rm -rf /. Not before _: sudo\_ is the
         # word sudo_, and keeping the backslash still reads it as sudo.

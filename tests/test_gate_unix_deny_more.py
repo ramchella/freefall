@@ -23,17 +23,31 @@ DENIED = [
     "find / -delete",
     "find /tmp/x -depth -delete",
     "cd ~ && find . -type f -delete; ls",
+    # Brace expansion (#1349).
+    "{rm,-rf} /tmp/proof",
+    "{rm,-rf,--no-preserve-root} /",
+    "{dd,if=/dev/zero,of=/tmp/proof}",
+    "{sudo,ls}",
+    "{mkfs.ext4,/dev/disk2}",
+    "s{u,}do ls",
+    "/usr/bin/s{u,x}do ls",
+    "{'rm',-rf} ~",
 ]
 
 ALLOWED = [
     "find /tmp/ffproof5 -name '*.txt'",
     "find . -type f -print",
     "find . -name x -delete.txt",
+    "echo {a,b}",
+    "printf '%s\\n' {one,two}",
+    "cp notes.{txt,bak}",
+    '{"rm": 1, "rf": 2}',
+    "mkdir -p src/{lib,bin}",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["find ", "find . -name x ", "find -", "-delete "]
+UNITS = ["find ", "find . -name x ", "find -", "-delete ", "a", "{a,", "a{", "a{,}", "x{" + "," * 64 + "}"]
 
 
 @pytest.mark.parametrize("platform", ["macos", "linux", "windows"])

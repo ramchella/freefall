@@ -1266,6 +1266,7 @@ pub fn normalize_for_deny(text: &str) -> String {
         let r = n.quoted.replace_all(&r, |c: &Captures| {
             c.get(1).or_else(|| c.get(2)).map_or("", |m| m.as_str()).to_string()
         });
+        let r = brace_words(&r);
         // The shell drops a backslash before a letter, digit, - . or /: s\udo
         // runs sudo and rm \-rf / runs rm -rf /.
         let r = n.escape.replace_all(&r, "${1}").into_owned();
@@ -1274,6 +1275,37 @@ pub fn normalize_for_deny(text: &str) -> String {
         }
     }
     done.join(READINGS_SEP)
+}
+
+/// Python `BRACE_AFFIX`: the most characters of a brace group's preamble
+/// (its last) and postscript (its first) each expanded word keeps.
+const BRACE_AFFIX: usize = 32;
+
+/// Python `_BRACE_GROUP.sub(_brace_words, text)`: bash and zsh brace
+/// expansion, `{rm,-rf}` as `rm -rf` and `s{u,}do` as `sudo sdo`. The
+/// look-behind needs fancy-regex, which reads it on the original text as
+/// Python does. A search error (none at the type cap: each word is read
+/// once) leaves the text as it was.
+fn brace_words(text: &str) -> String {
+    static RE: OnceLock<Fancy> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        build(&format!(
+            r"(?<![{WORD}./=\-])([{WORD}./=\-]*)\{{([{WORD}./=\-]*(?:,[{WORD}./=\-]*)+)\}}([{WORD}./=\-]*)"
+        ))
+    });
+    if !text.contains('{') {
+        return text.to_string();
+    }
+    re.try_replacen(text, 0, |c: &fancy_regex::Captures<'_, str>| {
+        let pre: Vec<char> = c[1].chars().collect();
+        let pre: String = pre[pre.len().saturating_sub(BRACE_AFFIX)..].iter().collect();
+        let post: String = c[3].chars().take(BRACE_AFFIX).collect();
+        c[2].split(',')
+            .map(|item| format!("{pre}{item}{post}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    })
+    .map_or_else(|_| text.to_string(), |r| r.into_owned())
 }
 
 /// Python `normalize_for_deny_v1`: [`normalize_for_deny`] as main had it

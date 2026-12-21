@@ -11,16 +11,39 @@ const DENIED: &[&str] = &[
     "find / -delete",
     "find /tmp/x -depth -delete",
     "cd ~ && find . -type f -delete; ls",
+    // Brace expansion (#1349).
+    r#"{rm,-rf} /tmp/proof"#,
+    r#"{rm,-rf,--no-preserve-root} /"#,
+    r#"{dd,if=/dev/zero,of=/tmp/proof}"#,
+    r#"{sudo,ls}"#,
+    r#"{mkfs.ext4,/dev/disk2}"#,
+    r#"s{u,}do ls"#,
+    r#"/usr/bin/s{u,x}do ls"#,
+    r#"{'rm',-rf} ~"#,
 ];
 
 const ALLOWED: &[&str] = &[
     "find /tmp/ffproof5 -name '*.txt'",
     "find . -type f -print",
     "find . -name x -delete.txt",
+    r#"echo {a,b}"#,
+    r#"printf '%s\n' {one,two}"#,
+    r#"cp notes.{txt,bak}"#,
+    r#"{"rm": 1, "rf": 2}"#,
+    r#"mkdir -p src/{lib,bin}"#,
     "git status",
 ];
 
-const UNITS: &[&str] = &["find ", "find . -name x ", "find -", "-delete "];
+const UNITS: &[&str] = &[
+    "find ",
+    "find . -name x ",
+    "find -",
+    "-delete ",
+    "a",
+    "{a,",
+    "a{",
+    "a{,}",
+];
 
 #[test]
 fn hidden_commands_are_denied() {
