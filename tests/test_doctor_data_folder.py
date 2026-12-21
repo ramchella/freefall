@@ -59,6 +59,21 @@ def test_a_task_store_that_is_not_a_database_is_named(tmp_path):
     assert "cannot be" in text
 
 
+def test_a_task_store_in_a_folder_with_uri_characters_is_read_in_place(tmp_path):
+    import sqlite3
+
+    folder = tmp_path / "a#b?c%41"
+    folder.mkdir()
+    db = sqlite3.connect(folder / "tasks.sqlite")
+    db.execute("CREATE TABLE tasks (id INTEGER)")
+    db.commit()
+    db.close()
+    before = sorted(p.name for p in tmp_path.rglob("*"))
+
+    assert datadir._tasks_problem(folder / "tasks.sqlite") == ""
+    assert sorted(p.name for p in tmp_path.rglob("*")) == before
+
+
 def test_a_catalog_file_that_is_not_json_is_named(tmp_path):
     (tmp_path / "catalog").mkdir()
     (tmp_path / "catalog" / "vercel.json").write_text("<html>proxy</html>")
