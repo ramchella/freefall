@@ -260,6 +260,17 @@ def _unterminated_quote(text: str) -> bool:
     return True
 
 
+def _text_after_quote(text: str) -> bool:
+    """True when `text` opens a quote, closes it, then goes on: `"hello" press
+    enter`. Typing that line as written would type the quotes and the next
+    command; a quote that only closes at the end (`'it's fine'`) is one text."""
+    s = text.strip()
+    return bool(s) and s[0] in "\"'" and not _unterminated_quote(s) and s[-1] != s[0]
+
+
+EXTRA_QUOTED = "text after the closing quote: send one command per line"
+
+
 def _clean(line: str) -> str:
     s = line.translate(_SMART).strip()
     s = _PREFIX.sub("", s, count=1)
@@ -267,6 +278,64 @@ def _clean(line: str) -> str:
     # click(10, 20) / click 10,20 -> click 10 20
     s = re.sub(r"^([A-Za-z_]+)\((.*)\)\s*;?$", r"\1 \2", s)
     return s
+
+
+def _strip_notes(text: str) -> str:
+    """Remove balanced [bracket] and (parenthesis) notes, respecting nested
+    brackets and quotes (an element name may itself contain parentheses)."""
+    out: list[str] = []
+    stack: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in text:
+        if quote is not None:
+            if not stack:
+                out.append(ch)
+            if quote == '"' and escaped:
+                escaped = False
+            elif quote == '"' and ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if stack:
+            if ch in "\"'":
+                quote = ch
+            elif ch in "([":
+                stack.append(ch)
+            elif ch == ")" and stack[-1] == "(":
+                stack.pop()
+            elif ch == "]" and stack[-1] == "[":
+                stack.pop()
+            continue
+        if ch in "\"'":
+            quote = ch
+            out.append(ch)
+        elif ch in "([":
+            stack.append(ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _trailing_command(tokens: list[str]) -> bool:
+    """True when tokens after a verb's own arguments include another command
+    word ("scroll 10 20 0 -5 click 30 40"), so the line is rejected instead of
+    silently dropping the tail. Balanced bracket/parenthesis notes the brain
+    appends ("[release where pressed]", "(button \"Delete selected\")") are
+    not commands and keep parsing.
+    """
+    if not tokens:
+        return False
+    text = _strip_notes(" ".join(tokens))
+    for word in text.split():
+        m = re.match(r"([A-Za-z_]+)\b", word)
+        if m is None:
+            continue
+        leading = m.group(1).lower()
+        if VERB_ALIASES.get(leading, leading) in VERBS:
+            return True
+    return False
 
 
 def _nums(tokens: list[str], n: int) -> list[int] | None:
@@ -430,6 +499,8 @@ def parse_line(
             rest = rest[1:].strip()
         if _unterminated_quote(rest):
             return bad("unterminated quoted string")
+        if _text_after_quote(rest):
+            return bad(EXTRA_QUOTED)
         text = _unquote(rest)
         if verb in {"type"} and not text:
             return bad("type needs text")
@@ -452,6 +523,8 @@ def parse_line(
             return bad(f"{verb} needs X Y") if tokens and re.match(_NUM, tokens[0]) else None
         if not in_bounds(*xy):
             return bad(f"point {xy[0]},{xy[1]} outside screenshot")
+        if _trailing_command(tokens[2:]):
+            return bad(f"{verb} takes X Y and nothing after it: send one command per line")
         return Command(verb, {"x": xy[0], "y": xy[1]}, raw, index)
 
     if verb == "click":
@@ -480,6 +553,8 @@ def parse_line(
             return bad("drag needs X1 Y1 X2 Y2")
         if not (in_bounds(v[0], v[1]) and in_bounds(v[2], v[3])):
             return bad("drag point outside screenshot")
+        if _trailing_command(tokens[4:]):
+            return bad("drag takes X1 Y1 X2 Y2 and nothing after it: send one command per line")
         return Command("drag", {"x1": v[0], "y1": v[1], "x2": v[2], "y2": v[3]}, raw, index)
 
     if verb == "scroll":
@@ -488,6 +563,8 @@ def parse_line(
             return bad("scroll needs X Y DX DY")
         if not in_bounds(v[0], v[1]):
             return bad("scroll point outside screenshot")
+        if _trailing_command(tokens[4:]):
+            return bad("scroll takes X Y DX DY and nothing after it: send one command per line")
         return Command("scroll", {"x": v[0], "y": v[1], "dx": v[2], "dy": v[3]}, raw, index)
 
     if verb == "inspect":
@@ -496,6 +573,8 @@ def parse_line(
             return bad("inspect needs X Y W H")
         if v[2] <= 0 or v[3] <= 0:
             return bad("inspect needs positive W H")
+        if _trailing_command(tokens[4:]):
+            return bad("inspect takes X Y W H and nothing after it: send one command per line")
         return Command("inspect", {"x": v[0], "y": v[1], "w": v[2], "h": v[3]}, raw, index)
 
     if verb == "copy":
@@ -506,11 +585,15 @@ def parse_line(
             return bad(f"copy needs W and H of at least {MIN_COPY_PX}")
         if not in_bounds(v[0], v[1]):
             return bad("copy region starts outside screenshot")
+        if _trailing_command(tokens[4:]):
+            return bad("copy takes X Y W H and nothing after it: send one command per line")
         return Command("copy", {"x": v[0], "y": v[1], "w": v[2], "h": v[3]}, raw, index)
 
     if verb == "press":
         if not tokens:
             return bad("press needs KEY[+KEY]")
+        if _trailing_command(tokens[1:]):
+            return bad("press takes one combo and nothing after it: send one command per line")
         combo = parse_combo(rest.replace(" ", "")) if "+" in rest else parse_combo(tokens[0])
         if combo is None:
             return bad(f"unknown key in {rest!r}")
@@ -525,12 +608,18 @@ def parse_line(
             button = tokens[1].lower() if len(tokens) > 1 else "left"
             if button not in {"left", "right", "middle"}:
                 return bad(f"unknown mouse button {tokens[1]!r}")
+            if _trailing_command(tokens[2:]):
+                return bad(f"{verb} mouse takes a button and nothing after it: send one command per line")
             return Command(verb, {"key": "mouse", "button": button, "modifier": False}, raw, index)
         key = normalize_key(tokens[0])
         if key is None:
             if verb == "release" and tokens[0].lower() == "all":
+                if _trailing_command(tokens[1:]):
+                    return bad("release all takes nothing after it: send one command per line")
                 return Command("release", {"key": "all"}, raw, index)
             return bad(f"unknown key {tokens[0]!r}")
+        if _trailing_command(tokens[1:]):
+            return bad(f"{verb} takes one key and nothing after it: send one command per line")
         return Command(verb, {"key": key, "modifier": key in MODIFIERS}, raw, index)
 
     if verb == "wait":
@@ -539,6 +628,8 @@ def parse_line(
             return bad("wait needs MS")
         if not 0 <= v[0] <= MAX_WAIT_MS:
             return bad(f"wait must be 0-{MAX_WAIT_MS} ms")
+        if _trailing_command(tokens[1:]):
+            return bad("wait takes MS and nothing after it: send one command per line")
         return Command("wait", {"ms": v[0]}, raw, index)
 
     if verb == "task":
@@ -547,6 +638,8 @@ def parse_line(
         if sub == "add":
             if _unterminated_quote(tail):
                 return bad("unterminated quoted string")
+            if _text_after_quote(tail):
+                return bad(EXTRA_QUOTED)
             text = _unquote(tail)
             if not text:
                 return bad("task add needs text")
