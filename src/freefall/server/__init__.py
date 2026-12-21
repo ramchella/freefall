@@ -285,7 +285,7 @@ def ws_logger() -> logging.Logger:
     return log
 
 
-async def serve(host, port, cfg):
+async def serve(host, port, cfg, on_listening=None):
     hub = Hub(cfg, owner_token=take_owner_token())
     path = socket_path(port)
     async with listen(hub.websocket, host, port, max_size=8 << 20, origins=[None], logger=ws_logger()):
@@ -294,6 +294,10 @@ async def serve(host, port, cfg):
         else:
             control = await asyncio.start_unix_server(hub.control, path)
         async with control:
+            # Only now is the port really ours: saying so earlier printed
+            # "listening" before a port already in use failed the bind (#1048).
+            if on_listening is not None:
+                on_listening()
             try:
                 await asyncio.Future()
             finally:

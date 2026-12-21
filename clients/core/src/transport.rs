@@ -216,6 +216,22 @@ impl Drop for Pipe {
     }
 }
 
+/// A plain HTTP answer means something else owns the port (Docker Desktop on
+/// 8765 in issue 1048): name that instead of a bare HTTP status.
+fn handshake_error<S>(addr: SocketAddr, error: tungstenite::HandshakeError<S>) -> String
+where
+    S: tungstenite::handshake::HandshakeRole,
+{
+    match error {
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response)) => format!(
+            "something other than a Freefall brain answered on {addr} (HTTP {}). \
+             Another program may own that port: start the brain with --port and pass --brain with the same port.",
+            response.status().as_u16()
+        ),
+        other => format!("handshake failed: {other}"),
+    }
+}
+
 pub struct WsTransport {
     ws: WebSocket<Pipe>,
     close_reason: Option<String>,
@@ -228,7 +244,7 @@ impl WsTransport {
         stream.set_nodelay(true).ok();
         let mut pipe = Pipe::new(stream).map_err(|e| e.to_string())?;
         pipe.block_until = Some(deadline_after(timeout));
-        let (mut ws, _resp) = tungstenite::client::client(url, pipe).map_err(|e| format!("handshake failed: {e}"))?;
+        let (mut ws, _resp) = tungstenite::client::client(url, pipe).map_err(|e| handshake_error(addr, e))?;
         ws.get_mut().block_until = None;
         Ok(WsTransport { ws, close_reason: None })
     }
@@ -315,6 +331,27 @@ impl Transport for MemTransport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plain_http_answer_names_the_likely_port_owner() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = stream.read(&mut buf);
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        });
+        let url = format!("ws://127.0.0.1:{port}/v1/session");
+        let error = match WsTransport::connect(&url, Duration::from_secs(5)) {
+            Ok(_) => panic!("a plain HTTP answer is not a brain"),
+            Err(e) => e,
+        };
+        server.join().unwrap();
+        assert!(error.contains("something other than a Freefall brain"), "{error}");
+        assert!(error.contains("404"), "{error}");
+        assert!(error.contains("--port"), "{error}");
+    }
 
     #[test]
     fn only_loopback_brains() {
