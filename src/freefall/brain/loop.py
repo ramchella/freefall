@@ -533,6 +533,16 @@ class Brain:
         self._repeat_blocked: list[str] = []  # display lines for the stuck result
 
     # ------------------------------------------------------------------ utils
+    def _release_held_input(self) -> None:
+        """Let go of held keys and buttons, and say what could not be let go."""
+        released = self.executor.release_all()
+        if released:
+            self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+        errors = list(getattr(self.executor, "release_errors", ()) or ())
+        if errors:
+            self.print(f"failed to release held input: {'; '.join(errors)}")
+            self._log("release_failed", errors=errors)
+
     def _log(self, type_: str, **fields) -> None:
         if self.telemetry:
             self.telemetry.event(type_, **fields)
@@ -2357,9 +2367,7 @@ class Brain:
                     w.cancel()
                 self._watchers = []
                 await self._let_go_bounded("run ended with an error or a cancel")
-                released = self.executor.release_all()
-                if released:
-                    self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+                self._release_held_input()
                 raise
 
     def acting(self):
@@ -2398,9 +2406,7 @@ class Brain:
                 break
             if self.interrupted.is_set():
                 await self._let_go_before_exit("interrupted")
-                released = self.executor.release_all()
-                if released:
-                    self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+                self._release_held_input()
                 self.print("interrupted: waiting for the user to be idle for 1.5 s")
                 while self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
                     await asyncio.sleep(0.1)
@@ -2592,9 +2598,7 @@ class Brain:
         await asyncio.gather(*self._watchers, return_exceptions=True)
         self._watchers = []
         await self._let_go_before_exit(f"run ended: {result.status}")
-        released = self.executor.release_all()
-        if released:
-            self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+        self._release_held_input()
         result.timings = self.timings
         for t in self.timings:
             self._log("timing", **t.to_dict())

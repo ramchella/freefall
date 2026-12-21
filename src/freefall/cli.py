@@ -1105,6 +1105,8 @@ async def _run_async(args, cfg: Config) -> int:
             tasks.done(request.id)
     finally:
         executor.release_all()
+        if errors := getattr(executor, "release_errors", None):
+            out(f"failed to release held input: {'; '.join(errors)}")
         capturer.stop()
         if monitor:
             monitor.stop()

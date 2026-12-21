@@ -65,6 +65,9 @@ class Executor:
         self.live_displays: Callable[[], list[DisplayGeometry]] | None = None
         self._display: DisplayGeometry | None = None
         self.pressed_on: DisplayGeometry | None = None
+        # Why the last release_all could not let go of some input (empty: it
+        # let go of everything). What failed stays held, so the next one retries.
+        self.release_errors: list[str] = []
 
     async def execute(self, cmd: Command, frame: Frame | None) -> ExecResult:
         res = ExecResult(cmd)
@@ -186,25 +189,39 @@ class Executor:
         dragged back to where it went down and let go there, since a button
         fires where it is released. Posts even after the kill switch: it only
         lets go. A `release all` line from the planner is planned like any
-        line and lets go where the pointer is."""
+        line and lets go where the pointer is. A key or button whose release
+        fails stays held (and is named in `release_errors`), so the next call
+        tries it again; only the events that posted are returned."""
+        self.release_errors = []
         back = self.pressed_at if self.held.button else None
         if back is not None and self.display_moved(self.pressed_on):
             back = None  # that point is now on another screen or none: let go in place
-        self.pressed_at = None
-        self.pressed_on = None
-        evs = release_all(self.held)
+        if not self.held.button:
+            self.pressed_at = None
+            self.pressed_on = None
+        evs = release_all(deepcopy(self.held))
         if back is not None:
             x, y = back
             evs = [OSEvent("mouse_drag", x, y, button=evs[0].button)] + [
                 OSEvent("mouse_up", x, y, button=e.button) if e.kind == "mouse_up" else e for e in evs
             ]
-            self.pointer = back
+        posted: list[OSEvent] = []
         for ev in evs:
             try:
                 self.backend.post(ev)
-            except Exception:
-                pass
-        return evs
+            except Exception as exc:
+                self.release_errors.append(f"{ev.describe()}: {exc}")
+                continue
+            posted.append(ev)
+            if ev.kind == "mouse_drag":
+                self.pointer = back
+            elif ev.kind == "mouse_up":
+                self.held.button = None
+                self.pressed_at = None
+                self.pressed_on = None
+            elif ev.kind == "key_up" and ev.key in self.held.keys:
+                self.held.keys.remove(ev.key)
+        return posted
 
     def display_moved(self, display: DisplayGeometry | None) -> bool:
         """True unless the live monitor list still has `display` with the same id,
