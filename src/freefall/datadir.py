@@ -128,14 +128,17 @@ def _notes_problem(path: Path) -> str:
         return ""
     except OSError as exc:
         return f"cannot be read ({exc.strerror or type(exc).__name__})"
-    if not text.strip():
-        return ""
+    except UnicodeDecodeError:
+        return "is not UTF-8 text (fix or delete it, or run: freefall notes clear)"
     try:
         data = json.loads(text)
     except ValueError:
         return "is not valid JSON (fix or delete it, or run: freefall notes clear)"
     if not isinstance(data, dict) or not isinstance(data.get("apps"), dict):
         return "has no apps table (fix or delete it, or run: freefall notes clear)"
+    version = data.get("version", 1)
+    if type(version) is not int or version != 1:
+        return "has an unsupported version (fix or delete it, or run: freefall notes clear)"
     return ""
 
 

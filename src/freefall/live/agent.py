@@ -1241,9 +1241,11 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        if len(lines) > ACT_LINE_LIMIT:
+            return {"ok": False, "done": [], "error": f"draw accepts at most {ACT_LINE_LIMIT} lines. No lines ran."}
         frame = self.s.ring.newest()
         ready: list[str] = []
-        for line in lines[:12]:
+        for line in lines:
             line = line.strip()
             while m := REF.search(line):
                 desc = m.group(1) or m.group(2)
@@ -1335,7 +1337,7 @@ class LiveAgent:
         if op == "stop":
             await s.stop()
             return {"ok": True}
-        return {"ok": True, "tasks": [s.describe(t) for t in s.tasks.recent(8)]}
+        return {"ok": True, "tasks": [s.describe_mcp(t) for t in s.tasks.recent(8)]}
 
     async def _watch_delegate(self, task_id: int) -> None:
         job = self.s.job
@@ -1343,8 +1345,13 @@ class LiveAgent:
             await asyncio.gather(job, return_exceptions=True)
         d = self.s.describe(self.s.tasks.get(task_id))
         await self._diagnostic("planner_result", outcome=d["state"])
+        outcome = self.s.task_outcome(task_id, d["state"])
+        if outcome is None:  # the task was activated again before this watcher woke up
+            return
         note = (d.get("notes") or [""])[-1]
-        await self.backend.send_text(f"[Freefall note] Delegated task #{task_id} ended ({d['state']}): {note}"[:500])
+        # A planner question ends the run but still needs the user's answer (public #1164).
+        ending = "needs user input" if outcome == "needs_input" else f"ended ({d['state']})"
+        await self.backend.send_text(f"[Freefall note] Delegated task #{task_id} {ending}: {note}"[:500])
 
     # ----------------------------------------------------------------- report
     def summary(self) -> dict[str, Any]:

@@ -20,8 +20,10 @@ OLLAMA_PORT = 11434
 # whichever this Ollama version reads takes effect.
 OLLAMA_THINK_OFF = {"reasoning_effort": "none", "think": False}
 # Stop reasons that end a reply before the model finished writing it. The
-# token limit (`length`) is reported as truncated.
-CUT_REASONS = frozenset({"length", "content_filter", "insufficient_system_resource"})
+# token limit (`length`) is reported as truncated. DeepSeek ends an
+# interrupted generation with insufficient_system_resource or aborted and
+# still sends [DONE] (upstream #816).
+CUT_REASONS = frozenset({"length", "content_filter", "insufficient_system_resource", "aborted"})
 
 
 def finish_reason(choice: dict) -> str | None:

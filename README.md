@@ -115,10 +115,13 @@ make doctor                   # what is missing, and how to fix it, in plain wor
 ```
 
 To test provider access, run `freefall doctor --ping`. This sends a short text request to each
-supported provider with a key and may incur charges. It uses your configured model for a matching
+supported provider with a key and may incur charges. A doctor ping is cancelled after 60 seconds;
+a timeout leaves model access unverified. It uses your configured model for a matching
 text provider and defaults for the others. To test just one model, use
 `freefall doctor --ping --ping-spec gemini:YOUR_MODEL_ID`. A ping that returns no text within
 20 tokens is inconclusive about model access and appears as a failed check.
+For Vercel AI Gateway, which has no default model, the ping checks your configured `vercel:MODEL`
+when its key is available.
 
 ## How it works
 
@@ -243,7 +246,7 @@ Live mode keeps one realtime multimodal model connected: it hears you continuous
 - **Tools.** `act` runs command lines, `find` resolves a described target from the target app's accessibility tree first and falls back to a grounding model, `check` asks the decision model whether something is done, `say` shows text in the speech bubble, and `task` hands longer multi-step work to the regular planner.
 - **Same safety.** Every action goes through the same gate as the rest of Freefall: confirmation for sends, deletes, payments and credentials, the Dry-run, Background and Drive modes, and Esc twice. Raw coordinates are only accepted near something `find` returned.
 - **Privacy.** Live streams your voice and the whole screen to the Live model while it is on. In Private mode only the app you pick is captured and read: accessibility lookups read that app only and anything outside its windows is masked out of the frames. Password field values are never read in either mode.
-- **Providers.** `live_provider` in `freefall.toml`: `gemini-live:<model>` (default) or `openai-realtime:<model>`. `qwen:<model>` (Qwen Omni realtime) is experimental and untested: the CLI can use it, the app never offers it. `fake:fixture` runs offline for tests.
+- **Providers.** `live_provider` in the brain's `~/.config/freefall/config.toml` (or `FREEFALL_LIVE_PROVIDER`; a working-directory `./freefall.toml` cannot set it): `gemini-live:<model>` (default) or `openai-realtime:<model>`. `qwen:<model>` (Qwen Omni realtime) is experimental and untested: the CLI can use it, the app never offers it. `fake:fixture` runs offline for tests.
 
 Turn it on with **Live** in the app's popover, or headless with `app/build/freefall-client connect --target-app FixtureApp --mode background --live`. The headless client sends no microphone audio: Live sees the screen but does not hear you, so it is for tests and benchmarks, and its optional overlay never shows Listening. To talk to Live, use the app. `freefall bench live` compares Live mode with the planner loop on `FixtureApp`. It reports the runs, success rate, and median and p95 latencies. For the first action it also splits the time into capture to model response, model response to input posted, and posted to result back. Add `--clients headless,overlay` to run the same requests with the companion overlay the app shows. Every run, failures included, goes to `results.json`.
 
@@ -385,7 +388,11 @@ Tools:
 | `freefall_stop` | Stop the planner and cancel pending commands |
 | `freefall_set_mode` | Switch between `dry-run`, `background`, `drive` and `guide` while idle |
 
-Run `freefall serve` with the app connected and the MCP server drives the app through the same brain. With no app connected, it captures the screen itself and runs in dry-run only.
+Run `freefall serve` with the app connected and the MCP server drives the app through the same brain. With no app connected, local screen capture is available on macOS and Windows in dry-run only.
+
+On Linux, MCP screen tools need one Linux client connected to the same brain. Starting the brain alone or listing MCP tools does not share a screen. The Linux CLI without `--text` only checks the connection and exits. With `--text` it stays connected for that task. Once it exits, MCP no longer has that client's frames.
+
+If the client is still running, check that MCP and the brain use the same home directory. MCP looks for `~/.freefall/control-<port>.sock`. Set `FREEFALL_PORT` in the MCP process to the brain's port (default `8765`). The client's `--brain` URL does not change where MCP looks.
 
 ## Use any model
 
@@ -572,7 +579,6 @@ Replace the example URL with your gateway URL; for a gateway on another host, us
 - Signed and notarized app downloads, so you do not need to build the app yourself.
 - MCP server: more tools and remote brains.
 - More providers and decision backends.
-- Published latency benchmarks across models.
 
 ## Contributing
 

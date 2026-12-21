@@ -27,6 +27,7 @@ DEFAULT_PING_MODELS = {
     "openrouter": "openrouter:google/gemini-3.1-flash-lite",
     "deepseek": "deepseek:deepseek-flash",
 }
+DOCTOR_PING_TIMEOUT_S = 60.0
 
 
 # --------------------------------------------------------------------- helpers
@@ -302,12 +303,17 @@ def _ping_specs(cfg: Config) -> list[str]:
     from .providers import VENDORS
 
     # Match adapters, not keys: Gemini Live shares a key with the text adapter.
-    selected, _ = split_spec(cfg.provider)
-    return [
+    selected, model = split_spec(cfg.provider)
+    specs = [
         cfg.provider if VENDORS.get(selected) == VENDORS[vendor] else default
         for vendor, default in DEFAULT_PING_MODELS.items()
         if cfg.api_key(vendor)
     ]
+    # The gateway has no default model; check only the model the user selected
+    # (upstream #1113).
+    if selected == "vercel" and model and cfg.api_key("vercel"):
+        specs.append(cfg.provider)
+    return specs
 
 
 async def _ping(spec: str, cfg: Config) -> tuple[bool, str]:
@@ -350,6 +356,15 @@ async def _ping(spec: str, cfg: Config) -> tuple[bool, str]:
 
         with suppress(httpx.CloseError, OSError):
             await aclose_all()
+
+
+async def _doctor_ping(spec: str, cfg: Config) -> tuple[bool, str]:
+    """Bound a diagnostic without shortening benchmark calls to _ping."""
+    try:
+        async with asyncio.timeout(DOCTOR_PING_TIMEOUT_S):
+            return await _ping(spec, cfg)
+    except TimeoutError:
+        return False, f"FAIL ping timed out after {DOCTOR_PING_TIMEOUT_S:g} s (model access is unverified)"
 
 
 def _is_loopback(url: str) -> bool:
@@ -541,7 +556,15 @@ def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bo
     """Plain words: the selected model, and whether its key is available. Never a key value."""
     lines = []
     key_vendor = _key_vendor(cfg.provider)
-    if key_vendor is None:
+    if split_spec(cfg.provider)[0] == "openai-compatible":
+        # The key is optional: a hosted server needs one, a local one may not (upstream #864).
+        src = cfg.api_key_source("openai-compatible")
+        lines.append(
+            f"Selected model: {cfg.provider}. Its key is available here (from ${src})."
+            if src
+            else f"Selected model: {cfg.provider}. No key set; a server that requires one refuses every request."
+        )
+    elif key_vendor is None:
         lines.append(f"Selected model: {cfg.provider} (needs no key)")
     else:
         env = " or ".join(cfg.key_envs.get(key_vendor, [])) or f"a {key_vendor} key"
@@ -688,7 +711,8 @@ def _model_fixes(
         # The key's vendor, not the spec's: claude:... and openai-responses:...
         # need the Anthropic and OpenAI keys the app's providers use.
         key_vendor = _key_vendor(cfg.provider) or vendor
-        env = KEY_ENV_FOR.get(key_vendor, f"the {key_vendor} key")
+        # A --key-env name the user set is checked first, so name it first.
+        env = (cfg.key_envs.get(key_vendor) or [KEY_ENV_FOR.get(key_vendor, f"the {key_vendor} key")])[0]
         alt = next((DEFAULT_PING_MODELS[v] for v in DEFAULT_PING_MODELS if v in key_vendors), None)
         hint = f", or use a model you have a key for: --provider {alt}" if alt else ""
         fix = f"The configured model {cfg.provider} needs {env}, which is not set. Set {env} in your environment{hint}."
@@ -943,14 +967,17 @@ def cmd_doctor(args) -> int:
         how = "Freefall.app starts one by itself; by hand: freefall serve"
     print_report("Brain on 127.0.0.1:8765: " + ("running" if brain_up else f"not running ({how})"), rest="  ")
     failed_pings = []
+    answered = set()
     if args.ping:
         print("\nPing (tiny text requests, provider charges may apply):")
         specs = args.ping_spec or _ping_specs(cfg)
         for spec in specs:
-            ok, message = asyncio.run(_ping(spec, cfg))
+            ok, message = asyncio.run(_doctor_ping(spec, cfg))
             print(f"  {spec:<40} {message}")
             if not ok:
                 failed_pings.append(spec)
+            else:
+                answered.add(split_spec(spec))
     point_line, point_fix = pointer_check(cfg)
     print_report(f"Pointer lane: {point_line}", rest="  ")
     voice_line, voice_fix = voice_check(cfg)
@@ -961,6 +988,12 @@ def cmd_doctor(args) -> int:
     for line in agent_accounts_check():
         print_report(line, first="  ", rest="    ")
     keys = {v for v in KEY_ENV_FOR if cfg.api_key(v)}
+    # A selected OpenAI-compatible server is usable with its own key, or when
+    # it answered a ping; the local-server probe never checks its URL (upstream #864).
+    if split_spec(cfg.provider)[0] == "openai-compatible" and (
+        cfg.api_key("openai-compatible") or split_spec(cfg.provider) in answered
+    ):
+        keys.add("openai-compatible")
     up = _local_up(local)
     if "signed in with ChatGPT" in plan_line:
         up.add("chatgpt")  # the user's ChatGPT plan is a usable model with no key
@@ -1176,7 +1209,7 @@ async def _run_async(args, cfg: Config) -> int:
     )
     # Open the task history before the capture thread starts: a broken data
     # folder or database is a setup error, not a crash with capture running.
-    task_path = Path(cfg.data_dir) / "tasks.sqlite"
+    task_path = Path(cfg.data_dir).expanduser() / "tasks.sqlite"
     try:
         tasks = TaskStore(task_path, session=tele.session_id)
     except (OSError, sqlite3.Error) as exc:
@@ -1321,7 +1354,11 @@ async def _run_async(args, cfg: Config) -> int:
         if result.status == "done" or user_stop or _ended_unstarted(result):
             _close_request(tasks, request.id)
     finally:
-        executor.release_all()
+        released = executor.release_all()
+        if released:
+            out(f"released held input: {' '.join(e.describe() for e in released)}")
+        if executor.release_errors:
+            out(f"failed to release held input: {'; '.join(executor.release_errors)}")
         capturer.stop()
         if monitor:
             monitor.stop()
@@ -1676,9 +1713,13 @@ def cmd_bench(args) -> int:
     grabs, encs, sizes = [], [], []
     for _ in range(args.n):
         t0 = time.perf_counter()
-        img = backend.grab(display, cfg.max_edge)
-        t1 = time.perf_counter()
-        jpeg = encode_jpeg(img, cfg.jpeg_quality)
+        try:
+            img = backend.grab(display, cfg.max_edge)
+            t1 = time.perf_counter()
+            jpeg = encode_jpeg(img, cfg.jpeg_quality)
+        except Exception as exc:
+            print(f"capture failed: {exc}", file=sys.stderr)
+            return 2
         t2 = time.perf_counter()
         grabs.append((t1 - t0) * 1000)
         encs.append((t2 - t1) * 1000)

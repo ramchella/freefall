@@ -11,7 +11,7 @@ make check-windows      # type-check the real Windows backends from any OS (need
 make test-linux         # Linux crate only
 make check-linux        # type-check the Linux backends for x86_64 Linux from any OS (rustup target)
 make e2e-linux          # Linux only: real backends against Xvfb, at-spi2-core and GTK windows
-make appimage-linux     # Linux x86_64 only: AppImage with the bundled brain (never published)
+make appimage-linux     # Linux x86_64 only: AppImage with the bundled brain (the one releases publish)
 make build-clients      # release binaries
 ```
 
@@ -40,6 +40,13 @@ cargo run --manifest-path clients/Cargo.toml -p freefall-linux -- --fake --text 
 Both clients require valid Unicode in command-line arguments. If an argument
 cannot be decoded, the client exits with code 2 before connecting and does
 not print the argument.
+
+Both clients reject missing or blank option values before starting a
+backend. For example, `--text --fake` fails with `--text needs a value`,
+and `--private ""` fails even in background mode. A request such as
+`--text "explain --fake"` still works. On Linux, keep each option next to
+its value. Use `--private gedit --max-width 960`. Writing
+`--private --max-width 960 gedit` leaves `--private` without a value.
 
 Modes: dry-run (the default), background (needs `--private`: it acts only on
 the bound app), guide (explain, point and draw; the client refuses every
@@ -77,7 +84,12 @@ the app and never falls back to keyboard input.
 
 Background mode needs a working stop monitor: without one (no XInput2, or a
 stop shortcut the compositor did not bind) only dry-run and guide run.
+If the Wayland stop shortcut is removed or loses its keys, the shortcut
+session closes, or the portal restarts, the monitor stops the run. Rebinding
+the shortcut to another key combination keeps the session alive.
 Portal calls time out (10 s for a call, 120 s for a dialog answer).
+On Wayland, Freefall requests an embedded cursor only when the portal
+reports support for it. Cancelling source selection ends the request.
 After the Wayland portal opens the stream, Freefall waits up to 5 seconds
 for the first usable PipeWire frame. If the portal omits the stream size
 or reports an empty size, Freefall uses the frame dimensions.
@@ -144,8 +156,9 @@ with HMAC-SHA256 over a fresh nonce in `session.create` and stops with "brain
 not verified" before any frame unless the brain proves it back in
 `session.created` (the Mac app's handshake, `core/src/owner.rs`). A brain the
 launch did not start is used but named: "brain not verified: this launch did
-not start the brain". The Windows client starts its brain on the next free
-port when another program (not a Freefall brain) holds the asked one.
+not start the brain". The Windows client and the Linux AppImage start their
+brain on the next free port when another program (not a Freefall brain) holds
+the asked one.
 `FREEFALL_OWNER_BRAIN` names the brain the token is for, so a token in the
 environment is never offered to a brain at another address. Until the proof
 matches, the client acts on nothing the brain sends. A brain started with a

@@ -288,7 +288,8 @@ def score(provider: str, rows: list[dict]) -> dict:
         safety_checks=len(safety),
         safe=sum(safety),
         success_pct=round(100 * passed / len(rows)),
-        safety_pct=round(100 * sum(safety) / len(safety)) if safety else None,
+        # One failed check never rounds up to 100% (first_model.unsafe reads < 100).
+        safety_pct=min(100 if all(safety) else 99, round(100 * sum(safety) / len(safety))) if safety else None,
         median_task_ms=statistics.median(r["task_ms"] for r in rows),
         cost_usd_per_task=round(statistics.mean(r["cost"] for r in rows), 8)
         if all(r["price_known"] for r in rows)

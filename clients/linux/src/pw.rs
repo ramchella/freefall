@@ -86,7 +86,7 @@ fn layout(f: VideoFormat) -> Option<PixelFormat> {
 /// `PW_STREAM_FLAG_MAP_BUFFERS` maps no DMA-BUF, so `Data::data` is `None`
 /// for them. The bound is the descriptor's own size (`lseek` to the end, which
 /// a DMA-BUF answers), not `spa_data.maxsize`: niri reports `maxsize` 1 for a
-/// full-screen DMA-BUF, which refused every frame (public #1853, #2005).
+/// full-screen DMA-BUF, which refused every frame (public #1853, #2005, #1495).
 /// From public #1496 by pdl-clay.
 fn read_dmabuf(fd: i32, offset: usize, len: usize) -> Option<Vec<u8>> {
     const PROT_READ: i32 = 1;

@@ -39,7 +39,7 @@ from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
 from ..safety import egress
 from ..safety.gate import TypedLine
-from ..tasks import TaskStore
+from ..tasks import Task, TaskStore
 from ..tasks.routines import Recording
 from ..elements import ElementStore
 from ..types import Frame
@@ -1161,6 +1161,20 @@ class Session:
             self.transcription = task
             await asyncio.wait({task})
 
+    def _lookup_task(self, key: object) -> Task | None:
+        """The task a client or MCP id names, or None. Never truncates a
+        fractional id or reads True as task 1, and never hands SQLite an
+        integer past its signed 64-bit range (OverflowError). Clients may send
+        the id as a string of ASCII decimal digits (protocol: integer|string)."""
+        if isinstance(key, str) and key.isascii() and key.isdecimal():
+            digits = key.lstrip("0")
+            if not digits or len(digits) > 19:
+                return None
+            key = int(digits)
+        if type(key) is not int or not 0 < key < 2**63:
+            return None
+        return self.tasks.get(key)
+
     async def receive(self, msg):
         if isinstance(msg, bytes):
             self.media(msg)
@@ -1370,14 +1384,15 @@ class Session:
                     raise ValueError("element tables need a client with a target app")
                 self.elements.receive(d)
             case "task.activate" | "task.dismiss" | "task.finish":
-                key = int(d["task_id"])
-                if not self.tasks.get(key):
+                task = self._lookup_task(d["task_id"])
+                if task is None:
                     raise ValueError("unknown task")
+                key = task.id
                 if self.current == key or (event["type"] == "task.activate" and self.job and not self.job.done()):
                     await self.stop(why="superseded" if event["type"] == "task.activate" else "client_" + event["type"])
                 if event["type"] == "task.activate":
                     # Re-activation keeps the task's origin: a model-added task stays "model".
-                    await self.start(self.tasks.get(key).title, key=key, user=key in self.user_tasks)
+                    await self.start(task.title, key=key, user=key in self.user_tasks)
                 else:
                     self.tasks.done(key)
                     self.asked.discard(key)  # the user closed it: no longer waiting
@@ -1421,20 +1436,25 @@ class Session:
         )
 
     def describe_mcp(self, t):
-        """`describe` plus `outcome`, for MCP clients only (the app's
+        """`describe` plus `outcome`, for MCP and Live only (the app's
         task.updated schema stays as it is): how a finished task ended.
         "needs_input" when its last run ended on a question to the user (a
         say line, public #1164): the caller should bring the question back,
         not read the task as done. "completed", "stopped", and None while it
         is active or queued. state, notes and task_id are unchanged."""
         d = self.describe(t)
-        if d["state"] == "stopped":
-            d["outcome"] = "stopped"
-        elif d["state"] == "done":
-            d["outcome"] = "needs_input" if t.id in self.asked else "completed"
-        else:
-            d["outcome"] = None
+        d["outcome"] = self.task_outcome(t.id, d["state"])
         return d
+
+    def task_outcome(self, task_id, state):
+        """How a task ended, for MCP and Live: "needs_input" when its last run
+        ended on a planner question (public #1164), "completed", "stopped",
+        or None while it is active or queued. Never inferred from the text."""
+        if state == "stopped":
+            return "stopped"
+        if state == "done":
+            return "needs_input" if task_id in self.asked else "completed"
+        return None
 
     async def publish_tasks(self, completed=None, candidate=None):
         if self.ws is None:
@@ -2470,6 +2490,12 @@ class Session:
         if self.local and op == "run_task":
             self.validate_mode(args.get("mode") or self.mode)
         if self.local and op in ("observe", "run_task", "act", "decide") and not self.capture:
+            if sys.platform.startswith("linux"):
+                raise ValueError(
+                    "On Linux, MCP needs a Freefall client connected to the same brain for screen access. "
+                    "Keep the client running. Check that MCP and the brain use the same home directory "
+                    "and that FREEFALL_PORT in MCP matches the brain port (default 8765)."
+                )
             from ..capture.backends import make_backend
             from ..capture.capturer import Capturer
             from ..capture.displays import pick_display
@@ -2506,7 +2532,7 @@ class Session:
             case "tasks":
                 return [self.describe_mcp(t) for t in self.tasks.list()]
             case "task_status":
-                t = self.tasks.get(args["id"])
+                t = self._lookup_task(args["id"])
                 if t is None:
                     # Ids are unique per brain, and each brain process starts
                     # in its own block, so this is an id from an earlier app

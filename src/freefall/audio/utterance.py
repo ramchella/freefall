@@ -201,9 +201,20 @@ _POLITE = r"hey|ok|okay|please|freefall|s'il te plait|por favor|bitte|من فض�
 _LEAD = re.compile(rf"^(?:(?:{_POLITE})\s+)+")
 _TRAIL = re.compile(rf"(?:\s+(?:{_POLITE}))+$")
 
+# A Chinese or Japanese transcript can omit either pause in a repeated
+# stop. Keep these whole utterances out of the list of repeatable words.
+_JOINED_STOPS = {
+    form
+    for word in _STOP_WORDS
+    if re.fullmatch(r"[\u3040-\u30ff\u4e00-\u9fff]+", word)
+    for form in (word * 2, word * 3, f"{word} {word * 2}", f"{word * 2} {word}")
+}
+
 
 def is_stop(text: str) -> bool:
     s = _norm(_strip_tags(text))
+    if s in _JOINED_STOPS:
+        return True
     s = _TRAIL.sub("", _LEAD.sub("", s)).strip()
     # One stop phrase, or several in a row: people repeat themselves when the
     # agent does the wrong thing ("stop stop stop stop", "stop it! stop it!").

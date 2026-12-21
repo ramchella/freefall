@@ -40,7 +40,7 @@ class Telemetry:
         self.path: Path | None = None
         self._fh = None
         if enabled:
-            d = Path(runs_dir)
+            d = Path(runs_dir).expanduser()
             try:
                 # Typed text lands here: a new runs dir and every log are owner-only.
                 # An existing dir keeps the mode its owner gave it.

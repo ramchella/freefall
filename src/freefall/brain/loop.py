@@ -46,7 +46,16 @@ from ..decide import base as dq
 from ..decide.base import Decider
 from ..elements import MAX_TEXT as MAX_VALUE_CHARS
 from ..open_links import SCHEME
-from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply, verify_visible
+from ..providers.base import (
+    Message,
+    Provider,
+    ProviderError,
+    blip_delay,
+    certificate_failure,
+    next_step,
+    unreadable_reply,
+    verify_visible,
+)
 from ..diag import error_category
 from ..redact import error_text
 from ..safety.gate import (
@@ -1763,6 +1772,8 @@ class Brain:
             self._last_dispatch_t = timing.dispatched_t
             self._last_dispatch_client_t = res.posted_client_t
             if res.error is None:
+                if not self.cfg.dry_run:
+                    self._action_acknowledged = True
                 self._last_mutating_cmd, self._changes_at_mutation = cmd, changes0
                 self._seq_at_mutation = seq0
                 self._last_posted_client_t = res.posted_client_t
@@ -2786,6 +2797,15 @@ class Brain:
         self.print(f"step_done p={p:.2f} ({answers[0].backend}, {answers[0].latency_ms:.0f} ms)")
         return p
 
+    def _release_held_input(self) -> None:
+        released = self.executor.release_all()
+        if released:
+            self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+        errors = getattr(self.executor, "release_errors", ())
+        if errors:
+            self.print(f"failed to release held input: {'; '.join(errors)}")
+            self._log("release_failed", errors=list(errors))
+
     # -------------------------------------------------------------------- run
     async def run(self, task: str) -> RunResult:
         """Run a task. Held keys and buttons are released however it ends,
@@ -2799,9 +2819,7 @@ class Brain:
                     w.cancel()
                 self._watchers = []
                 await self._let_go_bounded("run ended with an error or a cancel")
-                released = self.executor.release_all()
-                if released:
-                    self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+                self._release_held_input()
                 raise
 
     def acting(self):
@@ -2826,6 +2844,7 @@ class Brain:
             )
         utterance = self.transcript[-1] if self.transcript else task
         await self.ground_target(utterance, self.ring.newest() or first)
+        self._action_acknowledged = False
         result = RunResult("max_turns")
         turn = 0
         reread = False  # this turn was already planned again after an unreadable reply (#1060)
@@ -2840,9 +2859,7 @@ class Brain:
                 break
             if self.interrupted.is_set():
                 await self._let_go_before_exit("interrupted")
-                released = self.executor.release_all()
-                if released:
-                    self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+                self._release_held_input()
                 self.print("interrupted: waiting for the user to be idle for 1.5 s")
                 while self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
                     await asyncio.sleep(0.1)
@@ -2940,6 +2957,10 @@ class Brain:
                 result.status, result.error = "error", error_text(exc)
                 if self._model_failed and (step := next_step(exc)):
                     tried = " after one retry" if blip_retried else ""
+                    if self._action_acknowledged and (wait is not None or certificate_failure(exc)):
+                        # "Try again" would repeat what already ran (a send, a click).
+                        warning = "An action already ran. Check the app before repeating any steps."
+                        step = warning if wait is not None else f"{warning} {step}"
                     result.error = f"{step} (the model call failed{tried}: {error_text(exc, limit=200)})"
                 if unreadable and reread:
                     result.error = (
@@ -3041,9 +3062,7 @@ class Brain:
         await asyncio.gather(*self._watchers, return_exceptions=True)
         self._watchers = []
         await self._let_go_before_exit(f"run ended: {result.status}")
-        released = self.executor.release_all()
-        if released:
-            self.print(f"released held input: {' '.join(e.describe() for e in released)}")
+        self._release_held_input()
         result.timings = self.timings
         for t in self.timings:
             self._log("timing", **t.to_dict())

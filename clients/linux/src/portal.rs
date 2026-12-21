@@ -50,12 +50,6 @@ pub fn response(code: u32) -> Result<(), String> {
     }
 }
 
-/// Whether a SelectSources error means the user said no and must not open
-/// the dialog again. Other errors may only mean an option is unsupported.
-pub fn retry_select_sources(error: &str) -> bool {
-    error != CANCELLED
-}
-
 /// One PipeWire stream the portal started.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Stream {
@@ -394,8 +388,6 @@ mod tests {
         assert!(response(0).is_ok());
         assert_eq!(response(1).unwrap_err(), CANCELLED);
         assert!(response(2).is_err());
-        assert!(!retry_select_sources(CANCELLED), "cancel must not retry");
-        assert!(retry_select_sources("the portal request failed"));
         assert_eq!(source_type(true), SOURCE_WINDOW);
         let monitor = Stream {
             node: 40,

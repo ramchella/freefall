@@ -9,7 +9,10 @@ import pytest
 
 from freefall.config import Config
 from freefall.live.agent import LiveAgent
+from freefall.live.fake import FakeLiveBackend
+from freefall.providers.fake import FakeProvider
 from freefall.server.session import Session
+from test_server import ack, client, until
 
 
 def app_fields(mcp):
@@ -139,10 +142,52 @@ def test_live_status_reads_notes_only_for_the_last_eight_in_task_order():
             for i in range(12):
                 t = s.tasks.add(str(i))
                 s.tasks.note(str(i), t.id)
-            expected = app_fields(await s.call("tasks"))[-8:]
+            expected = (await s.call("tasks"))[-8:]
             with patch.object(s.tasks, "notes", wraps=s.tasks.notes) as notes:
                 assert await agent.tool_task() == {"ok": True, "tasks": expected}
                 assert notes.call_count == len(expected)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("verb", "outcome", "ending"),
+    [("say", "needs_input", "needs user input"), ("done", "completed", "ended (done)"), ("say", None, None)],
+)
+def test_live_reports_the_outcome_of_a_delegated_task(monkeypatch, verb, outcome, ending):
+    # The same words can be a question or a completed task's summary.
+    planner = FakeProvider(script=f'{verb} "Which folder?"\n')
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+
+    async def run():
+        async with client() as (ws, s):
+            backend = FakeLiveBackend()
+            backend.send_text = AsyncMock()
+            agent = LiveAgent(s, backend, None, None)
+            reply = await agent.tool_task("delegate", "Prepare the draft")
+            key = reply["task_id"]
+            if outcome is None:
+                # The client reactivates the task before the old watcher wakes up.
+                s.job.add_done_callback(lambda _: s.tasks.activate(key))
+            await ack(ws, (await until(ws, "computer.commands"))["cmds"][0])
+            update = await until(ws, "task.updated", state="done")
+            await asyncio.gather(s.job, *agent.tasks)
+
+            expected = await s.call("task_status", id=key)
+            assert expected["outcome"] == outcome
+            assert update == {**app_fields(expected), "state": "done"}
+            for _ in range(2):
+                assert await agent.tool_task("status") == {"ok": True, "tasks": [expected]}
+            if ending is None:
+                assert expected["state"] == "active"
+                backend.send_text.assert_not_awaited()
+            else:
+                backend.send_text.assert_awaited_once_with(
+                    f"[Freefall note] Delegated task #{key} {ending}: Which folder?"
+                )
+
+            await s.receive(json.dumps({"type": "task.dismiss", "data": {"task_id": key}}))
+            assert (await agent.tool_task("status"))["tasks"][0]["outcome"] == "stopped"
 
     asyncio.run(run())
 
@@ -164,5 +209,46 @@ def test_routine_payload_goes_out_even_after_done_was_sent():
             assert row["task_id"] == t.id and row["routine"] == {"steps": ["click 1 2"]}
             await s.publish_tasks()
             assert take_updates(s) == []
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("op", ["task.activate", "task.dismiss", "task.finish"])
+@pytest.mark.parametrize("bad_id", [True, 1.5, 1.0, " 1", "+1", "0_1", "１", "0", -1, 2**63, str(2**63), "9" * 20])
+def test_a_malformed_task_id_never_acts_on_another_task(op, bad_id):
+    """Upstream #2406: int() truncated 1.5 to task 1 (and True is 1), so a
+    malformed id stopped or finished a task it never named."""
+
+    async def run():
+        async with session() as s:
+            task = s.tasks.add("first")
+            assert task.id == 1
+            s.current = task.id
+            with (
+                patch.object(s, "stop", new_callable=AsyncMock) as stop,
+                patch.object(s, "start", new_callable=AsyncMock) as start,
+            ):
+                with pytest.raises(ValueError, match="unknown task"):
+                    await s.receive(json.dumps({"type": op, "data": {"task_id": bad_id}}))
+                stop.assert_not_awaited()
+                start.assert_not_awaited()
+            assert s.tasks.active() == task
+            assert take_updates(s) == []
+
+    asyncio.run(run())
+
+
+def test_task_status_treats_an_out_of_range_id_as_unknown_and_task_actions_take_decimal_strings():
+    """Upstream #2406: an id past SQLite's INTEGER range raised OverflowError
+    instead of the usual unknown-task answer."""
+
+    async def run():
+        async with session() as s:
+            task = s.tasks.add("first")
+            for key in (2**63 - 1, 2**63, -(2**63) - 1, True, 1.0):
+                with pytest.raises(ValueError, match="unknown task: not started in this app session"):
+                    await s.call("task_status", id=key)
+            await s.receive(json.dumps({"type": "task.finish", "data": {"task_id": "0" + str(task.id)}}))
+            assert (await s.call("task_status", id=task.id))["state"] == "done"
 
     asyncio.run(run())
