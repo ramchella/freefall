@@ -90,3 +90,25 @@ def test_code_fences_and_flush():
     out = parse_all(text)
     assert [c.verb for c in out] == ["click", "press", "done"]
     assert [c.index for c in out] == [0, 1, 2]
+
+
+def test_every_prompt_says_how_to_type_a_backslash():
+    # `\n` and `\t` in typed text are a newline and a tab, so a path or a
+    # LaTeX command written with single backslashes types something else
+    # (`C:\new` presses Return mid-path). Every platform's planner prompt, and
+    # the element `type #N` line, must say a backslash is written `\\`; the
+    # example the shared `type` line shows parses back to one backslash
+    # (upstream #1765, #1766).
+    import re
+
+    from freefall.brain.prompt import ELEMENT_PROMPT, system_prompt
+
+    assert cmd(r'type "C:\new"').args == {"text": "C:\new"}  # the trap
+    for platform in ("macos", "windows", "linux"):
+        prompt = system_prompt(platform=platform)
+        line = next(ln for ln in prompt.splitlines() if ln.startswith('type "text"'))
+        assert r"\\ for a backslash" in line, platform
+        example = re.search(r'"C:[^"]*"', line).group(0)
+        assert cmd(f"type {example}").args == {"text": r"C:\work\new.txt"}, platform
+    el_line = next(ln for ln in ELEMENT_PROMPT.splitlines() if ln.startswith("type #N"))
+    assert r"\\" in el_line
