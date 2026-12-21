@@ -781,3 +781,29 @@ def test_cli_flags_exist():
         ["doctor", "--stt", "whisper-local"],
     ):
         assert build_parser().parse_args(argv).stt_language in {"es", "fr", None}
+
+
+def test_doctor_voice_check_reports_an_unusable_server_url(monkeypatch):
+    # upstream #861: a refused hosted STT base URL is reported, not a traceback.
+    monkeypatch.setenv("FREEFALL_OPENAI_BASE_URL", "http://example.com/v1")
+    line, fix = voice_check(Config(stt="openai:gpt-4o-mini-transcribe"))
+    assert line.startswith("MISCONFIGURED")
+    assert fix and "speech-to-text server URL" in fix
+
+
+@pytest.mark.parametrize(
+    "platform, name", [("darwin", "this Mac"), ("win32", "this computer"), ("linux", "this computer")]
+)
+def test_doctor_names_the_computer_it_runs_on(monkeypatch, platform, name):
+    """Upstream #993, #2196: doctor says "this Mac" only on a Mac; elsewhere "this computer"."""
+    import freefall.cli as cli
+
+    monkeypatch.setattr(cli.sys, "platform", platform)
+    assert cli.this_machine() == name
+
+    async def down(_url):
+        return "not running (http://127.0.0.1:8178/v1)"
+
+    line, fix = cli.voice_check(Config(stt="whisper-local"), probe=down)
+    assert f"audio stays on {name}:" in line and f"Voice is set to stay on {name}," in fix
+    assert ("this Mac" in line + fix) == (platform == "darwin")

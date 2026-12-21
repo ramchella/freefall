@@ -224,6 +224,7 @@ def test_brain_exits_when_the_app_closes_its_stdin(monkeypatch):
 
     fired = threading.Event()
     monkeypatch.setattr(os, "kill", lambda pid, sig: fired.set() if sig == signal.SIGTERM else None)
+    monkeypatch.setattr("freefall.cli.hard_stop_after", lambda seconds: None)  # it would end pytest
     r, w = os.pipe()
     exit_with_app(os.fdopen(r, "rb"))
     assert not fired.wait(0.2)  # the app is still there
@@ -373,6 +374,18 @@ def test_serve_explains_a_busy_port_on_any_platform(monkeypatch, capsys):
     monkeypatch.setattr(server, "serve", busy)
     assert main(["serve", "--port", "8799", "--provider", "fake:demo"]) == 2
     assert "port 8799 is already in use" in capsys.readouterr().err
+
+
+def test_serve_does_not_call_an_errno_less_oserror_a_busy_port(monkeypatch, capsys):
+    import freefall.server as server
+
+    async def denied(*args, **kwargs):
+        raise PermissionError("cannot create ~/.freefall")  # no errno
+
+    monkeypatch.setattr(server, "serve", denied)
+    with pytest.raises(PermissionError):
+        main(["serve", "--port", "8799", "--provider", "fake:demo"])
+    assert "already in use" not in capsys.readouterr().err
 
 
 def test_cli_refuses_live_with_scripted_model(capsys):

@@ -18,14 +18,16 @@ from pydantic import BaseModel, Field
 from ..config import load_config
 from ..server import Session, socket_path
 
+TOKEN_ADVICE = "Set FREEFALL_MCP_TOKEN to a random token (32+ printable ASCII characters, no spaces)"
+
 Mode = Literal["dry-run", "background", "drive", "guide"]
 
 
 class LocalHTTP(FastMCP):
     def streamable_http_app(self):
         token = os.environ.get("FREEFALL_MCP_TOKEN", "")
-        if len(token) < 32 or not token.isascii() or not token.isprintable() or " " in token:
-            raise ValueError("Set FREEFALL_MCP_TOKEN to a random token (32+ printable ASCII characters, no spaces)")
+        if not _token_ok(token):
+            raise ValueError(TOKEN_ADVICE)
         expected = ("Bearer " + token).encode()
         app = super().streamable_http_app()
 
@@ -206,18 +208,32 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
     return m
 
 
+def _token_ok(token):
+    return len(token) >= 32 and token.isascii() and token.isprintable() and " " not in token
+
+
+def check_http(http):
+    """Return (host, port) for --http, or raise ValueError naming what is wrong."""
+    host, sep, port = http.rpartition(":")
+    if not sep or host != "127.0.0.1":
+        raise ValueError(f"MCP HTTP requires 127.0.0.1:<port>, got {http!r}")
+    if not port.isdigit() or not 0 <= int(port) <= 65535:
+        raise ValueError(f"MCP HTTP port must be 0-65535, got {port!r}")
+    if not _token_ok(os.environ.get("FREEFALL_MCP_TOKEN", "")):
+        raise ValueError(TOKEN_ADVICE)
+    return host, int(port)
+
+
 def run(http):
     if not http:
         return build().run()
-    host, port = http.rsplit(":", 1)
-    if host != "127.0.0.1":
-        raise ValueError("MCP HTTP requires 127.0.0.1")
+    host, port = check_http(http)
 
     async def serve_http():
         # A shared local brain must survive individual stateless HTTP requests.
         bridge = Bridge()
         try:
-            await build(bridge, host, int(port), http=True).run_streamable_http_async()
+            await build(bridge, host, port, http=True).run_streamable_http_async()
         finally:
             await bridge.close()
 

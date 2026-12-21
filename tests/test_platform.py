@@ -142,3 +142,15 @@ def test_a_windows_session_plans_ctrl_end_to_end(monkeypatch):
 
     lines = asyncio.run(run())
     assert lines == ["press control+="], lines
+
+
+def test_linux_doctor_runs_no_macos_permission_checks(monkeypatch):
+    # upstream #1045, #405: doctor on Linux printed a Quartz error, Accessibility
+    # MISSING and macOS System Settings fixes.
+    from freefall import cli
+
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    monkeypatch.setattr(cli, "_perm_checks_macos", lambda: pytest.fail("macOS checks ran on Linux"))
+    rows = cli._perm_checks()
+    assert [name for name, _status, _why in rows] == ["Screen capture", "Input injection", "Microphone"]
+    assert cli.terminal_permission_fixes(rows, "Terminal") == []

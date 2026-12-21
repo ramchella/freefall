@@ -22,8 +22,36 @@ def test_a_port_outside_the_range_is_refused(port, capsys, tmp_path, monkeypatch
 
 def test_a_host_that_cannot_be_resolved_is_refused(capsys, tmp_path, monkeypatch):
     monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path / "data"))
-    rc = main(["serve", "--host", "not a host", "--port", "8765"])
+    rc = main(["serve", "--host", "not a host", "--allow-remote", "--port", "8765"])
     err = capsys.readouterr().err
     assert rc == 2
     assert "cannot listen on not a host:8765" in err
     assert "Traceback" not in err
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.5", "example.com", "::", ""])
+def test_a_host_off_this_machine_needs_allow_remote(host, capsys, tmp_path, monkeypatch):
+    # upstream #1037, #615: the session endpoint has no login for other machines.
+    import freefall.server
+
+    monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(freefall.server, "serve", lambda *a: pytest.fail("the brain started listening"))
+    rc = main(["serve", "--host", host, "--port", "8765"])
+    err = capsys.readouterr().err
+    assert rc == 2
+    assert "refusing to listen" in err and "--allow-remote" in err
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1", "127.0.0.2"])
+def test_a_loopback_host_needs_no_opt_in(host, tmp_path, monkeypatch):
+    import freefall.server
+
+    started = []
+
+    async def fake_serve(h, port, cfg):
+        started.append(h)
+
+    monkeypatch.setenv("FREEFALL_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(freefall.server, "serve", fake_serve)
+    main(["serve", "--host", host, "--port", "8765"])
+    assert started == [host]

@@ -13,7 +13,7 @@ import socket
 import sys
 import textwrap
 import time
-from contextlib import aclosing
+from contextlib import AsyncExitStack, aclosing, contextmanager, suppress
 from pathlib import Path
 from typing import TextIO
 
@@ -106,6 +106,8 @@ def _config_from_args(args) -> Config:
     try:
         cfg.stt_language = normalize_language(cfg.stt_language)
     except ValueError as exc:
+        if getattr(args, "stt_language", None) is None:
+            raise ConfigError(f"stt_language (check FREEFALL_STT_LANGUAGE or the config file): {exc}") from None
         raise SystemExit(str(exc)) from None
     if getattr(args, "exclude_app", None):
         cfg.exclude_bundle_ids = list(cfg.exclude_bundle_ids) + list(args.exclude_app)
@@ -269,9 +271,30 @@ def _perm_checks_macos() -> list[tuple[str, str, str]]:
     return rows
 
 
+def _perm_checks_linux() -> list[tuple[str, str, str]]:
+    """Linux has no TCC-style permission prompts, and this brain has no Linux
+    capture or input of its own: the Freefall Linux client does both."""
+    rows = [
+        ("Screen capture", "not here", "the Freefall Linux client captures (X11, or the desktop portal on Wayland)"),
+        ("Input injection", "not here", "the Freefall Linux client types and clicks (X11 XTEST, or the portal)"),
+    ]
+    try:
+        import sounddevice  # noqa: F401
+    except ImportError:
+        rows.append(("Microphone", "not checked", "--voice needs pip install 'freefall[voice]'"))
+    except Exception:  # PortAudio missing or broken; doctor must still finish.
+        rows.append(("Microphone", "unavailable", "--voice could not load PortAudio"))
+    else:
+        rows.append(("Microphone", "not checked", "--voice (no permission prompt on Linux)"))
+    return rows
+
+
 def _perm_checks() -> list[tuple[str, str, str]]:
     if sys.platform == "win32":
         return _perm_checks_windows()
+    if sys.platform.startswith("linux"):
+        # Not the macOS checks: those print a Quartz error and macOS settings fixes.
+        return _perm_checks_linux()
     return _perm_checks_macos()
 
 
@@ -293,19 +316,40 @@ async def _ping(spec: str, cfg: Config) -> tuple[bool, str]:
 
     try:
         p = get_provider(spec, cfg)
+        prompt = [Message("user", "Reply with the single word: ok")]
         t0 = time.perf_counter()
-        first = None
-        text = ""
-        async for chunk in p.stream([Message("user", "Reply with the single word: ok")], max_tokens=20):
-            if first is None:
-                first = (time.perf_counter() - t0) * 1000
-            text += chunk
-        total = (time.perf_counter() - t0) * 1000
-        if not text.strip():
-            return False, "FAIL no text returned within the 20-token ping limit"
-        return True, f"ok  first token {first or 0:.0f} ms, total {total:.0f} ms, reply {text.strip()[:20]!r}"
+        # A reasoning model can spend 20 tokens on reasoning and leave the
+        # visible reply empty (#1235): ask once more with room to answer.
+        for budget in (20, 512):
+            first = None
+            text = ""
+            async for chunk in p.stream(prompt, max_tokens=budget):
+                if first is None and chunk.strip():
+                    first = (time.perf_counter() - t0) * 1000
+                text += chunk
+            total = (time.perf_counter() - t0) * 1000
+            if text.strip():
+                suffix = f" (retried {budget}-token budget)" if budget > 20 else ""
+                return (
+                    True,
+                    f"ok  first token {first or 0:.0f} ms, total {total:.0f} ms, reply {text.strip()[:20]!r}{suffix}",
+                )
+        return False, "FAIL no text returned within the 512-token ping limit"
     except Exception as exc:
-        return False, f"FAIL {type(exc).__name__}: {str(exc)[:160]}"
+        from .redact import error_text
+
+        # Scrubbed: a provider or proxy error can carry a key or a proxy password.
+        return False, "FAIL " + error_text(exc, limit=160)
+    finally:
+        # Doctor and bench give each ping its own asyncio.run(): close this
+        # loop's pooled clients before it ends, so a kept-alive connection is
+        # not left open into the next probe. A close error never masks the result.
+        import httpx
+
+        from .providers._http import aclose_all
+
+        with suppress(httpx.CloseError, OSError):
+            await aclose_all()
 
 
 def _is_loopback(url: str) -> bool:
@@ -335,25 +379,42 @@ def _local_server_status(r, url: str) -> str:
         return f"reachable at {url} (0 models)"
     if not isinstance(data, list):
         return f"unexpected response ({url})"
-    return f"reachable at {url} ({len(data)} models)"
+    # Only rows with a model ID can be used in a provider spec.
+    count = sum(1 for row in data if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"].strip())
+    return f"reachable at {url} ({count} models)"
 
 
 async def _local_servers(cfg: Config, transport=None) -> list[tuple[str, str]]:
     import httpx
 
     out = []
-    # Loopback servers skip HTTP(S)_PROXY: a proxy cannot reach this Mac's localhost.
-    async with (
-        httpx.AsyncClient(timeout=0.5, trust_env=False, transport=transport) as local_c,
-        httpx.AsyncClient(timeout=0.5, transport=transport) as remote_c,
-    ):
+    async with AsyncExitStack() as stack:
+        # Loopback servers skip HTTP(S)_PROXY: a proxy cannot reach this Mac's
+        # localhost. Building the other client reads SSL_CERT_FILE, SSL_CERT_DIR
+        # and the proxy settings, and a path there that does not exist raises
+        # before any request: report it for the servers that need it.
+        clients: dict[bool, httpx.AsyncClient | Exception] = {}
+        # A closed port fails at connect, so keep that short; a running server
+        # with a large model library can take seconds to list it (#1838).
+        probe_timeout = httpx.Timeout(5.0, connect=0.5)
+        for trust_env in (False, True):
+            try:
+                clients[trust_env] = await stack.enter_async_context(
+                    httpx.AsyncClient(timeout=probe_timeout, trust_env=trust_env, transport=transport)
+                )
+            except Exception as exc:
+                clients[trust_env] = exc
         for vendor in ("ollama", "lmstudio", "vllm"):
             try:
                 url = cfg.base_url(vendor)
             except ValueError as exc:
                 out.append((vendor, f"misconfigured: {exc}"))
                 continue
-            c = local_c if _is_loopback(url) else remote_c
+            c = clients[not _is_loopback(url)]
+            if isinstance(c, Exception):
+                why = getattr(c, "strerror", None) or type(c).__name__
+                out.append((vendor, f"cannot check ({why}; see SSL_CERT_FILE, SSL_CERT_DIR and the proxy settings)"))
+                continue
             # A gateway that asks for a key (public #1283): the vendor's own key,
             # to that vendor's configured address only.
             key = cfg.api_key(vendor)
@@ -705,6 +766,11 @@ LOCAL_STT_START = (
 )
 
 
+def this_machine() -> str:
+    """How doctor names the computer it runs on: "this Mac" only on a Mac."""
+    return "this Mac" if sys.platform == "darwin" else "this computer"
+
+
 def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
     """(status line, fix or None) for speech-to-text. Sends no audio."""
     from .audio import local_speech
@@ -727,7 +793,13 @@ def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
         status = "ready" if issue is None else "not ready"
         return f"{cfg.stt}, audio stays on this device: {status}{lang}", issue
     if vendor != LOCAL_VENDOR:
-        where = "sent to " + (cfg.base_url(vendor) or vendor)
+        try:
+            base = cfg.base_url(vendor)
+        except ValueError as exc:
+            # A base URL Freefall refuses (cleartext to another host,
+            # credentials in it): report it instead of a traceback.
+            return f"MISCONFIGURED: {exc}", f"The speech-to-text server URL is unusable: {exc}"
+        where = "sent to " + (base or vendor)
         key = _key_vendor(cfg.stt)
         missing = key is not None and cfg.api_key(key) is None
         line = f"{cfg.stt}, audio is {where}{lang}" + (" (key missing)" if missing else "")
@@ -735,21 +807,21 @@ def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
         if missing:
             fix = (
                 f"Voice uses {cfg.stt}, which needs {KEY_ENV_FOR.get(key, 'a ' + key + ' key')}. Set it, or keep "
-                "the voice on this Mac with a local Whisper server: --stt whisper-local (README: Voice that stays on your Mac)."
+                f"the voice on {this_machine()} with a local Whisper server: --stt whisper-local (README: Voice that stays on your Mac)."
             )
         return line, fix
     base = cfg.base_url_unchecked(LOCAL_VENDOR)
     status = asyncio.run((probe or probe_local)(base))
-    line = f"{cfg.stt}, audio stays on this Mac: {status}{lang}"
+    line = f"{cfg.stt}, audio stays on {this_machine()}: {status}{lang}"
     if status.startswith("answers"):
         return line, None
     if status.startswith("REFUSED"):
         return line, (
-            f"The local speech-to-text URL is not on this Mac ({base}). Set "
+            f"The local speech-to-text URL is not on {this_machine()} ({base}). Set "
             "FREEFALL_WHISPER_LOCAL_BASE_URL=http://127.0.0.1:8178/v1."
         )
     return line, (
-        f"Voice is set to stay on this Mac, but no local Whisper server answers at {base}. "
+        f"Voice is set to stay on {this_machine()}, but no local Whisper server answers at {base}. "
         f"Start one (README: Voice that stays on your Mac): {LOCAL_STT_START}"
     )
 
@@ -807,7 +879,7 @@ def cmd_doctor(args) -> int:
     print_report(f"Permissions of {_host_app()}, the app that runs this terminal (only for freefall run here):")
     perms = _perm_checks()
     for name, status, why in perms:
-        print_report(why, first=f"  {name:<17} {status:<14} ", rest=" " * 32)
+        print_report(why, first=f"  {name:<17} {status:<14} ")
     app_lines, app_fixes, has_app = ([], [], False) if sys.platform != "darwin" else app_status.check()
     if app_lines:
         print()
@@ -819,10 +891,11 @@ def cmd_doctor(args) -> int:
 
         print("\nDisplays:")
         unit = "px" if sys.platform == "win32" else "pt"
-        for d in list_displays():
+        for index, d in enumerate(list_displays(), 1):
             main = " main" if d.is_main else ""
             print(
-                f"  id {d.display_id}{main}: origin ({d.x:.0f},{d.y:.0f}) {d.width_pt:.0f}x{d.height_pt:.0f} {unit} @{d.scale:g}x"
+                f"  --display {index} (id {d.display_id}{main}): origin ({d.x:.0f},{d.y:.0f}) "
+                f"{d.width_pt:.0f}x{d.height_pt:.0f} {unit} @{d.scale:g}x"
             )
         cx, cy = cursor_position()
         print(f"  cursor at ({cx:.0f},{cy:.0f})")
@@ -843,11 +916,11 @@ def cmd_doctor(args) -> int:
     ):
         src = cfg.api_key_source(vendor)
         status = f"found in ${src}" if src else "missing (" + " | ".join(cfg.key_envs.get(vendor, [])) + ")"
-        print_report(status, first=f"  {vendor:<18} ", rest=" " * 20)
+        print_report(status, first=f"  {vendor:<18} ")
     print("\nLocal OpenAI-compatible servers:")
     local = asyncio.run(_local_servers(cfg))
     for vendor, status in local:
-        print_report(status, first=f"  {vendor:<18} ", rest=" " * 20)
+        print_report(status, first=f"  {vendor:<18} ")
     from .datadir import report as data_folder_report
 
     for line in data_folder_report(cfg.data_dir):
@@ -884,7 +957,7 @@ def cmd_doctor(args) -> int:
     print_report(f"Voice (speech-to-text): {voice_line}", rest="  ")
     plan_line, plan_fix = chatgpt_plan_check(cfg)
     print_report(f"ChatGPT plan: {plan_line}", rest="  ")
-    print_report("Agent CLIs signed in on this Mac (their own status command only):")
+    print_report(f"Agent CLIs signed in on {this_machine()} (their own status command only):")
     for line in agent_accounts_check():
         print_report(line, first="  ", rest="    ")
     keys = {v for v in KEY_ENV_FOR if cfg.api_key(v)}
@@ -939,7 +1012,82 @@ def watch_user_input(brain, executor, loop):
     return on_user_input
 
 
+async def _run_planner(brain, task_text: str, stop: asyncio.Event):
+    """Run the planner until it ends or the kill switch wakes `stop`.
+
+    The brain checks the kill switch only between stream chunks and lines, so
+    a model that stops streaming would keep a stopped CLI run waiting (and a
+    streamed `hold shift` held down) for as long as the stream stalls. On a
+    stop, held input is let go at once and the planner is cancelled, as the
+    app's Stop does (server/session.py)."""
+    from .brain import RunResult
+
+    if not stop.is_set() and not brain.killswitch.stopped:
+        planner = asyncio.create_task(brain.run(task_text))
+        stopped = asyncio.create_task(stop.wait())
+        try:
+            await asyncio.wait((planner, stopped), return_when=asyncio.FIRST_COMPLETED)
+            if planner.done():
+                return planner.result()
+            # A provider may take time to close its stream. The kill switch
+            # already blocks new input, so let go of held keys and buttons now.
+            brain.executor.release_all()
+        finally:
+            planner.cancel()
+            stopped.cancel()
+            await asyncio.gather(planner, stopped, return_exceptions=True)
+        # A stream can treat cancellation as its end: then the planner has
+        # already logged its result with the real turn and command counts.
+        if not planner.cancelled() and planner.exception() is None:
+            return planner.result()
+
+    # A cancelled run never reaches the planner's own final log entry.
+    timings = brain.timings
+    result = RunResult(
+        "stopped",
+        summary=brain.killswitch.reason or "stopped",
+        timings=timings,
+        turns=max((t.turn for t in timings), default=0),
+        commands=len({(t.turn, t.index) for t in timings}),
+    )
+    if brain.telemetry:
+        for t in timings:
+            brain.telemetry.event("timing", **t.to_dict())
+        brain.telemetry.event(
+            "run_done",
+            status=result.status,
+            summary=result.summary,
+            turns=result.turns,
+            commands=result.commands,
+            error=None,
+        )
+    return result
+
+
+# The one stop the user makes that ends with a result (KillSwitch.on_escape).
+# The app also fires the kill switch itself, after a line was denied or
+# failed or the screen capture was lost: such a run stays available.
+_USER_STOP = "Esc pressed twice"
+
+
+def _ended_unstarted(result) -> bool:
+    """The run ended before the planner's first reply, with nothing dispatched:
+    no first frame, or the first model call failed."""
+    if result.status != "error" or result.commands or result.timings:
+        return False
+    return result.turns == 0 or (result.turns == 1 and bool(result.failed_model))
+
+
+def _close_request(tasks, request_id: int) -> None:
+    """Settle this command's own request. tasks.sqlite outlives the process,
+    and every later run tells its planner about each task that is not done."""
+    if (record := tasks.get(request_id)) and record.status != "done":
+        tasks.done(request_id)
+
+
 async def _run_async(args, cfg: Config) -> int:
+    import sqlite3
+
     from .act.backend import make_input_backend
     from .act.executor import Executor
     from .brain import Brain, BrainConfig, Printer, timing_table
@@ -959,7 +1107,12 @@ async def _run_async(args, cfg: Config) -> int:
     live = bool(args.live)
     clock = SessionClock()
     out = Printer(clock)
-    tele = Telemetry(cfg.runs_dir, clock)
+    try:
+        tele = Telemetry(cfg.runs_dir, clock)
+    except OSError as exc:
+        # A runs dir that cannot be created is the user's to fix, not a crash.
+        print(f"error: cannot write the run log in {cfg.runs_dir}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
     mode = "LIVE" if live else "dry-run (nothing is injected)"
     out(f"freefall {__version__} | mode={mode} | session {tele.session_id}")
 
@@ -991,7 +1144,17 @@ async def _run_async(args, cfg: Config) -> int:
     killswitch = KillSwitch()
     exec_backend = make_input_backend(live)
     executor = Executor(exec_backend, clock, killswitch, live=live)
-    call_soon = asyncio.get_running_loop().call_soon_threadsafe
+    loop = asyncio.get_running_loop()
+    call_soon = loop.call_soon_threadsafe
+    stop = asyncio.Event()
+
+    def wake_planner() -> None:
+        # Runs on whichever thread stopped the run (the input monitor, capture,
+        # or the planner itself). A stop after the loop closed has nothing to wake.
+        with suppress(RuntimeError):
+            call_soon(stop.set)
+
+    killswitch.on_stop = wake_planner
 
     def capture_lost() -> None:
         # Block new input immediately. Release held input on the planner
@@ -1011,6 +1174,16 @@ async def _run_async(args, cfg: Config) -> int:
         gate=ChangeGate(cfg.change_threshold, cfg.heartbeat_s),
         on_capture_lost=capture_lost,
     )
+    # Open the task history before the capture thread starts: a broken data
+    # folder or database is a setup error, not a crash with capture running.
+    task_path = Path(cfg.data_dir) / "tasks.sqlite"
+    try:
+        tasks = TaskStore(task_path, session=tele.session_id)
+    except (OSError, sqlite3.Error) as exc:
+        tele.close()
+        detail = (exc.strerror or str(exc)) if isinstance(exc, OSError) else str(exc)
+        print(f"error: cannot open task database {task_path}: {detail}", file=sys.stderr)
+        return 2
     unit = "px" if sys.platform == "win32" else "pt"
     out(
         f"capture: {backend.name} display {display.display_id} {display.width_pt:.0f}x{display.height_pt:.0f} {unit} "
@@ -1028,7 +1201,6 @@ async def _run_async(args, cfg: Config) -> int:
         confirmations=cfg.confirmations and not getattr(args, "no_confirm", False),
         fast_path=cfg.risk_fast_path,
     )
-    tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
     from .act.ax import element_chain
     from .act.focus import make_front_app
 
@@ -1065,7 +1237,6 @@ async def _run_async(args, cfg: Config) -> int:
     if not args.no_tap:
         from .act.interrupt import UserInputMonitor
 
-        loop = asyncio.get_running_loop()
         on_user_input = watch_user_input(brain, executor, loop)
         monitor = UserInputMonitor(
             killswitch,
@@ -1091,12 +1262,13 @@ async def _run_async(args, cfg: Config) -> int:
 
     task_text = args.text
     voice_task = None
+    request = None
     try:
         if args.voice or args.voice_file:
             from .audio.voice import TranscriptionFailed, VoiceDecisionFailed
 
             try:
-                task_text = await _voice_start(args, cfg, decider, brain, out)
+                task_text = await _voice_start(args, cfg, decider, brain, out, stop)
             except TranscriptionFailed as exc:
                 out(
                     f"speech-to-text failed: {exc}; check the speech-to-text service, its key and the network. Nothing to do"
@@ -1111,6 +1283,11 @@ async def _run_async(args, cfg: Config) -> int:
             except Exception as exc:
                 out(f"voice input unavailable: {exc}")
                 return 2
+            if killswitch.stopped:
+                # Esc twice (or a lost monitor) while listening: a transcript
+                # that arrives after the stop never becomes a task.
+                out(f"stopped: {killswitch.reason}")
+                return 1
             if task_text is None:
                 out("no utterance addressed to the agent; nothing to do")
                 return 1
@@ -1123,14 +1300,26 @@ async def _run_async(args, cfg: Config) -> int:
         request = tasks.add(task_text, activate=True)
         brain.note_task_id = request.id
         out(f"task: {task_text}")
-        result = await brain.run(task_text)
-    except KeyboardInterrupt:
-        killswitch.trigger("Ctrl+C")
+        result = await _run_planner(brain, task_text, stop)
+    except (KeyboardInterrupt, asyncio.CancelledError) as exc:
+        # Ctrl+C: asyncio.run cancels this coroutine and raises KeyboardInterrupt itself.
+        if isinstance(exc, KeyboardInterrupt):
+            killswitch.trigger("Ctrl+C")
+        if request is not None:
+            try:
+                _close_request(tasks, request.id)
+            except Exception as close_exc:
+                out(f"warning: could not close task {request.id}: {close_exc}")
         raise
     else:
         # The planner can activate another task or finish this one explicitly.
-        if result.status == "done" and (record := tasks.get(request.id)) and record.status != "done":
-            tasks.done(request.id)
+        # A request the user stopped, or one that never started, is closed too,
+        # so a later run is not told it is pending (the app's Stop does the same,
+        # server/session.py). A run out of turns, or one that failed after it
+        # acted, stays available to `task activate`.
+        user_stop = result.status == "stopped" and killswitch.reason == _USER_STOP
+        if result.status == "done" or user_stop or _ended_unstarted(result):
+            _close_request(tasks, request.id)
     finally:
         executor.release_all()
         capturer.stop()
@@ -1138,6 +1327,8 @@ async def _run_async(args, cfg: Config) -> int:
             monitor.stop()
         if voice_task:
             voice_task.cancel()
+            # Let the microphone and recognizer close before the shared clients do.
+            await asyncio.gather(voice_task, return_exceptions=True)
         await aclose_all()
 
     if result.status == "unverified":
@@ -1165,13 +1356,16 @@ async def _run_async(args, cfg: Config) -> int:
     print(f"log: {tele.path}")
     tele.close()
     tasks.close()
-    ok = {"done", "asked", "max_turns"} | ({"unverified"} if not live else set())  # dry-run cannot verify
+    # A dry run injects nothing, so it can neither verify its result nor finish a
+    # task that needs input: unverified and max_turns fail a live run only.
+    ok = {"done", "asked"} | (set() if live else {"unverified", "max_turns"})
     return 0 if result.status in ok else 1
 
 
-async def _voice_start(args, cfg: Config, decider, brain, out):
+async def _voice_start(args, cfg: Config, decider, brain, out, stop: asyncio.Event | None = None):
     """Start the voice pipeline; return the first utterance addressed to us
-    (possibly a partial, before the user finished speaking)."""
+    (possibly a partial, before the user finished speaking). Returns None,
+    with the pipeline closed, when the kill switch wakes `stop` first."""
     from .audio import VoicePipeline, make_stt, mic_chunks, wav_chunks
     from .audio.stt import missing_key
     from .audio.voice import TranscriptionFailed, VoiceDecisionFailed
@@ -1196,16 +1390,34 @@ async def _voice_start(args, cfg: Config, decider, brain, out):
             f"{KEY_ENV_FOR.get(vendor, 'an API key for ' + vendor)}, pick another --stt, or run freefall doctor."
         )
     first: asyncio.Future = asyncio.get_running_loop().create_future()
+    switch = getattr(brain, "killswitch", None)
+    first_final: str | None = None
+
+    def halted() -> bool:
+        return switch is not None and switch.stopped
 
     def on_intent(text: str) -> None:
+        if halted():
+            return
         out(f"voice intent: {text!r}")
-        brain.task_from_partial = True
         if not first.done():
+            # Only the request's own final transcript may refine it.
+            brain.task_from_partial = True
             first.set_result(text)
+        else:
+            # Later speech is never a correction of the running request,
+            # even when the recognizer never sent that request's final.
+            brain.task_from_partial = False
 
     def on_final(text: str) -> None:
+        nonlocal first_final
+        if halted():
+            return
         out(f"voice final: {text!r}")
+        if brain.task_from_partial:
+            first_final = text
         brain.add_utterance(text)
+        brain.task_from_partial = False
 
     pipe = VoicePipeline(
         stt,
@@ -1266,12 +1478,26 @@ async def _voice_start(args, cfg: Config, decider, brain, out):
 
     worker = asyncio.create_task(run_pipe())
     brain._voice_task = worker  # type: ignore[attr-defined]
+    request = None
     try:
-        return await first
-    except asyncio.CancelledError:
-        worker.cancel()
-        await asyncio.gather(worker, return_exceptions=True)
-        raise
+        if stop is not None and not first.done():
+            # A silent microphone may never yield another chunk: wake on the
+            # stop as well as on the first request.
+            stopped = asyncio.ensure_future(stop.wait())
+            try:
+                await asyncio.wait((first, stopped), return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                stopped.cancel()
+        if halted():
+            return None
+        request = await first
+        # The request's final can arrive before Brain.run has taken the task.
+        return first_final or request
+    finally:
+        # The caller owns the running pipeline only once it has a request.
+        if request is None:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
 
 
 def cmd_run(args) -> int:
@@ -1331,6 +1557,18 @@ def cmd_run(args) -> int:
 
 # ---------------------------------------------------------------------- replay
 def cmd_replay(args) -> int:
+    # An empty path (a variable that expanded to nothing) is Path("."): it
+    # would replay whatever log sits in the current folder. Refuse it.
+    if args.run is not None and not args.run.strip():
+        print(
+            "replay: the run path is empty; give a log file or folder, or leave it out for the configured runs_dir",
+            file=sys.stderr,
+        )
+        return 2
+    # Explicit logs remain readable even when the current config is broken.
+    if args.run is None:
+        args.run = load_config().runs_dir
+
     from .brain import timing_table
     from .clock import ActionTiming
     from .telemetry import RunRecordError, iter_run
@@ -1390,7 +1628,9 @@ def cmd_replay(args) -> int:
             fields = {k: ev.get(k) for k in ActionTiming.__dataclass_fields__}
             timings.append(ActionTiming(**fields))
         elif kind == "run_done":
-            emit(f"[{ev['t']:7.3f}] {ev['status']}: {ev.get('summary', '')}")
+            # A failed run can log an empty summary with the reason in "error".
+            detail = ev.get("summary") or ev.get("error") or ""
+            emit(f"[{ev['t']:7.3f}] {ev['status']}: {detail}")
     if timings:
         emit("\n" + timing_table(timings))
     return 1 if incomplete else 0
@@ -1398,7 +1638,7 @@ def cmd_replay(args) -> int:
 
 # ----------------------------------------------------------------------- bench
 def cmd_bench(args) -> int:
-    if args.target == "live" and sys.platform == "win32":
+    if args.target == "live" and sys.platform != "darwin":
         print("bench live requires the macOS app", file=sys.stderr)
         return 2
     if args.target == "live":
@@ -1409,6 +1649,17 @@ def cmd_bench(args) -> int:
             return asyncio.run(bench_live(args, cfg))
         except KeyboardInterrupt:
             return 130
+    if args.provider is not None and not args.provider.strip():
+        print("--provider cannot be blank", file=sys.stderr)
+        return 2
+    if args.n < 1:
+        print("-n must be at least 1", file=sys.stderr)
+        return 2
+    if args.provider and args.provider_n < 1:
+        print("--provider-n must be at least 1", file=sys.stderr)
+        return 2
+    import statistics
+
     from .capture.backends import make_backend
     from .capture.displays import pick_display
     from .capture.gate import encode_jpeg
@@ -1430,15 +1681,19 @@ def cmd_bench(args) -> int:
         grabs.append((t1 - t0) * 1000)
         encs.append((t2 - t1) * 1000)
         sizes.append(len(jpeg))
-    med = lambda xs: sorted(xs)[len(xs) // 2]  # noqa: E731
+    med = statistics.median
     print(
         f"capture {backend.name}: {img.width}x{img.height}, grab median {med(grabs):.1f} ms, "
-        f"jpeg q{cfg.jpeg_quality} median {med(encs):.1f} ms, {med(sizes) // 1024} KB"
+        f"jpeg q{cfg.jpeg_quality} median {med(encs):.1f} ms, {int(med(sizes)) // 1024} KB"
     )
     if args.provider:
+        any_succeeded = False
         for _ in range(args.provider_n):
-            _, message = asyncio.run(_ping(args.provider, cfg))
+            ok, message = asyncio.run(_ping(args.provider, cfg))
+            any_succeeded = any_succeeded or ok
             print(f"{args.provider}: {message}")
+        if not any_succeeded:
+            return 1
     return 0
 
 
@@ -1451,7 +1706,13 @@ def cmd_models(args) -> int:
     try:
         cat = catalog.load(args.catalog_vendor, cfg, refresh=args.refresh)
     except (catalog.CatalogError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        # The same contract as a config error: a command that asked for --json
+        # answers with one object on stdout, so a script that reads stdout is
+        # not left with an empty stream when the catalog is unreachable.
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+        else:
+            print(f"error: {exc}", file=sys.stderr)
         return 1
     models = cat.filtered(vision=args.vision, tools=args.tools)
     if args.json:
@@ -1505,7 +1766,9 @@ def build_parser() -> argparse.ArgumentParser:
             metavar="VENDOR=ENV",
             help="read VENDOR's key from env var ENV (e.g. anthropic=MY_CLAUDE_KEY)",
         )
-        sp.add_argument("--display", type=int, help="0 = display under cursor (default), N = Nth display")
+        sp.add_argument(
+            "--display", type=int, help="0 = display under cursor (default), N = position shown by freefall doctor"
+        )
         sp.add_argument(
             "--exclude-app", action="append", metavar="BUNDLE_ID", help="hide an app from capture (macOS only)"
         )
@@ -1557,14 +1820,14 @@ def build_parser() -> argparse.ArgumentParser:
     m.set_defaults(func=cmd_models)
 
     rp = sub.add_parser("replay", help="print a recorded run (JSONL) with its timing table")
-    rp.add_argument("run", nargs="?", default="runs", help="run file or runs/ directory (latest)")
+    rp.add_argument("run", nargs="?", help="run file or directory (default: latest log in the configured runs_dir)")
     rp.set_defaults(func=cmd_replay)
 
     b = sub.add_parser("bench", help="measure capture and provider latency, or Live mode vs the planner (bench live)")
     common(b)
     b.add_argument("target", nargs="?", default="capture", choices=["capture", "live"])
     b.add_argument("-n", type=int, default=10)
-    b.add_argument("--provider", help="also ping this provider")
+    b.add_argument("--provider", help="also ping this provider (exit 1 if every ping fails)")
     b.add_argument("--provider-n", type=int, default=3)
     lb = b.add_argument_group("bench live (FixtureApp, background mode, scripted WAV request)")
     lb.add_argument("--runs", type=int, default=10)
@@ -1590,6 +1853,12 @@ def build_parser() -> argparse.ArgumentParser:
     b.set_defaults(func=cmd_bench)
     serve = sub.add_parser("serve", help="listen for v1 app sessions")
     serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="allow a --host other than this machine. Any client that reaches it can drive this computer: "
+        "only on a network you trust",
+    )
     serve.add_argument("--port", type=int, default=8765)
     for key in ("provider", "decider", "stt", "config"):
         serve.add_argument("--" + key)
@@ -1628,13 +1897,31 @@ def build_parser() -> argparse.ArgumentParser:
     notes.add_argument("--config", help="TOML config path")
     notes.add_argument("--json", action="store_true", help="one JSON object (Freefall.app reads it)")
     nsub = notes.add_subparsers(dest="notes_cmd")
-    nsub.add_parser("list", help="show every app's notes (the default)")
-    na = nsub.add_parser("add", help='add a note for an app: freefall notes add Mail "Sign emails with Best, Sam"')
+
+    def leaf(name, help):
+        """One notes subcommand, with the two options above repeated after it.
+
+        People write the flag where it reads: `freefall notes add Mail "..."
+        --json`. Without this argparse answers "unrecognized arguments: --json",
+        while `freefall update check --json` works with the flag after the
+        subcommand. SUPPRESS keeps a value given before the subcommand: the
+        leaf only writes the attribute when its own flag is typed, so
+        `notes --json add ...` still reaches cmd_notes as True.
+        """
+        sp = nsub.add_parser(name, help=help)
+        sp.add_argument("--config", default=argparse.SUPPRESS, help="TOML config path")
+        sp.add_argument(
+            "--json", action="store_true", default=argparse.SUPPRESS, help="one JSON object (Freefall.app reads it)"
+        )
+        return sp
+
+    leaf("list", "show every app's notes (the default)")
+    na = leaf("add", 'add a note for an app: freefall notes add Mail "Sign emails with Best, Sam"')
     na.add_argument("app")
     na.add_argument("text")
-    nr = nsub.add_parser("remove", help="forget every note for an app")
+    nr = leaf("remove", "forget every note for an app")
     nr.add_argument("app")
-    nsub.add_parser("clear", help="forget all notes for all apps")
+    leaf("clear", "forget all notes for all apps")
     notes.set_defaults(func=cmd_notes)
     return p
 
@@ -1705,7 +1992,7 @@ def cmd_notes(args) -> int:
                 )
                 if not cfg.app_notes:
                     print("note: app_notes is off in the config, so these are not sent to the model")
-    except AppNotesError as exc:
+    except (AppNotesError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 0
@@ -1729,7 +2016,7 @@ def _notes_json(args, cfg, store) -> int:
                     out.update(ok=False, error=f"no notes for {args.app.strip()}")
             case "clear":
                 store.clear()
-    except AppNotesError as exc:
+    except (AppNotesError, OSError) as exc:
         out.update(ok=False, error=str(exc))
     try:
         out["apps"] = store.all()  # what is stored now, also after a refused change
@@ -1817,7 +2104,16 @@ def interpreter_line(executable: str | None = None, prefix: str | None = None, b
     prefix = prefix or sys.prefix
     base_prefix = base_prefix or sys.base_prefix
     p = Path(prefix)
-    if p.name == "python" and p.parent.name == "brain" and (p.parent / "manifest.json").exists():
+    if (
+        prefix == base_prefix
+        and p.name == "python"
+        and p.parent.name == "brain"
+        and (p.parent.parent / "freefall-brain.cmd").is_file()
+    ):
+        # The Windows MSI: <install dir>\brain\python, next to freefall-brain.cmd.
+        # Checked first, so a manifest.json in an MSI build never reads as the Mac app.
+        origin = "bundled in the Freefall MSI"
+    elif p.name == "python" and p.parent.name == "brain" and (p.parent / "manifest.json").exists():
         origin = "bundled in Freefall.app"
     elif prefix != base_prefix:
         origin = f"venv {prefix}"
@@ -1832,20 +2128,79 @@ def exit_with_app(stdin=None) -> None:
     """Freefall.app keeps our stdin open; when the app goes away (even a crash
     or force quit) stdin closes and the brain it started exits with it, so a
     stale brain with old keys never outlives the app."""
+    import functools
     import signal
     import threading
 
-    stream = stdin or sys.stdin.buffer
+    # The real stdin is read through its file descriptor: a thread blocked in
+    # sys.stdin.buffer.read() holds the buffer's lock, and a brain that shuts
+    # down cleanly then aborts with "Fatal Python error: could not acquire
+    # lock for <stdin> at interpreter shutdown" (public #1931).
+    read = stdin.read if stdin is not None else functools.partial(os.read, sys.stdin.fileno())
 
     def watch():
         try:
-            while stream.read(4096):
+            while read(4096):
                 pass
         except (OSError, ValueError):
             pass
+        # Started here, not only by the SIGTERM handler: a loop stuck in a
+        # blocking call never runs that handler, and nobody else stops a
+        # brain whose app has gone (public #1931).
+        hard_stop_after(TERM_GRACE_S)
         os.kill(os.getpid(), signal.SIGTERM)
 
     threading.Thread(target=watch, name="exit-with-app", daemon=True).start()
+
+
+# How long a brain asked to stop with SIGTERM may take to shut down before it
+# exits anyway. The app sends SIGKILL after 3 s; a brain whose app went away
+# (exit_with_app) has nobody else to stop it.
+TERM_GRACE_S = 5.0
+
+
+def hard_stop_after(seconds: float) -> None:
+    """Exit `seconds` from now even if shutdown hangs, so a brain asked to stop
+    never outlives its app (the guarantee exit_with_app gives)."""
+    import threading
+
+    def stop():
+        time.sleep(seconds)
+        os._exit(143)
+
+    threading.Thread(target=stop, name="hard-stop", daemon=True).start()
+
+
+async def until_terminated(coro):
+    """Run `coro`; on POSIX the first SIGTERM cancels it the way Ctrl+C does, so
+    serve closes its sessions and removes its control socket (public #1931).
+    The Mac app stops its brain with SIGTERM, and exit_with_app sends one when
+    the app goes away; by default SIGTERM killed the brain before any cleanup.
+    A second SIGTERM kills at once, and hard_stop_after bounds a hung shutdown."""
+    import signal
+
+    task = asyncio.ensure_future(coro)
+    if sys.platform == "win32":
+        return await task
+    loop = asyncio.get_running_loop()
+    terminated = False
+
+    def on_sigterm():
+        nonlocal terminated
+        terminated = True
+        loop.remove_signal_handler(signal.SIGTERM)  # the default again: a second one kills
+        hard_stop_after(TERM_GRACE_S)
+        task.cancel()
+
+    loop.add_signal_handler(signal.SIGTERM, on_sigterm)
+    try:
+        return await task
+    except asyncio.CancelledError:
+        if terminated and task.cancelled():
+            return None
+        raise
+    finally:
+        loop.remove_signal_handler(signal.SIGTERM)
 
 
 def cmd_serve(args):
@@ -1889,15 +2244,28 @@ def cmd_serve(args):
     if not 0 <= args.port <= 65535:
         print(f"error: port must be 0-65535, got {args.port}", file=sys.stderr)
         return 2
+    from .config import _is_loopback
+
+    # A brain started by hand serves any client that connects, with no login,
+    # and those clients get the screen and the executor: this machine only,
+    # unless the user says otherwise.
+    if not _is_loopback(args.host) and not getattr(args, "allow_remote", False):
+        print(
+            f"error: refusing to listen on {args.host}: any client that reaches it could see this screen and "
+            "drive this computer, with no login. Use 127.0.0.1, or pass --allow-remote on a network you trust.",
+            file=sys.stderr,
+        )
+        return 2
     print(
         f"brain listening on ws://{args.host}:{args.port}/v1/session (provider={cfg.provider} decider={cfg.decider})",
         flush=True,
     )
     try:
-        asyncio.run(serve(args.host, args.port, cfg))
+        asyncio.run(until_terminated(serve(args.host, args.port, cfg)))
     except OSError as exc:
         # 48 on macOS, 98 on Linux; Windows sockets report WSAEADDRINUSE (10048).
-        if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", None)):
+        # (getattr's default must not be None: an OSError without an errno would match it.)
+        if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)):
             check = f"netstat -ano | findstr :{args.port}" if sys.platform == "win32" else f"lsof -i :{args.port}"
             print(
                 f"error: port {args.port} is already in use. Another brain may be running "
@@ -1976,18 +2344,58 @@ def _mcp_http_address(value: str) -> str:
 
 
 def cmd_mcp(args):
-    from .mcp import run
+    from .mcp import check_http, run
 
+    if args.http:
+        try:
+            check_http(args.http)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     run(args.http)
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+@contextmanager
+def _escape_unencodable_output():
+    """A redirected Windows stream gets a narrow code page (cp1252), and
+    Python gives stdout the strict error handler: a model ID, a ping reply or
+    a log line with a character the page has no byte for raised
+    UnicodeEncodeError and lost the rest of the command's output (also the
+    brain's, which the app starts as `-m freefall.cli serve`). Escape such
+    characters instead, as stderr already does; UTF-8 output is unchanged.
+    A caller's own streams get their error handler back afterwards."""
+    changed = []
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        try:
+            before = stream.errors
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, OSError, ValueError):
+            continue  # not a text stream that can change (None, a StringIO, closed)
+        changed.append((stream, before))
     try:
-        return int(args.func(args) or 0)
-    except ConfigError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+        yield
+    finally:
+        for stream, before in changed:
+            with suppress(AttributeError, OSError, ValueError):
+                stream.reconfigure(errors=before)
+
+
+def main(argv: list[str] | None = None) -> int:
+    with _escape_unencodable_output():
+        args = build_parser().parse_args(argv)
+        try:
+            return int(args.func(args) or 0)
+        except ConfigError as exc:
+            # A command that offers --json answers in JSON here too: a script that
+            # asked for one object on stdout gets one, on failure as on success.
+            # Only the Boolean flag counts: `bench live --json PATH` names an output
+            # file, so its errors stay on stderr like every other command's.
+            if getattr(args, "json", False) is True:
+                print(json.dumps({"ok": False, "error": str(exc)}))
+            else:
+                print(f"error: {exc}", file=sys.stderr)
+            return 2
 
 
 def entry() -> int:
