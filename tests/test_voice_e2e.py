@@ -118,6 +118,14 @@ def test_noise_tags_are_not_a_request():
         "\ufeffStop!",
         "\u200fتوقف\u200f",
         "\u2067توقف\u2069",
+        "Stop! Stop! Stop! Stop!",
+        "stop " * 12,
+        "Stop it! Stop it!",
+        "Stop! Stop it! Stop now!",
+        "Freefall, stop, stop, stop, stop, please.",
+        "never mind, never mind",
+        "Hör auf! Hör auf!",
+        "停止,停止,停止,停止",
     ],
 )
 def test_stop_words(text):
@@ -144,6 +152,11 @@ def test_stop_words(text):
         "[BLANK_AUDIO]",
         "",
         "Open the notes fixture",
+        "stop stop stop stop the music",
+        "stop it stop it and open Mail",
+        "don't stop, don't stop",
+        "it",
+        "please",
     ],
 )
 def test_not_stop_words(text):
