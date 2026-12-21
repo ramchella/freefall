@@ -61,6 +61,7 @@ If a tool fails, fix it or tell the user in a few words. If the user corrects yo
 
 ACT_LINE_LIMIT = 12
 PAGE_INTERVAL_S = 1.0  # Leave time to see and interrupt consecutive Live page scrolls.
+TOOL_CLOSE_WAIT_S = 1.0  # how long closing Live waits for cancelled tools to unwind
 OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 # Agent voice counts as still playing this long after its estimated end:
 # the client starts playing a little after the audio arrives here.
@@ -390,15 +391,24 @@ class LiveAgent:
 
     async def close(self) -> None:
         self.closed = True
-        self.cancel_tools()
+        tools = self.cancel_tools()
         # A provider disconnect initiates shutdown from the event loop task itself.
         others = [t for t in self.loops if t is not asyncio.current_task()]
         for t in others:
             t.cancel()
-        if self._delegate is not None:
-            await self.s.cancel_delegate(self._delegate)
-        await asyncio.gather(*others, return_exceptions=True)
-        await self.backend.close()
+        try:
+            if self._delegate is not None:
+                await self.s.cancel_delegate(self._delegate)
+            waits = [asyncio.gather(*others, return_exceptions=True)]
+            if tools:
+                # Let cancelled tools unwind (a Live batch lets go of the
+                # session's acting turn) before live_stop returns, so the next
+                # request is not refused as busy. Bounded: a stuck tool must
+                # not keep the provider socket open.
+                waits.append(asyncio.wait(tools, timeout=TOOL_CLOSE_WAIT_S))
+            await asyncio.gather(*waits)
+        finally:
+            await self.backend.close()
 
     def cancel_tools(self) -> list[asyncio.Task]:
         """Cancel the running tool calls and return them, so a caller can wait
@@ -730,8 +740,10 @@ class LiveAgent:
                 outcome="cancelled",
                 ms=round((self.s.clock.now() - t0) * 1000),
             )
-            if ev.call_id in self._cancelled_calls:
+            if self.closed or ev.call_id in self._cancelled_calls:
+                # Withdrawn by the provider, or Live is closing: no reply.
                 self._cancelled_calls.discard(ev.call_id)
+                self._barged.discard(ev.call_id)
                 raise
             barged = ev.call_id in self._barged
             self._barged.discard(ev.call_id)
@@ -796,6 +808,8 @@ class LiveAgent:
         await self._reply(ev, result)
 
     async def _reply(self, ev: LiveEvent, result: dict) -> None:
+        if self.closed:
+            return  # the provider session is gone: nothing can take the answer
         if ev.call_id:
             self._answered[ev.call_id] = result
             while len(self._answered) > 64:

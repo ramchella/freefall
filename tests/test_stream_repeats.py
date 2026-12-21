@@ -155,6 +155,7 @@ def test_a_live_tool_call_delivered_again_runs_once():
     agent.trace = []
     agent.heard_stop, agent._barged = False, set()
     agent.declined_turn = None  # no confirmation was declined in this test
+    agent.closed = False  # Live is open
 
     class S:
         class clock:
