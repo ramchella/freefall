@@ -71,6 +71,22 @@ import Testing
         #expect(m.state("whisper:small") == .missing)
     }
 
+    @Test func aFailedRemovalReportsThatTheModelStayed() async throws {
+        let m = try models("""
+        case "$2" in
+          status) echo "whisper:small ready";;
+          remove) exit 1;;
+        esac
+        """)
+        m.refresh()
+        await wait(m) { !m.checkingStatus }
+        var removed: Bool?
+        m.remove("whisper:small") { removed = $0 }
+        await wait(m) { removed != nil }
+        #expect(removed == false)
+        #expect(m.removalErrors["whisper:small"] != nil)
+    }
+
     @Test func anUnavailableToolDoesNotLeaveStatusChecking() {
         let m = SpeechModels()
         m.tool = { _ in throw CocoaError(.fileNoSuchFile) }

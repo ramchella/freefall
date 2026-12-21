@@ -55,8 +55,9 @@ final class SpeechModels: ObservableObject {
         return flow.working == id
     }
 
-    func remove(_ id: String) {
-        guard process == nil, working == nil else { return }
+    /// `done` gets whether the files are gone, so a selection is cleared only then.
+    func remove(_ id: String, then done: @escaping (Bool) -> Void = { _ in }) {
+        guard process == nil, working == nil else { return done(false) }
         removing = id
         removalErrors[id] = nil
         var output: [String] = []
@@ -66,8 +67,10 @@ final class SpeechModels: ObservableObject {
                 // Files may remain: show why, and re-read what is really on disk.
                 self?.removalErrors[id] = why
                 self?.refresh()
+                done(false)
             } else {
                 self?.flow.removed(id)
+                done(true)
             }
         }
     }
@@ -171,8 +174,9 @@ struct SpeechRecognitionSection: View {
                 case .ready:
                     if state.speechModel == m.id { Text("In use").font(T.caption).foregroundStyle(P.landed) }
                     Button("Remove") {
-                        if state.speechModel == m.id { state.speechModel = "" }
-                        models.remove(m.id)
+                        models.remove(m.id) { removed in
+                            if removed, state.speechModel == m.id { state.speechModel = "" }
+                        }
                     }
                     .disabled(models.working != nil)
                 }
