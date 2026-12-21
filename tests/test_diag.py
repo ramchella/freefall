@@ -87,13 +87,15 @@ def _session(tmp_path, monkeypatch) -> Session:
     return s
 
 
-def _typed(text: str) -> str:
-    return json.dumps({"type": "input.text.append", "data": {"text": text}})
+def _typed(text: str, replay: bool = False) -> str:
+    return json.dumps({"type": "input.text.append", "data": {"text": text, "replay": replay}})
 
 
 def test_actions_belong_to_the_task_that_sent_them_not_the_newest_turn(tmp_path, monkeypatch):
     """A real trace: t25 was refused as busy, and t24's still-running task's
-    `press #16` actions were labelled t25."""
+    `press #16` actions were labelled t25. (A new request from the user now
+    supersedes their own task; a History replay is still refused, so it stands
+    in for the refused turn here.)"""
 
     async def run():
         s = _session(tmp_path, monkeypatch)
@@ -107,8 +109,8 @@ def test_actions_belong_to_the_task_that_sent_them_not_the_newest_turn(tmp_path,
         await s.receive(_typed("write a note to bob"))  # t1 starts a task
         await asyncio.sleep(0)
         task = s.current
-        with pytest.raises(ValueError, match="busy"):
-            await s.receive(_typed("reply to alice"))  # t2: refused, t1's task still runs
+        with pytest.raises(ValueError, match="Say stop first"):
+            await s.receive(_typed("reply to alice", replay=True))  # t2: refused, t1's task still runs
         # t1's task keeps planning and acting after t2 arrived.
         planner = s.brain(planning=True)
         planner.diag_task = task
@@ -212,3 +214,31 @@ def test_every_task_ends_once_with_status_and_who_stopped_it(tmp_path, monkeypat
     assert done["status"] == "done" and done["turns"] == 2 and done["commands"] == 3 and done["turn"] == "t1"
     assert stopped["status"] == "stopped" and stopped["stopped_by"] == "client_input_escape"
     assert stopped["turn"] == "t2" and isinstance(stopped["ms"], int)
+
+
+def test_a_held_turn_applies_only_to_its_own_coroutine(tmp_path, monkeypatch):
+    """Review: for_turn() must not relabel events from other coroutines that run
+    while a push to talk is transcribed."""
+    monkeypatch.setenv("FREEFALL_DIAG_DIR", str(tmp_path))
+    monkeypatch.setenv("FREEFALL_DIAG", "1")
+    d = Diag("s_ctx")
+    d.new_turn("push_to_talk")  # t1
+    gate = asyncio.Event()
+
+    async def transcribing():
+        with d.for_turn("t1"):
+            await gate.wait()
+            d.ev("stt.final", source="full")
+
+    async def other():
+        d.new_turn("typed")  # t2 arrives meanwhile
+        d.ev("route", route="planner")
+        gate.set()
+
+    async def both():
+        await asyncio.gather(transcribing(), other())
+
+    asyncio.run(both())
+    rows = _rows(d)
+    assert next(r for r in rows if r["stage"] == "route")["turn"] == "t2"
+    assert next(r for r in rows if r["stage"] == "stt.final")["turn"] == "t1"

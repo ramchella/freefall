@@ -899,7 +899,11 @@ class Session:
                         return
                     # A new typed request interrupts the user's own running
                     # task; a History replay never does (it only asks again).
-                    await self.supersede(d["text"], user=not replay)
+                    try:
+                        await self.supersede(d["text"], user=not replay)
+                    except Busy as exc:
+                        self.diag.refused("busy", detail=exc.detail, running_task=self.current)
+                        raise
                     # Typed by the user, unless it is a History replay: a replayed
                     # title may be model text, so it never becomes a user task.
                     await self.start(d["text"], user=not replay)
