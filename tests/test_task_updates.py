@@ -3,6 +3,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -164,5 +165,27 @@ def test_routine_payload_goes_out_even_after_done_was_sent():
             assert row["task_id"] == t.id and row["routine"] == {"steps": ["click 1 2"]}
             await s.publish_tasks()
             assert take_updates(s) == []
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("event", ["task.finish", "task.dismiss"])
+def test_finishing_the_running_task_logs_completion_once(event):
+    # upstream #690: stop() already finishes the running task.
+    async def run():
+        async def send(raw):
+            pass
+
+        s = Session(Config(provider="fake", decider="fake"), ws=SimpleNamespace(send=send))
+        task = s.tasks.add("one", activate=True)
+        s.current = task.id
+        s.job = asyncio.create_task(asyncio.Event().wait())
+        try:
+            await s.receive(json.dumps({"type": event, "data": {"task_id": task.id}}))
+            rows = s.tasks.db.execute("SELECT task_id FROM history WHERE kind = ?", ("task_done",)).fetchall()
+            assert rows == [(task.id,)]
+            assert s.tasks.get(task.id).status == "done" and s.current is None
+        finally:
+            await s.close()
 
     asyncio.run(run())

@@ -932,7 +932,8 @@ class Session:
                     # Re-activation keeps the task's origin: a model-added task stays "model".
                     await self.start(self.tasks.get(key).title, key=key, user=key in self.user_tasks)
                 else:
-                    self.tasks.done(key)
+                    if self.tasks.get(key).status != "done":  # stop() above may have finished it
+                        self.tasks.done(key)
                     self.asked.discard(key)  # the user closed it: no longer waiting
                     if event["type"] == "task.dismiss":
                         self.stopped.add(key)
