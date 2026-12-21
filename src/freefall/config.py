@@ -476,6 +476,12 @@ def _apply(cfg: Config, data: dict[str, Any]) -> set[str]:
                 cfg.base_urls.update(value)
         elif key == "ollama":
             cfg.ollama.update(_checked_ollama(value))
+        elif key == "key_envs" and (
+            not isinstance(value, dict)
+            or not all(isinstance(v, list) and all(isinstance(n, str) for n in v) for v in value.values())
+        ):
+            # A string would be read letter by letter as env var names.
+            raise ValueError("config 'key_envs' must be a table of lists of strings")
         elif key in names:
             setattr(cfg, key, _checked(key, getattr(cfg, key), value))
     return applied
