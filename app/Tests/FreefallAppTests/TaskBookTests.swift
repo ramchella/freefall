@@ -1,4 +1,5 @@
 import Foundation
+import FreefallClient
 import FreefallCore
 import Testing
 @testable import FreefallApp
@@ -139,4 +140,21 @@ private func step(_ id: String, _ line: String) -> Step {
     TaskBook.update(TaskUpdated(taskID: "1", state: "active", title: "New"),
                     session: state.brainSession, mode: "guide", in: &state.tasks)
     #expect(state.current?.run == "s_b/1")
+}
+
+/// A refused step keeps its reason for History; older history.json steps
+/// without one still load (upstream #1297, #1849).
+@MainActor @Test func aFailedStepKeepsWhyItWasRefused() throws {
+    let state = onboardingState()
+    TaskBook.update(TaskUpdated(taskID: "1", state: "active", title: "Wi-Fi"), session: state.brainSession, mode: "drive", in: &state.tasks)
+    let cmd = WireCommand(cmdID: "c1", line: "click 102 390 left", frameSeq: 1, mode: "drive")
+    state.commandDone(cmd, ExecOutcome(ok: false, error: "off_target_window", via: "none"))
+    let s = try #require(state.tasks.first?.steps.first)
+    #expect(s.error == "off_target_window" && s.detail == "Clicked: off_target_window")
+    state.commandDone(cmd, ExecOutcome(ok: true, error: "ignored", via: "ax-select"))
+    #expect(state.tasks.first?.steps.first?.error == nil)
+
+    let old = #"{"id":"c1","line":"click 1 1","text":"Clicked","status":"done","ok":true,"via":"pid-events"}"#
+    let decoded = try JSONDecoder().decode(Step.self, from: Data(old.utf8))
+    #expect(decoded.error == nil && decoded.detail == "Clicked")
 }

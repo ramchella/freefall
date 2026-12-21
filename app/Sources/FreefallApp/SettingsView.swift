@@ -25,6 +25,9 @@ struct SettingsView: View {
     @ViewState var pane: Pane? = .general
     @StateObject var mic = MicrophonePermission()
     @StateObject var appNotes = AppNotesModel()
+    /// Owned by the window, not the Voice pane: switching panes keeps a
+    /// download's progress and Cancel instead of offering a second download.
+    @StateObject var speechModels = SpeechModels()
     @ViewState var reportNote: String?
     @ViewState var noteApp = ""
     @ViewState var noteText = ""
@@ -409,7 +412,7 @@ struct SettingsView: View {
                 Text("The language you speak. It goes to speech to text and tells the model how to read your request. Applies to the brain Freefall starts.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
-            SpeechRecognitionSection(state: state)
+            SpeechRecognitionSection(state: state, models: speechModels)
             Section(header: FormHeader("Spoken replies")) {
                 Toggle(isOn: $state.voiceOn) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -494,7 +497,10 @@ struct SettingsView: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            if memoryContents.isEmpty {
+            if state.memory.loadFailed {
+                Text("Memory is paused: Freefall could not read ~/.freefall/memory.json and leaves it untouched. Back up the file, then repair it or move it aside and reopen Freefall.")
+                    .font(T.callout).foregroundStyle(P.ink2).textSelection(.enabled)
+            } else if memoryContents.isEmpty {
                 Text("Nothing remembered yet.").font(T.callout).foregroundStyle(P.ink3)
             } else {
                 ForEach(memoryContents.preferences) { e in
@@ -508,7 +514,7 @@ struct SettingsView: View {
                 state.clearMemory()
                 memoryContents = state.memory.load()
             }
-            .disabled(memoryContents.isEmpty)
+            .disabled(state.memory.loadFailed || memoryContents.isEmpty)
         }
         .onAppear { memoryContents = state.memory.load() }
     }

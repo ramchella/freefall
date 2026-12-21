@@ -419,7 +419,7 @@ In the app, download and pick one in Settings > Voice. From the command line: `f
 
 On Windows ARM64, use a native ARM64 Python 3.12 or 3.13 virtual environment and run `python -m pip install -e ".[local-stt]"` from the checkout. This selects a native CPU build of ONNX Runtime. The Windows MSI does not include the speech engine.
 
-To remove a downloaded model, run `freefall speech-model remove <model>`, for example `freefall speech-model remove parakeet:v3`. If Windows says a file is in use, close the program using the model and retry. The command prints `missing` once the model folder is gone.
+On macOS, Download and Remove are disabled while Freefall checks which models are installed. To remove a downloaded model, choose Remove in Settings > Voice or run `freefall speech-model remove <model>`, for example `freefall speech-model remove parakeet:v3`. If Windows says a file is in use, close the program using the model and retry. The command prints `missing` once the model folder is gone.
 
 Keys are read from environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, ...) at call time and never written to disk. Use another variable name with `--key-env anthropic=MY_CLAUDE_KEY`. See `.env.example`.
 

@@ -11,6 +11,8 @@ final class SpeechModels: ObservableObject {
     @Published private(set) var flow = SpeechInstall()
     @Published var available = true
     @Published var needsRuntime = false  // this brain has no local-stt extra: nothing to download into
+    /// Rows can appear before the status command releases the tool for Download or Remove.
+    @Published private(set) var checkingStatus = false
     @Published private(set) var removing: String?  // the model being removed
     @Published private(set) var removalErrors: [String: String] = [:]  // why the last remove failed, by model
     private var process: Process?
@@ -29,27 +31,33 @@ final class SpeechModels: ObservableObject {
     var working: String? { flow.working ?? removing }
 
     func refresh() {
+        guard process == nil else { return }
+        checkingStatus = true
         needsRuntime = false
         run(["status"]) { [weak self] line in
             if line == "unavailable" { self?.available = false }
             if line == "needs-runtime" { self?.needsRuntime = true }
             if LocalSpeechModel.status(line: line) != nil { self?.available = true; self?.flow.status(line: line) }
-        } end: { _ in }
+        } end: { [weak self] _ in self?.checkingStatus = false }
     }
 
     /// Downloads one model (only when the user picked it); `done` gets it once ready.
-    func install(_ id: String, then done: @escaping () -> Void) {
-        guard process == nil, flow.begin(id) else { return }
+    /// Returns whether the download started (a missing tool ends it at once).
+    @discardableResult
+    func install(_ id: String, then done: @escaping () -> Void) -> Bool {
+        guard process == nil, flow.begin(id) else { return false }
         removalErrors[id] = nil
         run(["install", id]) { [weak self] line in
             self?.flow.install(line: line)
         } end: { [weak self] _ in
             if self?.flow.ended() == id { done() }
         }
+        return flow.working == id
     }
 
-    func remove(_ id: String) {
-        guard process == nil, working == nil else { return }
+    /// `done` gets whether the files are gone, so a selection is cleared only then.
+    func remove(_ id: String, then done: @escaping (Bool) -> Void = { _ in }) {
+        guard process == nil, working == nil else { return done(false) }
         removing = id
         removalErrors[id] = nil
         var output: [String] = []
@@ -59,8 +67,10 @@ final class SpeechModels: ObservableObject {
                 // Files may remain: show why, and re-read what is really on disk.
                 self?.removalErrors[id] = why
                 self?.refresh()
+                done(false)
             } else {
                 self?.flow.removed(id)
+                done(true)
             }
         }
     }
@@ -69,6 +79,7 @@ final class SpeechModels: ObservableObject {
         process?.terminate()
         process = nil
         removing = nil
+        checkingStatus = false
         flow.cancel()
     }
 
@@ -86,25 +97,26 @@ final class SpeechModels: ObservableObject {
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
+        // Launch here, on the main thread, before `process` is set: `cancel()`
+        // (also on main) then only ever terminates a launched process.
+        // Terminating one not yet launched raises and crashes the app.
+        guard (try? p.run()) != nil else { return end(false) }
         process = p
         func onMain(_ f: @escaping () -> Void) {
             DispatchQueue.main.async { [weak self] in if self?.process === p { f() } }
         }
         DispatchQueue.global().async {
-            var ok = false
-            if (try? p.run()) != nil {
-                var buffer = Data()
-                while case let d = out.fileHandleForReading.availableData, !d.isEmpty {
-                    buffer.append(d)
-                    while let nl = buffer.firstIndex(of: 10) {
-                        let text = String(decoding: buffer[..<nl], as: UTF8.self)
-                        buffer.removeSubrange(...nl)
-                        onMain { line(text) }
-                    }
+            var buffer = Data()
+            while case let d = out.fileHandleForReading.availableData, !d.isEmpty {
+                buffer.append(d)
+                while let nl = buffer.firstIndex(of: 10) {
+                    let text = String(decoding: buffer[..<nl], as: UTF8.self)
+                    buffer.removeSubrange(...nl)
+                    onMain { line(text) }
                 }
-                p.waitUntilExit()
-                ok = p.terminationStatus == 0
             }
+            p.waitUntilExit()
+            let ok = p.terminationStatus == 0
             onMain { [weak self] in
                 self?.process = nil
                 end(ok)
@@ -116,7 +128,7 @@ final class SpeechModels: ObservableObject {
 /// Settings > Voice: who turns speech into text.
 struct SpeechRecognitionSection: View {
     @ObservedObject var state: AppState
-    @StateObject private var models = SpeechModels()
+    @ObservedObject var models: SpeechModels  // owned by SettingsView, so it outlives a pane switch
 
     var body: some View {
         Section(header: FormHeader("Speech recognition")) {
@@ -136,6 +148,7 @@ struct SpeechRecognitionSection: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
                 ForEach(LocalSpeechModel.all) { row($0) }
+                    .disabled(models.checkingStatus)
             } else {
                 Text("On-device speech needs Python 3.12 or 3.13. Install Python 3.13, delete the .venv folder in the Freefall folder, then run: make app")
                     .font(T.callout).foregroundStyle(P.ink2)
@@ -152,7 +165,7 @@ struct SpeechRecognitionSection: View {
                 switch models.state(m.id) {
                 case .checking, .unavailable: ProgressView().controlSize(.small)
                 case .missing, .failed:
-                    Button("Download") { models.install(m.id) { state.speechModel = m.id } }
+                    Button("Download") { state.downloadSpeechModel(m.id, using: models) }
                         .disabled(models.working != nil || models.needsRuntime)
                 case .downloading(let p):
                     ProgressView(value: p).frame(width: 110)
@@ -161,8 +174,9 @@ struct SpeechRecognitionSection: View {
                 case .ready:
                     if state.speechModel == m.id { Text("In use").font(T.caption).foregroundStyle(P.landed) }
                     Button("Remove") {
-                        if state.speechModel == m.id { state.speechModel = "" }
-                        models.remove(m.id)
+                        models.remove(m.id) { removed in
+                            if removed, state.speechModel == m.id { state.speechModel = "" }
+                        }
                     }
                     .disabled(models.working != nil)
                 }

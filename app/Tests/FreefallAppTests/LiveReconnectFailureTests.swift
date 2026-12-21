@@ -41,3 +41,47 @@ import Testing
     state.connect()
     #expect(state.status == .unreachable("The brain could not start.") && !state.live)
 }
+
+/// Without Live, a mode change closed the open session and left the app
+/// "Not connected" until the next request (upstream #1359, #901, #1837).
+/// The session it closed is replaced at once.
+@MainActor
+@Test func aModeChangeReconnectsAnOpenSessionWithoutLive() {
+    let state = onboardingState()
+    state.autoStartBrain = true
+    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    var starts = 0
+    state.ensureBrain = { _, _ in starts += 1 }  // never finishes: no socket, no input tap
+    state.mode = .background
+    #expect(starts == 0 && state.status == .off)  // nothing was open, so nothing connects
+
+    let old = ClientSession(config: SessionConfig())
+    state.session = old
+    state.mode = .guide
+
+    #expect(starts == 1)
+    #expect(state.status == .connecting)
+    #expect(state.session !== old)
+    #expect(!state.live)
+}
+
+/// Before the disclosure is accepted a mode change only ends the session: it
+/// never opens a new one or asks for the disclosure by itself.
+@MainActor
+@Test func aModeChangeBeforeTheDisclosureOnlyEndsTheSession() {
+    let state = onboardingState()
+    state.consent = Disclosure.Consent()
+    state.autoStartBrain = true
+    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    var starts = 0
+    state.ensureBrain = { _, _ in starts += 1 }
+    var disclosures = 0
+    state.showDisclosure = { disclosures += 1 }
+    state.mode = .background
+    state.session = ClientSession(config: SessionConfig())
+
+    state.mode = .guide
+
+    #expect(starts == 0 && disclosures == 0)
+    #expect(state.session == nil && state.status == .off)
+}

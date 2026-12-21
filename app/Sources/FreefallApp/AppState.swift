@@ -14,9 +14,12 @@ struct Step: Identifiable, Codable, Equatable {
     var status: Status
     var ok = true
     var via = ""
+    var error: String?  // why a failed step was refused, kept for History (upstream #1297)
     var see: Double?, send: Double?, think: Double?, act: Double?, app: Double?, check: Double?
     var waitedMs: Double?  // confirmation wait inside Act
     var totalMs: Double { [see, send, think, act, app, check].compactMap { $0 }.reduce(0, +) }
+    /// The plain words, with the refusal reason when the step failed.
+    var detail: String { error.map { "\(text): \($0)" } ?? text }
 }
 
 struct TaskRecord: Identifiable, Codable, Equatable {
@@ -162,9 +165,12 @@ final class AppState: ObservableObject {
                 session = nil
                 status = .off
                 cancelFirstLook("Stopped: the mode changed.")
-                // Live sends no request that would reconnect: without a new
-                // session its open mic would stream to nothing.
-                if live { connect() }
+                // The mode is fixed per session, so open the new one now, as a
+                // capture or tolerance change does. Waiting for the next
+                // request left the app "Not connected", and Live, which sends
+                // none, streaming its open mic to nothing. Before the
+                // disclosure is accepted (a first look) the session only ends.
+                if live || disclosureAccepted { connect() }
             }
         }
     }
@@ -346,7 +352,13 @@ final class AppState: ObservableObject {
     @Published var status: ConnectionStatus = .off
     @Published var label: BuddyState = .idle
     @Published var tasks: [TaskRecord] = []
-    @Published var draft = ""
+    /// The last typed Ask waiting for a connection, put back in the field if
+    /// the connection fails (upstream #2541). Any edit of the field or change
+    /// to the queue retires it; it is never resent by itself.
+    private var unsentDraft: String?
+    @Published var draft = "" {
+        didSet { if draft != oldValue { unsentDraft = nil } }
+    }
     let voiceTrace = VoiceTrace()
     @Published var voiceLogging = false {
         didSet {
@@ -367,9 +379,26 @@ final class AppState: ObservableObject {
     @Published var handsFreeMic = false
     /// The connected brain understands hands-free (session.created); nil before one says.
     @Published var brainHandsFree: Bool?
+    /// The download whose completion may still select its model. Any later
+    /// voice choice (picking a model or Cloud, starting Live) clears it, so a
+    /// finishing download never overrides a newer choice (upstream #1938).
+    private var pendingSpeechChoice: UUID?
+
+    /// Downloads a speech model and selects it when ready, unless the user
+    /// chose something else meanwhile. Settings and onboarding share it.
+    func downloadSpeechModel(_ id: String, using models: SpeechModels) {
+        let choice = UUID()
+        let started = models.install(id) { [weak self] in
+            guard let self, self.pendingSpeechChoice == choice else { return }
+            self.speechModel = id
+        }
+        if started { pendingSpeechChoice = choice }
+    }
+
     /// The model that transcribes on this Mac (LocalSpeechModel id); "" = in the cloud.
     @Published var speechModel: String {
         didSet {
+            pendingSpeechChoice = nil
             guard speechModel != oldValue else { return }
             defaults.set(speechModel, forKey: "speechModel")
             if !speechModel.isEmpty && live { endLive(notify: true) }
@@ -443,11 +472,14 @@ final class AppState: ObservableObject {
     }
     /// Writes what the app found for `freefall-client doctor`; replaced in tests so no file is written.
     var recordReadiness: (InputReadiness.Status) -> Void = { InputReadiness.write($0) }
+    /// Gives focus back to the app the user was in; replaced in tests (no
+    /// NSApp there, hence the optional).
+    var yieldFocus: () -> Void = { (NSApp as NSApplication?)?.deactivate() }
     /// `--self-test` sessions: no screen capture (plain gray frames instead),
     /// no input tap, no Drop flight and no voice, so its dry run asks for no
     /// permission, records nothing, draws nothing on screen and stays silent.
     var quietSessions = false
-    var pendingText: [PendingText] = []
+    var pendingText: [PendingText] = [] { didSet { unsentDraft = nil } }
     var forcedMode: InputMode?
     var session: ClientSession?
     let mic: any MicrophoneStreaming
@@ -787,6 +819,9 @@ final class AppState: ObservableObject {
         reconnectWork = nil
         let attempt = UUID()
         connectionAttempt = attempt
+        // A sent practice request cannot finish on a replacement connection
+        // (upstream #1614); a queued one is sent on this connection.
+        if demo == .running && pendingText.isEmpty { failPending("The dry run was interrupted.") }
         session?.close()
         session = nil
         brainReportsVoiceLocal = nil  // the next brain says for itself
@@ -929,6 +964,11 @@ final class AppState: ObservableObject {
     }
 
     func failPending(_ why: String) {
+        // Give the typed request back instead of losing it. Marked text can
+        // still be in the field editor before SwiftUI updates the binding.
+        if let unsentDraft, (NSApp?.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() != true {
+            draft = unsentDraft
+        }
         pendingText.removeAll()
         if firstLook {
             firstLookState = .failed(why)
@@ -1063,7 +1103,23 @@ final class AppState: ObservableObject {
             // or a safety checker set outside the config file the app reads):
             // close before anything is sent, and ask with that company named.
             // Queued requests wait for the answer.
-            guard self.disclosureAccepted else {
+            // The first look runs before the disclosure only while the brain
+            // reports that nothing leaves this Mac.
+            if self.firstLook {
+                let nonEmpty: (String?) -> Bool = {
+                    !($0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                }
+                let allReported = nonEmpty(created.provider) && nonEmpty(created.decider)
+                    && (created.voice_local == true || nonEmpty(created.stt))
+                let remote = self.brainReportsSpecs.compactMap {
+                    Disclosure.recipient(spec: $0, baseURL: { self.brainBaseURL(vendor: $0) })
+                }
+                guard allReported, remote.isEmpty else {
+                    if self.live { self.endLive(notify: false) }
+                    self.failPending("The first look stopped: this brain would send data off this Mac.")
+                    return
+                }
+            } else if !self.disclosureAccepted {
                 s.close()
                 self.session = nil
                 self.status = .off
@@ -1082,7 +1138,7 @@ final class AppState: ObservableObject {
                 self.notify(.reconnected, state: .done)
             }
             // A reconnect keeps Live on, unless the voice now stays on this Mac.
-            if self.live && !self.voiceKeptLocal && !self.voiceStaysLocal {
+            if !self.firstLook && self.live && !self.voiceKeptLocal && !self.voiceStaysLocal {
                 s.startLive(provider: LiveProviders.forApp(self.liveProvider))
             } else if self.live {
                 self.endLive(notify: false)
@@ -1197,14 +1253,34 @@ final class AppState: ObservableObject {
             notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
             return  // the draft stays, so the request can be sent again once it is fixed
         }
+        // Typing here made Freefall the active app, and whole-screen Drive
+        // posts keys to the frontmost app: give focus back to the app the
+        // user was in before the request runs, or its keys land in this
+        // prompt. Not for History's replay (Dry run), nor when the request
+        // cannot go out (no disclosure, a failed connect: the reason stays in view).
+        let yieldsFocus = !replay && effectiveMode == .drive && disclosureAccepted
+        // History's replay leaves an unsent draft in the Ask field (upstream #815).
         if let session, status == .connected, disclosureAccepted {
+            if !replay { draft = "" }
+            if yieldsFocus { yieldFocus() }
             session.sendText(t, replay: replay)  // also resumes input after a stop
+        } else if !pendingText.isEmpty {
+            // The brain runs one request at a time and every queued one goes
+            // out together on connect, so a second would be refused and its
+            // text lost (upstream #1732). Keep it in the field to send later.
+            notify(CompanionNotice(short: "Still connecting",
+                                   full: "Your first request is still waiting for Freefall to connect. Send this one once it has started."),
+                   state: .waiting)
+            if status != .connecting { connect() }
         } else {
             // Sent once the session is up (the brain may take a few seconds to start).
             pendingText.append(PendingText(text: t, replay: replay))
+            let typedHere = !replay && draft == text
+            if !replay { draft = "" }
+            if typedHere { unsentDraft = text }  // before connect(): it can fail before it returns
             if status != .connecting { connect() }
+            if yieldsFocus, status == .connecting || status == .connected { yieldFocus() }
         }
-        draft = ""
     }
 
     // MARK: - First-run dry run
@@ -1306,6 +1382,9 @@ final class AppState: ObservableObject {
         session?.close()
         session = nil
         status = .off
+        brainReportsVoiceLocal = nil
+        brainReportsSpecs = []
+        brainReportsDecider = nil
         // No Demo brain stays behind before the consent; after it, the next
         // connect restarts the brain with the chosen model anyway.
         if !disclosureAccepted && brainIsRunning() { stopOwnBrain() }
@@ -1339,6 +1418,7 @@ final class AppState: ObservableObject {
 
     func stop() {
         voiceTrace.record("stop_requested")
+        let queuedPractice = demo == .running && !pendingText.isEmpty
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         wantsLive = false
         endLive(notify: true)
@@ -1350,6 +1430,17 @@ final class AppState: ObservableObject {
         }
         session?.userStop()
         overlay.model.endConfirm("ended_stop", notice: false)  // also with no session
+        if queuedPractice {
+            // The practice request was never sent, so no stopped task update
+            // will end it: end it here and drop the connection being opened
+            // for it, so the practice button can run it again (upstream #1614).
+            failPending("The dry run was canceled.")
+            connectionAttempt = UUID()
+            session?.close()
+            session = nil
+            brainNote = nil
+            status = .off
+        }
         overlay.model.setMicLevel(0)
         overlay.model.set(state: .paused, text: "Stopped")
         cancelFirstLook("Stopped before it finished.")
@@ -1358,6 +1449,8 @@ final class AppState: ObservableObject {
     /// Ends a first look that did not finish (Stop, a mode change).
     func cancelFirstLook(_ why: String) {
         guard firstLook else { return }
+        connectionAttempt = UUID()
+        brainNote = nil
         firstLookState = .failed(why)
         endFirstLook()
     }
@@ -1508,6 +1601,14 @@ final class AppState: ObservableObject {
             showDisclosure()
             return
         }
+        // A denied or restricted microphone streams silence: say so instead
+        // of showing Live as listening, as push to talk does (upstream #451).
+        if !quietSessions, let problem = InputReadiness.microphone(currentPermissions().microphone) {
+            wantsLive = false
+            voiceTrace.record("live_refused", ["reason": "microphone_\(problem.id)"])
+            notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
+            return
+        }
         if listening { stopListening() }
         if handsFree { setHandsFree(false) }  // one open mic: Live's
         mic.deviceID = chosenMicrophone
@@ -1520,6 +1621,8 @@ final class AppState: ObservableObject {
         if let stream = mic as? MicStreamer {
             voiceTrace.record("microphone_processing", ["echo_cancellation": String(stream.echoCancellationActive)])
         }
+        // Starting Live is a newer voice choice than a download still in progress.
+        pendingSpeechChoice = nil
         live = true
         liveDetail = "Starting"
         if let session, status == .connected { session.startLive(provider: LiveProviders.forApp(liveProvider)) } else if status != .connecting { connect() }
@@ -1614,10 +1717,22 @@ final class AppState: ObservableObject {
             notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
             return
         }
-        if session == nil || status != .connected { connect() }
-        session?.resumeInput()
+        // No session to take the audio yet: start (or keep) the connection
+        // and say so, instead of opening the mic into nothing. Calling
+        // connect() again while connecting restarted the attempt on every
+        // press (upstream #802).
+        guard let session, status == .connected else {
+            if status != .connecting { connect() }
+            if case .unreachable = status {
+                overlay.model.showError("Open Freefall to retry the connection.")
+            } else if status == .connecting {
+                overlay.model.showError("Connecting. Talk again when ready.")
+            }
+            return
+        }
+        session.resumeInput()
         mic.deviceID = chosenMicrophone
-        session?.beginTalk()
+        session.beginTalk()
         beginAudioCapture(requiresLive: false)
         do {
             try mic.start()
@@ -1724,10 +1839,11 @@ final class AppState: ObservableObject {
             answerNote = "Not connected to the brain."
             return
         }
+        let insert = session.prepareInsert(answer)  // a Stop before the delay cancels it
         NSApp.deactivate()
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, self.session === session else { return }
-            self.insertPending = session.insertAnswer(answer)
+            guard let self, self.session === session, let sent = insert() else { return }
+            self.insertPending = sent
             self.answerNote = self.insertPending ? "Inserting" : "Nothing to insert"
         }
     }
@@ -1777,7 +1893,8 @@ final class AppState: ObservableObject {
     }
 
     func commandDone(_ c: WireCommand, _ out: ExecOutcome) {
-        var s = Step(id: c.cmd_id, line: c.line, text: Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via)
+        var s = Step(id: c.cmd_id, line: c.line, text: Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via,
+                     error: out.ok ? nil : out.error)
         if let w = confirmStarted.removeValue(forKey: c.cmd_id) { s.waitedMs = Date().timeIntervalSince(w) * 1000 }
         TaskBook.record(s, session: brainSession, in: &tasks)
     }

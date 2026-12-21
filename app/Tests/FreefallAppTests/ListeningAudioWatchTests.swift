@@ -363,3 +363,26 @@ private func runOverlayErrorReset(_ state: AppState) {
     #expect(state.overlay.model.state == .waiting && state.overlay.model.confirm != nil)
     state.endLive(notify: false)
 }
+
+/// Talk pressed while the brain is still starting opened the mic with no
+/// session to take the audio, and each press restarted the connection
+/// attempt (upstream #802).
+@MainActor @Test func talkingWhileConnectingKeepsTheConnectionAttemptAndTheMicClosed() {
+    let mic = FakeMic()
+    let state = watchState(mic)
+    state.session = nil
+    state.status = .off
+    state.autoStartBrain = true
+    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    var connects = 0
+    state.ensureBrain = { _, _ in connects += 1 }
+
+    state.startListening()
+    state.stopListening()
+    state.startListening()
+    #expect(connects == 1)
+    #expect(mic.starts == 0)
+    #expect(!state.listening)
+    #expect(state.status == .connecting)
+    #expect(state.overlay.model.state != .listening)
+}

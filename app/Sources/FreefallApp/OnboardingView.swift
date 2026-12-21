@@ -22,6 +22,9 @@ struct OnboardingView: View {
     @ViewState var flow: OnboardingFlow
     @ViewState var keyDraft = KeychainDraft()
     @ViewState var keyCheck: KeyCheckPhase = .idle
+    /// The key check in flight; a newer check or a provider change makes an
+    /// older answer stale.
+    @ViewState var keyCheckRun: UUID?
     @ViewState var manualOpen: Bool?
     @ViewState var apps: [String] = []
     @ViewState var guide: GuidePhase

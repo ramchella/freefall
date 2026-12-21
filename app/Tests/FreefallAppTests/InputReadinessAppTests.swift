@@ -92,6 +92,30 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(recorded().last?.microphone == .denied)
 }
 
+/// Upstream #451: Live opened the microphone without checking it, and showed
+/// a listening state with no usable input while access was denied.
+@MainActor @Test(arguments: [InputReadiness.Microphone.denied, .restricted])
+func liveWithTheMicrophoneBlockedDoesNotStart(_ state: InputReadiness.Microphone) {
+    let mic = CountingMic()
+    let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: state), mic: mic)
+    s.setLive(true)
+    #expect(mic.starts == 0)
+    #expect(!s.live && !s.wantsLive)
+    #expect(s.answerIsProblem)
+    #expect(s.answer?.contains("Freefall cannot hear you") == true)
+}
+
+@MainActor @Test func liveStartsTheMicrophoneWhenItIsAllowedOrNotAskedYet() {
+    for state in [InputReadiness.Microphone.allowed, .notAsked] {
+        let mic = CountingMic()
+        let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: state), mic: mic)
+        s.setLive(true)
+        #expect(mic.starts == 1, "not asked yet: starting the mic asks macOS")
+        #expect(s.live)
+        s.setLive(false)
+    }
+}
+
 @MainActor @Test func typingStillWorksWithTheMicrophoneOff() {
     let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
     s.draft = "scroll down"
@@ -124,4 +148,46 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(s.draft == "scroll down")
     #expect(recorded().last?.problems.contains("input-monitoring") == true)
     #expect(recorded().last?.inputMonitoring == false)
+}
+
+/// A typed Ask waiting for a connection that fails goes back to the field,
+/// unchanged, and is never resent by itself (upstream #2541).
+@MainActor @Test(arguments: [true, false])
+func aFailedLaunchReturnsTheUnsentAsk(immediate: Bool) {
+    let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
+    s.session = nil
+    s.status = .off
+    s.autoStartBrain = true
+    s.brainURL = "ws://127.0.0.1:8765/v1/session"
+    var fail: (() -> Void)?
+    s.ensureBrain = { _, finish in
+        if immediate { finish(.failed("Unavailable")) } else { fail = { finish(.failed("Unavailable")) } }
+    }
+    let original = "  Find the invoice date  "
+    s.draft = original
+    s.ask(s.draft)
+    fail?()
+    #expect(s.draft == original && s.pendingText.isEmpty)
+}
+
+@MainActor @Test func aFailedAskRespectsNewEditsStopAndReplay() {
+    let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
+    s.session = nil
+    s.status = .connecting
+    for newer in ["New draft", ""] {
+        s.draft = "First"
+        s.ask(s.draft)
+        s.draft = "Editing"
+        s.draft = newer
+        s.failPending("Disconnected")
+        #expect(s.draft == newer && s.pendingText.isEmpty)
+    }
+    s.draft = "Cancelled"
+    s.ask(s.draft)
+    s.stop()
+    s.failPending("Late failure")
+    #expect(s.draft.isEmpty)
+    s.ask("History item", replay: true)
+    s.failPending("Disconnected")
+    #expect(s.draft.isEmpty && s.pendingText.isEmpty)
 }
