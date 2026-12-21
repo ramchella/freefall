@@ -12,7 +12,7 @@ import socket
 import sys
 import textwrap
 import time
-from contextlib import aclosing, suppress
+from contextlib import aclosing, contextmanager, suppress
 from pathlib import Path
 from typing import TextIO
 
@@ -2030,13 +2030,40 @@ def cmd_mcp(args):
     run(args.http)
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+@contextmanager
+def _escape_unencodable_output():
+    """A redirected Windows stream gets a narrow code page (cp1252), and
+    Python gives stdout the strict error handler: a model ID, a ping reply or
+    a log line with a character the page has no byte for raised
+    UnicodeEncodeError and lost the rest of the command's output (also the
+    brain's, which the app starts as `-m freefall.cli serve`). Escape such
+    characters instead, as stderr already does; UTF-8 output is unchanged.
+    A caller's own streams get their error handler back afterwards."""
+    changed = []
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        try:
+            before = stream.errors
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, OSError, ValueError):
+            continue  # not a text stream that can change (None, a StringIO, closed)
+        changed.append((stream, before))
     try:
-        return int(args.func(args) or 0)
-    except ConfigError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+        yield
+    finally:
+        for stream, before in changed:
+            with suppress(AttributeError, OSError, ValueError):
+                stream.reconfigure(errors=before)
+
+
+def main(argv: list[str] | None = None) -> int:
+    with _escape_unencodable_output():
+        args = build_parser().parse_args(argv)
+        try:
+            return int(args.func(args) or 0)
+        except ConfigError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
 
 
 if __name__ == "__main__":
