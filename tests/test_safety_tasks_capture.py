@@ -1138,6 +1138,18 @@ def test_run_logs_are_owner_only(tmp_path):
     assert read_run(t.path)[0]["text"] == "typed secret"
 
 
+
+def test_run_logs_dir_expands_home(tmp_path, monkeypatch):
+    from freefall.clock import SessionClock
+    from freefall.telemetry import Telemetry
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    t = Telemetry("~/runs", SessionClock())
+    t.close()
+    assert t.path.parent == tmp_path / "home" / "runs"
+    assert not (tmp_path / "~").exists()
+
 def test_fit_and_downscale():
     assert fit_size(3024, 1964, 1280) == (1280, 831)
     assert fit_size(800, 600, 1280) == (800, 600)

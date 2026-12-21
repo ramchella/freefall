@@ -1015,7 +1015,7 @@ async def _run_async(args, cfg: Config) -> int:
         confirmations=cfg.confirmations and not getattr(args, "no_confirm", False),
         fast_path=cfg.risk_fast_path,
     )
-    tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
+    tasks = TaskStore(Path(cfg.data_dir).expanduser() / "tasks.sqlite", session=tele.session_id)
     from .act.ax import element_chain
     from .act.focus import make_front_app
 
