@@ -94,3 +94,12 @@ def test_the_bench_progress_line_lines_up_with_a_wide_name():
     _, plain_rest = split_at(plain, 18)
     _, wide_rest = split_at(wide, 18)
     assert plain_rest == wide_rest
+
+
+def test_a_clock_of_a_million_ms_does_not_run_into_its_neighbour():
+    """Upstream #2159: seven-digit clocks filled the whole cell, so two numbers read as one."""
+    t = ActionTiming(1, 1, "click 10 10", 0.0, 0.0, 0.0, 0.0, 999.999, 1999.999, 2999.999, 2999.999)
+    c = t.clocks()
+    cells = timing_table([t]).splitlines()[2].split()[-8:]
+    keys = ["observation", "transport", "inference", "line", "dispatch", "app_response", "feedback", "total"]
+    assert cells == [f"{c[k]:.0f}" for k in keys]

@@ -25,8 +25,8 @@ from ..audio.handsfree import ECHO_TAIL_S, Segmenter
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
 from ..audio.utterance import bare_answer, clean_transcript, confirm_answer, heard_speech, is_stop
 from ..brain import BrainConfig, RunResult
-from ..brain.loop import FOCUS_REPEAT_STUCK, REFUSED_STUCK
-from ..brain.prompt import BACKGROUND_HINT
+from ..brain.loop import FOCUS_REPEAT_STUCK, MIXED_STUCK, REFUSED_STUCK, UNREAD_STUCK
+from ..brain.prompt import BACKGROUND_HINT, LINUX_BACKGROUND_HINT
 from ..commands import PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
@@ -273,6 +273,14 @@ def failure_message(result) -> str:
         text = f"Stopped after {result.turns} {unit} without finishing"
     elif result.status == "timeout":
         text = "Task exceeded its time limit"
+    elif result.status == "stuck" and (result.error or "").startswith(MIXED_STUCK):
+        # No model text in these: the reason only counts turns.
+        text = "Stopped: for several turns every planned line was refused or could not be read, so nothing ran"
+    elif result.status == "stuck" and (result.error or "").startswith(UNREAD_STUCK):
+        text = (
+            "Stopped: for several turns the model wrote no line Freefall could run, so nothing ran "
+            "(only text, or lines it does not accept)"
+        )
     elif result.status == "stuck" and (result.error or "").startswith(REFUSED_STUCK):
         # No model text in it: the reason only counts turns (public #1226).
         text = (
@@ -1079,7 +1087,7 @@ class Session:
         except Exception as exc:
             await self.audio_error(
                 failure or _transcription_error(self.cfg.stt, exc),
-                f"{type(exc).__name__}: {exc}"[:300],
+                error_text(exc),  # keys scrubbed: the detail reaches brain.log
                 fallback=failure is None,  # only when transcription itself failed
             )
 
@@ -1580,8 +1588,14 @@ class Session:
                 draw_visible="draw.visible" in self.capabilities and not self.local,
             ),
         )
-        if planning and not self.local and self.mode == "background" and resolve_platform(self.platform) == "macos":
-            b.hints.append(BACKGROUND_HINT)
+        if planning and not self.local and self.mode == "background":
+            # Each platform's background client accepts different lines:
+            # macOS takes clicks and keys inside the app, Linux elements only.
+            platform = resolve_platform(self.platform)
+            if platform == "macos":
+                b.hints.append(BACKGROUND_HINT)
+            elif platform == "linux":
+                b.hints.append(LINUX_BACKGROUND_HINT)
         if planning and self.draw_notes:
             b.hints.extend(self.draw_notes)
             self.draw_notes = []

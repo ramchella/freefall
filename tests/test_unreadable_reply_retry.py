@@ -54,6 +54,17 @@ def turn_of(call) -> str:
     return text[text.rindex("Turn ") :].split(".")[0]
 
 
+def test_an_unreadable_retry_keeps_the_previous_turns_feedback():
+    result, provider, _ = run("frobnicate 1 2\n", ProviderError(PARSE), 'done "ok"\n', max_turns=3)
+    assert result.status == "done"
+    assert len(provider.calls) == 3
+    previous = "Your last reply had no valid command lines"
+    assert previous in provider.calls[1]["messages"][1].content
+    retried = provider.calls[2]["messages"][1].content
+    assert retried.count(previous) == 1
+    assert "could not be read by the model server" in retried
+
+
 def test_the_parse_error_is_recognised_and_nothing_else_is():
     assert unreadable_reply(ProviderError(PARSE))
     assert unreadable_reply(ProviderError("ollama error: qwen tool call parsing failed"))
@@ -112,3 +123,25 @@ def test_once_per_turn_a_later_turn_may_be_planned_again_too():
     assert _clicks(backend) == 2
     assert result.status != "error", result.error
     assert result.turns == 2
+
+
+
+def test_an_unreadable_retry_keeps_the_previous_turns_inspect_crops():
+    """Upstream #1606: the zoom asked for in turn 1 was lost when turn 2 was planned again."""
+    from freefall.providers.base import Frame
+
+    brain, _, _, _ = _live("", decider=FakeDecider({"risk": 0, "step_done": 0.99}), max_turns=3, early_done_threshold=None)
+
+    class Zooming(Planner):
+        async def stream(self, messages, **kw):
+            if not self.calls:  # turn 1 asks for a zoom, as an inspect line would
+                brain.extra_images.append(Frame(jpeg=b"", width=4, height=4, t=0.0, label="inspect (0, 0, 4, 4)"))
+            async for part in super().stream(messages, **kw):
+                yield part
+
+    brain.provider = Zooming("wait 1\n", ProviderError(PARSE), 'done "ok"\n')
+    asyncio.run(brain.run("open the report"))
+    calls = brain.provider.calls
+    assert len(calls) == 3
+    assert "shows inspect" in calls[1]["messages"][1].content
+    assert "shows inspect" in calls[2]["messages"][1].content

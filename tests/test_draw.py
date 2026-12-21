@@ -17,6 +17,7 @@ from freefall.brain.prompt import DRAW_SECTION, DRAW_VISIBLE_NOTE, GUIDE_PROMPT,
 from freefall.commands import (
     ELEMENT_REF_VERBS,
     GUIDE_VERBS,
+    MAX_STROKES_PER_TURN,
     MUTATING,
     NORM1000,
     Command,
@@ -326,6 +327,69 @@ def test_repeated_draw_feedback_is_dropped():
     assert s.draw_notes == [draw.feedback_line("moved", ["save"], "client")]
 
 
+def test_a_pause_frees_the_kept_slots_the_client_wiped():
+    """The macOS client clears its board when drawing is paused and reports
+    only `paused`: the next kept drawing after a resume must not be refused."""
+    from types import SimpleNamespace
+
+    from freefall.brain.loop import Brain
+
+    b = SimpleNamespace(feedback=[], draw_budget=draw.DrawBudget())
+    for i in range(8):
+        b.draw_budget.new_turn()
+        line = f"box {10 + 40 * i} 10 30 30" + (f" @n{i}" if i < 4 else "") + " keep"
+        assert b.draw_budget.check(cmd(line, width=1280, height=831), i) is None
+    ninth = cmd("box 600 400 30 30 keep", width=1280, height=831)
+    b.draw_budget.new_turn()
+    assert "at most 8 kept drawings" in b.draw_budget.check(ninth, 9)  # all eight still on screen
+    Brain.draw_event(b, "resumed", [], "user")
+    assert "at most 8 kept drawings" in b.draw_budget.check(ninth, 9)  # a resume alone wipes nothing
+    Brain.draw_event(b, "paused", [], "user")
+    Brain.draw_event(b, "resumed", [], "user")
+    assert b.draw_budget.check(ninth, 9) is None
+    assert any("paused" in line for line in b.feedback)  # the model still hears about the pause
+
+
+def _two_turns(*first):
+    """Run the given turns, then a turn with one new kept box, then done."""
+    from test_brain import _live
+
+    script = [*first, "box 600 600 30 30 keep\n", 'done "ok"\n']
+    brain, _, _, _ = _live(script, max_turns=len(script))
+    asyncio.run(brain.run("draw"))
+    return brain
+
+
+def _drags(n):
+    return "".join(f"drag {100 + 10 * i} 300 {150 + 10 * i} 340\n" for i in range(n))
+
+
+EIGHT_KEPT = "".join(f"box {20 + 40 * i} 500 30 30 keep\n" for i in range(8))
+
+
+def test_kept_boxes_skipped_past_the_stroke_limit_free_their_slots():
+    """Eight kept boxes after one stroke too many are skipped, so none is on
+    screen: the next turn's kept box is drawn, not refused."""
+    brain = _two_turns(_drags(MAX_STROKES_PER_TURN + 1) + EIGHT_KEPT)
+    assert any("(skipped: " in c for c in brain.confirmed)
+    assert brain.draw_budget.kept_anonymous == 1  # only the box that was drawn
+    assert not any("not drawn" in c for c in brain.confirmed)
+    # Control: the same boxes drawn within the limit stay, and the ninth is refused.
+    brain = _two_turns(_drags(MAX_STROKES_PER_TURN) + EIGHT_KEPT)
+    assert any(c.startswith("box 600 600 30 30 keep (not drawn: at most 8 kept drawings") for c in brain.confirmed)
+
+
+def test_a_skipped_redraw_of_a_kept_id_keeps_the_slot_of_the_drawing_shown():
+    """@n0 from the first turn stays on screen when its redraw is skipped, so
+    eight are still kept and a new kept box is refused."""
+    eight_named = "".join(f"box {20 + 40 * i} 500 30 30 @n{i} keep\n" for i in range(8))
+    for strokes in (MAX_STROKES_PER_TURN + 1, MAX_STROKES_PER_TURN):  # skipped, and the control drawn
+        brain = _two_turns(eight_named, _drags(strokes) + "box 20 500 30 30 @n0 keep\n")
+        assert ("@n0 keep (skipped: " in " ".join(brain.confirmed)) == (strokes > MAX_STROKES_PER_TURN)
+        assert brain.draw_budget.kept == {f"n{i}" for i in range(8)}
+        assert any(c.startswith("box 600 600 30 30 keep (not drawn: at most 8 kept drawings") for c in brain.confirmed)
+
+
 # ----------------------------------------------------------------- prompts
 def test_prompts_offer_drawing_only_to_clients_that_draw():
     assert DRAW_SECTION in system_prompt() and DRAW_SECTION not in system_prompt(draw=False)
@@ -409,6 +473,24 @@ def test_guide_answers_in_writing_and_draws(monkeypatch):
             assert "Start with answer" in prompt and DRAW_VISIBLE_NOTE in prompt
             # The written answer is the guide history's answer.
             assert "Type in the field" in s.guide_history[-1][1]
+
+    asyncio.run(run())
+
+
+def test_guide_retries_a_refused_answer_before_reporting_done(monkeypatch):
+    as_brain_host(monkeypatch, "macos")
+    planner = FakeProvider(script=['answer "Use Search."\ndone "explained"\n', 'say "Use Search."\n'])
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+
+    async def run():
+        async with client(capabilities=(), target=None) as (ws, s):
+            await send(ws, "input.text.append", text="where do I search")
+            lines = await answer_all(ws, 1)
+            await until(ws, "task.updated", state="done")
+            assert lines == ['say "Use Search."']
+            assert len(planner.calls) == 2
+            assert "cannot draw" in planner.calls[1]["messages"][1].content
+            assert "Use Search." in s.guide_history[-1][1]
 
     asyncio.run(run())
 

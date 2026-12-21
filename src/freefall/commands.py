@@ -207,6 +207,30 @@ def visible_controls(text: str) -> str:
         else:
             out.append(f"\\U{ord(ch):08x}")
     return "".join(out)
+def action_key(cmd: "Command") -> str:
+    """What a command does, with the wording taken out: the verb and the
+    arguments it parsed to. Two lines with the same key perform the same
+    action, however they were written.
+
+    The repeated-step guard compares these rather than the lines themselves,
+    because one action has many spellings. `click 10 20`, `click 10, 20`,
+    `click  10  20`, `CLICK 10 20`, `click 10 20 left` and `click ١٠ ٢٠`
+    (\\d matches any Unicode decimal digit) all parse to the same arguments.
+
+    Two of an element line's arguments are bookkeeping rather than action and
+    are left out, or one request would read as a new one every turn: `table`,
+    whose id changes on every accessibility refresh, and the rest of the
+    captured row, whose `value` is what typing into the field changes. The
+    target is kept as its role and name, which is what `#27` stood for.
+    """
+    args: dict[str, Any] = {}
+    for k, v in cmd.args.items():
+        if k == "table":
+            continue
+        if k == "element" and isinstance(v, dict):
+            v = (v.get("role"), element_name(v))
+        args[k] = v
+    return f"{cmd.verb} {sorted((k, repr(v)) for k, v in args.items())!r}"
 
 
 def describe_command(cmd: "Command") -> str:
@@ -426,7 +450,9 @@ def _label(tail: str) -> str | None:
     return text
 
 
-def _element_line(verb: str, verb_raw: str, verb_word: str, rest: str, raw: str, index: int, elements) -> Parsed | None:
+def _element_line(
+    verb: str, verb_raw: str, verb_word: str, rest: str, raw: str, index: int, elements, elements_only: bool = False
+) -> Parsed | None:
     """`press #N`, `click #N`, `type #N "text"`, `focus #N`, `point #N "label"`."""
 
     def bad(reason: str) -> Rejected:
@@ -471,6 +497,11 @@ def _element_line(verb: str, verb_raw: str, verb_word: str, rest: str, raw: str,
             return bad(f"type text longer than {MAX_TYPE_CHARS} chars")
         kind = "el_type"
     if elements is None:
+        if elements_only:
+            return bad(
+                "no element table this turn, and coordinates are refused in this mode; "
+                "say with say that no control is available"
+            )
         return bad("no element table this turn; use coordinates")
     el = elements.get(n)
     if not isinstance(el, dict):
@@ -492,13 +523,20 @@ def _element_line(verb: str, verb_raw: str, verb_word: str, rest: str, raw: str,
 
 
 def parse_line(
-    line: str, *, width: int | None = None, height: int | None = None, index: int = 0, elements=None
+    line: str,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    index: int = 0,
+    elements=None,
+    elements_only: bool = False,
 ) -> Parsed | None:
     """Parse one line. Returns None for blank lines and prose.
 
     `elements`: the element table the model was shown this turn (anything
     with `.get(n) -> dict`, optionally `.table` for its id). Without it,
-    element lines are rejected so the model falls back to coordinates.
+    element lines are rejected so the model falls back to coordinates,
+    unless `elements_only` (Linux Background), where it is told to say so.
     """
     s = _clean(line)
     if not s or s.startswith("#") or s.startswith("//"):
@@ -533,7 +571,7 @@ def parse_line(
         verb, rest = sub_verb, sub.group(2).strip()
 
     if verb == "focus" or (verb in {"press", "click", "type", "point"} and rest.startswith("#")):
-        return _element_line(verb, verb_raw, m.group(1), rest, raw, index, elements)
+        return _element_line(verb, verb_raw, m.group(1), rest, raw, index, elements, elements_only)
 
     if verb == "point" and re.match(_NUM, rest):
         # Guide mode: show a place (the pointer overlay flies there with a label).
@@ -829,6 +867,7 @@ class LineParser:
     prose: list[str] = field(default_factory=list)
     space: str = PIXELS
     elements: Any = None  # the element table shown to the model this turn
+    elements_only: bool = False  # coordinates refused too (Linux Background)
 
     def __post_init__(self) -> None:
         if self.space not in COORDINATE_SPACES:
@@ -877,11 +916,25 @@ class LineParser:
             line = rest
         if self.space == NORM1000:
             # Validate on the grid (0..1000 inclusive), then convert.
-            p = parse_line(line, width=GRID + 1, height=GRID + 1, index=self.count, elements=self.elements)
+            p = parse_line(
+                line,
+                width=GRID + 1,
+                height=GRID + 1,
+                index=self.count,
+                elements=self.elements,
+                elements_only=self.elements_only,
+            )
             if isinstance(p, Command):
                 p = grid_to_frame(p, self.width, self.height)
         else:
-            p = parse_line(line, width=self.width, height=self.height, index=self.count, elements=self.elements)
+            p = parse_line(
+                line,
+                width=self.width,
+                height=self.height,
+                index=self.count,
+                elements=self.elements,
+                elements_only=self.elements_only,
+            )
         if p is None:
             if stripped:
                 self.prose.append(stripped)

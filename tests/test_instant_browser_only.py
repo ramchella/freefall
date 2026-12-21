@@ -438,6 +438,8 @@ def test_no_keys_reach_a_focused_form_control(monkeypatch, text):
             assert c["line"].startswith("scroll "), c["line"]
 
     asyncio.run(run())
+
+
 @pytest.mark.parametrize("app", ["google-chrome", "google-chrome-stable", "chromium-browser", "firefox-esr"])
 def test_linux_browser_target_names_use_local_shortcuts(app):
     """upstream #2465: the Linux client reports executable/WM_CLASS names."""

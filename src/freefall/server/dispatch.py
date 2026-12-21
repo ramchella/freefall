@@ -526,11 +526,35 @@ def refusal_reason(cmd, timing) -> str:
     return f"{name} failed ({code})" if code else f"{name} failed"
 
 
-def recoverable(error, mode):
+# The Linux background client refuses pointer and key lines and posts
+# nothing (#2113). Its error is a generic bad_command, so match the refusal
+# itself, not the code: other bad_command errors still stop the task.
+LINUX_BACKGROUND_REFUSAL = "bad_command: background mode on Linux acts on elements only"
+LINUX_BACKGROUND_RECOVERY = (
+    "background mode on Linux acts on elements only. Use press #N or type #N from this "
+    "turn's element list; clicks, coordinates, focus and key presses (including press return) are refused "
+    "here and need Drive mode. If the page needs a key no element can send, say so with say."
+)
+
+
+LINUX_BACKGROUND_FOCUS_RECOVERY = (
+    "focusing that element would bring its app to the front, which Background mode never does, and "
+    "clicks and coordinates are refused on Linux too. Type into it with type #N, or press #N on a "
+    "control that is not a text field; if it really needs focus, say so with say and ask the user "
+    "to switch to Drive mode."
+)
+
+
+def recoverable(error, mode, platform=None):
     """The planner hint for a client refusal it may recover from, else None."""
     if not isinstance(error, str) or mode not in ("background", "dry-run"):
         return None
-    return RECOVERY_HINTS.get(error.strip()) or RECOVERY_HINTS.get(error.split(":")[0].strip())
+    if error.startswith(LINUX_BACKGROUND_REFUSAL):
+        return LINUX_BACKGROUND_RECOVERY
+    code = error.split(":")[0].strip()
+    if code == "background_focus" and mode == "background" and platform == "linux":
+        return LINUX_BACKGROUND_FOCUS_RECOVERY
+    return RECOVERY_HINTS.get(error.strip()) or RECOVERY_HINTS.get(code)
 
 
 def client_to_session(at, frame):
@@ -658,6 +682,23 @@ class SessionBrain(Brain):
             el["dialog"] = context
         return el
 
+    async def _start_cmd(self, cmd, frame):
+        s = self.executor.s
+        s.serial += 1
+        s.cmd_id = f"c_{s.serial:012d}"
+        # Where the line will act, so the overlay can fly there while the gate
+        # decides (feedback only: nothing is posted before the gate allows it,
+        # and a denied or stopped line never reaches the client).
+        preview = target(cmd, frame) if cmd.verb in MUTATING and cmd.verb != "copy" and s.mode != "guide" else None
+        if preview:
+            await s.emit("computer.safety.started", cmd_id=s.cmd_id, target=preview, frame_seq=frame.seq)
+        else:
+            await s.emit("computer.safety.started", cmd_id=s.cmd_id)
+        return preview
+
+    async def _next_cmd_id(self, cmd, frame):
+        await self._start_cmd(cmd, frame)
+
     async def _dispatch(self, cmd, timing, frame, assessment=None, plan=None):
         if cmd.verb == "point" or self.refuses(cmd):
             # Not sent to the client: the pointer lane returns lines, and each
@@ -679,29 +720,21 @@ class SessionBrain(Brain):
             return  # too long for Windows Drive: no command id, the model splits it next turn
         if not s.local:
             sync_held(self.executor.held, s.state.get("held", []))
-        s.serial += 1
-        s.cmd_id = f"c_{s.serial:012d}"
-        # Where the line will act, so the overlay can fly there while the gate
-        # decides (feedback only: nothing is posted before the gate allows it,
-        # and a denied or stopped line never reaches the client).
-        preview = target(cmd, frame) if cmd.verb in MUTATING and cmd.verb != "copy" and s.mode != "guide" else None
-        cmd_id = s.cmd_id
-        if preview:
-            await s.emit("computer.safety.started", cmd_id=cmd_id, target=preview, frame_seq=frame.seq)
-        else:
-            await s.emit("computer.safety.started", cmd_id=cmd_id)
         previous_dispatch = self._last_dispatch_t
         previous_dispatch_client = self._last_dispatch_client_t
         previous_client_t = self._last_posted_client_t
+        preview = await self._start_cmd(cmd, frame)
         try:
             await super()._dispatch(cmd, timing, frame, assessment, plan)
         finally:
-            if preview and s.sent_cmd_id != cmd_id:
+            # s.cmd_id, not the id taken above: an ax_focus_failed retry goes
+            # out under a fresh id (_next_cmd_id) with its own preview.
+            if preview and s.sent_cmd_id != s.cmd_id:
                 # It showed where it would act but never went out (blocked,
                 # declined, stale target, repeat guard, stopped): the client
                 # takes the overlay back instead of leaving it on that target.
                 with suppress(Exception):
-                    await s.emit("computer.safety.finished", cmd_id=cmd_id, withdrawn=True)
+                    await s.emit("computer.safety.finished", cmd_id=s.cmd_id, withdrawn=True)
         timing.extra["cmd_id"] = s.cmd_id
         await self.report(timing)
         if timing.extra.get("repeat_skipped") or timing.extra.get("skipped"):
@@ -733,7 +766,7 @@ class SessionBrain(Brain):
             if error == "stale_target":
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{refusal_reason(cmd, timing)} and no fresh frame arrived")
-            elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
+            elif (hint := recoverable(error, s.mode, s.platform)) and self._recoveries < MAX_RECOVERIES:
                 # Nothing was posted. Keep both clocks on the last real input
                 # and wait only if an earlier action still needs a reaction.
                 self._last_dispatch_t = previous_dispatch
@@ -762,7 +795,7 @@ class SessionBrain(Brain):
 
     async def _watch_app_response(self, timing: ActionTiming) -> None:
         # Don't attribute a later screen change to an action the client refused.
-        if isinstance(self.executor, WireSink) and recoverable(timing.extra.get("error"), self.executor.s.mode):
+        if isinstance(self.executor, WireSink) and recoverable(timing.extra.get("error"), self.executor.s.mode, self.executor.s.platform):
             return
         await super()._watch_app_response(timing)
 

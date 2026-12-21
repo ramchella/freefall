@@ -19,6 +19,7 @@ from typing import TextIO
 
 from . import __version__, app_status
 from .config import Config, ConfigError, load_config, split_spec
+from .redact import error_text, redact
 
 DEFAULT_PING_MODELS = {
     "openai": "openai:gpt-6-luna",
@@ -342,8 +343,6 @@ async def _ping(spec: str, cfg: Config) -> tuple[bool, str]:
                 )
         return False, "FAIL no text returned within the 512-token ping limit"
     except Exception as exc:
-        from .redact import error_text
-
         # Scrubbed: a provider or proxy error can carry a key or a proxy password.
         return False, "FAIL " + error_text(exc, limit=160)
     finally:
@@ -914,7 +913,7 @@ def cmd_doctor(args) -> int:
         from .capture.displays import cursor_position, list_displays
 
         print("\nDisplays:")
-        unit = "px" if sys.platform == "win32" else "pt"
+        unit = "pt" if sys.platform == "darwin" else "px"  # points only on macOS
         for index, d in enumerate(list_displays(), 1):
             main = " main" if d.is_main else ""
             print(
@@ -1237,7 +1236,7 @@ async def _run_async(args, cfg: Config) -> int:
         detail = (exc.strerror or str(exc)) if isinstance(exc, OSError) else str(exc)
         print(f"error: cannot open task database {task_path}: {detail}", file=sys.stderr)
         return 2
-    unit = "px" if sys.platform == "win32" else "pt"
+    unit = "pt" if sys.platform == "darwin" else "px"  # points only on macOS
     out(
         f"capture: {backend.name} display {display.display_id} {display.width_pt:.0f}x{display.height_pt:.0f} {unit} "
         f"@{display.scale:g}x, <= {cfg.max_edge} px, {cfg.fps:g} fps max, change-gated"
@@ -1324,7 +1323,7 @@ async def _run_async(args, cfg: Config) -> int:
                 task_text = await _voice_start(args, cfg, decider, brain, out, stop)
             except TranscriptionFailed as exc:
                 out(
-                    f"speech-to-text failed: {exc}; check the speech-to-text service, its key and the network. Nothing to do"
+                    f"speech-to-text failed: {redact(str(exc))}; check the speech-to-text service, its key and the network. Nothing to do"
                 )
                 return 3
             except VoiceDecisionFailed:
@@ -1334,7 +1333,7 @@ async def _run_async(args, cfg: Config) -> int:
                 )
                 return 3
             except Exception as exc:
-                out(f"voice input unavailable: {exc}")
+                out(f"voice input unavailable: {redact(str(exc))}")
                 return 2
             if killswitch.stopped:
                 # Esc twice (or a lost monitor) while listening: a transcript
@@ -1518,7 +1517,7 @@ async def _voice_start(args, cfg: Config, decider, brain, out, stop: asyncio.Eve
             if not first.done():
                 first.set_exception(exc)
             elif not first.cancelled():
-                out(f"voice input stopped: {exc}")
+                out(f"voice input stopped: {redact(str(exc))}")
         else:
             if not first.done():
                 if pipe.stt_failures:

@@ -31,6 +31,7 @@ from ..decide.base import Question
 from ..instant import PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
 from ..platforms import resolve_platform
 from ..redact import redact
+from ..redact import error_text
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
 from .resolve import Found, Resolver
@@ -638,7 +639,7 @@ class LiveAgent:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                self.metrics.errors.append(redact(f"{type(exc).__name__}: {exc}")[:200])
+                self.metrics.errors.append(error_text(exc, 200))
             if ev.kind == "closed":
                 if self.s.live is self:
                     await self.s.live_stop(disconnected=True)
@@ -1007,7 +1008,7 @@ class LiveAgent:
         except TypeError as exc:
             result = {"ok": False, "error": f"bad arguments: {exc}"[:200]}
         except Exception as exc:
-            result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:200]}
+            result = {"ok": False, "error": error_text(exc, 200)}
         done = self.s.clock.now()
         self.last_tool_t = done
         if getattr(self.s, "state", {}).get("voice_diagnostics") is True:

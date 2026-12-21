@@ -123,6 +123,14 @@ def test_frame_whose_metadata_lags_its_jpeg_never_settles(monkeypatch):
     assert elapsed >= TIMEOUT
 
 
+def test_frame_sent_before_the_input_never_settles_when_its_metadata_is_late(monkeypatch):
+    # upstream #2082: the frame's own timestamp (1.45) is before the input
+    # (1.5) and its metadata lands after the ring's grace, so the ring used to
+    # take it by arrival time. Its envelope alone proves it predates the input.
+    elapsed = run_click(monkeypatch, before_ack=[], after_ack=[], after_done=[(18, 1.45, "black", 1.4, 0.2)])
+    assert elapsed >= TIMEOUT
+
+
 def test_older_client_without_captured_keeps_the_ack_rule(monkeypatch):
     # No `captured`: only frames arriving after the ack count, as before.
     early = run_click(monkeypatch, before_ack=[(18, 2.0, "black")], after_ack=[(19, 3.0, "black")])
@@ -141,6 +149,15 @@ def test_shows_after_rules():
     assert shows_after(f(10.5), ack_t, at) and not shows_after(f(9.9), ack_t, at)  # no `captured`
     assert not shows_after(f(9.9, captured=1.6), ack_t, None)  # no `at`: the ack rule
     assert not shows_after(f(9.9, captured=True), ack_t, at)  # not a time
+
+    def sent(t, ts):
+        return Frame(b"", 1, 1, t, meta={"client_ts": ts})
+
+    # No `captured` yet: an envelope stamped before the input never shows it;
+    # a tie (coarse clock) or a later one keeps the ack rule.
+    assert not shows_after(sent(10.5, 1.45), ack_t, at)
+    assert shows_after(sent(10.5, 1.5), ack_t, at) and shows_after(sent(10.5, 1.75), ack_t, at)
+    assert shows_after(sent(10.5, 1.45), ack_t, None)  # no `at`: the ack rule
 
 
 def test_ring_waits_by_capture_time():
@@ -221,6 +238,32 @@ def test_ring_waits_for_the_metadata_before_judging_by_arrival():
         await task
 
     asyncio.run(go())
+
+
+def test_frame_sent_before_the_click_without_captured_is_no_change_for_done():
+    # upstream #2082, the fallback after the frame wait: no `captured`, but
+    # the frame's own timestamp (1.45) is before the click (1.5).
+    from test_brain import _live
+
+    brain, provider, _, _ = _live(
+        ['click 746 519\ndone "submitted"\n', 'done "already submitted"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    run = brain.executor.execute
+
+    async def execute(cmd, frame):
+        res = await run(cmd, frame)
+        if cmd.verb == "click":
+            arrived = brain.clock.now()
+            brain.ring.push(Frame(b"\xff\xd8moved", 1280, 831, arrived + 0.06, meta={"client_ts": 1.45}))
+            res.posted_client_t, res.posted_t = 1.5, arrived + 0.05
+        return res
+
+    brain.executor.execute = execute
+    result = asyncio.run(brain.run("submit the form"))
+    assert len(provider.calls) == 2, result
+    assert "No visible screen change after click 746 519" in provider.calls[1]["messages"][1].content
 
 
 def test_ring_metadata_without_captured_or_no_metadata_keeps_the_ack_rule():

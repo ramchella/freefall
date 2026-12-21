@@ -41,6 +41,11 @@ class StreamGuard:
         self.diverged: str | None = None  # why the stream cannot be trusted
 
     @property
+    def replay_incomplete(self) -> bool:
+        """The latest attempt has not confirmed all text passed to the parser."""
+        return len(self._got) < len(self.text)
+
+    @property
     def missing(self) -> int:
         """Chunks still waiting for a gap that was never filled."""
         return len(self._pending)
@@ -52,6 +57,10 @@ class StreamGuard:
         if not isinstance(chunk, Delta):
             self._got += chunk
             return self._emit()
+        if not str(chunk) and chunk.attempt <= self.attempt:
+            # An empty chunk carries no text: not a repeat, and not a part
+            # waiting for a gap (it would conflict with the real text there).
+            return ""
         if chunk.attempt < self.attempt:
             self.repeats += 1  # a late chunk from an attempt that was replaced
             return ""
@@ -63,6 +72,8 @@ class StreamGuard:
         o, s = chunk.offset, str(chunk)
         if o < 0:
             return self._stop("a chunk with a negative offset")
+        if not s:
+            return ""  # a new attempt's empty first chunk only starts it
         end = o + len(s)
         have = len(self._got)
         if end <= have:
@@ -71,12 +82,16 @@ class StreamGuard:
             self.repeats += 1
             return ""
         if o > have:
-            if self._pending.get(o, s) != s:
-                return self._stop("the same part of the reply arrived with different text")
-            if o in self._pending:
-                self.repeats += 1
-                return ""
-            if len(self._pending) >= MAX_PENDING:
+            pending = self._pending.get(o)
+            if pending is not None:
+                # A replay can end at a different boundary. Keep the longer
+                # fragment if the two agree on their overlap.
+                if pending.startswith(s):
+                    self.repeats += 1
+                    return ""
+                if not s.startswith(pending):
+                    return self._stop("the same part of the reply arrived with different text")
+            elif len(self._pending) >= MAX_PENDING:
                 return self._stop("too many chunks out of order")
             self._pending[o] = s
             self.reordered += 1

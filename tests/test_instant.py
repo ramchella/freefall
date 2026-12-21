@@ -972,6 +972,8 @@ def test_a_spoken_click_keeps_its_pointer_while_it_is_transcribed(monkeypatch):
             await asyncio.wait_for(s.job, 2)
 
     asyncio.run(run())
+
+
 @pytest.mark.parametrize(
     ("text", "keys", "line"),
     [

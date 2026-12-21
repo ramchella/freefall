@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from freefall.config import Config
+from freefall.decide.fake import FakeDecider
 from freefall.providers.fake import FakeProvider
 from freefall.server.session import Session
 from freefall.types import Frame
@@ -30,6 +31,18 @@ def test_a_failed_verifier_check_does_not_reset_repeated_actions():
     assert result.status == "stuck" and result.turns == 3 and len(provider.calls) == 3
     feedback = provider.calls[2]["messages"][1].content
     assert "Verifier thinks" in feedback and "exactly the same actions" in feedback
+
+
+@pytest.mark.parametrize("verify_done", [True, False])
+def test_done_cannot_claim_a_skipped_third_keypress(verify_done):
+    press = "press right\n"
+    decider = FakeDecider({"risk": 0, "step_done": 0.7})  # passes final verification but not early completion
+    brain, _, backend, _ = _live(
+        [press, press, press + 'done "Pressed Right three times"\n'], decider=decider, verify_done=verify_done
+    )
+    result = asyncio.run(brain.run("Press Right exactly three times"))
+    assert [e.key for e in backend.posted if e.kind == "key_down"] == ["right", "right"]
+    assert result.status == "stuck" and "press right" in result.error
 
 
 def test_shorter_third_attempt_reports_only_the_skipped_prefix():
@@ -106,3 +119,19 @@ def test_app_skips_just_the_repeated_line_and_finishes_the_check(rest):
             await s.close()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "starts, status, strokes",
+    [([100, 120, 140], "max_turns", 3), ([100, 100, 120, 120, 120], "stuck", 4)],
+)
+def test_mouse_strokes_repeat_only_at_the_same_start_point(starts, status, strokes):
+    # Upstream #823: `move` is not an action the repeat guard records, so three
+    # thin strokes starting at different points (the screen change counter can
+    # stay flat) read as three identical `hold mouse left` lines.
+    scripts = [f"move {x} 100\nhold mouse left\nmove 150 105\nmove 160 100\nrelease mouse\n" for x in starts]
+    brain, _, backend, _ = _live(scripts, max_turns=len(starts))
+    result = asyncio.run(brain.run("draw curves on the canvas"))
+    kinds = [e.kind for e in backend.posted]
+    assert result.status == status and result.turns == len(starts)
+    assert kinds.count("mouse_down") == kinds.count("mouse_up") == strokes

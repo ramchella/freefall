@@ -1,6 +1,8 @@
 import asyncio
 from unittest.mock import patch
 
+import pytest
+
 from freefall.act.ax import AXElement
 from freefall.act.executor import Executor
 from freefall.act.quartz import DryRunBackend
@@ -65,6 +67,44 @@ def test_a_rejected_line_stops_the_rest_of_its_reply_but_not_the_run():
     assert not backend.posted
     told = "\n".join(str(m.content) for m in provider.calls[1]["messages"])
     assert "The 2 line(s) after the rejected line did not run: 'type \"hello\"'; 'done \"ok\"'" in told
+
+
+def test_a_release_after_a_rejected_line_still_runs():
+    # As after a refusal: the shift held before the rejected click is let go
+    # in the same turn, so the next turn's typing is not shifted (upstream #1885).
+    brain, provider, backend, _ = make(["hold shift\nclick 99999 10\nrelease shift\n", 'type "abc"\ndone "ok"\n'])
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "done"
+    assert [t.command for t in result.timings] == ["hold shift", "release shift", 'type "abc"', 'done "ok"']
+    kinds = [(e.kind, e.key) for e in backend.posted]
+    assert kinds.index(("key_up", "shift")) < next(i for i, e in enumerate(backend.posted) if e.kind == "unicode")
+    assert all(e.flags == 0 for e in backend.posted if e.kind == "unicode")
+    told = "\n".join(str(m.content) for m in provider.calls[1]["messages"])
+    assert "after the rejected line did not run" not in told
+
+
+def test_a_mouse_release_after_a_rejected_line_still_runs():
+    # A drag in progress when a line is rejected: the release lets go of the
+    # button instead of leaving it down into the next turn.
+    brain, provider, backend, _ = make(
+        ["move 10 10\nhold mouse left\nmove 40 40\nclick 99999 10\nrelease mouse\n", 'done "ok"\n']
+    )
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "done"
+    assert "release mouse" in [t.command for t in result.timings]
+    kinds = [e.kind for e in backend.posted]
+    assert kinds.count("mouse_down") == kinds.count("mouse_up") == 1
+
+
+def test_an_idle_mouse_release_after_a_rejected_line_is_still_skipped():
+    # Nothing is held: the release lets go of nothing, so it is skipped like
+    # any other line after the rejected one.
+    brain, provider, backend, _ = make(["click 99999 10\nrelease mouse\n", 'done "ok"\n'])
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "done"
+    assert [t.command for t in result.timings] == ['done "ok"']
+    told = "\n".join(str(m.content) for m in provider.calls[1]["messages"])
+    assert "The 1 line(s) after the rejected line did not run: 'release mouse'" in told
 
 
 def test_target_decider_sees_the_newest_frame():
@@ -162,6 +202,61 @@ def test_rejected_lines_feed_back_and_risky_commands_are_flagged():
     typed = [t for t in result.timings if t.command.startswith("type")][0]
     assert typed.extra["verdict"] == "confirm" and typed.extra["risk"] == 1.0
     assert "risk" in decider.calls[0]["questions"]
+
+
+def test_rejected_target_skips_typing_return_and_done_until_a_new_plan():
+    for target in ("click 99999 1", "focus #42", 'type "cut off'):
+        for chunk in (3, 1000):  # across chunks and in a single chunk
+            scripts = [f'{target}\ntype "wrong field"\npress return\ndone "wrong"', 'done "corrected"\n']
+            brain, provider, backend, _ = make(scripts)
+            provider.chunk = chunk
+            result = asyncio.run(brain.run("fill the field"))
+            assert backend.posted == []
+            assert result.status == "done" and result.summary == "corrected"
+            assert result.turns == 2 and result.commands == 1
+            assert "rejected" in provider.calls[1]["messages"][1].content
+
+
+def test_rejection_preserves_earlier_actions_and_allows_release():
+    scripts = [
+        'hold shift\nclick 99999 1\npress return\nrelease shift\ndone "wrong"\nrelease all\n',
+        'release shift\ntype "corrected"\ndone "ok"\n',
+    ]
+    brain, provider, backend, _ = make(scripts, dry_run=False, app_response_timeout_s=0.01)
+    result = asyncio.run(brain.run("fill the field"))
+    assert result.status == "done" and result.summary == "ok" and result.turns == 2
+    # The rejected reply may skip its release. The corrected plan releases
+    # Shift before typing even if the first reply already let go.
+    first = [t.command for t in result.timings if t.turn == 1]
+    # This fork also lets the reply's later release lines run (`release all`).
+    assert first in (["hold shift"], ["hold shift", "release shift"], ["hold shift", "release shift", "release all"])
+    assert [t.command for t in result.timings if t.turn == 2] == ["release shift", 'type "corrected"', 'done "ok"']
+    assert [(e.kind, e.key) for e in backend.posted] == [
+        ("key_down", "shift"),
+        ("key_up", "shift"),
+        ("unicode", None),
+    ]
+    assert backend.posted[-1].text == "corrected"
+    assert brain.executor.held.describe() == "none"
+    assert "rejected" in provider.calls[1]["messages"][1].content
+
+
+@pytest.mark.parametrize("guide", [False, True])
+def test_narration_before_a_rejected_target_is_not_a_finished_answer(guide):
+    scripts = ['say "Looking now"\npoint 99999 1\n', 'say "Here it is"\npoint 5 5\ndone "found"\n']
+    brain, provider, *_ = make(scripts, guide=guide)
+    result = asyncio.run(brain.run("show me the field"))
+    assert result.status == "done" and result.summary == "found" and result.turns == 2
+    assert "rejected" in provider.calls[1]["messages"][1].content
+
+
+def test_valid_prefix_of_a_rejected_plan_still_counts_for_repeat_detection():
+    script = 'click 5 5\nclick 99999 1\ntype "wrong"\ndone "wrong"\n'
+    brain, _, backend, _ = make([script] * 5, dry_run=False, max_turns=5, app_response_timeout_s=0.01)
+    result = asyncio.run(brain.run("fill the field"))
+    assert result.status == "stuck" and result.turns == 3
+    assert len(clicks(backend)) == 2
+    assert not any(e.kind == "unicode" for e in backend.posted)
 
 
 def test_live_mode_denies_unconfirmed_risky_action():
@@ -277,6 +372,18 @@ def test_small_changes_never_trigger_needs_replan():
     assert not brain._small_change(f)
 
 
+def test_a_changed_rect_that_is_not_four_numbers_is_not_small():
+    # Upstream #1377/#2267: a rect of strings or None was a TypeError inside
+    # the replan watcher, not a "not small".
+    brain, *_ = make(['done "x"\n'])
+    f = Frame(b"", 1000, 500, 0.0)
+    for rect in (["0", "0", "50", "50"], [0, 0, 50], [0, 0, 50, "50"], [0, 0, 50, None]):
+        f.meta["changed_rect"] = rect
+        assert not brain._small_change(f)
+    f.meta["changed_rect"] = [0, 0, 50.0, 50]
+    assert brain._small_change(f)
+
+
 def test_a_new_window_is_never_a_small_change():
     brain, *_ = make(['done "x"\n'])
     base = Frame(b"", 1000, 500, 0.0)
@@ -339,6 +446,59 @@ def test_missing_verifier_preserves_dry_run_and_explicit_opt_out():
         brain.decider = None
         result = asyncio.run(brain.run("check the label"))
         assert result.status == "done" and result.verified_p is None
+
+
+def test_written_answer_then_done_without_actions_skips_step_done():
+    """prompt.py tells the model to answer questions with `answer "...", then done`.
+    An answer card is an overlay that changes nothing in the app, so step_done
+    must not fail or loop on a missing or low screen-change verdict."""
+    from freefall.decide.base import Answer
+
+    class NoProbability(FakeDecider):
+        async def decide(self, questions, **kwargs):
+            self.calls.append({"questions": [q.name for q in questions], "text": kwargs.get("text", "")})
+            return [Answer("step_done", "predicate")]
+
+    for decider in (NoProbability(), FakeDecider({"risk": 0, "step_done": 0.0})):
+        brain, provider, _, _ = make(
+            'answer "The build failed on line 12."\ndone "explained the error"\n',
+            decider=decider,
+            dry_run=False,
+            max_turns=3,
+        )
+        result = asyncio.run(brain.run("why did the build fail?"))
+        assert result.status == "done" and result.summary == "explained the error"
+        assert result.turns == 1 and len(provider.calls) == 1
+        assert not any("step_done" in c["questions"] for c in decider.calls)
+
+
+def test_written_answer_after_acting_still_verifies_step_done():
+    decider = FakeDecider({"risk": 0, "step_done": 0.0})
+    brain, _, _, _ = make(
+        ["click 10 10\n", 'answer "Clicked it"\ndone "clicked"\n'],
+        decider=decider,
+        dry_run=False,
+        max_turns=2,
+        early_done_threshold=None,
+        app_response_timeout_s=0.01,
+    )
+    result = asyncio.run(brain.run("click the button"))
+    assert result.status == "unverified"
+    assert any("step_done" in c["questions"] for c in decider.calls)
+
+
+def test_refused_answer_does_not_skip_step_done():
+    decider = FakeDecider({"risk": 0, "step_done": 0.0})
+    brain, _, _, _ = make(
+        'answer "The error is 404"\ndone "explained"\n',
+        decider=decider,
+        dry_run=False,
+        draw=False,
+        max_turns=1,
+    )
+    result = asyncio.run(brain.run("what is the error?"))
+    assert result.status == "unverified"
+    assert any("step_done" in c["questions"] for c in decider.calls)
 
 
 def test_a_question_to_the_user_ends_the_run_instead_of_asking_again():
@@ -456,6 +616,21 @@ def test_scrolling_that_moves_the_screen_is_not_stuck():
     assert result.status == "max_turns" and result.turns == 5
 
 
+def test_reopening_the_already_open_app_is_stuck_even_when_the_screen_moves():
+    """A planner told only to open Safari kept writing open + wait: every
+    re-activation moved a caret or clock, so the ring counted a changed
+    frame and the repeat guard never fired. Re-opening the same app is not
+    progress, moved frame or not."""
+    brain, provider, backend, _ = _live('open "Safari"\nwait 1500\n', max_turns=6)
+    _screen_moves_after_each_action(brain)
+    result = asyncio.run(brain.run("Bitte öffne Safari auf meinem Mac"))
+    assert result.status == "stuck"
+    assert 'open "Safari"' in result.error
+    # The drive-mode note told the model after the first open not to repeat it.
+    assert "should now be in front" in provider.calls[1]["messages"][1].content
+    assert "Do not open it again" in provider.calls[1]["messages"][1].content
+
+
 def test_the_same_click_that_keeps_changing_the_screen_is_not_stuck():
     """A wizard's Next button sits in the same place on every page: clicking it
     again is progress as long as each click changes the screen."""
@@ -562,3 +737,187 @@ def test_a_change_stamped_with_the_dispatch_time_still_counts_as_a_change():
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("submit the form"))
     assert result.status == "done" and result.turns == 1 and len(provider.calls) == 1
+
+
+def test_paging_keys_with_no_screen_change_give_actionable_feedback():
+    """#1663: a bare Page Up/Down/Home/End that did not move the page is told
+    so on the next turn, including key aliases normalized by the parser."""
+    for key in ("pageup", "pagedown", "home", "end", "pgup"):
+        brain, provider, _, _ = _live(
+            [f"press {key}\n", 'done "stopped"\n'],
+            decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+            early_done_threshold=None,
+        )
+        result = asyncio.run(brain.run("page the current tab"))
+        assert result.status == "done" and len(provider.calls) == 2, key
+        told = provider.calls[1]["messages"][1].content
+        assert f"No visible screen change after press {key}" in told, key
+        assert "focusing the pane first, or stop and tell the user" in told, key
+
+
+def test_paging_key_and_done_with_no_change_does_not_finish_the_run():
+    """#1663: `press pageup; done` where nothing moved is not done, the model
+    is told, and a follow-up plain done is accepted."""
+    brain, provider, _, _ = _live(
+        ['press pageup\ndone "paged up"\n', 'done "already at the top"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    result = asyncio.run(brain.run("page up in the current tab"))
+    assert len(provider.calls) == 2, result
+    told = provider.calls[1]["messages"][1].content
+    assert "No visible screen change after press pageup" in told
+    assert "You wrote done, but your last action changed nothing on screen" in told
+    assert result.status == "done" and result.summary == "already at the top"
+
+
+def test_paging_key_that_moves_the_screen_can_finish_on_the_same_turn():
+    brain, provider, _, _ = _live(
+        ['press pageup\ndone "paged up"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    _screen_moves_after_each_action(brain)
+    result = asyncio.run(brain.run("page up in the current tab"))
+    assert result.status == "done" and result.turns == 1 and len(provider.calls) == 1
+    assert result.summary == "paged up"
+
+
+def test_scroll_with_no_screen_change_gives_actionable_feedback():
+    brain, provider, _, _ = _live(
+        ["scroll 640 400 0 500\n", 'done "stopped"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    result = asyncio.run(brain.run("scroll to the pricing table"))
+    assert result.status == "done" and len(provider.calls) == 2
+    told = provider.calls[1]["messages"][1].content
+    assert "No visible screen change after scroll 640 400 0 500" in told
+    assert "pointer may not be over the scrollable area" in told
+
+
+def test_scroll_and_done_with_no_screen_change_does_not_finish_the_run():
+    """#1663: `scroll; done` where nothing moved is refused like a click."""
+    brain, provider, _, _ = _live(
+        ['scroll 640 400 0 500\ndone "scrolled down"\n', 'done "already at the bottom"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    result = asyncio.run(brain.run("scroll down to the pricing table"))
+    assert len(provider.calls) == 2, result
+    told = provider.calls[1]["messages"][1].content
+    assert "No visible screen change after scroll 640 400 0 500" in told
+    assert "You wrote done, but your last action changed nothing on screen" in told
+    assert result.status == "done" and result.summary == "already at the bottom"
+
+
+def test_scroll_that_moves_the_screen_can_finish_on_the_same_turn():
+    brain, provider, _, _ = _live(
+        ['scroll 640 400 0 500\ndone "scrolled"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    _screen_moves_after_each_action(brain)
+    result = asyncio.run(brain.run("scroll to the pricing table"))
+    assert result.status == "done" and result.turns == 1 and len(provider.calls) == 1
+    assert result.summary == "scrolled"
+    assert not any("No visible screen change" in f for f in brain.feedback)
+
+
+def test_paging_then_a_screen_moving_action_has_no_paging_note():
+    """#1663: only the last action of the turn is judged; a paging key before
+    another action that moves the screen is not reported as a no-op."""
+    brain, provider, _, _ = _live(
+        ['press pageup\nclick 100 200\ndone "opened"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    run = brain.executor.execute
+
+    async def execute(cmd, frame):
+        res = await run(cmd, frame)
+        if cmd.verb == "click":
+            brain.ring.push(
+                Frame(b"\xff\xd8moved" + bytes([brain.ring.seq]), 1280, 831, brain.ring.newest().t, display=DISPLAY)
+            )
+        return res
+
+    brain.executor.execute = execute
+    result = asyncio.run(brain.run("page up then open the result"))
+    assert result.status == "done" and result.turns == 1 and len(provider.calls) == 1
+    assert result.summary == "opened"
+    assert not any("No visible screen change" in f for f in brain.feedback)
+
+
+def test_modified_paging_chords_are_not_treated_as_bare_paging_keys():
+    for chord in ("ctrl+pageup", "cmd+home"):
+        brain, provider, backend, _ = _live(
+            [f"press {chord}\n", 'done "switched"\n'],
+            decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+            early_done_threshold=None,
+        )
+        result = asyncio.run(brain.run("run the shortcut"))
+        assert result.status == "done" and len(provider.calls) == 2, chord
+        told = provider.calls[1]["messages"][1].content
+        assert "No visible screen change" not in told, chord
+        assert any(e.kind == "key_down" for e in backend.posted), chord
+
+
+def test_paging_key_under_held_modifier_is_not_treated_as_bare_paging_key():
+    """Holding a modifier turns a bare `press pageup` into a chord, even if
+    the modifier is released on the same turn before `_settle` runs."""
+    brain, provider, backend, _ = _live(
+        ["hold cmd\npress pageup\nrelease cmd\n", 'done "switched"\n'],
+        decider=FakeDecider({"risk": 0, "step_done": 0.9}),
+        early_done_threshold=None,
+    )
+    result = asyncio.run(brain.run("run the held shortcut"))
+    assert result.status == "done" and len(provider.calls) == 2
+    assert "No visible screen change" not in provider.calls[1]["messages"][1].content
+    assert [(e.kind, e.key) for e in backend.posted if e.kind in ("key_down", "key_up")] == [
+        ("key_down", "cmd"),
+        ("key_down", "pageup"),
+        ("key_up", "pageup"),
+        ("key_up", "cmd"),
+    ]
+
+
+def test_a_stream_failure_still_counts_the_commands_it_ran():
+    """Upstream #1637: a turn that fails mid-stream dropped its dispatched
+    lines from run.commands (and from the run_done log that reads it)."""
+    from freefall.providers.base import ProviderError
+
+    brain, provider, backend, _ = make("", dry_run=True)
+
+    async def stream(*args, **kwargs):
+        yield "click 100 200\n"
+        async with asyncio.timeout(2):
+            while not _clicks(backend):
+                await asyncio.sleep(0)
+        raise ProviderError("offline interruption")
+
+    provider.stream = stream
+    run = asyncio.run(brain.run("test"))
+    assert run.status == "error"
+    assert _clicks(backend) == 1 and run.commands == 1
+
+
+@pytest.mark.parametrize(
+    "client, hint",
+    [("windows", "Windows is unlocked"), ("macos", "Screen Recording permission?"), ("linux", "selected display")],
+)
+def test_the_no_frames_error_names_the_clients_platform(monkeypatch, client, hint):
+    # Upstream #409: a Windows or Linux client was told to check the macOS
+    # Screen Recording permission when no first frame arrived.
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from brain_host import as_brain_host
+
+    as_brain_host(monkeypatch, client)  # the gate reads key names like its own brain (conftest.py)
+    brain, provider, _, _ = make('done "unexpected"', platform=client)
+    brain.ring = SimpleNamespace(wait_first=AsyncMock(return_value=None))
+    result = asyncio.run(brain.run("test"))
+    assert result.status == "error" and not provider.calls
+    assert result.error.startswith("no frames captured") and hint in result.error
+    assert ("Screen Recording" in result.error) == (client == "macos")

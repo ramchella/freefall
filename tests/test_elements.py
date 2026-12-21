@@ -514,7 +514,9 @@ def test_planner_gets_the_table_and_acts_by_id(monkeypatch):
                 lines.append(c["line"])
                 if c["line"] == "press #2":
                     await ws.send(frame(18, "red"))  # the search ran: a press that changes nothing is not done
-                await send(ws, "computer.command.results", results=[dict(cmd_id=c["cmd_id"], at=1, ok=True)])
+                # Posted at the red frame's client time (0.5): a frame from before
+                # the input never counts as its screen change (upstream #2082).
+                await send(ws, "computer.command.results", results=[dict(cmd_id=c["cmd_id"], at=0.5, ok=True)])
             await until(ws, "task.updated", state="done")
             assert lines == ['type #1 "Jev"', "press #2", 'done "searched"']
             msgs = planner.calls[0]["messages"]

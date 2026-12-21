@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from freefall.brain.stream_guard import StreamGuard
+from freefall.brain.stream_guard import MAX_PENDING, StreamGuard
 from freefall.live.base import LiveEvent
 from freefall.providers.base import Delta
 from freefall.providers.fake import FakeProvider, unreliable
@@ -56,6 +56,32 @@ def test_the_same_offset_with_other_text_is_not_trusted():
     assert text == "click 1 1\n" and g.diverged
 
 
+@pytest.mark.parametrize("short_first", [True, False])
+def test_matching_fragments_at_a_gap_keep_the_longest_once(short_first):
+    prefix, tail = 'say "', 'café"\n'
+    parts = [Delta(tail[:3], len(prefix)), Delta(tail, len(prefix))]
+    if not short_first:
+        parts.reverse()
+    text, g = _through(parts)
+    assert text == "" and g.missing == 1 and g.diverged is None
+    assert g.feed(Delta(prefix, 0)) == prefix + tail
+    assert g.feed(parts[0]) == ""
+    assert g.text == prefix + tail and g.missing == 0 and g.diverged is None
+
+
+def test_conflicting_pending_fragments_still_stop_the_stream():
+    text, g = _through([Delta("cat", 5), Delta("carpet", 5), Delta('say "', 0)])
+    assert text == "" and g.diverged and g.missing == 0
+
+
+def test_extending_a_pending_fragment_needs_no_extra_slot():
+    text, g = _through([Delta("x", i) for i in range(1, MAX_PENDING + 1)])
+    assert text == "" and g.missing == MAX_PENDING
+    assert g.feed(Delta("xy", MAX_PENDING)) == ""
+    assert g.feed(Delta("a", 0)) == "a" + "x" * MAX_PENDING + "y"
+    assert g.missing == 0 and g.diverged is None
+
+
 def test_a_gap_that_never_fills_holds_back_what_follows():
     text, g = _through([Delta("click 1 1\n", 0), Delta("click 3 3\n", 20)])
     assert text == "click 1 1\n" and g.missing == 1
@@ -69,6 +95,28 @@ def test_late_chunks_from_a_replaced_attempt_are_dropped():
 def test_plain_text_passes_through_including_intended_repeats():
     text, _ = _through(["scroll 1 1 0 300\n", "scroll 1 1 0 300\n"])
     assert text == "scroll 1 1 0 300\nscroll 1 1 0 300\n"
+
+
+def test_empty_deltas_do_not_diverge_or_count_as_repeats():
+    # upstream #2476: an empty Delta ahead of a gap must not conflict with the
+    # real chunk at the same offset
+    text, g = _through(
+        [
+            Delta("click 1 1\n", 0),
+            Delta("", 20),
+            Delta("click 3 3\n", 20),
+            Delta("", 20),
+            Delta("click 2 2\n", 10),
+        ]
+    )
+    assert text == "click 1 1\nclick 2 2\nclick 3 3\n"
+    assert g.diverged is None and g.missing == 0 and g.reordered == 1 and g.repeats == 0
+
+    # at or before the cursor, or from a replaced attempt: not a repeat
+    late = [Delta("", 10), Delta("", 0), Delta("click 1 1\n", 0, 1), Delta("", 5, 0)]
+    text, g = _through([Delta("click 1 1\n", 0), *late])
+    assert text == "click 1 1\n"
+    assert g.diverged is None and g.repeats == 0 and g.missing == 0
 
 
 def test_pending_chunks_are_bounded():
@@ -120,6 +168,20 @@ def test_a_reply_that_starts_over_with_another_plan_stops_the_turn():
     assert _clicks(backend) == 1 and _typed(backend) == []
     feedback = brain.provider.calls[1]["messages"][1].content
     assert "started over with different lines" in feedback
+
+
+@pytest.mark.parametrize("tail, clicks", [("", 1), ("click 300", 1), ("click 300 4", 2), ("click 300 400", 2)])
+def test_only_flush_a_line_confirmed_by_the_latest_attempt(tail, clicks):
+    class Restarting(FakeProvider):
+        async def stream(self, messages, **kw):
+            yield Delta("click 100 200\nclick 300 4", 0)
+            yield Delta("click 100 200\n" + tail, 0, attempt=1)
+
+    brain, _, backend, _ = _live(PLAN, max_turns=1)
+    brain.provider = Restarting()
+    asyncio.run(brain.run("search"))
+    assert _clicks(backend) == clicks
+    assert any("unfinished line" in msg for msg in brain.feedback) == (clicks == 1)
 
 
 def test_lines_after_a_lost_chunk_never_run():
