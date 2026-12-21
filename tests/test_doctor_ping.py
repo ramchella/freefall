@@ -84,3 +84,19 @@ def test_only_selected_adapter_replaces_its_default(monkeypatch):
     assert cli._ping_specs(cfg) == ["claude:chosen", cli.DEFAULT_PING_MODELS["gemini"]]
     monkeypatch.delenv("TEST_A")
     assert cli._ping_specs(cfg) == [cli.DEFAULT_PING_MODELS["gemini"]]
+
+
+def test_ping_failure_scrubs_proxy_password_before_shortening(monkeypatch):
+    # upstream #293: a proxy URL's password must not reach doctor output, even
+    # when the error is long enough that shortening would split the URL.
+    import asyncio
+
+    from freefall.redact import MARK
+
+    def fail(*args):
+        raise RuntimeError("x" * 130 + " socks5://user:private/long-password@host:9")
+
+    monkeypatch.setattr("freefall.providers.get_provider", fail)
+    ok, message = asyncio.run(cli._ping("fake:demo", Config()))
+    assert not ok
+    assert MARK in message and "private" not in message and "long-password" not in message
