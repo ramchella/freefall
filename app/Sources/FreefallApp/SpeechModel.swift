@@ -86,25 +86,26 @@ final class SpeechModels: ObservableObject {
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
+        // Launch here, on the main thread, before `process` is set: `cancel()`
+        // (also on main) then only ever terminates a launched process.
+        // Terminating one not yet launched raises and crashes the app.
+        guard (try? p.run()) != nil else { return end(false) }
         process = p
         func onMain(_ f: @escaping () -> Void) {
             DispatchQueue.main.async { [weak self] in if self?.process === p { f() } }
         }
         DispatchQueue.global().async {
-            var ok = false
-            if (try? p.run()) != nil {
-                var buffer = Data()
-                while case let d = out.fileHandleForReading.availableData, !d.isEmpty {
-                    buffer.append(d)
-                    while let nl = buffer.firstIndex(of: 10) {
-                        let text = String(decoding: buffer[..<nl], as: UTF8.self)
-                        buffer.removeSubrange(...nl)
-                        onMain { line(text) }
-                    }
+            var buffer = Data()
+            while case let d = out.fileHandleForReading.availableData, !d.isEmpty {
+                buffer.append(d)
+                while let nl = buffer.firstIndex(of: 10) {
+                    let text = String(decoding: buffer[..<nl], as: UTF8.self)
+                    buffer.removeSubrange(...nl)
+                    onMain { line(text) }
                 }
-                p.waitUntilExit()
-                ok = p.terminationStatus == 0
             }
+            p.waitUntilExit()
+            let ok = p.terminationStatus == 0
             onMain { [weak self] in
                 self?.process = nil
                 end(ok)

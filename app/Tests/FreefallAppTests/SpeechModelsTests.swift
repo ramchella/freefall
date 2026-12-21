@@ -72,4 +72,27 @@ import Testing
         #expect(!picked)
         #expect(m.state("whisper:turbo") == .missing)
     }
+
+    /// Cancel straight after Download, before the tool has printed anything,
+    /// used to terminate a process not yet launched and crash the app (upstream #1943).
+    @Test func cancelRightAfterInstallDoesNotCrashAndAllowsARetry() async throws {
+        let m = try models("""
+        if [ "$3" = "parakeet:v3" ]; then
+            sleep 1
+            touch "$0.completed"
+        fi
+        echo ready
+        """)
+        var picked: [String] = []
+        m.install("parakeet:v3") { picked.append("parakeet:v3") }
+        m.cancel()
+        #expect(m.working == nil)
+        m.install("whisper:small") { picked.append("whisper:small") }
+        await wait(m) { m.working == nil }
+        #expect(picked == ["whisper:small"])
+        #expect(m.state("parakeet:v3") == .missing)
+        #expect(m.state("whisper:small") == .ready)
+        try await Task.sleep(nanoseconds: 1_200_000_000)
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("tool.completed").path))
+    }
 }
