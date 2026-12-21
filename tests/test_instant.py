@@ -646,3 +646,32 @@ def test_press_keeps_a_literal_plus_key(text, keys, line):
 @pytest.mark.parametrize("text", ["press +", "press cmd+++", "press +cmd++", "press cmd++shift++", "press a b c d e f"])
 def test_press_with_an_empty_or_extra_key_goes_to_the_model(text):
     assert instant.match(text, platform="macos") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'type "Ada" then press Tab and type "Lovelace"',
+        'type "Ada" into "First Name"',
+        "type 'Ada' into John's 'First Name'",
+        r'type "Say \"yes\"" then type "no"',
+        "type “Ada”, THEN type “Lovelace”",
+    ],
+)
+def test_two_quoted_values_with_a_task_between_go_to_the_model(text):
+    # upstream #869: the first and last quote were paired, so this typed 'Ada" then press Tab ...'.
+    assert instant.match(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "typed"),
+    [
+        ('type "Meet at 5, then call"', "Meet at 5, then call"),
+        ("type 'Don't stop, we'll call'", "Don't stop, we'll call"),
+        ('type "Say "yes" and "no""', 'Say "yes" and "no"'),
+        ('type "["yes", "no"]"', '["yes", "no"]'),
+    ],
+)
+def test_one_quoted_value_with_inner_quotes_is_still_typed(text, typed):
+    intent = instant.match(text)
+    assert intent is not None and intent.kind == "type" and intent.text == typed

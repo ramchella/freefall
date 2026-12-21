@@ -227,6 +227,25 @@ def _quoted(s: str) -> str | None:
     return None
 
 
+def _task_between_quotes(body: str, mark: str) -> bool:
+    """`type "Ada" into "First Name"`: _quoted pairs the first and last mark,
+    so the body holds two quoted values and the task words between them.
+
+    Only the gap between the first and last inner mark can separate two
+    values; checking every gap would split 'Say "yes" and "no"'. Escapes and
+    word apostrophes ("Don't") are ignored for this check only.
+    """
+    body = re.sub(r"\\.", "", body)
+    if mark == "“":
+        body = body.replace("”", mark)
+    elif mark == "'":
+        body = re.sub(r"(?<=\w)'(?=\w)", "", body)
+    _, _, tail = body.partition(mark)
+    gap, _, _ = tail.rpartition(mark)
+    separators = " ,;:!?"
+    return bool(gap and gap[0] in separators and gap.endswith(" ") and _TASKY.match(gap.lstrip(separators)))
+
+
 def messaging_app(text: str) -> str | None:
     """An explicit app launch before a messaging task. Leave ambiguous requests to the planner."""
     if not isinstance(text, str) or re.search(r"\b(if|unless|before|instead)\b", text, re.I):
@@ -322,6 +341,8 @@ def match(
     if verb == "type" and rest:
         q = _quoted(rest)
         if q is not None:
+            if _task_between_quotes(q, rest[0]):
+                return None
             body = q
         else:
             # Unquoted: literal text only when it does not read like a task
