@@ -144,7 +144,7 @@ class AppNotes:
         """The apps table exactly as the file holds it ({} without a file);
         raises AppNotesError when the file is unreadable."""
         try:
-            text = self.path.read_text(encoding="utf-8")
+            text = self.path.read_text(encoding="utf-8-sig")  # PowerShell 5.1 writes a BOM
             # An empty file (a power cut during an unflushed write can leave
             # one) holds no notes; the next change writes it whole again.
             # A file with content that does not parse is still refused and

@@ -658,3 +658,10 @@ def test_app_key_strips_one_suffix_before_lowercasing():
     # upstream #1987: two suffixes are a different app, not Mail.
     assert app_key("Mail.exe.app") == "mail.exe" != app_key("Mail")
     assert app_key("NOTEPAD.EXE") == app_key("Notepad")
+
+
+def test_a_notes_file_saved_with_a_utf8_bom_is_read(store):
+    # upstream #443: Windows PowerShell 5.1 writes UTF-8 with a BOM.
+    store.path.parent.mkdir(parents=True)
+    store.path.write_bytes(b"\xef\xbb\xbf" + json.dumps({"version": 1, "apps": {"Mail": ["Sign"]}}).encode())
+    assert store.all() == {"Mail": ["Sign"]}
