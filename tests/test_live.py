@@ -847,6 +847,57 @@ def test_draw_tool_draws_at_found_targets_and_never_acts():
     assert not acted
 
 
+def test_draw_tool_judges_by_outcome_not_drawn_text():
+    """A drawn label reading "error" or "denied" was reported failed, so the
+    model drew it again; a held frame (nothing drawn) was reported ok."""
+
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            a = s.live
+            real_act = s.live_act
+            s.live_act = AsyncMock(side_effect=lambda lines: [f"{l} (ok)" for l in lines])
+            lbl = await a.tool_draw(['label 10 20 "Fix the error"'])
+            ans = await a.tool_draw(['answer "Access denied: check permissions"'])
+            s.live_act = AsyncMock(return_value=["busy: another action is running (task stop to cancel it)"])
+            busy = await a.tool_draw(["clear"])
+            s.live_act = real_act
+            s.note_frames_held("focused password field has no bounds")
+            held = await a.tool_draw(["circle 10 10 20"])
+            return lbl, ans, busy, held
+        finally:
+            await s.live_stop()
+
+    lbl, ans, busy, held = asyncio.run(run())
+    assert lbl["ok"] is True and ans["ok"] is True
+    assert busy["ok"] is False
+    assert held["ok"] is False and held["done"][0].startswith("held")
+
+
+def test_draw_tool_skips_when_act_denied_during_target_resolution():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            a = s.live
+            real_find = a.resolver.find
+
+            async def find_with_deny(desc, **kw):
+                a.denials += 1
+                return await real_find(desc, **kw)
+
+            a.resolver.find = find_with_deny
+            s.live_act = AsyncMock()
+            res = await a.tool_draw(['circle @"Search button" 30'])
+            s.live_act.assert_not_awaited()
+            return res
+        finally:
+            await s.live_stop()
+
+    assert asyncio.run(run()) == {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
+
+
 def test_frame_pacing_fast_when_speaking_slow_when_idle():
     async def run():
         s, _ = local_session()

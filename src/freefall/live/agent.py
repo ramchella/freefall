@@ -1032,6 +1032,9 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        # Sampled before the targets are looked up: a denial while they are
+        # being found must still stop this batch, as it does for act.
+        denials = self.denials
         frame = self.s.ring.newest()
         ready: list[str] = []
         for line in lines[:12]:
@@ -1049,7 +1052,6 @@ class LiveAgent:
                 reason = p.reason if isinstance(p, Rejected) else "not a draw line"
                 return {"ok": False, "error": f"{line!r}: {reason}"}
             ready.append(p.raw)
-        denials = self.denials
         async with self.act_lock:
             if self.denials != denials:
                 return {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
@@ -1058,7 +1060,9 @@ class LiveAgent:
             out = await self.s.live_act(ready)
             if any(act_denied(o) for o in out):
                 self.denials += 1
-        failed = any(o.startswith("busy") or "denied" in o or "error" in o or "not drawn" in o for o in out)
+        # Judge each line by the outcome the brain appended, never by the drawn
+        # text: a label reading "error" was drawn; a held frame was not.
+        failed = not out or any(act_failed(o) for o in out)
         return {"ok": not failed, "done": out}
 
     async def tool_check(self, question: str = "") -> dict:
