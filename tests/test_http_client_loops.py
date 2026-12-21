@@ -159,3 +159,11 @@ def test_a_changed_proxy_gets_a_new_remote_client(monkeypatch):
         assert first.is_closed and second.is_closed and first_local.is_closed
 
     asyncio.run(check())
+
+
+def test_the_user_agent_names_the_package_version():
+    """Upstream #1967: it was fixed at freefall/0.1."""
+    from freefall import __version__
+    from freefall.providers._http import USER_AGENT
+
+    assert USER_AGENT == f"freefall/{__version__}"
