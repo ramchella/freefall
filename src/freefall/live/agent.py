@@ -934,6 +934,10 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        # Refuse a malformed batch before any line runs: iterating an object
+        # would run its keys, and a non-string item would fail mid-batch.
+        if not isinstance(lines, (list, tuple)) or not all(isinstance(line, str) for line in lines):
+            return {"ok": False, "done": [], "error": "act expects a list of command strings. No lines ran."}
         # Refuse an oversized batch before taking the turn or sending a line.
         # Running only its first lines and reporting success would make the
         # model retry the whole batch and repeat the part that already ran.
