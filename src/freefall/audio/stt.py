@@ -157,7 +157,18 @@ class OpenAITranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
-        return (resp.json().get("text") or "").strip()
+        return _transcript_text(resp)
+
+
+def _transcript_text(resp: httpx.Response) -> str:
+    """The "text" of a 2xx transcription reply. A body without one is a failure, not silence."""
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict) or not isinstance(text := payload.get("text"), str):
+        raise RuntimeError("STT returned no transcript")
+    return text.strip()
 
 
 class GeminiTranscription:
@@ -207,7 +218,12 @@ class GeminiTranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
-        result = resp.json()
+        try:
+            result = resp.json()
+        except ValueError:
+            result = None
+        if not isinstance(result, dict):
+            raise RuntimeError("STT returned no transcript")
         block_reason = (result.get("promptFeedback") or {}).get("blockReason")
         if block_reason and block_reason != "BLOCK_REASON_UNSPECIFIED":
             raise RuntimeError("Gemini blocked the transcription request")
@@ -396,7 +412,7 @@ class DeepSeekTranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
-        return (resp.json().get("text") or "").strip()
+        return _transcript_text(resp)
 
 
 class SpeechOff(RuntimeError):

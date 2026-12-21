@@ -203,3 +203,20 @@ def test_an_early_voice_exit_closes_the_run_log_and_task_store(tmp_path, monkeyp
         code = run(tmp_path, monkeypatch, silence(2.0))
     assert code == 1, capsys.readouterr().out
     assert sorted(closed) == ["TaskStore", "Telemetry"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        lambda req: httpx.Response(200, json={}),
+        lambda req: httpx.Response(200, json={"text": None}),
+        lambda req: httpx.Response(200, json=["hello"]),
+        lambda req: httpx.Response(200, text="<html>proxy login</html>"),
+    ],
+)
+def test_a_2xx_reply_without_a_transcript_is_a_failure_not_silence(tmp_path, monkeypatch, capsys, reply):
+    with mocked(reply):
+        code = run(tmp_path, monkeypatch, SPEECH)
+    out = capsys.readouterr().out
+    assert code == 3, out
+    assert "could not transcribe 1 utterance (no transcript)" in out

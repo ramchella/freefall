@@ -69,6 +69,8 @@ def stt_failure_reason(exc: BaseException) -> str:
         return f"HTTP {m.group(1)}"
     if "no API key" in text:
         return "no API key"
+    if "no transcript" in text:
+        return "no transcript"
     return type(exc).__name__
 
 
