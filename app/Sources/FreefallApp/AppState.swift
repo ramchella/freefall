@@ -145,9 +145,12 @@ final class AppState: ObservableObject {
                 session = nil
                 status = .off
                 cancelFirstLook("Stopped: the mode changed.")
-                // Live sends no request that would reconnect: without a new
-                // session its open mic would stream to nothing.
-                if live { connect() }
+                // The mode is fixed per session, so open the new one now, as a
+                // capture or tolerance change does. Waiting for the next
+                // request left the app "Not connected", and Live, which sends
+                // none, streaming its open mic to nothing. Before the
+                // disclosure is accepted (a first look) the session only ends.
+                if live || disclosureAccepted { connect() }
             }
         }
     }
