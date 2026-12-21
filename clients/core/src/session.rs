@@ -168,6 +168,8 @@ pub struct Client<T: Transport> {
     monitor: Option<UserMonitor>,
     /// Local-only notes (never sent to the brain or a model).
     pub log: Vec<String>,
+    /// Local hints for the terminal. Drained after each pump.
+    pub(crate) ink_hints: Vec<String>,
     pub said: Vec<String>,
     pub labels: Vec<String>,
     pub results: Vec<CommandResult>,
@@ -200,6 +202,7 @@ impl<T: Transport> Client<T> {
             capture_failures: 0,
             monitor: None,
             log: Vec::new(),
+            ink_hints: Vec::new(),
             said: Vec::new(),
             labels: Vec::new(),
             results: Vec::new(),
@@ -635,6 +638,9 @@ impl<T: Transport> Client<T> {
         }
         let line = lines::parse(&c.line).map_err(|e| format!("bad_command: {e}"))?;
         if !line.posts_input() {
+            if let Line::Ink { hint } = line {
+                self.ink_hints.push(hint);
+            }
             return Ok(json!({ "via": "noop" }));
         }
         let target = self.binding();
