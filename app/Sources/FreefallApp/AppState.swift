@@ -335,7 +335,13 @@ final class AppState: ObservableObject {
     @Published var status: ConnectionStatus = .off
     @Published var label: BuddyState = .idle
     @Published var tasks: [TaskRecord] = []
-    @Published var draft = ""
+    /// The last typed Ask waiting for a connection, put back in the field if
+    /// the connection fails (upstream #2541). Any edit of the field or change
+    /// to the queue retires it; it is never resent by itself.
+    private var unsentDraft: String?
+    @Published var draft = "" {
+        didSet { if draft != oldValue { unsentDraft = nil } }
+    }
     let voiceTrace = VoiceTrace()
     @Published var voiceLogging = false {
         didSet {
@@ -450,7 +456,7 @@ final class AppState: ObservableObject {
     /// no input tap, no Drop flight and no voice, so its dry run asks for no
     /// permission, records nothing, draws nothing on screen and stays silent.
     var quietSessions = false
-    var pendingText: [PendingText] = []
+    var pendingText: [PendingText] = [] { didSet { unsentDraft = nil } }
     var forcedMode: InputMode?
     var session: ClientSession?
     let mic: any MicrophoneStreaming
@@ -912,6 +918,11 @@ final class AppState: ObservableObject {
     }
 
     func failPending(_ why: String) {
+        // Give the typed request back instead of losing it. Marked text can
+        // still be in the field editor before SwiftUI updates the binding.
+        if let unsentDraft, (NSApp?.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() != true {
+            draft = unsentDraft
+        }
         pendingText.removeAll()
         if firstLook {
             firstLookState = .failed(why)
@@ -1171,7 +1182,9 @@ final class AppState: ObservableObject {
         } else {
             // Sent once the session is up (the brain may take a few seconds to start).
             pendingText.append(PendingText(text: t, replay: replay))
+            let typedHere = !replay && draft == text
             draft = ""
+            if typedHere { unsentDraft = text }  // before connect(): it can fail before it returns
             if status != .connecting { connect() }
             if yieldsFocus, status == .connecting || status == .connected { yieldFocus() }
         }
