@@ -196,3 +196,11 @@ def test_max_edge_must_be_positive(monkeypatch, value):
     monkeypatch.setenv("FREEFALL_MAX_EDGE", value)
     with pytest.raises(ConfigError, match="max_edge"):
         load_config()
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_a_utf16_config_with_a_bom_loads(tmp_path, encoding):
+    # upstream #1160: Windows PowerShell 5.1 `>` and Out-File write UTF-16 with a BOM.
+    path = tmp_path / "freefall.toml"
+    path.write_bytes(("\ufeff" + 'provider = "fake:demo"\r\n').encode(encoding))
+    assert load_config(path).provider == "fake:demo"
