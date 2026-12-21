@@ -32,7 +32,10 @@ pub trait Transport {
 }
 
 /// Parse `ws://HOST:PORT/v1/session` and refuse anything that is not loopback.
-pub fn loopback_addr(url: &str) -> Result<SocketAddr, String> {
+/// Returns every resolved loopback address with IPv4 ahead of IPv6 (`localhost`
+/// resolves to both `::1` and `127.0.0.1` on Windows and macOS, while the brain
+/// binds `127.0.0.1`).
+pub fn loopback_addrs(url: &str) -> Result<Vec<SocketAddr>, String> {
     let rest = url
         .strip_prefix("ws://")
         .ok_or("only ws:// to a local brain is supported")?;
@@ -46,24 +49,76 @@ pub fn loopback_addr(url: &str) -> Result<SocketAddr, String> {
     if authority.contains('@') {
         return Err("no credentials in the brain URL".into());
     }
-    let addrs: Vec<SocketAddr> = authority
+    let mut addrs: Vec<SocketAddr> = authority
         .to_socket_addrs()
         .map_err(|e| format!("bad brain address: {e}"))?
         .collect();
-    let addr = addrs.first().copied().ok_or("bad brain address")?;
+    if addrs.is_empty() {
+        return Err("bad brain address".into());
+    }
     if !addrs.iter().all(|a| a.ip().is_loopback()) {
         return Err("the brain must be on this machine (loopback)".into());
     }
     // Binding to port 0 asks the OS to pick a port. A client needs the one it picked.
-    if addr.port() == 0 {
+    if addrs.iter().any(|a| a.port() == 0) {
         return Err("cannot connect to port 0: use the brain's listening port (1-65535) in --brain".into());
     }
-    Ok(addr)
+    order_loopback_addrs(&mut addrs);
+    Ok(addrs)
+}
+
+/// Prefer IPv4 loopback ahead of IPv6 while preserving relative order: the
+/// brain binds `127.0.0.1` by default, and on Windows a refused `::1` connect
+/// waits out ~2 s of OS retries before failing.
+fn order_loopback_addrs(addrs: &mut [SocketAddr]) {
+    addrs.sort_by_key(|a| !a.is_ipv4());
+}
+
+/// Parse `ws://HOST:PORT/v1/session` and return the first loopback address.
+pub fn loopback_addr(url: &str) -> Result<SocketAddr, String> {
+    loopback_addrs(url).map(|addrs| addrs[0])
+}
+
+/// Connect to the first reachable address in `addrs` within the shared
+/// `timeout`, dividing the remaining budget across remaining addresses so a
+/// slow refused IPv6 loopback on Windows still leaves time for `127.0.0.1`.
+fn connect_loopback(addrs: &[SocketAddr], timeout: Duration) -> Result<TcpStream, String> {
+    if addrs.is_empty() {
+        return Err("bad brain address".into());
+    }
+    if !addrs.iter().all(|a| a.ip().is_loopback()) {
+        return Err("the brain must be on this machine (loopback)".into());
+    }
+    let deadline = deadline_after(timeout);
+    let mut last_err = None;
+    for (i, addr) in addrs.iter().enumerate() {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        let left = (addrs.len() - i) as u32;
+        let step = (remaining / left).max(Duration::from_millis(1));
+        match TcpStream::connect_timeout(addr, step) {
+            Ok(stream) => return Ok(stream),
+            Err(e) => last_err = Some(e),
+        }
+    }
+    let reason = last_err.map_or_else(|| "timed out".into(), |e| e.to_string());
+    Err(format!("cannot reach the brain: {reason}"))
 }
 
 /// Chunks the reader thread may hand over before it waits for `recv` to catch
 /// up (at most 64 KiB each), so a busy brain is held back by TCP, not memory.
 const PIPE_CHUNKS: usize = 64;
+
+/// A frame write that cannot finish for this long means the brain stopped
+/// reading (a wedged brain with its socket open). Long enough for a busy
+/// brain to catch up; without it the write blocked forever, and with it the
+/// whole client loop, Esc twice included.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Said when a write to the brain timed out.
+const STOPPED_READING: &str = "the brain stopped reading (write timed out)";
 
 /// `timeout` from now, or a year from now when that would overflow.
 fn deadline_after(timeout: Duration) -> Instant {
@@ -86,8 +141,10 @@ fn reader_gone() -> io::Error {
 /// and a later call failed with WSA_IO_PENDING ("Overlapped I/O operation is
 /// in progress", os error 997), which ended the session. Instead one thread
 /// blocks in `read` with no timeout and hands each chunk over a channel;
-/// `recv` waits on the channel for at most its timeout. Writes stay blocking
-/// writes on the socket, as before. Dropping the pipe shuts the socket down;
+/// `recv` waits on the channel for at most its timeout. Writes are blocking
+/// writes on the socket, bounded by a send timeout (SO_SNDTIMEO, which leaves
+/// reads alone): one that expires is an error that ends the session, and the
+/// socket is not used again. Dropping the pipe shuts the socket down;
 /// the thread ends when the brain closes its end (on Windows, a shutdown does
 /// not wake a read that is already blocked, so a brain that hangs with the
 /// socket open keeps one parked thread until it closes or exits).
@@ -206,7 +263,13 @@ impl Read for Pipe {
 
 impl Write for Pipe {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.tcp.write(bytes)
+        // The send timeout expired (WouldBlock on Unix, TimedOut on Windows).
+        // Never WouldBlock here: `recv` reads that as "nothing arrived yet"
+        // when Tungstenite flushes a pending reply while it reads.
+        self.tcp.write(bytes).map_err(|e| match e.kind() {
+            ErrorKind::WouldBlock | ErrorKind::TimedOut => io::Error::new(ErrorKind::TimedOut, STOPPED_READING),
+            _ => e,
+        })
     }
     fn flush(&mut self) -> io::Result<()> {
         self.tcp.flush()
@@ -243,9 +306,17 @@ pub struct WsTransport {
 
 impl WsTransport {
     pub fn connect(url: &str, timeout: Duration) -> Result<Self, String> {
-        let addr = loopback_addr(url)?;
-        let stream = TcpStream::connect_timeout(&addr, timeout).map_err(|e| format!("cannot reach the brain: {e}"))?;
+        Self::connect_with(url, timeout, WRITE_TIMEOUT)
+    }
+
+    fn connect_with(url: &str, timeout: Duration, write_timeout: Duration) -> Result<Self, String> {
+        let addrs = loopback_addrs(url)?;
+        let stream = connect_loopback(&addrs, timeout)?;
+        let addr = stream.peer_addr().unwrap_or(addrs[0]);
         stream.set_nodelay(true).ok();
+        stream
+            .set_write_timeout(Some(write_timeout))
+            .map_err(|e| e.to_string())?;
         let mut pipe = Pipe::new(stream).map_err(|e| e.to_string())?;
         pipe.block_until = Some(deadline_after(timeout));
         let (mut ws, _resp) = tungstenite::client::client(url, pipe).map_err(|e| handshake_error(addr, e))?;
@@ -358,6 +429,32 @@ mod tests {
     }
 
     #[test]
+    fn polling_reads_buffered_frames_and_leaves_the_next_read_blocking() {
+        use std::net::TcpListener;
+        use tungstenite::protocol::Role;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let pipe = Pipe::new(stream).unwrap();
+        let (peer, _) = listener.accept().unwrap();
+        let mut brain = WebSocket::from_raw_socket(peer, Role::Server, None);
+        // An unmasked text frame ("a") already read ahead by Tungstenite.
+        let ws = WebSocket::from_partially_read(pipe, vec![0x81, 1, b'a'], Role::Client, None);
+        let mut client = WsTransport { ws, close_reason: None };
+        assert_eq!(client.recv(Duration::ZERO).unwrap(), Some(Incoming::Text("a".into())));
+        assert_eq!(client.recv(Duration::ZERO).unwrap(), None);
+        assert_eq!(client.socket_read_timeout(), None);
+
+        let send = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(10));
+            brain.send(Message::text("b")).unwrap();
+        });
+        let next = client.recv(Duration::from_secs(2)).unwrap();
+        send.join().unwrap();
+        assert_eq!(next, Some(Incoming::Text("b".into())));
+    }
+
+    #[test]
     fn only_loopback_brains() {
         assert!(loopback_addr("ws://127.0.0.1:8765/v1/session").is_ok());
         assert!(loopback_addr("ws://[::1]:8765/v1/session").is_ok());
@@ -371,6 +468,58 @@ mod tests {
             let error = loopback_addr(&format!("ws://{authority}/v1/session")).unwrap_err();
             assert!(error.contains("port 0"), "{error}");
         }
+        assert!(!loopback_addrs("ws://localhost:8765/v1/session").unwrap().is_empty());
+    }
+
+    #[test]
+    fn connect_falls_back_across_loopback_addresses() {
+        use std::net::TcpListener;
+
+        let live = TcpListener::bind("127.0.0.1:0").unwrap();
+        let live_addr = live.local_addr().unwrap();
+        let dead = TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead_addr = dead.local_addr().unwrap();
+        drop(dead);
+
+        let server = std::thread::spawn(move || live.accept().unwrap());
+        let stream = connect_loopback(&[dead_addr, live_addr], Duration::from_secs(5)).unwrap();
+        assert_eq!(stream.peer_addr().unwrap(), live_addr);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn order_loopback_addrs_prefers_ipv4_before_ipv6() {
+        let v6: SocketAddr = "[::1]:8765".parse().unwrap();
+        let v4: SocketAddr = "127.0.0.1:8765".parse().unwrap();
+        let mut addrs = vec![v6, v4];
+        order_loopback_addrs(&mut addrs);
+        assert_eq!(addrs, vec![v4, v6]);
+    }
+
+    #[test]
+    fn localhost_connects_to_ipv4_only_brain() {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let url = format!("ws://localhost:{port}/v1/session");
+        let addrs = loopback_addrs(&url).unwrap();
+        if !addrs.iter().any(SocketAddr::is_ipv4) {
+            return;
+        }
+        assert!(addrs[0].is_ipv4(), "expected IPv4 loopback first, got {addrs:?}");
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            ws.send(Message::text("ok")).unwrap();
+            let _ = ws.close(None);
+        });
+        let mut client = WsTransport::connect(&url, Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            client.recv(Duration::from_secs(2)).unwrap(),
+            Some(Incoming::Text("ok".into()))
+        );
+        server.join().unwrap();
     }
 
     /// A pipe whose reader thread is replaced by `feed`: what it sends is what
@@ -441,6 +590,21 @@ mod tests {
     #[test]
     fn a_huge_timeout_does_not_overflow() {
         assert!(deadline_after(Duration::MAX) > Instant::now());
+    }
+
+    #[test]
+    fn ws_connect_handles_a_huge_timeout() {
+        let (url, brain) = brain(|mut ws| {
+            ws.send(Message::text("ok")).unwrap();
+            let _ = ws.close(None);
+        });
+        let mut client = WsTransport::connect(&url, Duration::MAX).unwrap();
+        assert_eq!(
+            client.recv(Duration::from_secs(2)).unwrap(),
+            Some(Incoming::Text("ok".into()))
+        );
+        drop(client);
+        brain.join().unwrap();
     }
 
     /// A brain on a loopback port that runs `serve` on the accepted socket.
@@ -598,6 +762,36 @@ mod tests {
                 Ok(Some(Incoming::Closed)) | Err(_) => break,
                 Ok(other) => assert!(std::time::Instant::now() < deadline, "still {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_brain_that_stops_reading_ends_a_write_with_a_reason() {
+        // A wedged brain holding its socket open: the client's frame writes
+        // blocked forever once the buffers filled (upstream #1547).
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let (url, _brain) = brain(move |ws| {
+            let _ = held.recv_timeout(Duration::from_secs(30));
+            drop(ws);
+        });
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut t = WsTransport::connect_with(&url, Duration::from_secs(5), Duration::from_millis(500)).unwrap();
+            let frame = vec![7u8; 256 * 1024];
+            for _ in 0..400 {
+                if let Err(e) = t.send_binary(frame.clone()) {
+                    let _ = tx.send(Some(e));
+                    return;
+                }
+            }
+            let _ = tx.send(None);
+        });
+        let outcome = rx.recv_timeout(Duration::from_secs(20));
+        let _ = release.send(());
+        match outcome {
+            Ok(Some(e)) => assert!(e.contains(STOPPED_READING), "{e}"),
+            Ok(None) => panic!("100 MiB went out to a brain that reads nothing"),
+            Err(_) => panic!("a write to a brain that stopped reading never returned"),
         }
     }
 }

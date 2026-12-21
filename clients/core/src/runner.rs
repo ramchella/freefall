@@ -17,8 +17,8 @@ use crate::consent;
 use crate::disclosure;
 use crate::fakes;
 use crate::owner;
-use crate::privacy::{CaptureScope, TargetBinding, private_display};
-use crate::protocol::{BrainEvent, DEFAULT_BRAIN_URL, Mode};
+use crate::privacy::{CaptureScope, TargetBinding, WindowInfo, private_display};
+use crate::protocol::{BrainEvent, DEFAULT_BRAIN_URL, DisplayInfo, Mode};
 use crate::session::{ANOTHER_FREEFALL, Client, ClientConfig, UserMonitor};
 use crate::transport::{Transport, WsTransport};
 
@@ -206,6 +206,13 @@ pub fn run_with(client_name: &str, a: &Args, backends: Backends, hooks: RunHooks
     Ok(lines)
 }
 
+/// The display a Private-mode session starts on outside Windows: the one
+/// showing the target's top window, else the first the backend lists (the
+/// Wayland portal reports a single stream, id 1, and none before it starts).
+fn private_start_display(target: TargetBinding, displays: &[DisplayInfo], windows: &[WindowInfo]) -> u32 {
+    private_display(target, displays, windows).unwrap_or_else(|| displays.first().map_or(1, |d| d.id))
+}
+
 /// [`run_with`] that hands each line to `output` as it comes, so command
 /// results and replies stay visible even when the task fails.
 pub fn run_with_output(
@@ -235,7 +242,12 @@ pub fn run_with_output(
                     .ok_or_else(|| format!("no visible window of {name:?} on any display"))?,
             }
         } else {
-            1
+            // X11 numbers its monitors, and a Private session bound to an app
+            // on the second one captured the first: every frame was refused
+            // as "no target window". Pick the display showing the target, as
+            // Windows does; with no visible window yet, start on the first
+            // and let the capture plan wait for one (it fails closed).
+            private_start_display(hooks.target, &backends.capture.displays(), &backends.capture.windows())
         };
         cfg.scope = CaptureScope::Private {
             display,
@@ -253,7 +265,11 @@ pub fn run_with_output(
     } else {
         output(format!("{NOT_VERIFIED} at {}", a.brain));
     }
-    output(disclosure::line(&created, &disclosure::env_base_url));
+    // A self-hosted server's address as the brain reads it: the environment,
+    // else the brain's config file (an Ollama gateway set there is not here).
+    let config = disclosure::read_user_config();
+    let base_url = |vendor: &str| disclosure::base_url(vendor, &disclosure::env_base_url, config.as_deref());
+    output(disclosure::line(&created, &base_url));
     // No request, no frame: a bare launch (the Linux menu entry, the Windows
     // Start menu check) only checks the connection and sends no frame. The
     // binaries give such a run the fake backends, so no screen backend (on
@@ -265,9 +281,9 @@ pub fn run_with_output(
     // Real runs: the user accepts the recipients before the first frame.
     if let Some(gate) = &mut hooks.consent {
         // A brain on another machine receives the screen itself.
-        let mut recipients = disclosure::recipients(&created, &disclosure::env_base_url);
+        let mut recipients = disclosure::recipients(&created, &base_url);
         recipients.extend(disclosure::brain_recipient(&a.brain));
-        gate.check(&recipients, &mut output)?;
+        c.during_consent(|| gate.check(&recipients, &mut output))?;
     }
     let sent = c.capture_once()?;
     for line in log_lines("capture", c.log.drain(..)) {
@@ -280,7 +296,7 @@ pub fn run_with_output(
     }
     c.send_text(text)?;
     let start = Instant::now();
-    let outcome = wait_for_task(&mut c, Duration::from_secs(a.seconds), || start.elapsed());
+    let outcome = wait_for_task(&mut c, Duration::from_secs(a.seconds), || start.elapsed(), &mut output);
     // Exit: let go of anything the agent still holds (the Drop does it too,
     // for error paths; this one reports what was released).
     let released = c.release_input();
@@ -340,8 +356,13 @@ fn wait_for_task<T: Transport>(
     c: &mut Client<T>,
     budget: Duration,
     mut elapsed: impl FnMut() -> Duration,
+    mut output: impl FnMut(String),
 ) -> Result<(), String> {
     let mut last_frame = Duration::ZERO;
+    // The first task to go active is this run's request (the brain activates
+    // the submitted text at once). After that, a task the model added or
+    // finished on the side does not end the wait (upstream #1305, #294).
+    let mut ours: Option<serde_json::Value> = None;
     loop {
         let remaining = budget.saturating_sub(elapsed());
         if remaining.is_zero() {
@@ -352,11 +373,16 @@ fn wait_for_task<T: Transport>(
             return Ok(());
         }
         let event = c.pump(remaining.min(Duration::from_millis(100)))?;
+        for hint in c.ink_hints.drain(..) {
+            output(format!("guide (frame pixels, no overlay): {hint}"));
+        }
         if c.stopped() {
             return Ok(()); // Esc twice while a batch ran
         }
         match event {
+            Some(BrainEvent::TaskUpdated(t)) if ours.as_ref().is_some_and(|id| *id != t.task_id) => {}
             Some(BrainEvent::TaskUpdated(t)) => match t.state.as_str() {
+                "active" => ours = Some(t.task_id),
                 "done" => return Ok(()),
                 "stopped" => return Err("task stopped".into()),
                 _ => {}
@@ -713,9 +739,56 @@ mod tests {
             // loop waits out the whole budget and says "timed out".
             let budget = Duration::from_secs(30);
             let mut clock = [0, 0, 0, 0].into_iter().map(Duration::from_secs);
-            let outcome = wait_for_task(&mut c, budget, || clock.next().unwrap_or(budget));
+            let outcome = wait_for_task(&mut c, budget, || clock.next().unwrap_or(budget), |_| {});
             assert_eq!(outcome, Err(message.to_string()), "{client} {code}");
         }
+    }
+
+    #[test]
+    fn guide_prints_each_ink_hint_once_without_showing_raw_lines() {
+        use crate::protocol::{encode, ev};
+        use crate::transport::mem_pair;
+        use serde_json::json;
+
+        let (transport, mut brain) = mem_pair();
+        let (backends, h) = fakes::backends(None);
+        let mut cfg = ClientConfig::new("freefall-windows/test");
+        cfg.mode = Mode::Guide;
+        let mut c = Client::new(cfg, transport, backends);
+        let created = json!({"session": "s_1", "brain": "test"});
+        brain
+            .send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created))
+            .unwrap();
+        c.start(Duration::from_secs(1)).unwrap();
+        let cmds = json!({"cmds": [
+            {"cmd_id":"1","line":"circle 40, 18, 12"},
+            {"cmd_id":"2","line":"arrow 10 80 40 18"},
+            {"cmd_id":"3","line":"highlight 4 10 80 16"},
+            {"cmd_id":"4","line":"clear"},
+            {"cmd_id":"5","line":"circle 1 2 3 \"not part of v1\""}
+        ]});
+        let done = json!({"task_id":1, "state":"done", "title":"test"});
+        brain
+            .send_text(encode(ev::COMMANDS, Some("s_1"), 1.0, 2, &cmds))
+            .unwrap();
+        brain
+            .send_text(encode(ev::TASK_UPDATED, Some("s_1"), 2.0, 3, &done))
+            .unwrap();
+        let mut output = Vec::new();
+        let start = Instant::now();
+        wait_for_task(&mut c, Duration::from_secs(2), || start.elapsed(), |s| output.push(s)).unwrap();
+        assert_eq!(
+            output,
+            [
+                "guide (frame pixels, no overlay): circle at (40, 18), radius 12",
+                "guide (frame pixels, no overlay): arrow from (10, 80) to (40, 18)",
+                "guide (frame pixels, no overlay): highlight at (4, 10), size 80 x 16",
+                "guide (frame pixels, no overlay): clear",
+            ]
+        );
+        assert!(!c.results[4].ok);
+        assert!(h.posted.borrow().is_empty());
+        assert!(h.acted.borrow().is_empty());
     }
 
     #[test]
@@ -749,7 +822,7 @@ mod tests {
             // The first read reaches the one-second refresh boundary.
             let budget = Duration::from_secs(seconds);
             let mut clock = [0, 1, 1, 1].into_iter().map(Duration::from_secs);
-            let outcome = wait_for_task(&mut c, budget, || clock.next().unwrap_or(budget));
+            let outcome = wait_for_task(&mut c, budget, || clock.next().unwrap_or(budget), |_| {});
             assert_eq!(outcome, expected);
             assert_eq!(*h.grabs.borrow(), frames);
             assert_eq!(h.ax_reads.borrow().len(), frames as usize);
@@ -758,6 +831,74 @@ mod tests {
         check(&["stopped"], 2, Err("task stopped".into()), 1);
         check(&["active"], 1, Err(TASK_TIMEOUT.into()), 1);
         check(&["active", "done"], 2, Ok(()), 2);
+    }
+
+    #[test]
+    fn only_the_runs_own_task_ends_the_wait() {
+        // Upstream #1305, #294: a task the model added and finished ended
+        // the wait with success while the run's own request still ran.
+        use crate::protocol::{encode, ev};
+        use crate::transport::mem_pair;
+        use serde_json::json;
+
+        let run = |updates: &[(u64, &str)]| {
+            let (transport, mut brain) = mem_pair();
+            let mut c = Client::new(ClientConfig::new("test"), transport, fakes::backends(None).0);
+            let created = json!({"session": "s_1", "brain": "test"});
+            brain
+                .send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created))
+                .unwrap();
+            c.start(Duration::from_secs(1)).unwrap();
+            for (i, (id, state)) in updates.iter().enumerate() {
+                let task = json!({"task_id": id, "state": state, "title": "t"});
+                brain
+                    .send_text(encode(ev::TASK_UPDATED, Some("s_1"), 1.0, i as u64 + 2, &task))
+                    .unwrap();
+            }
+            let budget = Duration::from_secs(5);
+            // Two clock reads per event; then the budget is spent.
+            let mut clock = (0..2 * updates.len()).map(|_| Duration::ZERO);
+            wait_for_task(&mut c, budget, || clock.next().unwrap_or(budget), |_| {})
+        };
+        // Another task's done or stopped is not this run's outcome.
+        assert_eq!(run(&[(1, "active"), (2, "done")]), Err(TASK_TIMEOUT.into()));
+        assert_eq!(run(&[(1, "active"), (2, "stopped"), (1, "done")]), Ok(()));
+        assert_eq!(
+            run(&[(1, "active"), (2, "done"), (1, "stopped")]),
+            Err("task stopped".into())
+        );
+        // Re-sent active for the same task, then its own end.
+        assert_eq!(run(&[(1, "active"), (1, "active"), (1, "done")]), Ok(()));
+        // A brain that ends a request without an active update still ends it.
+        assert_eq!(run(&[(1, "done")]), Ok(()));
+    }
+
+    #[test]
+    fn a_private_session_starts_on_the_display_showing_the_target() {
+        // Upstream #1404, #1417: Linux always bound display 1.
+        let d = |id, origin| DisplayInfo {
+            id,
+            origin,
+            width_pt: 1280.0,
+            height_pt: 800.0,
+            scale: 1.0,
+        };
+        let displays = [d(1, [0.0, 0.0]), d(2, [1280.0, 0.0])];
+        let win = |owner, rect, on_screen| WindowInfo { owner, rect, on_screen };
+        // The target is on the second monitor: that is the one to capture.
+        let second = [win(FAKE_TARGET, [1300.0, 50.0, 400.0, 300.0], true)];
+        assert_eq!(private_start_display(FAKE_TARGET, &displays, &second), 2);
+        // Another app on the first monitor does not decide it.
+        let other = [win(
+            TargetBinding { pid: 7, start_time: 5 },
+            [10.0, 10.0, 400.0, 300.0],
+            true,
+        )];
+        assert_eq!(private_start_display(FAKE_TARGET, &displays, &other), 1);
+        // No visible window yet: start on the first and let capture wait.
+        assert_eq!(private_start_display(FAKE_TARGET, &displays, &[]), 1);
+        // Wayland portal before its stream starts: no displays listed.
+        assert_eq!(private_start_display(FAKE_TARGET, &[], &[]), 1);
     }
 
     #[test]

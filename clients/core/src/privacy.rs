@@ -243,7 +243,11 @@ pub fn dialog_text(d: &AxNode, binding: TargetBinding) -> String {
             continue; // and nothing under it
         }
         if n.role == "text"
-            && let Some(t) = n.title.as_deref().or(n.value.as_deref())
+            && let Some(t) = n
+                .title
+                .as_deref()
+                .filter(|t| !t.trim().is_empty())
+                .or(n.value.as_deref())
         {
             parts.push(t);
         }
@@ -269,18 +273,41 @@ const CONTENT: [&str; 2] = ["text", "image"];
 /// Build the numbered element table of the bound target: enabled controls,
 /// then disabled ones, then text and images, each in reading order; at most
 /// 150 (`truncated` when more). Nodes of other processes, secure fields and
-/// their subtrees, and nodes whose centre is outside the frame are dropped.
+/// their subtrees are dropped. A node needs positive dimensions and a centre
+/// inside the frame to be listed (as the brain requires on receipt), but its
+/// children can qualify independently.
 pub fn element_table(roots: &[AxNode], binding: TargetBinding, frame: [u32; 2]) -> (Vec<AxElement>, bool) {
-    type Found<'a> = Vec<(u8, &'a AxNode, Option<String>)>;
+    let (entries, truncated) = table_entries(roots, binding, frame);
+    (entries.into_iter().map(|e| e.element).collect(), truncated)
+}
+
+/// The nearest row with an ID identifies which item a repeated control belongs to.
+/// Keep it local even when the row itself falls outside the numbered table.
+#[derive(PartialEq)]
+pub(crate) struct TableEntry {
+    pub element: AxElement,
+    pub row_id: Option<String>,
+}
+
+pub(crate) fn table_entries(roots: &[AxNode], binding: TargetBinding, frame: [u32; 2]) -> (Vec<TableEntry>, bool) {
+    type Found<'a> = Vec<(u8, &'a AxNode, Option<String>, Option<&'a str>)>;
     let mut found: Found = Vec::new();
     /// `dialog`: the text of the innermost dialog `n` sits in. A dialog with
     /// no text keeps the one around it: the field is never dropped.
-    fn walk<'a>(n: &'a AxNode, binding: TargetBinding, frame: [u32; 2], dialog: Option<&str>, out: &mut Found<'a>) {
+    fn walk<'a>(
+        n: &'a AxNode,
+        binding: TargetBinding,
+        frame: [u32; 2],
+        dialog: Option<&str>,
+        row_id: Option<&'a str>,
+        out: &mut Found<'a>,
+    ) {
         if n.secure || n.owner != Some(binding) {
             return; // the whole subtree
         }
-        let (cx, cy) = (n.rect[0] + n.rect[2] / 2, n.rect[1] + n.rect[3] / 2);
-        let inside = cx >= 0 && cy >= 0 && cx < frame[0] as i64 && cy < frame[1] as i64;
+        let [x, y, w, h] = n.rect;
+        let (cx, cy) = (x + w / 2, y + h / 2);
+        let inside = w > 0 && h > 0 && cx >= 0 && cy >= 0 && cx < frame[0] as i64 && cy < frame[1] as i64;
         let group = if CONTROLS.contains(&n.role.as_str()) {
             Some(if n.enabled { 0 } else { 1 })
         } else if CONTENT.contains(&n.role.as_str()) {
@@ -289,38 +316,46 @@ pub fn element_table(roots: &[AxNode], binding: TargetBinding, frame: [u32; 2]) 
             None
         };
         if let (Some(g), true) = (group, inside) {
-            out.push((g, n, dialog.map(str::to_string)));
+            out.push((g, n, dialog.map(str::to_string), row_id));
         }
         let own = n.dialog.then(|| dialog_text(n, binding)).filter(|t| !t.is_empty());
         let inner = own.as_deref().or(dialog);
+        let row_id = if n.role == "row" {
+            n.id.as_deref().filter(|id| !id.is_empty()).or(row_id)
+        } else {
+            row_id
+        };
         for c in &n.children {
-            walk(c, binding, frame, inner, out);
+            walk(c, binding, frame, inner, row_id, out);
         }
     }
     for r in roots {
-        walk(r, binding, frame, None, &mut found);
+        walk(r, binding, frame, None, None, &mut found);
     }
-    found.sort_by_key(|(g, n, _)| (*g, n.rect[1], n.rect[0]));
+    found.sort_by_key(|(g, n, ..)| (*g, n.rect[1], n.rect[0]));
     let truncated = found.len() > MAX_ELEMENTS;
     let table = found
         .into_iter()
         .take(MAX_ELEMENTS)
         .enumerate()
-        .map(|(i, (_, n, dialog))| AxElement {
-            n: Some(i as u32 + 1),
-            role: n.role.clone(),
-            title: n.title.clone(),
-            label: n.label.clone(),
-            placeholder: n.placeholder.clone(),
-            id: n.id.clone(),
-            value: n.value.clone(),
-            enabled: (!n.enabled).then_some(false),
-            can_type: n.can_type,
-            dialog,
-            x: n.rect[0],
-            y: n.rect[1],
-            w: n.rect[2],
-            h: n.rect[3],
+        .map(|(i, (_, n, dialog, row_id))| TableEntry {
+            row_id: row_id.map(str::to_owned),
+            element: AxElement {
+                n: Some(i as u32 + 1),
+                role: n.role.clone(),
+                title: n.title.clone(),
+                label: n.label.clone(),
+                placeholder: n.placeholder.clone(),
+                id: n.id.clone(),
+                value: n.value.clone(),
+                enabled: (!n.enabled).then_some(false),
+                can_type: n.can_type,
+                dialog,
+                x: n.rect[0],
+                y: n.rect[1],
+                w: n.rect[2],
+                h: n.rect[3],
+            },
         })
         .collect();
     (table, truncated)
@@ -536,6 +571,58 @@ mod tests {
         let mut long = node("window", &"x".repeat(500), APP, [0, 0, 400, 300]);
         long.dialog = true;
         assert_eq!(dialog_text(&long, APP).chars().count(), DIALOG_LIMIT);
+    }
+
+    #[test]
+    fn dialog_text_falls_back_to_value_when_text_node_title_is_blank() {
+        let mut dialog = node("window", "Confirm", APP, [0, 0, 400, 300]);
+        dialog.dialog = true;
+        let mut blank_title = node("text", "   ", APP, [10, 10, 200, 20]);
+        blank_title.value = Some("Delete Report 12?".into());
+        let mut empty_title = node("text", "", APP, [10, 30, 200, 20]);
+        empty_title.value = Some("This cannot be undone.".into());
+        let mut non_empty = node("text", "Keep title", APP, [10, 50, 200, 20]);
+        non_empty.value = Some("Ignored value".into());
+        dialog.children = vec![
+            blank_title,
+            empty_title,
+            non_empty,
+            node("button", "OK", APP, [10, 80, 60, 20]),
+        ];
+        assert_eq!(
+            dialog_text(&dialog, APP),
+            "Confirm Delete Report 12? This cannot be undone. Keep title"
+        );
+        let (table, _) = element_table(&[dialog], APP, [400, 300]);
+        let ok = table.iter().find(|e| e.title.as_deref() == Some("OK")).unwrap();
+        assert_eq!(
+            ok.dialog.as_deref(),
+            Some("Confirm Delete Report 12? This cannot be undone. Keep title")
+        );
+    }
+
+    #[test]
+    fn empty_controls_do_not_count_toward_the_element_limit() {
+        let mut roots = vec![node("button", "Empty", APP, [0; 4]); MAX_ELEMENTS];
+        roots.push(node("button", "Save", APP, [20, 20, 80, 30]));
+
+        let (table, truncated) = element_table(&roots, APP, [400, 300]);
+        assert!(!truncated);
+        assert_eq!(table.len(), 1);
+        assert_eq!(table[0].n, Some(1));
+        assert_eq!(table[0].title.as_deref(), Some("Save"));
+    }
+
+    #[test]
+    fn non_positive_bounds_skip_the_node_but_keep_visible_children() {
+        for (w, h) in [(0, 10), (10, 0), (-1, 10), (10, -1)] {
+            let mut parent = node("row", "Empty", APP, [10, 10, w, h]);
+            parent.children.push(node("button", "Child", APP, [20, 20, 1, 1]));
+
+            let (table, _) = element_table(&[parent], APP, [400, 300]);
+            assert_eq!(table.len(), 1);
+            assert_eq!(table[0].title.as_deref(), Some("Child"));
+        }
     }
 
     #[test]

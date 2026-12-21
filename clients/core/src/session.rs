@@ -85,8 +85,17 @@ fn another_freefall(error: String) -> String {
 /// Drains the user's input since the last call (the OS monitor).
 pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
-const KEEP_FRAMES: usize = 16;
+/// Frame mappings kept for commands that name the frame their model looked
+/// at. One frame a second is captured while a planner turn runs, so sixteen
+/// made any turn over ~16 s fail with `no_frame_mapping`; 64 matches the
+/// macOS client (ClientSession.swift).
+const KEEP_FRAMES: usize = 64;
 const KEEP_TABLES: usize = 8;
+/// Consecutive captures that got no image (the display gone, the grab
+/// failing) before the run ends with the reason: a transient failure is
+/// skipped and retried, one that never clears does not run out the clock
+/// silently. About half a minute at the one-a-second capture cadence.
+const MAX_CAPTURE_FAILURES: u32 = 30;
 
 const POINTER_REFUSAL_HINT: &str =
     "Background pointer input refused. Check that the requested point is inside the target window and unobstructed.";
@@ -119,18 +128,31 @@ fn refusal_hint(events: &[plan::PlannedEvent]) -> Option<&'static str> {
     }
 }
 
+struct SavedTable {
+    id: String,
+    size: [u32; 2],
+    entries: Vec<privacy::TableEntry>,
+}
+
 pub struct Client<T: Transport> {
     pub cfg: ClientConfig,
     t: T,
+    /// Brain messages read for keepalive, in wire order, until consent is granted.
+    pending: VecDeque<String>,
     b: Backends,
     started: Instant,
     ids: u64,
     pub session: Option<String>,
     seq: u32,
+    /// The display bounds each kept frame was captured with, by frame seq:
+    /// pushed and dropped together with `frames`.
+    frame_bounds: VecDeque<(u32, [f64; 4])>,
+    /// The Private capture mask of the newest frame sent (global points):
+    /// ax.result reports it as the target's window rects in frame pixels.
+    last_keep: Option<Vec<[f64; 4]>>,
     frames: VecDeque<(u32, Mapping)>,
     guard: FrameGuard,
-    tables: VecDeque<(String, Vec<AxElement>)>,
-    last_table: Option<(Vec<AxElement>, [u32; 2])>,
+    tables: VecDeque<SavedTable>,
     table_serial: u32,
     arbiter: InputArbiter,
     /// Commands not finished yet, the running one first.
@@ -140,12 +162,19 @@ pub struct Client<T: Transport> {
     /// Results not sent yet.
     finished: Vec<CommandResult>,
     stopped: bool,
+    /// Last frame before a Private target disappeared. Its mapping remains
+    /// available to ax.query, but commands must use a newer frame.
+    stale_through: Option<u32>,
+    /// Consecutive capture failures, reset by a grabbed frame.
+    capture_failures: u32,
     /// The OS user-input monitor (low-level hooks on Windows), polled between
     /// brain messages and before every command, so takeover and Esc twice
     /// fire while a batch runs.
     monitor: Option<UserMonitor>,
     /// Local-only notes (never sent to the brain or a model).
     pub log: Vec<String>,
+    /// Local hints for the terminal. Drained after each pump.
+    pub(crate) ink_hints: Vec<String>,
     pub said: Vec<String>,
     pub labels: Vec<String>,
     pub results: Vec<CommandResult>,
@@ -159,23 +188,28 @@ impl<T: Transport> Client<T> {
         Client {
             cfg,
             t,
+            pending: VecDeque::new(),
             b,
             started: Instant::now(),
             ids: 0,
             session: None,
             seq: 0,
+            frame_bounds: VecDeque::new(),
+            last_keep: None,
             frames: VecDeque::new(),
             guard,
             tables: VecDeque::new(),
-            last_table: None,
             table_serial: 0,
             arbiter: InputArbiter::new(),
             queue: VecDeque::new(),
             wake: None,
             finished: Vec::new(),
             stopped: false,
+            stale_through: None,
+            capture_failures: 0,
             monitor: None,
             log: Vec::new(),
+            ink_hints: Vec::new(),
             said: Vec::new(),
             labels: Vec::new(),
             results: Vec::new(),
@@ -299,11 +333,17 @@ impl<T: Transport> Client<T> {
         // with the OS right now, not with startup coordinates.
         self.b.capture.refresh();
         let display = self.cfg.scope.display();
-        let bounds = self.b.capture.display_bounds(display).ok_or("unknown display")?;
+        // A display can go away between captures (lid closed, monitor
+        // unplugged, a resolution change): skip this frame, as the macOS
+        // client does, instead of ending the whole run.
+        let Some(bounds) = self.b.capture.display_bounds(display) else {
+            return self.capture_failed(format!("unknown display {display}"));
+        };
         let windows = self.b.capture.windows();
         let plan = match privacy::plan_capture(&self.cfg.scope, bounds, &windows) {
             Ok(p) => p,
             Err(why) => {
+                self.retire_private_input();
                 self.log.push(format!("no frame: {why:?}"));
                 return Ok(false);
             }
@@ -311,8 +351,15 @@ impl<T: Transport> Client<T> {
         // Commands run in this same loop, so every input acknowledged so far
         // was posted before this instant and none during the grab.
         let captured = self.now();
-        let frame = self.b.capture.grab(display, &plan)?;
+        let frame = match self.b.capture.grab(display, &plan) {
+            Ok(frame) => frame,
+            // A window moved or closed mid-grab, a device reset: the next
+            // capture is a second away.
+            Err(why) => return self.capture_failed(why),
+        };
+        self.capture_failures = 0;
         if !self.guard.allow(frame.owner, self.b.probe.as_ref()) {
+            self.retire_private_input();
             self.log
                 .push(format!("capture stopped: {}", self.guard.tripped().unwrap_or("guard")));
             return Ok(false);
@@ -342,8 +389,11 @@ impl<T: Transport> Client<T> {
                 frame: size,
             },
         ));
+        self.frame_bounds.push_back((seq, bounds));
+        self.last_keep = plan.keep;
         while self.frames.len() > KEEP_FRAMES {
             self.frames.pop_front();
+            self.frame_bounds.pop_front();
         }
         if let Some(target) = self.binding() {
             self.send_table(target, seq, plan.region, size)?;
@@ -351,13 +401,43 @@ impl<T: Transport> Client<T> {
         Ok(true)
     }
 
+    /// A capture that got no image: logged and retried, until it has failed
+    /// [`MAX_CAPTURE_FAILURES`] times in a row.
+    fn capture_failed(&mut self, why: String) -> Result<bool, String> {
+        self.capture_failures += 1;
+        if self.capture_failures >= MAX_CAPTURE_FAILURES {
+            return Err(format!("capture failed {MAX_CAPTURE_FAILURES} times in a row: {why}"));
+        }
+        self.log.push(format!("no frame: {why}"));
+        Ok(false)
+    }
+
+    fn retire_private_input(&mut self) {
+        self.stale_through = Some(self.seq);
+        // A returning window needs a fresh table ID even if all its controls look the same.
+        self.tables.clear();
+        if !self.b.input.held().is_empty() {
+            self.release_input();
+        }
+    }
+
     fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
-        let tree = self.b.ax.tree(target, region, size)?;
-        let (elements, truncated) = privacy::element_table(&tree, target, size);
-        if self.last_table.as_ref() == Some(&(elements.clone(), size))
-            && let Some((table, _)) = self.tables.back()
+        // A failed read (a busy or hung target app) is not the end of the
+        // run: the frame is already out. This frame gets an empty table, not
+        // the previous one, so the planner never acts on controls that may be
+        // gone, and the next good read differs from it and is sent in full.
+        let (entries, truncated) = match self.b.ax.tree(target, region, size) {
+            Ok(tree) => privacy::table_entries(&tree, target, size),
+            Err(why) => {
+                self.log.push(format!("no table: {why}"));
+                (Vec::new(), false)
+            }
+        };
+        if let Some(last) = self.tables.back()
+            && last.size == size
+            && last.entries == entries
         {
-            let table = table.clone();
+            let table = last.id.clone();
             return self.send(
                 ev::AX_ELEMENTS,
                 &AxElements {
@@ -372,11 +452,15 @@ impl<T: Transport> Client<T> {
         }
         self.table_serial += 1;
         let table = format!("t{}", self.table_serial);
-        self.tables.push_back((table.clone(), elements.clone()));
+        let elements = entries.iter().map(|e| e.element.clone()).collect();
+        self.tables.push_back(SavedTable {
+            id: table.clone(),
+            size,
+            entries,
+        });
         while self.tables.len() > KEEP_TABLES {
             self.tables.pop_front();
         }
-        self.last_table = Some((elements.clone(), size));
         self.send(
             ev::AX_ELEMENTS,
             &AxElements {
@@ -390,19 +474,71 @@ impl<T: Transport> Client<T> {
         )
     }
 
+    /// Reading the WebSocket answers pings. Borrow just the transport while
+    /// the terminal blocks, never the OS backends or the command dispatcher.
+    pub(crate) fn during_consent(&mut self, ask: impl FnOnce() -> Result<(), String>) -> Result<(), String>
+    where
+        T: Send,
+    {
+        let (transport, pending) = (&mut self.t, &mut self.pending);
+        std::thread::scope(|scope| {
+            // Dropping the sender also stops the reader if the prompt unwinds.
+            let (done, waiting) = std::sync::mpsc::channel::<()>();
+            let reader = std::thread::Builder::new()
+                .spawn_scoped(scope, move || {
+                    // Normally just the initial label. Bound both bytes and
+                    // message count even if the question stays open indefinitely.
+                    let mut remaining = 1024 * 1024;
+                    loop {
+                        match transport.recv(Duration::from_millis(50))? {
+                            Some(Incoming::Closed) => return Err(closed(transport.close_reason())),
+                            Some(Incoming::Text(text)) => {
+                                if pending.len() >= 64 || text.len() > remaining {
+                                    return Err("too much data while waiting for consent".into());
+                                }
+                                remaining -= text.len();
+                                pending.push_back(text);
+                            }
+                            // As in pump, audio is unused by this client.
+                            Some(Incoming::Binary(_)) | None => {}
+                        }
+                        if !matches!(waiting.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)) {
+                            return Ok(());
+                        }
+                    }
+                })
+                .map_err(|e| format!("cannot start consent reader: {e}"))?;
+            let decision = ask();
+            drop(done);
+            decision.and(reader.join().expect("consent reader panicked"))
+        })
+    }
+
     /// Receive and handle at most one message, and carry on after a `wait`
     /// that is over. Returns early when a `wait` ends before `timeout`.
     pub fn pump(&mut self, timeout: Duration) -> Result<Option<BrainEvent>, String> {
         let left = |t: Instant| t.saturating_duration_since(Instant::now());
         let timeout = self.wake.map_or(timeout, |t| timeout.min(left(t)));
-        let text = match self.t.recv(timeout)? {
+        let incoming = match self.pending.pop_front() {
+            Some(text) => Some(Incoming::Text(text)),
+            None => self.t.recv(timeout)?,
+        };
+        let text = match incoming {
             // Only when nothing has arrived: a stop already sent comes first.
             None => return self.run_queue().map(|_| None),
             Some(Incoming::Binary(_)) => return Ok(None), // agent voice: not in this skeleton
             Some(Incoming::Closed) => return Err(closed(self.t.close_reason())),
             Some(Incoming::Text(t)) => t,
         };
-        let event = BrainEvent::parse(&text)?;
+        // An event this client cannot read is logged and dropped, as the
+        // macOS client ignores a payload it cannot decode.
+        let event = match BrainEvent::parse(&text) {
+            Ok(event) => event,
+            Err(why) => {
+                self.log.push(format!("bad event: {why}"));
+                return Ok(None);
+            }
+        };
         self.handle(&event)?;
         Ok(Some(event))
     }
@@ -424,7 +560,13 @@ impl<T: Transport> Client<T> {
             BrainEvent::Error(e) => self.log.push(format!("brain error {}: {}", e.code, e.message)),
             BrainEvent::Commands(c) => {
                 self.queue.extend(c.cmds.iter().cloned());
-                self.run_queue()?;
+                if self.wake.is_some() {
+                    // A stop may already be behind this batch. Even an expired
+                    // wait resumes only when pump finds the inbox empty.
+                    self.poll_user()?;
+                } else {
+                    self.run_queue()?;
+                }
             }
             BrainEvent::ConfirmRequest(r) => {
                 let approved = self.cfg.confirm == ConfirmPolicy::Approve && !self.stopped;
@@ -439,12 +581,23 @@ impl<T: Transport> Client<T> {
             }
             BrainEvent::AxQuery(q) => {
                 // Only the bound target's elements; without one, nothing (no other app is read).
-                let (elements, frame) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
+                let (elements, frame, windows) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
                     (Some(target), Some(m)) => {
-                        let tree = self.b.ax.tree(target, m.region, m.frame)?;
-                        (privacy::element_table(&tree, target, m.frame).0, Some(m.frame))
+                        // The newest frame's mask, as the macOS client reports it.
+                        let windows = self
+                            .last_keep
+                            .as_ref()
+                            .map(|rects| rects.iter().map(|&r| m.mask_rect(r)).collect());
+                        match self.b.ax.tree(target, m.region, m.frame) {
+                            Ok(tree) => (privacy::element_table(&tree, target, m.frame).0, Some(m.frame), windows),
+                            // Answered with no elements rather than ending the run.
+                            Err(why) => {
+                                self.log.push(format!("no elements: {why}"));
+                                (Vec::new(), Some(m.frame), windows)
+                            }
+                        }
                     }
-                    _ => (Vec::new(), None),
+                    _ => (Vec::new(), None, None),
                 };
                 let app = match &self.cfg.scope {
                     CaptureScope::Private { name, .. } => Some(name.clone()),
@@ -456,6 +609,7 @@ impl<T: Transport> Client<T> {
                         query_id: q.query_id.clone(),
                         app,
                         elements,
+                        windows,
                         frame,
                     },
                 )?;
@@ -520,19 +674,37 @@ impl<T: Transport> Client<T> {
         }
     }
 
+    /// A pointer line names a frame, and that frame's pixels map to the
+    /// screen through the display bounds it was captured with. A display
+    /// that moved, changed size or went away since then puts the same pixels
+    /// somewhere else, so the whole line is refused before anything is
+    /// posted: `stale_target`, the screen changed, and the brain plans again
+    /// on a newer frame. The layout is read live, as each capture cycle
+    /// reads it (#748). Only lines with a frame point come here: keys, holds
+    /// and releases carry none and never read the display.
+    fn frame_in_place(&mut self, seq: u32) -> Result<(), String> {
+        let captured = self.frame_bounds.iter().find(|(s, _)| *s == seq).map(|(_, b)| *b);
+        self.b.capture.refresh();
+        let now = self.b.capture.display_bounds(self.cfg.scope.display());
+        if captured.is_none() || captured != now {
+            return Err("stale_target".into());
+        }
+        Ok(())
+    }
+
     fn run(&mut self, c: &WireCommand) -> Result<Value, String> {
         if self.stopped {
             return Err("bad_command: stopped by the user".into());
         }
         let line = lines::parse(&c.line).map_err(|e| format!("bad_command: {e}"))?;
         if !line.posts_input() {
+            if let Line::Ink { hint } = line {
+                self.ink_hints.push(hint);
+            }
             return Ok(json!({ "via": "noop" }));
         }
         let target = self.binding();
         safety::check_mode(self.cfg.mode, c.mode, self.cfg.drive_consent, target.is_some())?;
-        if line.is_element() {
-            return self.run_element(c, &line);
-        }
         if matches!(&line, Line::Release { key } if key == "all") {
             if self.cfg.mode == Mode::DryRun {
                 return Ok(json!({ "via": "dry-run", "planned": ["release all"] }));
@@ -544,7 +716,16 @@ impl<T: Transport> Client<T> {
         if let Line::Open { target } = &line {
             return self.open(target);
         }
-        let seq = c.frame_seq.or(c.seq).ok_or("no_frame_mapping")?;
+        let seq = c.frame_seq.or(c.seq);
+        if let (Some(seq), Some(last)) = (seq, self.stale_through)
+            && seq <= last
+        {
+            return Err("stale_target".into());
+        }
+        if line.is_element() {
+            return self.run_element(c, &line);
+        }
+        let seq = seq.ok_or("no_frame_mapping")?;
         let mapping = self
             .frames
             .iter()
@@ -555,6 +736,9 @@ impl<T: Transport> Client<T> {
         if self.cfg.mode == Mode::DryRun {
             let planned: Vec<String> = events.iter().map(ToString::to_string).collect();
             return Ok(json!({ "via": "dry-run", "planned": planned }));
+        }
+        if line.point().is_some() {
+            self.frame_in_place(seq)?;
         }
         match self.b.input.post(&events, self.cfg.mode, target) {
             Ok(via) => Ok(json!({ "via": via })),
@@ -655,12 +839,18 @@ impl<T: Transport> Client<T> {
         if n != r.n {
             return Err("bad_command: element id differs from the table reference".into());
         }
-        let (_, table) = self.tables.iter().find(|(t, _)| *t == r.table).ok_or("stale_target")?;
-        let el = table.iter().find(|e| e.n == Some(n)).cloned().ok_or("stale_target")?;
-        // Re-read: the element must still be there with the same role, name and frame.
+        let table = self.tables.iter().find(|t| t.id == r.table).ok_or("stale_target")?;
+        let planned = table
+            .entries
+            .iter()
+            .find(|e| e.element.n == Some(n))
+            .ok_or("stale_target")?;
+        let el = &planned.element;
+        // Re-read: the element must still be there with the same role, name, frame,
+        // dialog and enclosing row.
         let m = self.frames.back().map(|(_, m)| *m).ok_or("no_frame_mapping")?;
         let tree = self.b.ax.tree(target, m.region, m.frame)?;
-        let (now, _) = privacy::element_table(&tree, target, m.frame);
+        let (now, _) = privacy::table_entries(&tree, target, m.frame);
         let same = |e: &AxElement| {
             e.role == el.role
                 && (
@@ -679,7 +869,22 @@ impl<T: Transport> Client<T> {
                 && (e.w - el.w).abs() <= 1
                 && (e.h - el.h).abs() <= 1
         };
-        let current = now.into_iter().find(same).ok_or("stale_target")?;
+        let mut matches = now.into_iter().filter(|e| same(&e.element));
+        let live = matches.next().ok_or("stale_target")?;
+        // A row has to name one control. Twins with the same role, names and
+        // frame cannot be told apart, in the table the planner read or on
+        // this re-read, so the line is refused before anything is acted on.
+        if matches.next().is_some() || table.entries.iter().filter(|e| same(&e.element)).count() > 1 {
+            return Err("off_target_element: more than one element matches".into());
+        }
+        // The same button, name and bounds can now belong to something else:
+        // an OK button whose dialog asks another question (the brain's gate
+        // judged the old one), or a Remove button whose list row now holds a
+        // different item (the row's ID, when it had one, is kept locally).
+        if live.element.dialog != el.dialog || (planned.row_id.is_some() && planned.row_id != live.row_id) {
+            return Err("stale_target".into());
+        }
+        let current = live.element;
         let action = match line {
             Line::PressElement { .. } => AxAction::Press,
             Line::FocusElement { .. } => AxAction::Focus,
@@ -789,6 +994,67 @@ impl<T: Transport> Drop for Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fakes::{self, FakeCapture};
+    use crate::transport::mem_pair;
+
+    #[test]
+    fn private_input_needs_a_new_frame_and_table_after_the_window_returns() {
+        let app = TargetBinding { pid: 42, start_time: 1 };
+        let (b, h) = fakes::backends(Some(app));
+        h.tree.borrow_mut().push(privacy::AxNode {
+            role: "button".into(),
+            title: Some("Search".into()),
+            enabled: true,
+            owner: Some(app),
+            rect: [10, 10, 40, 20],
+            ..Default::default()
+        });
+        let mut cfg = ClientConfig::new("freefall-test/0.1");
+        cfg.mode = Mode::Drive;
+        cfg.drive_consent = true;
+        cfg.scope = CaptureScope::Private {
+            display: 1,
+            binding: app,
+            name: "Fixture".into(),
+        };
+        let (tx, _brain) = mem_pair();
+        let mut c = Client::new(cfg, tx, b);
+        let input =
+            |line: &str, seq| serde_json::from_value(json!({"cmd_id": "c", "line": line, "frame_seq": seq})).unwrap();
+        let press = |table: &str| {
+            serde_json::from_value(json!({
+                "cmd_id": "p", "line": "press #1", "element": {"table": table, "n": 1}
+            }))
+            .unwrap()
+        };
+
+        assert!(c.capture_once().unwrap());
+        let visible = std::mem::replace(&mut c.b.capture, Box::new(FakeCapture::new()));
+        assert!(!c.capture_once().unwrap());
+        assert_eq!(c.run(&input("click 10 20", 1)).unwrap_err(), "stale_target");
+        assert_eq!(c.run(&press("t1")).unwrap_err(), "stale_target");
+
+        // Even an identical window must not make a delayed command valid again.
+        c.b.capture = visible;
+        assert!(c.capture_once().unwrap());
+        assert_eq!(c.run(&input("click 10 20", 1)).unwrap_err(), "stale_target");
+        assert_eq!(c.run(&press("t1")).unwrap_err(), "stale_target");
+        let mut delayed = press("t2");
+        delayed.frame_seq = Some(1);
+        assert_eq!(c.run(&delayed).unwrap_err(), "stale_target");
+        c.run(&input("release all", 1)).unwrap();
+        assert!(h.posted.borrow().is_empty() && h.acted.borrow().is_empty());
+        c.run(&input("click 10 20", 2)).unwrap();
+        c.run(&press("t2")).unwrap();
+        assert!(!h.posted.borrow().is_empty());
+        assert_eq!(h.acted.borrow().len(), 1);
+
+        c.run(&input("hold shift", 2)).unwrap();
+        assert_eq!(h.held.borrow().keys(), ["shift"]);
+        c.b.capture = Box::new(FakeCapture::new());
+        assert!(!c.capture_once().unwrap());
+        assert!(h.held.borrow().is_empty());
+    }
 
     #[test]
     fn a_refusal_hint_needs_one_unambiguous_input_family() {

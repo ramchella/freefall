@@ -13,13 +13,15 @@
 //! The brain strips bullets, backticks and `click(...)` brackets, then sends
 //! most lines as the model wrote them: `hotkey ctrl+t`, `click 10, 20` and
 //! `type hello` arrive like that and must mean here what the brain checked.
-//! Element lines always arrive in the form above.
+//! That holds for key names too: `press pgdn` is `press pagedown`
+//! (`KEY_ALIASES`). Element lines always arrive in the form above.
 //!
 //! TODO(draw): drawing on screen (box, circle, arrow, step, label, card, pen,
 //! marker, erase, clear, answer; `x-draw` in protocol/freefall-protocol.v1.json
 //! and docs/draw.md) is not implemented on Windows and Linux yet. These clients
 //! do not send the `draw` capability, so the brain sends them only `point` and
-//! the v1 ink lines; an overlay per display, the checks and `draw.event` come later.
+//! the v1 ink lines. Show the latter as text in the terminal without
+//! claiming to have drawn anything. An overlay and `draw.event` come later.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
@@ -86,6 +88,10 @@ pub enum Line {
     Open {
         target: String,
     },
+    /// Plain v1 ink, even on a client without the draw capability.
+    Ink {
+        hint: String,
+    },
     /// say, done, note, task, inspect, point: nothing is posted.
     NoInput {
         verb: String,
@@ -114,7 +120,7 @@ impl Line {
         }
     }
     pub fn posts_input(&self) -> bool {
-        !matches!(self, Line::NoInput { .. } | Line::Wait { .. })
+        !matches!(self, Line::NoInput { .. } | Line::Wait { .. } | Line::Ink { .. })
     }
 }
 
@@ -141,6 +147,26 @@ fn int(tok: Option<&str>) -> Result<i64, String> {
         return Err("number out of range".into());
     }
     Ok(v.round_ties_even() as i64)
+}
+
+/// Only the four v1 forms in x-draw. Use the parsed numbers, never model
+/// text, for terminal output. Labels, options and element references need draw.
+fn ink(verb: &str, rest: &str) -> Result<Line, String> {
+    let nums = tokens(rest)
+        .take(5)
+        .map(|s| int(Some(s)))
+        .collect::<Result<Vec<_>, _>>()?;
+    if nums.iter().any(|n| *n < 0) {
+        return Err("negative ink coordinate".into());
+    }
+    let hint = match (verb, nums.as_slice()) {
+        ("circle", [x, y, r]) if *r > 0 => format!("circle at ({x}, {y}), radius {r}"),
+        ("arrow", [x, y, u, v]) if (x, y) != (u, v) => format!("arrow from ({x}, {y}) to ({u}, {v})"),
+        ("highlight", [x, y, w, h]) if *w > 0 && *h > 0 => format!("highlight at ({x}, {y}), size {w} x {h}"),
+        ("clear", []) if rest.is_empty() => "clear".into(),
+        _ => return Err(format!("invalid v1 {verb}")),
+    };
+    Ok(Line::Ink { hint })
 }
 
 /// `#N` and what follows it.
@@ -208,13 +234,77 @@ fn typed(text: String) -> Result<String, String> {
     }
 }
 
+/// Other names the brain accepts for a key and sends on unchanged, each with
+/// the name the input backends know it by (`ALIASES` in
+/// src/freefall/act/keys.py; tests/test_rust_key_aliases.py fails when the two
+/// tables differ). One name per key from here on: the backends resolve it,
+/// and `client.state` reports a held key under the name the brain's gate reads.
+/// `backspace` stays a key of its own (the brain's name for it is "delete",
+/// the macOS one). On Windows the word `delete` is the forward Delete key, as
+/// in the brain (issue #63); aligning the clients' key maps with that is
+/// left to PR #280. So no name here maps to `delete`: `bksp` stays Backspace
+/// when `delete` changes.
+const KEY_ALIASES: &[(&str, &str)] = &[
+    ("command", "cmd"),
+    ("meta", "cmd"),
+    ("super", "cmd"),
+    ("win", "cmd"),
+    ("⌘", "cmd"),
+    ("rightwin", "rightcmd"),
+    ("rightalt", "rightoption"),
+    ("rightctrl", "rightcontrol"),
+    ("alt", "option"),
+    ("opt", "option"),
+    ("⌥", "option"),
+    ("ctrl", "control"),
+    ("ctl", "control"),
+    ("⌃", "control"),
+    ("⇧", "shift"),
+    ("enter", "return"),
+    ("ret", "return"),
+    ("↩", "return"),
+    ("esc", "escape"),
+    ("bksp", "backspace"),
+    ("del", "forwarddelete"),
+    ("pgup", "pageup"),
+    ("pgdn", "pagedown"),
+    ("page_up", "pageup"),
+    ("page_down", "pagedown"),
+    ("arrowleft", "left"),
+    ("arrowright", "right"),
+    ("arrowup", "up"),
+    ("arrowdown", "down"),
+    ("spacebar", "space"),
+    ("minus", "-"),
+    ("equal", "="),
+    ("equals", "="),
+    ("comma", ","),
+    ("period", "."),
+    ("slash", "/"),
+    ("backslash", "\\"),
+    ("semicolon", ";"),
+    ("quote", "'"),
+    ("backtick", "`"),
+    ("grave", "`"),
+    ("plus", "+"),
+];
+
+/// A key as the model wrote it, by the name the input backends know.
+fn key_name(key: &str) -> String {
+    let key = key.to_ascii_lowercase();
+    match KEY_ALIASES.iter().find(|(alias, _)| *alias == key) {
+        Some((_, name)) => (*name).into(),
+        None => key,
+    }
+}
+
 /// `cmd+shift+t`, `ctrl + t`, `cmd++` (cmd and "+").
 fn combo(rest: &str) -> Result<Vec<String>, String> {
     if !rest.contains('+') {
-        return Ok(vec![tokens(rest).next().ok_or("missing key")?.to_ascii_lowercase()]);
+        return Ok(vec![key_name(tokens(rest).next().ok_or("missing key")?)]);
     }
-    let text = rest.split_whitespace().collect::<String>().to_ascii_lowercase();
-    let mut keys: Vec<String> = text.split('+').map(String::from).collect();
+    let text = rest.split_whitespace().collect::<String>();
+    let mut keys: Vec<String> = text.split('+').map(key_name).collect();
     if text.ends_with("++") {
         keys.truncate(keys.len() - 2);
         keys.push("+".into());
@@ -314,6 +404,8 @@ pub fn parse(line: &str) -> Result<Line, String> {
                     return Err(format!("unknown mouse button {button:?}"));
                 }
                 key = format!("mouse_{button}");
+            } else {
+                key = key_name(&key);
             }
             if verb == "hold" {
                 Line::Hold { key }
@@ -335,6 +427,7 @@ pub fn parse(line: &str) -> Result<Line, String> {
             }
             Line::Open { target }
         }
+        "circle" | "arrow" | "highlight" | "clear" => return ink(verb, rest),
         "inspect" | "say" | "done" | "note" | "task" | "point" => Line::NoInput { verb: verb.into() },
         "" => return Err("empty line".into()),
         other => return Err(format!("unknown verb {other}")),
@@ -440,7 +533,7 @@ mod tests {
         assert_eq!(parse("hover 3 4").unwrap(), Line::Move { x: 3, y: 4 });
         assert_eq!(parse("sleep 250 ms").unwrap(), Line::Wait { ms: 250 });
         for (line, keys) in [
-            ("hotkey ctrl + t", ["ctrl", "t"]),
+            ("hotkey ctrl + t", ["control", "t"]),
             ("press cmd++", ["cmd", "+"]),
             ("press cmd+,", ["cmd", ","]),
         ] {
@@ -461,6 +554,28 @@ mod tests {
             (r#"type "a" b"#, r#""a" b"#),
         ] {
             assert_eq!(parse(line).unwrap(), Line::Type { text: text.into() }, "{line}");
+        }
+    }
+
+    #[test]
+    fn only_plain_v1_ink_is_supported() {
+        for line in [
+            "circle 40 18",
+            "circle 40 18 0",
+            "circle -1 0 2",
+            "circle #1",
+            "circle 1 2 3 red",
+            "circle 1 2 3 \"click\"",
+            "arrow 1 2 1 2",
+            "arrow 1 2 3 4 keep",
+            "highlight 4 10 0 16",
+            "highlight 4 10 12 -2",
+            "clear now",
+            "box 4 10 80 16",
+            "erase @id",
+            "circle 2 3 4\npress return",
+        ] {
+            assert!(parse(line).is_err(), "{line}");
         }
     }
 
@@ -507,5 +622,71 @@ mod tests {
         }
         let long = format!("type \"{}\"", "a".repeat(MAX_TYPE_CHARS + 1));
         assert!(parse(&long).is_err());
+    }
+
+    /// The brain accepts these names for a key (`ALIASES` in
+    /// src/freefall/act/keys.py), checks the line and sends it on as the model
+    /// wrote it: each must be the key the brain read.
+    #[test]
+    fn reads_key_names_as_the_brain_does() {
+        for (line, keys) in [
+            ("press pgdn", vec!["pagedown"]),
+            ("press PgUp", vec!["pageup"]),
+            ("press page_down", vec!["pagedown"]),
+            ("press page_up", vec!["pageup"]),
+            ("press del", vec!["forwarddelete"]),
+            ("press bksp", vec!["backspace"]),
+            ("press ret", vec!["return"]),
+            ("press Enter", vec!["return"]),
+            ("press esc", vec!["escape"]),
+            ("press spacebar", vec!["space"]),
+            ("press arrowleft", vec!["left"]),
+            ("press arrowright", vec!["right"]),
+            ("press arrowup", vec!["up"]),
+            ("press arrowdown", vec!["down"]),
+            ("press command+c", vec!["cmd", "c"]),
+            ("press meta+l", vec!["cmd", "l"]),
+            ("press super+r", vec!["cmd", "r"]),
+            ("press win+r", vec!["cmd", "r"]),
+            ("hotkey ctl + opt + del", vec!["control", "option", "forwarddelete"]),
+            ("press ctrl+alt+t", vec!["control", "option", "t"]),
+            (
+                "press rightctrl+rightalt+rightwin",
+                vec!["rightcontrol", "rightoption", "rightcmd"],
+            ),
+            ("press ctrl+plus", vec!["control", "+"]),
+            ("press ctrl+minus", vec!["control", "-"]),
+            ("press ctrl+equal", vec!["control", "="]),
+            ("press ctrl+equals", vec!["control", "="]),
+            ("press ctrl+comma", vec!["control", ","]),
+            ("press ctrl+period", vec!["control", "."]),
+            ("press ctrl+slash", vec!["control", "/"]),
+            ("press ctrl+backslash", vec!["control", "\\"]),
+            ("press ctrl+semicolon", vec!["control", ";"]),
+            ("press ctrl+quote", vec!["control", "'"]),
+            ("press ctrl+backtick", vec!["control", "`"]),
+            ("press ctrl+grave", vec!["control", "`"]),
+            ("press plus", vec!["+"]),
+            // The symbols on a Mac keyboard: the key, never the character typed.
+            ("press ⌘+⇧+↩", vec!["cmd", "shift", "return"]),
+            ("press ⌃+⌥+a", vec!["control", "option", "a"]),
+            // Names that are a key already stay as they are.
+            ("press backspace", vec!["backspace"]),
+            ("press delete", vec!["delete"]),
+            ("press shift+f5", vec!["shift", "f5"]),
+        ] {
+            let keys: Vec<String> = keys.into_iter().map(String::from).collect();
+            assert_eq!(parse(line).unwrap(), Line::Press { keys }, "{line}");
+        }
+        for (line, key) in [("hold ctl", "control"), ("hold opt", "option"), ("hold command", "cmd")] {
+            assert_eq!(parse(line).unwrap(), Line::Hold { key: key.into() }, "{line}");
+        }
+        for (line, key) in [
+            ("release ctrl", "control"),
+            ("release alt", "option"),
+            ("release win", "cmd"),
+        ] {
+            assert_eq!(parse(line).unwrap(), Line::Release { key: key.into() }, "{line}");
+        }
     }
 }
