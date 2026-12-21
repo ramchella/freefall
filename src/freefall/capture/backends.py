@@ -50,8 +50,13 @@ class SCKBackend:
     name = "screencapturekit"
 
     def __init__(self, exclude_bundle_ids: list[str] | None = None, shows_cursor: bool = True):
-        import ScreenCaptureKit  # noqa: F401  (import check)
+        import ScreenCaptureKit as SCK
 
+        # The module exists on macOS 12 and 13 but SCScreenshotManager does
+        # not: without this check every grab fails with an AttributeError
+        # instead of `auto` falling back at selection time.
+        if not hasattr(SCK, "SCScreenshotManager"):
+            raise CaptureError("ScreenCaptureKit has no SCScreenshotManager here (macOS 14 or newer is needed)")
         self.exclude = set(exclude_bundle_ids or [])
         self.shows_cursor = shows_cursor
         self._filter = None
@@ -183,6 +188,14 @@ def make_backend(prefer: str = "auto", exclude_bundle_ids: list[str] | None = No
         except Exception as exc:  # pyobjc missing or macOS < 14
             errors.append(f"sck: {exc}")
     if prefer in ("auto", "mss"):
+        if exclude_bundle_ids:
+            # mss grabs the whole display: falling back to it, or using it on
+            # request, would send the excluded apps' pixels to the model.
+            detail = f" ({'; '.join(errors)})" if errors else ""
+            raise CaptureError(
+                "--exclude-app needs ScreenCaptureKit on macOS 14 or newer; mss captures the whole display "
+                f"and cannot exclude {', '.join(sorted(set(exclude_bundle_ids)))}{detail}"
+            )
         try:
             return MSSBackend()
         except Exception as exc:
