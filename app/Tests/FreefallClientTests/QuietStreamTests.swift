@@ -1,3 +1,4 @@
+import CoreMedia
 import CoreVideo
 import Foundation
 import Testing
@@ -97,5 +98,22 @@ import Testing
         f.quietTick()
         drain(f)
         #expect(fbox.asked == 1 && fbox.frames.isEmpty && !f.snapshotPending)
+    }
+
+    /// Public #1307 residual: idle samples without pixels kept arriving every
+    /// 250 ms on a 1x display. They must not count as the stream speaking.
+    @Test func pixelLessCallbacksDoNotHoldOffTheSnapshot() throws {
+        let (c, box) = try capturer(quiet: 1.5)
+        var sb: CMSampleBuffer?
+        #expect(CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: true, makeDataReadyCallback: nil,
+                                     refcon: nil, formatDescription: nil, sampleCount: 0, sampleTimingEntryCount: 0,
+                                     sampleTimingArray: nil, sampleSizeEntryCount: 0, sampleSizeArray: nil,
+                                     sampleBufferOut: &sb) == noErr)
+        let empty = try #require(sb)
+        #expect(empty.isValid && empty.imageBuffer == nil)
+        c.queue.sync { c.receive(empty) }
+        c.quietTick()
+        drain(c)
+        #expect(box.asked == 1 && box.frames.count == 1)
     }
 }

@@ -523,8 +523,16 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     public func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen else { return }
-        lastCallback = clock.now()
+        receive(sb)
+    }
+
+    /// One screen sample from the stream. Only a sample with pixels counts as
+    /// the stream speaking: on a quiet 1x display ScreenCaptureKit kept
+    /// calling back with pixel-less idle samples, and counting those kept the
+    /// quiet-stream snapshot from ever firing (public #1307, residual).
+    func receive(_ sb: CMSampleBuffer) {
         guard sb.isValid, let pb = sb.imageBuffer else { return }
+        lastCallback = clock.now()
         let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first
         let displayTime = (info?[.displayTime] as? NSNumber)?.uint64Value
         // When these pixels were on screen (an idle frame: nothing changed
