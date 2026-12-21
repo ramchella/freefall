@@ -1098,6 +1098,8 @@ class Brain:
             self.gate.held.update(held)
         if cmd.verb in MUTATING and self._turn_actions and self._turn_actions[-1] == cmd.as_written:
             self._turn_actions.pop()  # _repeats recorded a line that never ran
+        if cmd.verb == "done":
+            self._done_summary = None  # not accepted: replan on the new frame (upstream #327)
         if cmd.verb in draw.ALL_DRAW_VERBS:
             self.draw_budget.release(cmd)
         if cmd.verb == "hold" and cmd.args.get("key") == "mouse":
@@ -1324,6 +1326,9 @@ class Brain:
         if self._stopping():
             self._not_run(cmd)
             self.confirmed.append(f"{cmd.as_written} (skipped: interrupted)")
+            # Marked, so a skipped line does not count as this turn's action
+            # and start the early completion check (upstream #327).
+            timing.extra["skipped"] = "interrupted"
             if assessment is not None:
                 assessment.cancel()
             return
@@ -1398,7 +1403,20 @@ class Brain:
                 f"{cmd.as_written} refused: move the pointer to the start point first (move X Y), then hold mouse."
             )
         else:
-            verdict = await self._finalize(cmd, await assessment)
+            assessed = await assessment
+            if self._stopping():
+                # A takeover while the gate decided (upstream #327): the line
+                # is obsolete, so no confirmation opens for it. Close the
+                # client's pending check without asking, as the repeat guard does.
+                await self.gate.finalize(cmd, Verdict("deny", "interrupted"))
+                self._skip_stopped(cmd, timing, held)
+                return
+            verdict = await self._finalize(cmd, assessed)
+            if verdict.action != "deny" and self._stopping():
+                # Stopped while the user answered: nothing more is sent, not
+                # even the refocus below.
+                self._skip_stopped(cmd, timing, held)
+                return
         timing.extra["verdict"] = verdict.action
         if verdict.fast:
             timing.extra["risk_backend"] = verdict.backend

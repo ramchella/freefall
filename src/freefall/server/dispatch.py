@@ -518,6 +518,7 @@ class SessionBrain(Brain):
         s = self.executor.s
         if (self.interrupted.is_set() or self.killswitch.stopped) and not self._releasing:
             self._not_run(cmd)
+            timing.extra["skipped"] = "interrupted"  # not this turn's action (upstream #327)
             if assessment:
                 assessment.cancel()
             return
@@ -733,8 +734,10 @@ class SessionBrain(Brain):
                         self._plan_app = None if self._client_stale else await self.front_bundle()
                     t = self.clock.now()
                     await self._dispatch(cmd, ActionTiming(1, i, cmd.raw, frame.t, t, t, t, t), frame)
+                    if self.interrupted.is_set() or self.killswitch.stopped:
+                        break  # a line skipped by the stop leaves no timing to read (upstream #327)
                     last = self.timings[-1].extra
-                    if self.interrupted.is_set() or last["verdict"] == "deny" and not last.get("soft"):
+                    if last["verdict"] == "deny" and not last.get("soft"):
                         break
             finally:
                 # MCP act, Live act and Insert end here, and the caller then goes
