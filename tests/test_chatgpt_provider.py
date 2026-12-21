@@ -1084,3 +1084,10 @@ def test_codex_status_output_is_read_as_utf8_whatever_the_locale(tmp_path):
     script.chmod(0o755)
     r = chatgpt._run([str(script)])
     assert r is not None and r.stdout == "Connect\u00e9 \ufffd\n"
+
+
+def test_tool_description_names_no_platform():
+    # upstream #2517: "the user's Mac" and cmd+t contradicted the Linux/Windows prompt.
+    from freefall.providers import chatgpt
+
+    assert "Mac" not in chatgpt.TOOL_DESCRIPTION and "cmd+" not in chatgpt.TOOL_DESCRIPTION
