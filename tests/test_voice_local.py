@@ -776,3 +776,14 @@ def test_cli_flags_exist():
         ["doctor", "--stt", "whisper-local"],
     ):
         assert build_parser().parse_args(argv).stt_language in {"es", "fr", None}
+
+
+def test_a_refused_local_stt_url_never_echoes_its_credentials(monkeypatch):
+    secret = "hunter2-do-not-print"
+    for bad in (f"ftp://me:{secret}@127.0.0.1/v1", f"http://me:{secret}@10.0.0.5:8178/v1", f"not a url {secret}"):
+        with pytest.raises(LocalURLError) as err:
+            loopback_url(bad)
+        assert secret not in str(err.value)
+    monkeypatch.setenv("FREEFALL_WHISPER_LOCAL_BASE_URL", f"http://me:{secret}@10.0.0.5:8178/v1")
+    line, fix = voice_check(Config(stt="whisper-local"))
+    assert "not on this Mac" in fix and secret not in fix and secret not in line
