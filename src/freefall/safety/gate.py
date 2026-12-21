@@ -188,8 +188,23 @@ _REMOTE_SCRIPT = (
     rf"|{_FETCH}\s++[^|\s](?:(?!{_FETCH})[^\r\n])*?(?:{_PIPE}|>\()\s*+{_INTERP_TARGET}"
     rf"|{_INTERP_RUNS}"
 )
+# rm with recursive and force in separate options, in either order and with
+# other options around them (`rm -r -f x`, `rm -v -R -f x`, `rm --recursive
+# --force x`), as `rm -rf x` is. A long option that merely holds the letter
+# (--preserve-root) is neither. Each lookahead reads options only, so it stops
+# at the first operand and a long run of options is read once.
+_RM_SPLIT_RF = (
+    r"\brm(?=(?:\s++-[\w-]++)*?\s++(?:-[a-z]*r|--recursive\b))"
+    r"(?=(?:\s++-[\w-]++)*?\s++(?:-[a-z]*f|--force\b))"
+)
+# dd reading or writing a file whatever the order of its key=value operands
+# (`dd of=/dev/disk0 if=/dev/zero`, `dd bs=1m if=...`), and writing with of=
+# alone (`cat img | dd of=/dev/disk0`).
+_DD_FILE = r"\bdd\s++(?:[a-z]++=\S*+\s++)*(?:if|of)="
 DENY_TEXT = re.compile(
-    r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|"
+    r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|"
+    rf"{_RM_SPLIT_RF}|"
+    rf"\bsudo\b|\bmkfs\b|{_DD_FILE}|:\(\)\s*\{{|"
     rf"{_REMOTE_SCRIPT}|\bdiskutil\s+erase|csrutil\s+disable)",
     re.I | re.M,
 )
