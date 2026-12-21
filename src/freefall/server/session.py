@@ -37,7 +37,7 @@ from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
 from ..safety import egress
 from ..safety.gate import TypedLine
-from ..tasks import TaskStore
+from ..tasks import Task, TaskStore
 from ..tasks.routines import Recording
 from ..elements import ElementStore
 from ..types import Frame
@@ -744,6 +744,20 @@ class Session:
         log(f"push to talk: {short} {redact(detail)}" if detail != short else f"push to talk: {short}")
         await self.emit("error", code="audio", message=short, **({"speech_fallback": True} if fallback else {}))
 
+    def _lookup_task(self, key: object) -> Task | None:
+        """The task a client or MCP id names, or None. Never truncates a
+        fractional id or reads True as task 1, and never hands SQLite an
+        integer past its signed 64-bit range (OverflowError). Clients may send
+        the id as a string of ASCII decimal digits (protocol: integer|string)."""
+        if isinstance(key, str) and key.isascii() and key.isdecimal():
+            digits = key.lstrip("0")
+            if not digits or len(digits) > 19:
+                return None
+            key = int(digits)
+        if type(key) is not int or not 0 < key < 2**63:
+            return None
+        return self.tasks.get(key)
+
     async def receive(self, msg):
         if isinstance(msg, bytes):
             self.media(msg)
@@ -895,14 +909,15 @@ class Session:
                     raise ValueError("element tables need a client with a target app")
                 self.elements.receive(d)
             case "task.activate" | "task.dismiss" | "task.finish":
-                key = int(d["task_id"])
-                if not self.tasks.get(key):
+                task = self._lookup_task(d["task_id"])
+                if task is None:
                     raise ValueError("unknown task")
+                key = task.id
                 if self.current == key or (event["type"] == "task.activate" and self.job and not self.job.done()):
                     await self.stop()
                 if event["type"] == "task.activate":
                     # Re-activation keeps the task's origin: a model-added task stays "model".
-                    await self.start(self.tasks.get(key).title, key=key, user=key in self.user_tasks)
+                    await self.start(task.title, key=key, user=key in self.user_tasks)
                 else:
                     self.tasks.done(key)
                     self.asked.discard(key)  # the user closed it: no longer waiting
@@ -1813,7 +1828,7 @@ class Session:
             case "tasks":
                 return [self.describe_mcp(t) for t in self.tasks.list()]
             case "task_status":
-                t = self.tasks.get(args["id"])
+                t = self._lookup_task(args["id"])
                 if t is None:
                     # Ids are unique per brain, and each brain process starts
                     # in its own block, so this is an id from an earlier app
