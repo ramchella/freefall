@@ -14,9 +14,12 @@ struct Step: Identifiable, Codable, Equatable {
     var status: Status
     var ok = true
     var via = ""
+    var error: String?  // why a failed step was refused, kept for History (upstream #1297)
     var see: Double?, send: Double?, think: Double?, act: Double?, app: Double?, check: Double?
     var waitedMs: Double?  // confirmation wait inside Act
     var totalMs: Double { [see, send, think, act, app, check].compactMap { $0 }.reduce(0, +) }
+    /// The plain words, with the refusal reason when the step failed.
+    var detail: String { error.map { "\(text): \($0)" } ?? text }
 }
 
 struct TaskRecord: Identifiable, Codable, Equatable {
@@ -1669,7 +1672,8 @@ final class AppState: ObservableObject {
     }
 
     func commandDone(_ c: WireCommand, _ out: ExecOutcome) {
-        var s = Step(id: c.cmd_id, line: c.line, text: Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via)
+        var s = Step(id: c.cmd_id, line: c.line, text: Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via,
+                     error: out.ok ? nil : out.error)
         if let w = confirmStarted.removeValue(forKey: c.cmd_id) { s.waitedMs = Date().timeIntervalSince(w) * 1000 }
         TaskBook.record(s, session: brainSession, in: &tasks)
     }
