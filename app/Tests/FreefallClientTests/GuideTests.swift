@@ -304,3 +304,13 @@ final class FakeSink: PCMSink {
         #expect(!errors.value.joined().contains("sk-secret"))
     }
 }
+
+/// Upstream #1612/#1710: the log names the on-device voice only when it is used.
+@Suite struct CloudVoiceFailureMessageTests {
+    @Test func onlyAnUnplayedLineWithAFallbackClaimsTheOnDeviceVoice() {
+        let e = URLError(.networkConnectionLost)
+        #expect(OpenAISpeech.failureMessage(e, played: false, hasFallback: true).hasSuffix("using the on-device voice"))
+        #expect(!OpenAISpeech.failureMessage(e, played: true, hasFallback: true).contains("on-device"))
+        #expect(!OpenAISpeech.failureMessage(e, played: false, hasFallback: false).contains("on-device"))
+    }
+}
