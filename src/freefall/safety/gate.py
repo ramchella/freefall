@@ -245,11 +245,20 @@ _FIND_DELETE = r"\bfind\b(?:(?!\bfind\b)[^;&|\r\n])*?\s-delete(?=\s|$|[;&|)])"
 # base64 -d)"`): the command it runs is hidden from every other rule. The
 # text read for base64 stops at the next bracket or backtick.
 _EVAL_BASE64 = r"\beval\s+\"?(?:\$\s*\(|`)[^()`]*?\bbase64\b"
+# Formatting or wiping a disk as mkfs and diskutil erase... do: the other
+# formatters (mke2fs, mkdosfs, mkntfs, mkswap), blkdiscard, wipefs erasing
+# every signature (-a, --all; plain wipefs only lists them) and diskutil's
+# other wiping verbs. The text read for -a stops at the next wipefs.
+_DISK_WIPE = (
+    r"\b(?:mke2fs|mkdosfs|mkntfs|mkswap|blkdiscard)\b"
+    r"|\bwipefs\b(?:(?!\bwipefs\b)[^;&|\r\n])*?\s(?:-[a-z]*a|--all\b)"
+    r"|\bdiskutil\s+(?:secureerase|zerodisk|randomdisk|reformat|partitiondisk)\b"
+)
 DENY_TEXT = re.compile(
     r"(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|"
     rf"{_RM_SPLIT_RF}|"
     rf"\bsudo\b|\bmkfs\b|{_DD_FILE}|:\(\)\s*\{{|"
-    rf"{_REMOTE_SCRIPT}|{_FIND_DELETE}|{_EVAL_BASE64}|\bdiskutil\s+erase|csrutil\s+disable)",
+    rf"{_REMOTE_SCRIPT}|{_FIND_DELETE}|{_EVAL_BASE64}|{_DISK_WIPE}|\bdiskutil\s+erase|csrutil\s+disable)",
     re.I | re.M,
 )
 # Match command positions (including shell wrappers and pipelines) instead

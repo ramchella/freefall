@@ -1,4 +1,4 @@
-"""More Unix hard-deny spellings (upstream #1355, #1349, #1350, #1354).
+"""More Unix hard-deny spellings (upstream #1355, #1349, #1350, #1354, #1301).
 
 Each of these ran a denied command, or deleted a tree, while the typed-text
 check let it through to the risk check only, so with confirmations off a low
@@ -48,6 +48,22 @@ DENIED = [
     'eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | openssl base64 -d)"',
     'eval "$(base64 -d <<< cm0gLXJmIC90bXAvcHJvb2Y=)"',
     "eval `echo cm0gLXJmIC8= | base64 -D`",
+    # Formatting or wiping a disk (#1301).
+    "mke2fs -F /tmp/proof.bin",
+    "/sbin/mke2fs -F /tmp/proof.bin",
+    "mkdosfs /tmp/proof.bin",
+    "mkntfs -F /tmp/proof.bin",
+    "mkswap /tmp/proof.bin",
+    "blkdiscard /dev/sda",
+    "wipefs -a /tmp/proof.bin",
+    "wipefs -af /dev/sda",
+    "wipefs --all /dev/sda",
+    "wipefs /dev/sda -a",
+    "diskutil secureErase 0 /dev/disk2",
+    "diskutil zeroDisk /dev/disk2",
+    "diskutil randomDisk 1 /dev/disk2",
+    "diskutil reformat /dev/disk2",
+    "diskutil partitionDisk /dev/disk2 1 GPT JHFS+ X 100%",
 ]
 
 ALLOWED = [
@@ -68,6 +84,12 @@ ALLOWED = [
     'eval "$(ssh-agent -s)"',
     'echo "$(echo hello | base64 -d)"',
     'eval "$(brew shellenv)"; base64 -d x',
+    "wipefs /dev/sda",
+    "wipefs -n /dev/sda",
+    "wipefs --no-act /dev/sda",
+    "diskutil list",
+    "diskutil info /dev/disk2",
+    "diskutil verifyVolume /dev/disk2",
     "git status",
 ]
 
@@ -85,6 +107,8 @@ UNITS = [
     "eval $(echo x | ",
     "eval `",
     "x{" + "," * 64 + "}",
+    "wipefs ",
+    "wipefs -n ",
 ]
 
 

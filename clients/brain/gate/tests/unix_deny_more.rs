@@ -1,4 +1,4 @@
-//! More Unix hard-deny spellings (upstream #1355, #1349, #1350, #1354);
+//! More Unix hard-deny spellings (upstream #1355, #1349, #1350, #1354, #1301);
 //! tests/test_gate_unix_deny_more.py checks the Python gate, and the parity
 //! fixture holds these texts too.
 
@@ -36,6 +36,22 @@ const DENIED: &[&str] = &[
     r#"eval "$(echo cm0gLXJmIC90bXAvcHJvb2Y= | openssl base64 -d)""#,
     r#"eval "$(base64 -d <<< cm0gLXJmIC90bXAvcHJvb2Y=)""#,
     r#"eval `echo cm0gLXJmIC8= | base64 -D`"#,
+    // Formatting or wiping a disk (#1301).
+    r"mke2fs -F /tmp/proof.bin",
+    r"/sbin/mke2fs -F /tmp/proof.bin",
+    r"mkdosfs /tmp/proof.bin",
+    r"mkntfs -F /tmp/proof.bin",
+    r"mkswap /tmp/proof.bin",
+    r"blkdiscard /dev/sda",
+    r"wipefs -a /tmp/proof.bin",
+    r"wipefs -af /dev/sda",
+    r"wipefs --all /dev/sda",
+    r"wipefs /dev/sda -a",
+    r"diskutil secureErase 0 /dev/disk2",
+    r"diskutil zeroDisk /dev/disk2",
+    r"diskutil randomDisk 1 /dev/disk2",
+    r"diskutil reformat /dev/disk2",
+    r"diskutil partitionDisk /dev/disk2 1 GPT JHFS+ X 100%",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -56,6 +72,12 @@ const ALLOWED: &[&str] = &[
     r#"eval "$(ssh-agent -s)""#,
     r#"echo "$(echo hello | base64 -d)""#,
     r#"eval "$(brew shellenv)"; base64 -d x"#,
+    r"wipefs /dev/sda",
+    r"wipefs -n /dev/sda",
+    r"wipefs --no-act /dev/sda",
+    r"diskutil list",
+    r"diskutil info /dev/disk2",
+    r"diskutil verifyVolume /dev/disk2",
     "git status",
 ];
 
@@ -71,6 +93,8 @@ const UNITS: &[&str] = &[
     "eval $(",
     "eval $(echo x | ",
     "eval `",
+    r"wipefs ",
+    r"wipefs -n ",
 ];
 
 #[test]
