@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -57,6 +57,19 @@ DENIED = [
     "Get-Item HKCU:\\Software\\X | Remove-ItemProperty -Name Y",
     'powershell -c "Remove-ItemProperty HKCU:\\Software\\X -Name Y"',
     "cmd /c Remove-ItemProperty HKCU:\\Software\\X -Name Y",
+    # Stop-Process's aliases spps and kill (#1302).
+    "spps -Id 1",
+    "spps -Name notepad",
+    'pwsh -Command "spps -Id 1"',
+    "kill -Id 1",
+    "kill 1234",
+    "kill 1234, 5678",
+    "kill -Force -Name notepad",
+    "kill -9 1234",
+    'pwsh -Command "kill -Id 1"',
+    'powershell -Command "kill 1"',
+    "cmd /c kill 1234",
+    "Get-Process; kill -Name notepad",
 ]
 
 ALLOWED = [
@@ -82,11 +95,18 @@ ALLOWED = [
     "New-ItemProperty -Path 'HKCU:\\Software\\X' -Name Y -Value 1",
     "echo Remove-ItemProperty",
     "RP is short for role-play",
+    "kill the process",
+    "Kill 2 birds with one stone",
+    "kill -l",
+    'pwsh -Command "Write-Output kill"',
+    'pwsh -Command "Get-Process notepad"',
+    "echo kill 1234",
+    "skill -Id 1",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty"]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty", "kill ", "kill -x ", "kill 1, ", "spps"]
 
 
 @pytest.mark.parametrize("text", DENIED)

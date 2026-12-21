@@ -280,6 +280,8 @@ DENY_TEXT = re.compile(
 # MATLAB's clear-screen command, so only the full name).
 # Remove-ItemProperty deletes a registry value as reg delete does (its alias
 # rp also starts ordinary text, "RP ...", so only the full name).
+# Stop-Process's aliases stop a process too: spps, and kill when it names
+# one (`kill 1234`, `kill -Id 1`, `kill -Name x`), not "kill 2 birds".
 # The .NET delete calls ([System.IO.File]::Delete(x), [IO.Directory]::Delete(x,
 # $true)) delete as del and rd do.
 # Invoke-Expression may take its argument in parentheses (`iex(iwr x)`,
@@ -296,7 +298,7 @@ DENY_TEXT = re.compile(
 _WIN_COMMANDS = (
     r"(?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher|remove-item|ri|rm|clear-disk|"
     r"initialize-disk|format-volume|remove-partition|remove-volume|stop-computer|restart-computer|stop-process|"
-    r"invoke-expression|iex|format|sc|reg|vssadmin|wmic|clear-content|remove-itemproperty)(?:\.exe|\.com)?\b"
+    r"invoke-expression|iex|format|sc|reg|vssadmin|wmic|clear-content|remove-itemproperty|spps)(?:\.exe|\.com)?\b"
 )
 # PowerShell reads a switch after -, / or a dash look-alike (en dash, em
 # dash, horizontal bar). Some of its switches take a value
@@ -378,8 +380,10 @@ WINDOWS_DENY_TEXT = re.compile(
             (?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher\s+/w|
                remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|
                remove-volume|stop-computer|restart-computer|stop-process|invoke-expression|iex|
-               clear-content|remove-itemproperty)
+               clear-content|remove-itemproperty|spps)
                (?:\.exe)?(?=[\s/;"']|$)
+          | kill(?:\.exe)?(?=(?:\s++-[\w-]++)*?\s++(?:-?\d++(?:\s*+,\s*+-?\d++)*+\s*+(?:$|[;&|)"'])
+                              |-(?:id|n\w*+|processname|inputobject)\b))
           | (?:invoke-expression|iex)\s*+\(
           | \[scriptblock\]::create\s*+\(
           | \[(?:system\.)?io\.(?:file|directory)\]::delete\s*+\(

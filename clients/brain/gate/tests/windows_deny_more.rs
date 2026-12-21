@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -44,6 +44,19 @@ const DENIED: &[&str] = &[
     r"Get-Item HKCU:\Software\X | Remove-ItemProperty -Name Y",
     r#"powershell -c "Remove-ItemProperty HKCU:\Software\X -Name Y""#,
     r"cmd /c Remove-ItemProperty HKCU:\Software\X -Name Y",
+    // Stop-Process's aliases spps and kill (#1302).
+    r"spps -Id 1",
+    r"spps -Name notepad",
+    r#"pwsh -Command "spps -Id 1""#,
+    r"kill -Id 1",
+    r"kill 1234",
+    r"kill 1234, 5678",
+    r"kill -Force -Name notepad",
+    r"kill -9 1234",
+    r#"pwsh -Command "kill -Id 1""#,
+    r#"powershell -Command "kill 1""#,
+    r"cmd /c kill 1234",
+    r"Get-Process; kill -Name notepad",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -69,6 +82,13 @@ const ALLOWED: &[&str] = &[
     r"New-ItemProperty -Path 'HKCU:\Software\X' -Name Y -Value 1",
     r"echo Remove-ItemProperty",
     r"RP is short for role-play",
+    r"kill the process",
+    r"Kill 2 birds with one stone",
+    r"kill -l",
+    r#"pwsh -Command "Write-Output kill""#,
+    r#"pwsh -Command "Get-Process notepad""#,
+    r"echo kill 1234",
+    r"skill -Id 1",
     "git status",
 ];
 
@@ -83,6 +103,10 @@ const UNITS: &[&str] = &[
     r"pwsh --",
     r"pwsh --x ",
     r"remove-itemproperty",
+    r"kill ",
+    r"kill -x ",
+    r"kill 1, ",
+    r"spps",
 ];
 
 #[test]
