@@ -22,6 +22,7 @@ from ..act.events import HeldState, OSEvent
 from ..act.executor import ExecResult, type_refusal
 from ..act.focus import FrontApp, bring_to_front
 from ..act.mapping import Mapping
+from ..capture.ring import sent_before
 from ..clock import ActionTiming, SessionClock
 from .. import draw
 from ..commands import (
@@ -2519,7 +2520,10 @@ class Brain:
             return True  # some fell out of the ring: their capture time is unknown
         for f in new:
             cap = f.meta.get("captured")
-            if not isinstance(cap, (int, float)) or isinstance(cap, bool) or cap >= client_t:
+            if isinstance(cap, (int, float)) and not isinstance(cap, bool):
+                if cap >= client_t:
+                    return True
+            elif not sent_before(f, client_t):  # no capture time: sent after the input, or unknown
                 return True
         return False
 

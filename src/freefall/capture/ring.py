@@ -160,4 +160,15 @@ def shows_after(f: Frame, t: float, client_t: float | None) -> bool:
     captured = f.meta.get("captured")
     if client_t is not None and isinstance(captured, (int, float)) and not isinstance(captured, bool):
         return captured > client_t
+    if client_t is not None and sent_before(f, client_t):
+        return False
     return f.t > t
+
+
+def sent_before(f: Frame, client_t: float) -> bool:
+    """The frame's own client timestamp (`client_ts`, when the client sent it;
+    `captured` is never later) is before the input was posted: it cannot show
+    the input, whenever its metadata arrives (upstream #2082). Strictly
+    before, so a coarse clock's tie (Windows) still counts as after."""
+    ts = f.meta.get("client_ts")
+    return isinstance(ts, (int, float)) and not isinstance(ts, bool) and ts < client_t
