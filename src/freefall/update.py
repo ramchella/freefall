@@ -468,6 +468,10 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
 
 
 # ---------------------------------------------------------------- download
+def _save_words(out_dir: Path, exc: OSError) -> str:
+    return f"The update could not be saved in {out_dir} ({exc.strerror or exc})."
+
+
 def download(
     current_version: str,
     to_dir: str | Path,
@@ -490,9 +494,12 @@ def download(
         raise UpdateError(found["message"])
     a = found.asset
     out_dir = Path(to_dir)
-    out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     final = out_dir / a.name
-    fd, part = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=out_dir)
+    try:
+        out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd, part = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=out_dir)
+    except OSError as exc:
+        raise UpdateError(_save_words(out_dir, exc)) from None
     ok = False
     try:
         digest = hashlib.sha256()
@@ -527,6 +534,8 @@ def download(
             )
         os.replace(part, final)
         ok = True
+    except OSError as exc:  # writing or renaming the file (disk full, permissions)
+        raise UpdateError(_save_words(out_dir, exc)) from None
     finally:
         if fd >= 0:
             os.close(fd)

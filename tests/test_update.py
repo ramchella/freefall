@@ -291,6 +291,21 @@ def test_download_verifies_and_writes_only_into_folder(gh, feed_dir, key, tmp_pa
     assert sorted(p.name for p in out_dir.iterdir()) == ["Freefall-macOS.dmg"]
 
 
+def test_a_download_that_cannot_be_saved_is_an_update_error(gh, feed_dir, key, tmp_path, monkeypatch):
+    priv, keys = key
+    release(feed_dir, "0.3.0", priv)
+    not_a_folder = tmp_path / "file"
+    not_a_folder.write_text("x")
+    with pytest.raises(UpdateError, match="could not be saved"):
+        update.download("0.2.0", not_a_folder, "macos-arm64", feed(gh, keys))
+
+    out_dir = tmp_path / "dl"
+    monkeypatch.setattr(update.os, "replace", Mock(side_effect=OSError(28, "No space left on device")))
+    with pytest.raises(UpdateError, match="No space left"):
+        update.download("0.2.0", out_dir, "macos-arm64", feed(gh, keys))
+    assert list(out_dir.iterdir()) == []
+
+
 def test_sha256_mismatch_refused_and_deleted(gh, feed_dir, key, tmp_path):
     priv, keys = key
     d = release(feed_dir, "0.3.0", priv)
