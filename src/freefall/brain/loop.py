@@ -2741,6 +2741,7 @@ class Brain:
                 # Overlap: the planner starts on the same frame while step_done
                 # judges it; the planner's commands wait for the answer.
                 self._hold = asyncio.Event()
+                early_task = self.task
                 early = asyncio.create_task(self._early_done())
             self._turn_mutated = False
             self._answered = False
@@ -2764,7 +2765,9 @@ class Brain:
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     raise
-                complete = p is not None and p >= self.cfg.early_done_threshold
+                # A verdict on a partial voice request says nothing about the
+                # final one that replaced it during the check (upstream #950).
+                complete = p is not None and p >= self.cfg.early_done_threshold and self.task == early_task
                 if complete or self.killswitch.stopped or self.interrupted.is_set():
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
@@ -2889,9 +2892,20 @@ class Brain:
                     result.status, result.summary = "unverified", summary
                     result.error = "model said done but its last action changed nothing on screen (no turns left)"
                     break
+                verified_task = self.task
                 p = await self._verify_done(summary) if self.cfg.verify_done else None
                 if self.killswitch.stopped:  # a stop during the check wins over its verdict
                     result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
+                    break
+                if self.task != verified_task:
+                    # The final voice transcript extended the request during the
+                    # check (upstream #950): the verdict judged the partial one.
+                    # add_utterance already told the planner the full request.
+                    self._done_summary = None
+                    if turn < self.cfg.max_turns:
+                        continue
+                    result.status, result.summary = "unverified", summary
+                    result.error = "the request changed while it was being checked (no turns left)"
                     break
                 if self.interrupted.is_set():
                     # The user took over: the verdict judged an old screen.
