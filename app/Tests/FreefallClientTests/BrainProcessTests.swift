@@ -202,9 +202,10 @@ import Testing
         #expect(own.url.absoluteString == "ws://127.0.0.1:\(port + 1)/v1/session")
         #expect(b.movedNote?.contains("Port \(port) is used by another program") == true)
         #expect(b.movedNote?.contains("listens on \(port + 1)") == true)
-        // Our brain answers the check; the other program never did.
-        #expect(BrainProcess.probe(host: "127.0.0.1", port: port + 1))
-        #expect(!BrainProcess.probe(host: "127.0.0.1", port: port))
+        // Our brain answers the check as owner-only (it serves only this
+        // launcher, upstream #1739); the other program never answers.
+        #expect(BrainProcess.listener(host: "127.0.0.1", port: port + 1) == .ownerOnly)
+        #expect(BrainProcess.listener(host: "127.0.0.1", port: port) == .other)
         // Asked again for the same URL: the same brain, not a third port.
         let pid = b.process?.processIdentifier
         #expect(ensure(b, url: url, spec: "fake:demo", keys: { [:] }) == .started)
@@ -236,16 +237,23 @@ import Testing
         b.stop()
     }
 
-    @Test(.enabled(if: BrainProcessTests.hasVenv)) func aFreefallBrainSomeoneElseStartedIsRecognisedAndGetsNoKeys() {
+    /// Another launcher's brain (started with its owner token) serves only that
+    /// launcher and answers the probe "owner-only" (upstream #1739): ours is
+    /// never handed to it. Ours starts on the next free port with our keys,
+    /// and the note names another Freefall session, not "another program".
+    @Test(.enabled(if: BrainProcessTests.hasVenv)) func anotherLaunchersOwnerOnlyBrainMovesOursToTheNextPort() {
         let theirs = repoBrain("theirs")
-        let port = freePort()
+        let port = freePortPair()
         #expect(theirs.start(host: "127.0.0.1", port: port, providerSpec: "fake:demo", keys: [:]) == .started)
         defer { theirs.stop() }
-        #expect(BrainProcess.probe(host: "127.0.0.1", port: port))
+        #expect(BrainProcess.listener(host: "127.0.0.1", port: port) == .ownerOnly)
+        #expect(!BrainProcess.probe(host: "127.0.0.1", port: port))
         let b = repoBrain("ours")
+        defer { b.stop() }
         var asked = false
-        #expect(ensure(b, port: port, spec: "fake:demo", keys: { asked = true; return [:] }) == .alreadyRunning)
-        #expect(!asked && !b.running)
+        #expect(ensure(b, port: port, spec: "fake:demo", keys: { asked = true; return [:] }) == .started, "log: \(b.logTail())")
+        #expect(asked && b.running && b.listeningPort == port + 1)
+        #expect(b.movedNote?.contains("used by another Freefall session") == true)
     }
 
     @Test(.enabled(if: BrainProcessTests.hasVenv)) func startsTheRepoBrainAndStopsIt() {

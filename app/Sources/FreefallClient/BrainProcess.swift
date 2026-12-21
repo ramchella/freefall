@@ -37,6 +37,10 @@ public final class BrainProcess {
     public var readingKeys: Bool { readingKeysFlag.withLock { $0 } }
     /// Is the program on host:port a Freefall brain? Replaced in tests.
     public var isFreefallBrain: (String, Int) -> Bool = { BrainProcess.probe(host: $0, port: $1) }
+    /// Is the program on host:port another launcher's owner-only brain? Replaced in tests.
+    public var isOwnerOnlyBrain: (String, Int) -> Bool = { BrainProcess.listener(host: $0, port: $1) == .ownerOnly }
+    /// What held the asked port when ours moved: named in `movedNote`.
+    private var movedBecauseOfFreefall = false
     /// How many ports after the brain URL's port are tried when another
     /// program holds it (8766 to 8775 for the default 8765).
     public static let fallbackPorts = 10
@@ -132,8 +136,8 @@ public final class BrainProcess {
         tokenLock.lock()
         defer { tokenLock.unlock() }
         guard running, let o = owner, o.port != o.requested else { return nil }
-        return "Port \(o.requested) is used by another program (not a Freefall brain), so Freefall's brain "
-            + "listens on \(o.port) this time."
+        let by = movedBecauseOfFreefall ? "another Freefall session" : "another program (not a Freefall brain)"
+        return "Port \(o.requested) is used by \(by), so Freefall's brain listens on \(o.port) this time."
     }
 
     private func setOwner(_ value: (token: String, host: String, port: Int, requested: Int)?) {
@@ -199,8 +203,10 @@ public final class BrainProcess {
                     DispatchQueue.main.async { done(.alreadyRunning) }
                     return
                 }
-                // Another program holds the port (Docker Desktop, public #1048):
-                // never used as the brain. Ours starts on the next free port.
+                // Another program holds the port (Docker Desktop, public #1048),
+                // or another launcher's owner-only brain: never used as the
+                // brain. Ours starts on the next free port.
+                movedBecauseOfFreefall = isOwnerOnlyBrain(ep.host, ep.port)
                 let next = Self.nextFreePort(after: ep.port, count: Self.fallbackPorts) {
                     !Self.listening(host: ep.host, port: $0)
                 }
@@ -230,8 +236,18 @@ public final class BrainProcess {
     /// server or any other program, without a session, keys or a frame.
     /// Never through a proxy; `timeout` caps the whole check.
     public static func probe(host: String, port: Int, timeout: TimeInterval = 1) -> Bool {
+        listener(host: host, port: port, timeout: timeout) == .freefall
+    }
+
+    /// What holds host:port. A brain started with an owner token (by another
+    /// launcher or user) closes the probe with 1008 "owner-only" (upstream
+    /// #1739): it serves only its launcher, so ours starts on the next free
+    /// port, as the Rust clients do (clients/core owner.rs).
+    public enum Listener: Equatable, Sendable { case freefall, ownerOnly, other }
+
+    public static func listener(host: String, port: Int, timeout: TimeInterval = 1) -> Listener {
         let h = host.contains(":") ? "[\(host)]" : host
-        guard let url = URL(string: "ws://\(h):\(port)/v1/freefall-probe") else { return false }
+        guard let url = URL(string: "ws://\(h):\(port)/v1/freefall-probe") else { return .other }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.connectionProxyDictionary = [:]
@@ -239,12 +255,13 @@ public final class BrainProcess {
         defer { session.invalidateAndCancel() }
         let task = session.webSocketTask(with: url)
         let lock = NSLock()
-        var answer = false
+        var answer = Listener.other
         let finished = DispatchSemaphore(value: 0)
         task.receive { _ in
             let reason = task.closeReason.map { String(decoding: $0, as: UTF8.self) }
-            let isBrain = task.closeCode.rawValue == 1008 && reason == "expected /v1/session"
-            lock.withLock { answer = isBrain }
+            let kind: Listener = task.closeCode.rawValue != 1008 ? .other
+                : reason == "expected /v1/session" ? .freefall : reason == "owner-only" ? .ownerOnly : .other
+            lock.withLock { answer = kind }
             finished.signal()
         }
         task.resume()
