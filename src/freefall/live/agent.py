@@ -447,6 +447,14 @@ class LiveAgent:
         hold = getattr(self.s, "frame_hold", None)
         return hold is not None and hold(f) is not None
 
+    def _held_error(self, f: Frame | None = None) -> dict | None:
+        """The refusal for check and find while the client holds frames, or
+        when `f` (default: the newest) is from before the hold cleared: the
+        last frame may be stale, so nothing is judged or located on it."""
+        if getattr(self.s, "frames_held", None) is None and not self.frame_held(f or self.s.ring.newest()):
+            return None
+        return {"ok": False, "error": self.s.held_message()}
+
     async def _frames(self) -> None:
         """Change-gated frames at <= the backend's fps (paced by activity);
         crops of small changes for backends that bill each image separately."""
@@ -805,6 +813,8 @@ class LiveAgent:
         return found
 
     async def tool_find(self, target: str = "") -> dict:
+        if (held := self._held_error()) is not None:
+            return held
         f = await self._find_target(target, wait_s=0.6)
         if f is None:
             return {"ok": True, "found": False, "target": target}
@@ -1069,6 +1079,8 @@ class LiveAgent:
         frame = self.s.ring.newest()
         if self.last_act_t is not None:
             frame = await self.s.ring.wait_for(lambda f: f.t > self.last_act_t, timeout=2)
+        if (held := self._held_error(frame)) is not None:
+            return held
         if frame is None:
             return {"ok": False, "error": "no current screen frame"}
         question = question or "Is the task done?"

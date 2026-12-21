@@ -180,3 +180,30 @@ def test_an_instant_command_does_nothing_and_names_a_hold_that_lasts():
             assert not s.acted
 
     asyncio.run(run())
+
+
+def test_live_check_and_find_do_nothing_while_frames_are_held():
+    # Upstream #1231: check judged, and find located, on the stale pre-hold frame.
+    from unittest.mock import AsyncMock
+
+    from test_live import local_session
+
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            s.note_frames_held(HELD)
+            s.live.decider.decide = AsyncMock()
+            s.live.resolver.find = AsyncMock()
+            checked = await s.live.tool_check("Is it saved?")
+            found = await s.live.tool_find("Search button")
+            s.live.decider.decide.assert_not_awaited()
+            s.live.resolver.find.assert_not_awaited()
+            return checked, found
+        finally:
+            await s.live_stop()
+
+    checked, found = asyncio.run(run())
+    for result in (checked, found):
+        assert not result["ok"]
+        assert result["error"].startswith("held: the app is not sending the screen") and HELD in result["error"]
