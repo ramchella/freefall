@@ -119,3 +119,19 @@ def test_app_skips_just_the_repeated_line_and_finishes_the_check(rest):
             await s.close()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "starts, status, strokes",
+    [([100, 120, 140], "max_turns", 3), ([100, 100, 120, 120, 120], "stuck", 4)],
+)
+def test_mouse_strokes_repeat_only_at_the_same_start_point(starts, status, strokes):
+    # Upstream #823: `move` is not an action the repeat guard records, so three
+    # thin strokes starting at different points (the screen change counter can
+    # stay flat) read as three identical `hold mouse left` lines.
+    scripts = [f"move {x} 100\nhold mouse left\nmove 150 105\nmove 160 100\nrelease mouse\n" for x in starts]
+    brain, _, backend, _ = _live(scripts, max_turns=len(starts))
+    result = asyncio.run(brain.run("draw curves on the canvas"))
+    kinds = [e.kind for e in backend.posted]
+    assert result.status == status and result.turns == len(starts)
+    assert kinds.count("mouse_down") == kinds.count("mouse_up") == strokes

@@ -2307,7 +2307,13 @@ class Brain:
         turns ran these same actions and this turn is starting a third copy."""
         i = len(self._turn_keys)
         self._turn_actions.append(cmd.as_written)
-        self._turn_keys.append(action_key(cmd))
+        key = action_key(cmd)
+        if cmd.verb == "hold" and cmd.args.get("key") == "mouse":
+            # `move` is not recorded, so a mouse press is keyed by where it
+            # lands: strokes from different start points are new actions
+            # (upstream #823). _plan has usually recorded the point already.
+            key += f" at {self._hold_points.get(id(cmd), self._pointer_at)}"
+        self._turn_keys.append(key)
         return self._repeat_streak >= 1 and self._turn_keys == self._prev_keys[: i + 1]
 
     def _after_repeat(self, changes0: int | None, result: RunResult) -> bool:
