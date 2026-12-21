@@ -247,6 +247,8 @@ Live mode keeps one realtime multimodal model connected: it hears you continuous
 
 Turn it on with **Live** in the app's popover, or headless with `app/build/freefall-client connect --target-app FixtureApp --mode background --live`. The headless client sends no microphone audio: Live sees the screen but does not hear you, so it is for tests and benchmarks, and its optional overlay never shows Listening. To talk to Live, use the app. `freefall bench live` compares Live mode with the planner loop on `FixtureApp`. It reports the runs, success rate, and median and p95 latencies. For the first action it also splits the time into capture to model response, model response to input posted, and posted to result back. Add `--clients headless,overlay` to run the same requests with the companion overlay the app shows. Every run, failures included, goes to `results.json`.
 
+**Hands-free on this Mac.** Without a Live model, **Hands-free** in the popover (or Settings > Voice) keeps the microphone open and handles each thing you say like a push to talk, with no talk keys. It needs a speech model on this Mac (Settings > Voice > Speech recognition), so your voice never leaves the Mac; the brain refuses it otherwise. Say "stop" to stop. Freefall does not listen while it speaks, nor for 400 ms after. Off by default.
+
 Live mode is a preview. Results with real models are still being measured, and the OpenAI Realtime backend has not been run against the live API yet.
 
 ## The macOS app

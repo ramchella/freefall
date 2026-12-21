@@ -71,6 +71,35 @@ import FreefallCore
         #expect(b.log.isEmpty)
     }
 
+    /// The brain answered by voice (confirm.resolved): the pill closes without
+    /// a confirm.reply of its own, says how it was answered, and leaves the
+    /// waiting state without the auto-decline a state change would send.
+    @Test func aVoiceAnswerFromTheBrainClosesThePillWithoutReplying() {
+        for approved in [true, false] {
+            let (m, b) = model()
+            var shown: [String] = []
+            var decisions: [String] = []
+            m.onShown = { kind, text in shown.append("\(kind): \(text)") }
+            m.onConfirmDecision = { _, d in decisions.append(d) }
+            m.resolveConfirm(id: "other", approved: approved)  // another pill's answer: ignored
+            #expect(m.confirm != nil)
+            m.resolveConfirm(id: "c1", approved: approved, source: .voice)
+            #expect(m.confirm == nil && b.answers.isEmpty)  // the brain already has it
+            #expect(decisions == [approved ? "approved_voice" : "declined_voice"])
+            #expect(m.labelText == (approved ? "Approved by voice" : "Not approved"))
+            #expect(m.bubble?.text == m.labelText)
+            #expect(!shown.contains { $0.hasPrefix("confirm.auto_declined") })
+            #expect(b.log == ["confirmation c1 \(approved ? "approved" : "declined") (voice)"])
+        }
+    }
+
+    /// Push to talk problems while the pill waits leave it up.
+    @Test func pushToTalkErrorsKeepTheApproval() {
+        #expect(ClientSession.keepsApproval("audio"))
+        #expect(ClientSession.keepsApproval("audio_empty"))
+        #expect(!ClientSession.keepsApproval("missing_key"))
+    }
+
     /// Return still on its way from the agent's typed line must not press Now:
     /// the pill has Esc for Cancel and no default action. (Read from the
     /// source: SwiftUI does not expose a view's shortcuts.)

@@ -436,6 +436,15 @@ class SessionBrain(Brain):
     diag_task = None  # the session task this brain plans (None: a Live act or insert)
     _DIAG_PLAIN = ("provider", "model", "finish_reason", "error_category", "outcome")
 
+    def focus_reaches_keys(self) -> bool:
+        """Review: the client reads focus in the target app (Private mode) or the
+        front app (no target). In Drive keys go to the front app, and with a target
+        app they go to it; in Background with no target they go to the app under the
+        pointer or last clicked, which need not be the front one, so a front app's
+        text field proves nothing there."""
+        s = self.executor.s
+        return s.mode == "drive" or bool(s.target_app and s.private_capture)
+
     def _log(self, type_, **fields):
         super()._log(type_, **fields)
         diag = getattr(getattr(self.executor, "s", None), "diag", None)
@@ -700,6 +709,14 @@ class SessionBrain(Brain):
                 "live.diagnostic", stage="focus_check", outcome=outcome, ms=round((time.monotonic() - start) * 1000)
             )
         return outcome == "known"
+
+    async def read_focus(self):
+        """The client's focus read after every line sent so far settled
+        (`refresh_focus`), as `client_focus()`; None from a client without
+        `ax.focus`, or when no fresh report came."""
+        if "ax.focus" not in self.executor.s.capabilities:
+            return None
+        return self.client_focus() if await self.refresh_focus() else None
 
     async def _turn(self, turn):
         if "ax.focus" in self.executor.s.capabilities and self.client_focus() is None:

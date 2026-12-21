@@ -112,6 +112,22 @@ class EnergyVAD:
             self._pre = []
         return out
 
+    @property
+    def active(self) -> bool:
+        """An utterance is open."""
+        return self._active
+
+    def drop(self) -> None:
+        """Forget the open utterance and any speech leading up to one; the
+        noise floor stays (hands-free listening while Freefall speaks)."""
+        self._active = False
+        self._buf = bytearray()
+        self._pre = []
+        self._voiced_samples = 0
+        self._silent_samples = 0
+        self._steady_samples = 0
+        self._peak_db = -120.0
+
     def utterance(self) -> bytes:
         """The open utterance so far (pre-roll included), or b"" between utterances."""
         return bytes(self._buf) if self._active else b""

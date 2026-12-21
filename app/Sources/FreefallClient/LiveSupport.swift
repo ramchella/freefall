@@ -55,6 +55,7 @@ public enum AXSearch {
     /// each listed element with its AX handle.
     static func collect(of a: NSRunningApplication?, mapping: Mapping?, limit: Int, maxNodes: Int, focusedWindowOnly: Bool = false) -> (String?, [(AXNode, AXElementInfo)]) {
         guard let a, let m = mapping else { return (nil, []) }
+        ElectronAccessibility.enable(for: a)  // an Electron app's tree, once per process
         let root = AXNode.application(pid: a.processIdentifier)
         var out: [(AXNode, AXElementInfo)] = []
         let windows = focusedWindowOnly ? root.node(kAXFocusedWindowAttribute).map { [$0] } ?? [] : root.allWindows
@@ -162,6 +163,9 @@ public enum AXSearch {
     /// Call it off the main thread: an app that hangs answers late.
     public static func focus(of a: NSRunningApplication?, allowSystemFocus: Bool = false) -> (role: String, title: String, context: String)? {
         guard let a else { return nil }
+        // An Electron app (ClickUp, Slack) names its focused text input only
+        // once its accessibility tree is on.
+        ElectronAccessibility.enable(for: a)
         let root = AXNode.application(pid: a.processIdentifier)
         AXUIElementSetMessagingTimeout(root.element, 0.1)
         let element = root.focused ?? root.node(kAXFocusedWindowAttribute)?.focused
@@ -274,6 +278,9 @@ public final class VoicePlayer {
             }
         }
     }
+
+    /// Audio is scheduled that the output has not played back yet.
+    public var isPlaying: Bool { started && lock.withLock { scheduled > played } }
 
     /// Barge-in: drop whatever is still queued. `reason` names who asked.
     public func flush(reason: String) {

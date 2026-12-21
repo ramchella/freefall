@@ -59,6 +59,21 @@ on one side and not here fails the tests.
   that draws clears its drawings on one Esc and says so (`draw.event` cleared).
 - Drawings never post input and are never drawn over a password field.
 - A client without UI denies every `confirm.request`.
+- A spoken answer can settle a waiting `confirm.request`. A whole utterance
+  that is only "no" (or "cancel", "stop") always declines it. One that is only
+  "yes" approves it only when the client said the line out loud itself first,
+  from the request's `summary` alone ("Freefall needs your OK: <summary>. Say
+  yes or no.", on-device voice, Live voice paused) and sent `confirm.announced`
+  when that finished; the speech must begin at least 0.3 s after it arrived
+  (push to talk: the talk keys' `talk_ms` in `input.audio.end`; Live: a final
+  transcript or VAD end, never a partial), while Freefall was not speaking and
+  not in the last second of the client's countdown. Anything else is "Not
+  counted, say it again after the question." The brain resolves it like a
+  `confirm.reply` (the first answer wins; a later one is logged and changes
+  nothing) and sends `confirm.resolved` (source `voice`) so the client closes
+  its pill without replying. For 5 s after an approval closes, a bare "yes",
+  "no" or "ok" answers nothing and starts no task ("No question is waiting.").
+  Typed text never answers one.
 - The brain listens on loopback only unless the user opts into a remote brain.
 
 ## Saved routines
@@ -78,6 +93,21 @@ the app, window and element again before acting on a numbered control.
 Wait for `session.created.routines == true` before sending `routines.set`.
 That message replaces the named plans in this session only. An empty list
 clears them. Registration never starts a task or reads another client's files.
+
+## Hands-free listening
+
+Wait for `session.created.handsfree == true` before sending `handsfree.set`
+(an older brain refuses events it does not know; the app hides the switch).
+`{"on": true}` asks the brain to cut the open microphone into utterances; the
+brain answers `handsfree.state`. It refuses (`on: false` with `error`) unless
+speech-to-text runs on this computer, so no audio leaves it. Open the
+microphone only after `on: true`, stream `audio_in` as in Live, and close it
+before sending `{"on": false}`. Each utterance (energy VAD: 120 ms of speech
+opens it, 700 ms of quiet ends it, 30 s at most, under 300 ms of speech is
+dropped) is handled like a push to talk: a stop word stops, anything else
+replaces the user's running task. Report `client.state.speaking` while
+Freefall's own voice plays and send no audio then: the brain drops what it was
+hearing and ignores audio until 400 ms after it stops.
 
 In Private mode, the last `task.updated` for a successful, user-started
 planner task can include a `routine` candidate. Offer it for review before

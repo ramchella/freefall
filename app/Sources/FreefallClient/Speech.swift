@@ -15,6 +15,8 @@ public protocol SpeechEngine: AnyObject {
     func speak(_ text: String)
     /// Stop now and drop everything queued.
     func stop()
+    /// A line is playing or queued (hands-free hears nothing then).
+    var isSpeaking: Bool { get }
 }
 
 /// What the user picked in Settings > Voice.
@@ -93,6 +95,8 @@ public final class SystemSpeech: SpeechEngine {
     }
 
     public func stop() { synth.stopSpeaking(at: .immediate) }
+
+    public var isSpeaking: Bool { synth.isSpeaking }
 
     /// Installed voices for the Settings picker: (identifier, "Name (language)").
     public static var voices: [(id: String, name: String)] {
@@ -224,6 +228,11 @@ public final class OpenAISpeech: SpeechEngine {
         return queue.removeFirst()
     }
 
+    public var isSpeaking: Bool {
+        let pending = lock.withLock { worker != nil }
+        return pending || (sink as? VoicePlayer)?.isPlaying == true || fallback?.isSpeaking == true
+    }
+
     func current(_ gen: Int) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -292,4 +301,46 @@ public final class OpenAISpeech: SpeechEngine {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
+}
+
+// MARK: - Approvals said out loud
+
+/// Says a waiting approval out loud (voice approvals), with the on-device
+/// voice whatever Settings > Voice says: before a spoken "yes" can count, the
+/// user must have heard from Freefall itself, not from a model, exactly which
+/// line it approves.
+public protocol AnnouncementVoice: AnyObject {
+    /// Queue `text`; `done(true)` once it was spoken to the end,
+    /// `done(false)` when it was stopped first. Called on the main queue.
+    func announce(_ text: String, done: @escaping (Bool) -> Void)
+    /// Stop now and drop everything queued (each queued line gets done(false)).
+    func stop()
+}
+
+public final class SystemAnnouncer: NSObject, AnnouncementVoice, AVSpeechSynthesizerDelegate {
+    let synth = AVSpeechSynthesizer()
+    let line: SystemSpeech
+    private var waiting: [ObjectIdentifier: (Bool) -> Void] = [:]
+
+    public init(voice: String? = nil, rate: Double = 0.5) {
+        line = SystemSpeech(voice: voice, rate: rate)
+        super.init()
+        synth.delegate = self
+    }
+
+    public func announce(_ text: String, done: @escaping (Bool) -> Void) {
+        guard let u = line.utterance(text) else { done(false); return }
+        waiting[ObjectIdentifier(u)] = done
+        synth.speak(u)
+    }
+
+    public func stop() { synth.stopSpeaking(at: .immediate) }
+
+    private func finish(_ u: AVSpeechUtterance, _ spoken: Bool) {
+        let id = ObjectIdentifier(u)
+        DispatchQueue.main.async { [weak self] in self?.waiting.removeValue(forKey: id)?(spoken) }
+    }
+
+    public func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finish(u, true) }
+    public func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { finish(u, false) }
 }

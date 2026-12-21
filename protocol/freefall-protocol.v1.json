@@ -72,11 +72,12 @@
       "properties": {
         "type": {"enum": [
           "session.create", "input.text.append", "input.audio.end", "computer.command.results", "computer.input.nack",
-          "task.activate", "task.dismiss", "task.finish", "confirm.reply", "client.state", "media.frame.meta",
+          "task.activate", "task.dismiss", "task.finish", "confirm.reply", "confirm.announced", "client.state", "media.frame.meta",
           "live.start", "live.stop", "ax.result", "ax.elements", "memory.set", "answer.insert", "draw.event", "routines.set",
+          "handsfree.set",
           "session.created", "computer.label.updated", "computer.commands", "computer.safety.started",
-          "computer.safety.finished", "confirm.request", "ink.draw", "say", "task.updated", "clock.report", "error",
-          "live.state", "live.transcript", "live.activity", "live.diagnostic", "ax.query"
+          "computer.safety.finished", "confirm.request", "confirm.resolved", "ink.draw", "say", "task.updated", "clock.report", "error",
+          "live.state", "live.transcript", "live.activity", "live.diagnostic", "ax.query", "handsfree.state"
         ]},
         "id": {"type": "string", "minLength": 1, "maxLength": 128},
         "session": {"type": ["string", "null"], "maxLength": 128},
@@ -86,15 +87,17 @@
       "allOf": [
         {"if": {"properties": {"type": {"const": "session.create"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/SessionCreate"}}}},
         {"if": {"properties": {"type": {"const": "input.text.append"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputTextAppend"}}}},
-        {"if": {"properties": {"type": {"const": "input.audio.end"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/Empty"}}}},
+        {"if": {"properties": {"type": {"const": "input.audio.end"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputAudioEnd"}}}},
         {"if": {"properties": {"type": {"const": "computer.command.results"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/CommandResults"}}}},
         {"if": {"properties": {"type": {"const": "computer.input.nack"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputNack"}}}},
         {"if": {"properties": {"type": {"enum": ["task.activate", "task.dismiss", "task.finish"]}}}, "then": {"properties": {"data": {"$ref": "#/$defs/TaskAction"}}}},
         {"if": {"properties": {"type": {"const": "confirm.reply"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ConfirmReply"}}}},
+        {"if": {"properties": {"type": {"const": "confirm.announced"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ConfirmAnnounced"}}}},
         {"if": {"properties": {"type": {"const": "client.state"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ClientState"}}}},
         {"if": {"properties": {"type": {"const": "media.frame.meta"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/FrameMeta"}}}},
         {"if": {"properties": {"type": {"const": "live.start"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/LiveStart"}}}},
         {"if": {"properties": {"type": {"const": "live.stop"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/Empty"}}}},
+        {"if": {"properties": {"type": {"const": "handsfree.set"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/HandsFreeSet"}}}},
         {"if": {"properties": {"type": {"const": "ax.result"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/AXResult"}}}},
         {"if": {"properties": {"type": {"const": "ax.elements"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/AXElements"}}}},
         {"if": {"properties": {"type": {"const": "memory.set"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/MemorySet"}}}},
@@ -106,6 +109,7 @@
         {"if": {"properties": {"type": {"const": "computer.commands"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/Commands"}}}},
         {"if": {"properties": {"type": {"enum": ["computer.safety.started", "computer.safety.finished"]}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/SafetyEvent"}}}},
         {"if": {"properties": {"type": {"const": "confirm.request"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/ConfirmRequest"}}}},
+        {"if": {"properties": {"type": {"const": "confirm.resolved"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/ConfirmResolved"}}}},
         {"if": {"properties": {"type": {"const": "ink.draw"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/InkDraw"}}}},
         {"if": {"properties": {"type": {"const": "say"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/Say"}}}},
         {"if": {"properties": {"type": {"const": "task.updated"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/TaskUpdated"}}}},
@@ -115,7 +119,8 @@
         {"if": {"properties": {"type": {"const": "live.transcript"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveTranscript"}}}},
         {"if": {"properties": {"type": {"const": "live.activity"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveActivity"}}}},
         {"if": {"properties": {"type": {"const": "live.diagnostic"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveDiagnostic"}}}},
-        {"if": {"properties": {"type": {"const": "ax.query"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/AXQuery"}}}}
+        {"if": {"properties": {"type": {"const": "ax.query"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/AXQuery"}}}},
+        {"if": {"properties": {"type": {"const": "handsfree.state"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/HandsFreeState"}}}}
       ]
     },
     "BrainEnvelope": {
@@ -123,9 +128,20 @@
       "required": ["type", "id", "session", "ts", "data"]
     },
     "Empty": {
-      "x-events": ["input.audio.end", "live.stop"], "x-direction": "client-to-brain",
+      "x-events": ["live.stop"], "x-direction": "client-to-brain",
       "type": "object", "additionalProperties": false, "properties": {},
       "examples": [{}]
+    },
+    "InputAudioEnd": {
+      "x-events": ["input.audio.end"], "x-direction": "client-to-brain", "x-swift": "InputAudioEnd",
+      "description": "Push to talk released. pointer: where the pointer was then, in global points (a spoken click lands there). talk_ms: how long the talk keys were held; the brain takes the speech to have begun no later than that long before this event arrived, for a spoken answer to an approval. Without it, it uses the first PCM's arrival less a margin.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "pointer": {"type": "object", "required": ["x", "y"], "additionalProperties": false,
+                    "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
+        "talk_ms": {"type": "number", "minimum": 0}
+      },
+      "examples": [{}, {"pointer": {"x": 600, "y": 400}, "talk_ms": 850}]
     },
     "Rect": {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4},
     "Size": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
@@ -291,6 +307,7 @@
         "pointer": {"type": "object", "required": ["x", "y"], "additionalProperties": false,
                     "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
         "voice_diagnostics": {"type": "boolean"},
+        "speaking": {"type": "boolean", "description": "Freefall's own voice is playing (spoken replies, answer cards, Live voice). Hands-free ignores audio while true and for 400 ms after, and drops the utterance it was hearing. Absent: not speaking."},
         "drive_consent": {"type": "boolean"},
         "ax_focus": {"type": "object", "required": ["role", "title"], "additionalProperties": false,
                      "description": "The focused element of the target app (the frontmost app without a target): what Space or Return would press. title is its name (title, description, placeholder, help, else its nearest named ancestor); context is the title and text of the dialog around it. Never a value.",
@@ -324,6 +341,13 @@
         "speak": {"type": ["boolean", "null"], "description": "Play the live model's voice. Spoken replies are opt-in: anything but true keeps it silent (transcripts still arrive)."}
       },
       "examples": [{}, {"provider": "gemini-live", "speak": true}]
+    },
+    "HandsFreeSet": {
+      "x-events": ["handsfree.set"], "x-direction": "client-to-brain", "x-swift": "HandsFreeSet",
+      "description": "Hands-free listening on this Mac, without a talk key: on, the client keeps the microphone open and streams audio_in (kind 2) as in Live; the brain cuts it into utterances (energy VAD) and handles each like a push to talk (transcribed on this Mac, a stop word stops, anything else replaces the user's running task). Only after session.created says handsfree; the brain refuses it (handsfree.state on false, error) unless speech-to-text runs on this Mac. Audio is ignored while client.state says speaking and for 400 ms after. Off by default.",
+      "type": "object", "required": ["on"], "additionalProperties": false,
+      "properties": {"on": {"type": "boolean"}},
+      "examples": [{"on": true}, {"on": false}]
     },
     "AXElement": {
       "x-swift": "AXElementInfo", "x-direction": "client-to-brain",
@@ -383,6 +407,7 @@
         "decider": {"type": ["string", "null"]},
         "stt": {"type": ["string", "null"], "description": "speech-to-text spec; the app names its company in the disclosure unless voice_local"},
         "routines": {"type": "boolean", "description": "The brain accepts routines.set from this client."},
+        "handsfree": {"type": "boolean", "description": "The brain accepts handsfree.set. Absent from older brains: the app hides hands-free."},
         "foreground_elements": {"type": "boolean", "description": "Accept foreground window element tables for whole-desktop Drive from this client."},
         "voice_local": {"type": "boolean", "description": "speech-to-text runs on this Mac (whisper-local); Live is refused"},
         "owner_proof": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Only to the session that proved the owner token: hex HMAC-SHA256(owner token, \"freefall owner brain\\n\" + owner_nonce). The app sends nothing else until it checks."}
@@ -460,6 +485,24 @@
       },
       "examples": [{"confirm_id": "0004", "cmd_id": "0004", "summary": "press return (send)", "countdown_s": 60}]
     },
+    "ConfirmAnnounced": {
+      "x-events": ["confirm.announced"], "x-direction": "client-to-brain", "x-swift": "ConfirmAnnounced",
+      "description": "The app finished saying the waiting confirm.request out loud with its own on-device voice, from the request's summary only (\"Freefall needs your OK: <summary>. Say yes or no.\"), and again after each \"Not counted\" line it speaks. The brain stamps it on arrival. A spoken yes approves only after this, and only speech that began at least 0.3 s after it counts. remaining_s: seconds left on the app's own countdown, after which the app declines (confirm.reply approved false); a spoken yes in the last second of it does not count.",
+      "type": "object", "required": ["confirm_id"], "additionalProperties": false,
+      "properties": {"confirm_id": {"type": "string"}, "remaining_s": {"type": "number", "minimum": 0}},
+      "examples": [{"confirm_id": "0004", "remaining_s": 9.5}]
+    },
+    "ConfirmResolved": {
+      "x-events": ["confirm.resolved"], "x-direction": "brain-to-client", "x-swift": "ConfirmResolved",
+      "description": "The brain answered a waiting confirm.request itself: the user said no out loud, or yes after the app said the line out loud (confirm.announced) while Freefall was not speaking (source \"voice\"). The first answer wins: a confirm.reply the brain got earlier settles it instead, and one that comes later changes nothing. The client closes that pill without sending confirm.reply, says how it was answered, and takes back its preview when declined. A client that does not know this event can ignore it: a later confirm.reply for the same id changes nothing.",
+      "type": "object", "required": ["confirm_id", "approved", "source"], "additionalProperties": false,
+      "properties": {
+        "confirm_id": {"type": "string"},
+        "approved": {"type": "boolean"},
+        "source": {"enum": ["voice"]}
+      },
+      "examples": [{"confirm_id": "0004", "approved": true, "source": "voice"}]
+    },
     "InkDraw": {
       "x-events": ["ink.draw"], "x-direction": "brain-to-client", "x-swift": "InkDraw",
       "type": "object", "required": ["shape", "params"], "additionalProperties": false,
@@ -519,6 +562,13 @@
         "error": {"type": "string"}
       },
       "examples": [{"on": true, "provider": "fake-live", "fps": 1, "audio_rate": 24000}]
+    },
+    "HandsFreeState": {
+      "x-events": ["handsfree.state"], "x-direction": "brain-to-client", "x-swift": "HandsFreeState",
+      "description": "Answer to handsfree.set, and hands-free ended by the brain (Live started). error: why it did not turn on, in words for the user.",
+      "type": "object", "required": ["on"], "additionalProperties": false,
+      "properties": {"on": {"type": "boolean"}, "error": {"type": "string"}},
+      "examples": [{"on": true}, {"on": false, "error": "Hands-free listens with a speech model on this Mac only. Pick one in Settings > Voice."}]
     },
     "LiveTranscript": {
       "x-events": ["live.transcript"], "x-direction": "brain-to-client", "x-swift": "LiveTranscript",

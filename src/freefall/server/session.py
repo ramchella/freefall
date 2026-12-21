@@ -20,8 +20,9 @@ from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.early import EarlyTranscriber, early_enabled
+from ..audio.handsfree import ECHO_TAIL_S, Segmenter
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
-from ..audio.utterance import clean_transcript, heard_speech, is_stop
+from ..audio.utterance import bare_answer, clean_transcript, confirm_answer, heard_speech, is_stop
 from ..brain import BrainConfig, RunResult
 from ..brain.loop import FOCUS_REPEAT_STUCK, REFUSED_STUCK
 from ..brain.prompt import BACKGROUND_HINT
@@ -56,6 +57,46 @@ WARM_VENDORS = {"chatgpt", "codex"}
 TASK_HISTORY = 6  # earlier requests and how they ended, for follow-ups ("that game", "under that")
 HISTORY_TTL_S = 30 * 60  # an earlier task is context for half an hour
 MAX_MEMORY_CHARS = 2000
+# Spoken answers to the approval pill (Session.voice_answer). Freefall's own
+# voice is heard by the microphone: a say line counts as playing for
+# SAY_LEAD_S plus its text at SAY_CHARS_PER_S (a slow speaking rate, so the
+# guess runs long), and VOICE_SLACK_S more on each side.
+SAY_LEAD_S = 0.5
+SAY_CHARS_PER_S = 12.0
+VOICE_SLACK_S = 1.0
+SAYS_KEPT = 8
+# A spoken yes counts only when the app said the line out loud first
+# (confirm.announced) and the speech began this long after that ended.
+ANSWER_AFTER_S = 0.3
+# Push to talk without the client's talk-key time: the speech may have begun
+# this long before its first PCM arrived.
+PCM_START_MARGIN_S = 0.3
+# A spoken yes this close to the end of the app's own countdown does not
+# count: the app may already have declined it on its way here.
+CLIENT_DEADLINE_MARGIN_S = 1.0
+# For this long after an approval closed, a bare "yes" / "no" / "ok" answers
+# nothing and starts no task (the user answered a question that is gone).
+AFTER_CONFIRM_S = 5.0
+CONFIRMS_KEPT = 16
+NOT_COUNTED = "Not counted, say it again after the question."
+NO_QUESTION = "No question is waiting."
+
+
+class ConfirmWait:
+    """A confirm.request the user has not answered yet. `sent_t` (session
+    clock) is taken before the request is sent. `announced_t`: when the app
+    said that it had finished speaking the line out loud (confirm.announced,
+    stamped on arrival here, so never earlier than it really ended); only
+    speech that began after it can approve by voice. `client_deadline`: when
+    the app's own pill declines it by itself. `task`: the asyncio task
+    waiting on the answer."""
+
+    __slots__ = ("key", "sent_t", "cmd_id", "task", "announced_t", "client_deadline")
+
+    def __init__(self, key, sent_t, cmd_id, task):
+        self.key, self.sent_t, self.cmd_id, self.task = key, sent_t, cmd_id, task
+        self.announced_t = None
+        self.client_deadline = None
 
 
 class LiveStartError(ValueError):
@@ -271,6 +312,13 @@ LIVE_TOOL_STOP_WAIT_S = 2.0
 
 # Longest push to talk transcribed (24 kHz PCM16 in the buffer); also DeepSeek's cap.
 MAX_TALK_S = 120
+# Hands-free keeps only the newest utterance waiting while one is transcribed.
+HANDSFREE_QUEUE = 1
+# After hands-free is turned off, audio this soon is the open mic's last chunks.
+HANDSFREE_STRAY_S = 0.5
+HANDSFREE_LOCAL_ONLY = (
+    "Hands-free listens with a speech model on this Mac only. Pick one in Settings > Voice."
+)
 
 
 class Session:
@@ -295,6 +343,21 @@ class Session:
         self.sent_cmd_id = None  # the last cmd_id sent in computer.commands (dispatch.py)
         self.pending = {}
         self.audio = bytearray()
+        # Session clock when this push to talk's first PCM arrived, less its
+        # length: no later than the talk keys went down.
+        self.audio_first_t = None
+        # (start, end) session clock of the last push to talk, for a spoken
+        # answer to the approval pill (voice_answer).
+        self.talk_span = None
+        # The confirm.request waiting for the user (ConfirmWait), or None.
+        self.confirming = None
+        # Approvals that closed: confirm_id -> (session clock, how, by whom),
+        # newest last. How: approved, declined, expired (no answer in time),
+        # withdrawn (the act was stopped). By: voice, client, or None.
+        self.confirms_closed: dict[str, tuple[float, str, str | None]] = {}
+        self.confirm_by: dict[str, str] = {}
+        # (start, estimated end) of the newest `say` lines the client may speak.
+        self.says: deque[tuple[float, float]] = deque(maxlen=SAYS_KEPT)
         # Push to talk ran past MAX_TALK_S: the rest is dropped and input.audio.end says so.
         self.audio_overflow = False
         self.job = None
@@ -333,6 +396,19 @@ class Session:
         self.warming = None  # the chosen provider getting ready (warm_provider)
         self.display = 0
         self.live = None
+        # Hands-free listening on this Mac (handsfree.set): the open mic's
+        # utterances go through listen() like push to talk. None when off.
+        self.handsfree: Segmenter | None = None
+        # (pcm, start, end on self.now's clock, diag turn) per utterance waiting its turn
+        self.handsfree_queue: deque = deque()
+        self.handsfree_worker = None
+        self.handsfree_off_t = None  # when it was turned off (self.now's clock)
+        # Freefall's own voice (client.state `speaking`): hands-free hears
+        # nothing while it plays and for ECHO_TAIL_S after.
+        self.speaking = False
+        # [start, end or None] per stretch of Freefall's voice (brain clock), newest last.
+        self.speech_spans: deque[list] = deque(maxlen=8)
+        self.now = time.monotonic  # replaced in tests
         # Live start attempts so far: a late stop of an older Live reports its
         # end only when no newer attempt came since (live_stop, public #1374).
         self.live_starts = 0
@@ -415,6 +491,11 @@ class Session:
             self.telemetry = Telemetry(cfg.runs_dir, self.clock, session_id=self.id)
 
     async def emit(self, kind, **data):
+        if kind == "say" and isinstance(data.get("text"), str):
+            # The app speaks say lines: while one plays, the microphone hears
+            # Freefall, and that must never answer the approval pill.
+            now = self.clock.now()
+            self.says.append((now, now + SAY_LEAD_S + len(data["text"]) / SAY_CHARS_PER_S))
         if self.diag.enabled:
             self.diag.outbound(kind, data, self.ring, self.clock)
         if self.ws is not None:
@@ -448,7 +529,11 @@ class Session:
     async def request(self, key, kind, timeout, **data):
         future = self.pending[key] = asyncio.get_running_loop().create_future()
         self.diag.request_started(key, kind, data)
+        if kind == "confirm.request":
+            # Taken before the pill can show: speech must begin after this.
+            self.confirming = ConfirmWait(key, self.clock.now(), data.get("cmd_id"), asyncio.current_task())
         outcome = "cancelled"
+        value = None
         try:
             await self.emit(kind, **data)
             async with asyncio.timeout(timeout):
@@ -460,7 +545,151 @@ class Session:
             return None
         finally:
             self.pending.pop(key, None)
+            if kind == "confirm.request":
+                if self.confirming is not None and self.confirming.key == key:
+                    self.confirming = None
+                how = {"answered": "approved" if value is True else "declined", "timeout": "expired"}.get(
+                    outcome, "withdrawn"
+                )
+                self.confirms_closed[key] = (self.clock.now(), how, self.confirm_by.pop(key, None))
+                while len(self.confirms_closed) > CONFIRMS_KEPT:
+                    self.confirms_closed.pop(next(iter(self.confirms_closed)))
             self.diag.request_finished(key, outcome)
+
+    def voice_answer_refusal(self, c, started, ended, speaking, now):
+        """Why a spoken yes cannot approve the waiting approval `c`, or None.
+        A spoken no is never refused."""
+        if c.announced_t is None:
+            # Nothing Freefall controls said the line out loud: the user may
+            # only have heard the model, which can name something else.
+            return "not_announced"
+        if started is None or ended is None:
+            return "speech_start_unknown"
+        if started < c.announced_t + ANSWER_AFTER_S:
+            return "began_before_the_question_ended"
+        if speaking:
+            return speaking
+        if c.client_deadline is not None and now > c.client_deadline - CLIENT_DEADLINE_MARGIN_S:
+            return "pill_closing"  # the app may have declined it already
+        return None
+
+    def answer_confirm(self, key, approved, by):
+        """The one way an approval is answered: the first answer wins. Returns
+        False (and records it) when `key` is not waiting any more, so a later
+        answer, a click or a voice, changes nothing."""
+        future = self.pending.get(key)
+        if future is None or future.done():
+            closed = self.confirms_closed.get(key) if isinstance(key, str) else None
+            if closed is not None:
+                log(f"approval: {by} {'yes' if approved else 'no'} for {key[:8]} after it closed ({closed[1]})")
+                self.diag.ev("approval.answer_late", confirm=key, approved=approved, by=by, closed=closed[1],
+                             closed_by=closed[2], after_ms=round((self.clock.now() - closed[0]) * 1000))
+            return False
+        if self.confirming is not None and self.confirming.key == key:
+            self.confirm_by[key] = by
+        self.resolve(key, approved)
+        return True
+
+    def confirm_announced(self, d):
+        """confirm.announced: the app finished saying the waiting line out
+        loud. Stamped on arrival (never earlier than it really ended)."""
+        key = d.get("confirm_id")
+        remaining = d.get("remaining_s")
+        if remaining is not None and (
+            isinstance(remaining, bool) or not isinstance(remaining, (int, float)) or not math.isfinite(remaining)
+        ):
+            raise ValueError("invalid remaining_s")
+        c = self.confirming
+        if not isinstance(key, str) or c is None or c.key != key or key not in self.pending:
+            self.diag.ev("approval.announced_late", confirm=key)
+            return
+        now = self.clock.now()
+        c.announced_t = now
+        if remaining is not None:
+            c.client_deadline = now + max(0.0, float(remaining))
+        live = getattr(self, "live", None)
+        if live is not None and hasattr(live, "confirm_announced"):
+            live.confirm_announced()
+        self.diag.ev("approval.announced", act=c.cmd_id, confirm=key, remaining_s=remaining)
+
+    def just_closed_confirm(self):
+        """(confirm_id, (t, how, by)) of an approval that closed under
+        AFTER_CONFIRM_S ago while none waits now, else None."""
+        if self.confirming is not None or not self.confirms_closed:
+            return None
+        key = next(reversed(self.confirms_closed))
+        closed = self.confirms_closed[key]
+        return (key, closed) if self.clock.now() - closed[0] < AFTER_CONFIRM_S else None
+
+    def say_overlap(self, started, ended):
+        """'freefall_speaking' when a say line the app may speak was playing
+        during [started, ended] (session clock), else None. The Mac app stops
+        its voice when the talk keys go down, so there only a say line sent
+        while the user talked counts; other clients may still be speaking."""
+        if started is None or ended is None:
+            return None
+        silenced_at_talk = self.platform in (None, "macos")
+        for a, b in self.says:
+            if silenced_at_talk:
+                if started - VOICE_SLACK_S <= a <= ended:
+                    return "freefall_speaking"
+            elif a - VOICE_SLACK_S <= ended and started <= b + VOICE_SLACK_S:
+                return "freefall_speaking"
+        return None
+
+    async def voice_answer(self, text, started, ended, *, speaking=None, path):
+        """A spoken utterance, for the approval pill. Returns None when it is
+        not an answer and nothing just closed (the caller handles it as
+        before); "answered" when it approved or declined the pill; "ignored"
+        when it was a yes that does not count; "stale" when it was a bare
+        reply word ("yes", "ok") just after an approval closed, which answers
+        nothing and starts no task.
+
+        A spoken no (or stop) always declines. A spoken yes approves only when
+        the app said the line out loud first (confirm.announced), the speech
+        began ANSWER_AFTER_S after that ended, Freefall was not speaking
+        (`speaking`: why, from the caller, which knows its own voice output)
+        and the app's countdown is not about to decline it. The answer takes
+        the same path as a click (answer_confirm, first answer wins), is
+        recorded (approval.reply, source voice) and the app is told
+        (confirm.resolved). Typed text never comes here."""
+        answer = confirm_answer(text)
+        c = self.confirming
+        future = self.pending.get(c.key) if c is not None else None
+        if future is None or future.done():
+            closed = self.just_closed_confirm()
+            if closed is None or not bare_answer(text) or is_stop(text):
+                return None
+            key, (t, how, by) = closed
+            log(f"approval: spoken answer after {key[:8]} closed ({how}): no question is waiting")
+            self.diag.ev("approval.voice_late", confirm=key, approved=answer, closed=how, closed_by=by, path=path,
+                         after_ms=round((self.clock.now() - t) * 1000))
+            await self.emit("say", text=NO_QUESTION)
+            return "stale"
+        if answer is None:
+            return None
+        now = self.clock.now()
+        why = None if answer is False else self.voice_answer_refusal(c, started, ended, speaking, now)
+        if why is not None:
+            log(f"approval: spoken yes not counted ({why})")
+            self.diag.ev("approval.voice_ignored", act=c.cmd_id, confirm=c.key, approved=answer, why=why, path=path,
+                         since_announced_ms=None if c.announced_t is None else round((now - c.announced_t) * 1000))
+            if c.announced_t is not None:
+                # The app says NOT_COUNTED out loud, then confirm.announced
+                # again: a yes said over that line does not count either.
+                c.announced_t = None
+            await self.emit("error", code="voice_answer", message=NOT_COUNTED)
+            return "ignored"
+        waited = self.diag._waited(c.key)
+        # Resolved before anything is sent: a click that arrives while the
+        # event goes out finds the approval answered and changes nothing.
+        if not self.answer_confirm(c.key, answer, "voice"):
+            return None
+        log(f"approval: {'approved' if answer else 'declined'} by voice ({path})")
+        self.diag.ev("approval.reply", act=c.cmd_id, confirm=c.key, approved=answer, source="voice", path=path,
+                     waited_ms=waited)
+        await self.emit("confirm.resolved", confirm_id=c.key, approved=answer, source="voice")
+        return "answered"
 
     def resolve(self, key, value):
         future = self.pending.get(key)
@@ -539,6 +768,9 @@ class Session:
             voice_local=voice_stays_local(self.cfg),
             **({"foreground_elements": True} if self.foreground_elements else {}),
             **({"routines": True} if "routines" in self.capabilities else {}),
+            # This brain understands handsfree.set (older ones do not: the
+            # app then hides the switch).
+            handsfree=True,
             **({"owner_proof": self.owner_proof} if self.owner_proof else {}),
         )
         await self.emit("computer.label.updated", label=self.status)
@@ -569,10 +801,17 @@ class Session:
                 raise ValueError("invalid PCM16")
             self.live.feed_audio(payload)
             return
+        if kind == 2 and self.handsfree is not None:
+            if len(payload) % 2:
+                raise ValueError("invalid PCM16")
+            self.handsfree_audio(payload)
+            return
         if kind == 2:
             if len(payload) % 2:
                 self.drop_audio()
                 raise ValueError("invalid PCM16")
+            if self.handsfree_off_t is not None and self.now() - self.handsfree_off_t < HANDSFREE_STRAY_S:
+                return  # the open mic's last chunks, sent before it closed
             if self.audio_overflow:
                 return  # past the cap: dropped until input.audio.end, which says so
             if len(self.audio) + len(payload) > 24000 * 2 * MAX_TALK_S:
@@ -581,6 +820,8 @@ class Session:
                 self.drop_audio()
                 self.audio_overflow = True
                 return
+            if not self.audio:
+                self.audio_first_t = self.clock.now() - len(payload) / 2 / 24000
             self.audio.extend(payload)
             self.feed_early(payload)
             return
@@ -643,6 +884,7 @@ class Session:
     def drop_audio(self):
         """Discard the push to talk recording so far, and its early transcription."""
         self.audio.clear()
+        self.audio_first_t = None
         if self.early is not None:
             self.early.cancel()
             self.early = None
@@ -694,16 +936,20 @@ class Session:
     async def heard(self, text: str) -> None:
         """A transcript the app made on device after this brain could not
         transcribe the recording: the same path as this brain's own (noise
-        tags dropped, a stop word stops, anything else is the user's task)."""
-        await self.listen(b"", transcript=text)
+        tags dropped, a stop word stops, anything else is the user's task).
+        It is the last push to talk's transcript, so it keeps that span."""
+        await self.listen(b"", transcript=text, span=self.talk_span)
 
-    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None):
+    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None, handsfree=False, span=None):
         # diag_turn: the recorder's turn for this recording (a newer turn can
-        # arrive while it is transcribed).
+        # arrive while it is transcribed). handsfree: an utterance of the
+        # open mic, not a push to talk: noise is not worth a message. span:
+        # (start, end) session clock of the recording, for a spoken answer to
+        # the approval pill.
         with self.diag.for_turn(diag_turn):
-            await self._listen(pcm, early, transcript)
+            await self._listen(pcm, early, transcript, handsfree, span)
 
-    async def _listen(self, pcm, early=None, transcript: str | None = None):
+    async def _listen(self, pcm, early=None, transcript: str | None = None, handsfree=False, span=None):
         try:
             failure = None
             text = transcript
@@ -733,9 +979,22 @@ class Session:
             text = clean_transcript(text)
             if not text:
                 self.diag.refused("no_speech", silence=source is None)
-                await self.emit("error", code="audio", message="No speech heard")
+                if not handsfree:  # an open mic hears coughs and doors: say nothing
+                    await self.emit("error", code="audio", message="No speech heard")
                 return
             failure = "Speech recognized. Task did not start."
+            # A yes or no while the approval pill waits answers it, the same
+            # as a click; anything else is a request as before.
+            started, ended = span if span is not None else (None, None)
+            answered = await self.voice_answer(
+                text, started, ended, speaking=self.say_overlap(started, ended), path="push_to_talk"
+            )
+            if answered in ("ignored", "stale"):
+                # Never a new task named "yes": a refused yes leaves the pill
+                # up for a fresh answer; after one closed it answers nothing.
+                return
+            if answered == "answered" and not is_stop(text):
+                return
             if is_stop(text):
                 # "stop", "arrête", "توقف" ...: stop like Esc twice, even while
                 # a task runs (never planned as a new task that replaces it).
@@ -806,6 +1065,102 @@ class Session:
         log(f"push to talk: {short} {redact(detail)}" if detail != short else f"push to talk: {short}")
         await self.emit("error", code="audio", message=short, **({"speech_fallback": True} if fallback else {}))
 
+    # ------------------------------------------------------------ hands-free
+
+    def handsfree_local(self) -> bool:
+        """Hands-free transcribes with speech-to-text on this Mac only (a speech
+        model the brain runs, or the loopback Whisper server): the same switch
+        that refuses Live, so no audio of the open mic ever leaves the Mac."""
+        return voice_stays_local(self.cfg) or split_spec(self.cfg.stt)[0] == "fake"
+
+    async def handsfree_set(self, on: bool) -> None:
+        if not on:
+            self.handsfree = None
+            self.handsfree_queue.clear()
+            # Audio still in flight from the open mic is never the start of
+            # the next push to talk.
+            self.handsfree_off_t = self.now()
+            self.drop_audio()
+            self.audio_overflow = False
+            await self.emit("handsfree.state", on=False)
+            return
+        if self.handsfree is None:
+            if not self.handsfree_local():
+                log(f"refused hands-free: speech-to-text {self.cfg.stt} is not on this computer")
+                await self.emit("handsfree.state", on=False, error=HANDSFREE_LOCAL_ONLY)
+                return
+            if self.live is not None:
+                await self.live_stop()  # one open mic: Live's or this one
+            self.drop_audio()
+            self.audio_overflow = False
+            self.handsfree = Segmenter()
+        await self.emit("handsfree.state", on=True)
+        if not self.turn_busy():
+            await self.label("Listening")
+
+    def echo_muted(self) -> bool:
+        """Freefall is speaking, or stopped less than ECHO_TAIL_S ago."""
+        if self.speaking:
+            return True
+        last = self.speech_spans[-1] if self.speech_spans else None
+        return last is not None and last[1] is not None and self.now() - last[1] < ECHO_TAIL_S
+
+    def spoke_during(self, start: float, end: float) -> bool:
+        """Freefall's voice was reported at any moment from start to end."""
+        return any(s <= end and (e is None or e >= start) for s, e in self.speech_spans)
+
+    def note_speaking(self, speaking) -> None:
+        if speaking is not None and not isinstance(speaking, bool):
+            raise ValueError("invalid speaking flag")
+        speaking = speaking is True
+        if speaking == self.speaking:
+            return
+        self.speaking = speaking
+        now = self.now()
+        if speaking:
+            self.speech_spans.append([now, None])
+            if self.handsfree is not None:
+                # What it heard so far may already hold Freefall's voice.
+                self.handsfree.drop()
+        elif self.speech_spans:
+            self.speech_spans[-1][1] = now
+
+    def handsfree_audio(self, payload: bytes) -> None:
+        if self.echo_muted():
+            self.handsfree.drop()
+            return
+        for seg in self.handsfree.feed(payload):
+            end = self.now()
+            # Only the newest waiting utterance is kept (review): each new request would
+            # supersede the older ones anyway, and a "stop" said behind them must neither
+            # be the one dropped nor wait for them to run first.
+            while self.handsfree_queue:
+                _, _, _, dropped = self.handsfree_queue.popleft()
+                self.diag.refused("superseded_while_waiting", turn=dropped)
+            turn = None
+            if self.diag.enabled:
+                turn = self.diag.new_turn("hands_free", audio_ms=round(seg.total_s * 1000),
+                                          speech_ms=round(seg.speech_s * 1000))
+            self.handsfree_queue.append((seg.pcm, end - seg.total_s, end, turn))
+            if self.handsfree_worker is None or self.handsfree_worker.done():
+                self.handsfree_worker = asyncio.get_running_loop().create_task(self.handsfree_run())
+
+    async def handsfree_run(self):
+        """One utterance at a time, in the order spoken, each through listen()
+        like a push to talk. `transcription` is the one running, so Esc and
+        stop cancel it as they cancel a push to talk."""
+        while self.handsfree_queue:
+            pcm, start, end, turn = self.handsfree_queue.popleft()
+            if self.spoke_during(start, end):
+                # Freefall's voice overlapped it: never a request.
+                self.diag.refused("echo", turn=turn)
+                continue
+            self.request_pointer = _point(self.state.get("pointer"))
+            task = asyncio.create_task(self.listen(pcm, diag_turn=turn, handsfree=True,
+                                                   span=(start + (off := self.clock.now() - self.now()), end + off)))
+            self.transcription = task
+            await asyncio.wait({task})
+
     async def receive(self, msg):
         if isinstance(msg, bytes):
             self.media(msg)
@@ -848,6 +1203,14 @@ class Session:
                 # its capture time is known (_settle, ring.shows_after).
                 self.ring.notify()
             case "input.audio.end":
+                talk_ms = d.get("talk_ms")
+                if talk_ms is not None and (
+                    isinstance(talk_ms, bool)
+                    or not isinstance(talk_ms, (int, float))
+                    or not math.isfinite(talk_ms)
+                    or talk_ms < 0
+                ):
+                    raise ValueError("invalid talk_ms")
                 if self.audio_overflow:
                     self.audio_overflow = False
                     self.drop_audio()
@@ -873,8 +1236,20 @@ class Session:
                 # were released (instant commands).
                 self.request_pointer = _point(d.get("pointer"))
                 early, self.early = self.early, None
+                now = self.clock.now()
+                length = len(self.audio) / 2 / 24000
+                # The earliest the speech can have begun: its first PCM, or
+                # the release less the recording's length (a client that sends
+                # it all at the end), and the talk keys going down when the
+                # app says how long they were held. Without that, the speech
+                # may have begun a little before its first PCM got here.
+                first = self.audio_first_t if self.audio_first_t is not None else now - length
+                first = min(first, now - length)
+                start = min(first, now - talk_ms / 1000) if talk_ms is not None else first - PCM_START_MARGIN_S
+                self.talk_span = (start, now)
+                self.audio_first_t = None
                 self.transcription = asyncio.create_task(
-                    self.listen(bytes(self.audio), early, diag_turn=self.diag.turn)
+                    self.listen(bytes(self.audio), early, diag_turn=self.diag.turn, span=self.talk_span)
                 )
                 self.audio.clear()
             case "input.text.append":
@@ -925,6 +1300,9 @@ class Session:
                 # it (another app in front in Private mode) is unknown.
                 self.state.pop("voice_diagnostics", None)
                 self.state.pop("frontmost_bundle", None)
+                self.state.pop("speaking", None)
+                # Freefall's own voice playing: hands-free hears none of it.
+                self.note_speaking(d.get("speaking"))
                 self.state.update(d)
                 self.state_t = time.monotonic()
                 if "drive_consent" in d:
@@ -941,7 +1319,11 @@ class Session:
                         self.resolve(current, r)
             case "confirm.reply":
                 if d["confirm_id"] != getattr(self, "cmd_id", None):
-                    self.resolve(d["confirm_id"], d["approved"] is True)
+                    # The first answer wins: a reply for an approval a spoken
+                    # answer already settled (or that closed) changes nothing.
+                    self.answer_confirm(d["confirm_id"], d["approved"] is True, "client")
+            case "confirm.announced":
+                self.confirm_announced(d)
             case "computer.input.nack":
                 await self.stop(why="client_input_" + str(d.get("scope")))
                 if d.get("scope") == "escape":
@@ -968,6 +1350,10 @@ class Session:
                     await self.live_start(d.get("provider"), speak=d.get("speak") is True)
             case "live.stop":
                 await self.live_stop()
+            case "handsfree.set":
+                if not isinstance(d.get("on"), bool):
+                    raise ValueError("invalid hands-free flag")
+                await self.handsfree_set(d["on"])
             case "ax.result":
                 self.resolve(d["query_id"], d)
             case "ax.elements":
@@ -1847,6 +2233,11 @@ class Session:
         if n:
             log(f"Live: {redact(spec)} did not connect; using {backend.name} (same company)")
         self.live = agent
+        if self.handsfree is not None:
+            # One open mic: Live's now.
+            self.handsfree = None
+            self.handsfree_queue.clear()
+            await self.emit("handsfree.state", on=False)
         self.drop_audio()
         self.audio_overflow = False
         await self.emit("live.state", on=True, provider=backend.name, fps=backend.max_fps, audio_rate=24000)
@@ -2004,6 +2395,13 @@ class Session:
             tools = []
             self.drop_audio()
             self.audio_overflow = False
+            if why not in ("superseded_by_new_request", "spoken_stop"):
+                # Esc, Stop, a takeover: what hands-free heard before it is
+                # dropped too. A new request or a spoken stop keeps what the
+                # user said after it.
+                self.handsfree_queue.clear()
+                if self.handsfree is not None:
+                    self.handsfree.drop()
             if self.live is not None:
                 # Live act/draw/delegate tools, not the one calling stop (the
                 # Live `task stop` tool runs this and must finish it).
@@ -2046,6 +2444,10 @@ class Session:
             if self.capture:
                 cleanup.callback(self.capture.stop)
             cleanup.push_async_callback(self.live_stop, notify=False)
+            self.handsfree = None
+            self.handsfree_queue.clear()
+            if self.handsfree_worker and not self.handsfree_worker.done():
+                self.handsfree_worker.cancel()
             if self.warming and not self.warming.done():
                 self.warming.cancel()  # a half-started app-server is closed by shared_client
                 with suppress(asyncio.CancelledError):

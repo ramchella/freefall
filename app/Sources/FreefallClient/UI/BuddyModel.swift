@@ -58,8 +58,13 @@ public final class BuddyModel: ObservableObject {
         public var start: Double
         public var pausedFor: Double = 0
         public var hoverStart: Double?
+        /// The line the brain asks about (`ConfirmRequest.cmd_id`): a
+        /// `computer.safety.finished` withdrawing it withdraws the question.
+        public var cmdID: String?
+        /// While Freefall says the line out loud, the countdown waits.
+        public var heldStart: Double?
         public func remaining(at time: Double) -> Double {
-            let paused = pausedFor + (hoverStart.map { time - $0 } ?? 0)
+            let paused = pausedFor + (hoverStart.map { time - $0 } ?? 0) + (heldStart.map { time - $0 } ?? 0)
             return max(0, total - (time - start - paused))
         }
     }
@@ -136,7 +141,30 @@ public final class BuddyModel: ObservableObject {
     /// Diagnostics: what the pill and bubble show, as it is shown (kind, text).
     public var onShown: ((String, String) -> Void)?
 
+    /// What the pill shows once the pending confirmation closes. Label and
+    /// state updates that arrive while it waits (Thinking, Listening, an
+    /// error of another command, Live turning on or off, a task done) never
+    /// answer it: they wait here, and the newest shows when the pill closes.
+    public private(set) var shownAfterConfirm: (state: BuddyState, text: String)?
+
+    /// Shown, and spoken when spoken replies are on, when a confirmation ends
+    /// without the user's answer (its countdown ran out, the brain withdrew it).
+    public static let notApprovedLine = "Not approved: nothing was done."
+    /// The session speaks `notApprovedLine` and logs it.
+    public var onNotApproved: ((String) -> Void)?
+
     public func set(state s: BuddyState, text: String? = nil) {
+        if confirm != nil, s != .waiting {
+            // Only the user's answer, the countdown, Stop, Esc, a takeover,
+            // the session closing or the brain withdrawing it end a
+            // confirmation (`answerConfirm`, `endConfirm`).
+            let t = text ?? s.word
+            if shownAfterConfirm.map({ $0.state != s || $0.text != t }) ?? true {
+                onShown?("pill.held_for_confirm." + s.rawValue, t)
+            }
+            shownAfterConfirm = (s, t)
+            return
+        }
         let changed = s != state
         state = s
         labelText = text ?? s.word
@@ -148,15 +176,6 @@ public final class BuddyModel: ObservableObject {
         errorStart = s == .error ? Self.now : nil
         if s == .done { burstStart = Self.now }
         stateReset = (s == .error || s == .done) ? Self.now + 4 : nil
-        if s != .waiting, let c = confirm {
-            // Never drop a pending confirmation silently: the brain is blocked
-            // on the reply. Leaving the waiting state answers no.
-            onShown?("confirm.auto_declined", "state changed to \(s.rawValue) while the approval was waiting")
-            confirm = nil
-            cancelPreview()  // the previewed line will not run
-            onConfirmDecision?(c.id, "state_changed_\(s.rawValue)")
-            onConfirm?(c.id, false)
-        }
     }
 
     /// A few plain words on the pill: 40 characters at most, never cut mid-word.
@@ -172,6 +191,7 @@ public final class BuddyModel: ObservableObject {
     public enum ConfirmSource: String, Sendable {
         case click, key
         case accessibility = "accessibility action"
+        case voice  // the user said yes or no; the brain decided it (`resolveConfirm`)
         case program  // Freefall itself: a time-out, a state change, a demo
     }
 
@@ -194,24 +214,39 @@ public final class BuddyModel: ObservableObject {
     }
 
     /// Why this approval does not count, or nil.
-    static func approvalRefusal(sinceShown: Double, injected: String?) -> String? {
-        if sinceShown < approveSettle { return "it came less than \(approveSettle) s after the pill appeared" }
+    static func approvalRefusal(sinceShown: Double, injected: String?, source: ConfirmSource = .click) -> String? {
+        // A key is global: Control-Return may already be on its way in the user's
+        // own app (send in a chat) when the pill appears, so keys wait longer.
+        let settle = source == .key ? keyApproveSettle : approveSettle
+        if sinceShown < settle { return "it came less than \(settle) s after the pill appeared" }
         return injected
     }
 
-    public func requestConfirm(id: String, summary: String, countdown: Double) {
-        confirm = Confirm(id: id, summary: summary, total: max(1, countdown), start: clock())
+    /// The settle for a key approval (Control-Return): longer than a click's.
+    public static let keyApproveSettle = 1.0
+
+    public func requestConfirm(id: String, summary: String, countdown: Double, cmdID: String? = nil) {
+        // A new question replaces one still up: the brain no longer waits on
+        // the old one (it asked again), and it never stays unanswered.
+        if let old = confirm, old.id != id { endConfirm("replaced", notice: false) }
+        confirm = Confirm(id: id, summary: summary, total: max(1, countdown), start: clock(), cmdID: cmdID)
         onShown?("confirm.shown", "\(summary) (\(Int(countdown)) s)")
         set(state: .waiting, text: "Waiting for you")
-        Announcer.shared.announce("Approve \(summary)? Cancels in \(Int(countdown)) seconds.", high: true)
+        Announcer.shared.announce("Approve \(summary)? Say yes or no, or Control-Return approves and Escape cancels. Cancels in \(Int(countdown)) seconds.",
+                                  high: true)
     }
 
     /// A "no" always counts. A "yes" counts only from the user: never in the
     /// first `approveSettle` seconds, never from input Freefall posted.
-    public func answerConfirm(_ approved: Bool, source: ConfirmSource = .program) {
+    /// `injected`: why the input answering is not the user's, when the caller
+    /// knows better than the current event (the Control-Return hotkey); nil
+    /// checks the current event and the executor.
+    public func answerConfirm(_ approved: Bool, source: ConfirmSource = .program, injected: String? = nil, at pressed: Double? = nil) {
         guard let c = confirm else { return }
         if approved {
-            if let why = Self.approvalRefusal(sinceShown: clock() - c.start, injected: injectedReason()) {
+            // Measured from when the key or click happened, not when it is handled.
+            if let why = Self.approvalRefusal(sinceShown: (pressed ?? clock()) - c.start, injected: injected ?? injectedReason(),
+                                              source: source) {
                 onLog?("confirmation \(c.id): approval by \(source.rawValue) ignored: \(why)")
                 return
             }
@@ -221,7 +256,67 @@ public final class BuddyModel: ObservableObject {
         if !approved { cancelPreview() }  // declined or timed out: the previewed line will not run
         onConfirmDecision?(c.id, approved ? "approved_\(source.rawValue)" : c.remaining(at: clock()) <= 0 ? "expired" : "declined_\(source.rawValue)")
         onConfirm?(c.id, approved)
-        set(state: approved ? .working : .idle)
+        showAfterConfirm(approved: approved)
+    }
+
+    /// Ends a pending confirmation without the user's answer, as a no:
+    /// `expired` (its countdown ran out), `withdrawn_*` (the brain stopped
+    /// waiting), Stop, a takeover, the session closing. `notice` shows (and,
+    /// through `onNotApproved`, speaks) `notApprovedLine`, so a question
+    /// never just vanishes.
+    public func endConfirm(_ why: String, notice: Bool) {
+        guard let c = confirm else { return }
+        confirm = nil
+        cancelPreview()  // the previewed line will not run
+        onShown?("confirm.ended", why)
+        onConfirmDecision?(c.id, why)
+        onConfirm?(c.id, false)
+        if notice {
+            say(Self.notApprovedLine)
+            onNotApproved?(Self.notApprovedLine)
+        }
+        showAfterConfirm(approved: false)
+    }
+
+    /// After the pill: the label that arrived while it waited, else Working
+    /// (approved) or idle.
+    func showAfterConfirm(approved: Bool) {
+        let after = shownAfterConfirm
+        shownAfterConfirm = nil
+        if approved {
+            set(state: .working)
+        } else if let after {
+            set(state: after.state, text: after.text)
+        } else {
+            set(state: .idle)
+        }
+    }
+
+    /// The brain already answered confirmation `id` (the user said yes or
+    /// no out loud): close the pill without replying, say how it was
+    /// answered, and take the preview back when it was declined. Another
+    /// pill, or none, is left alone.
+    public func resolveConfirm(id: String, approved: Bool, source: ConfirmSource = .voice) {
+        guard let c = confirm, c.id == id else { return }
+        onLog?("confirmation \(c.id) \(approved ? "approved" : "declined") (\(source.rawValue))")
+        confirm = nil
+        if !approved { cancelPreview() }  // the previewed line will not run
+        onConfirmDecision?(c.id, (approved ? "approved_" : "declined_") + source.rawValue)
+        let line = approved ? "Approved by \(source.rawValue)" : "Not approved"
+        set(state: approved ? .working : .idle, text: line)
+        bubble = Bubble(text: line, style: .say, start: Self.now)  // fades like a say line, never spoken
+        onShown?("confirm.resolved", line)
+        Announcer.shared.announce(line)
+    }
+
+    /// Freefall is saying confirmation `id` out loud: its countdown waits
+    /// until it is done, so the time to answer starts once it was heard.
+    public func holdConfirm(id: String, _ on: Bool) {
+        guard var c = confirm, c.id == id else { return }
+        let t = clock()
+        if on, c.heldStart == nil { c.heldStart = t }
+        if !on, let h = c.heldStart { c.pausedFor += t - h; c.heldStart = nil }
+        confirm = c
     }
 
     public func hoverConfirm(_ inside: Bool) {
@@ -398,7 +493,7 @@ public final class BuddyModel: ObservableObject {
         }
         if let r = stateReset, t > r { stateReset = nil; set(state: .idle, text: "") }
         if let b = bubble, b.expired(at: t) { bubble = nil }
-        if let c = confirm, c.remaining(at: t) <= 0 { answerConfirm(false) }  // time-out means no
+        if let c = confirm, c.remaining(at: t) <= 0 { endConfirm("expired", notice: true) }  // time-out means no, said aloud
         if ink.contains(where: { $0.until < t }) { ink.removeAll { $0.until < t } }
         if let h = holdUntil, t >= h { holdUntil = nil; velocity = .zero }
         if let r = ripple, t - r.time > 0.6 { ripple = nil }

@@ -54,9 +54,11 @@ from ..safety.gate import (
     CHORD_MODIFIERS,
     FOCUS_KEYS,
     MODIFIER_KEYS,
+    UNKNOWN_FOCUS,
     SafetyGate,
     Verdict,
     leaves_field_at,
+    plain_typed_text,
 )
 from ..safety.acting import acting
 from ..safety.killswitch import KillSwitch
@@ -1018,6 +1020,45 @@ class Brain:
         (client.state `ax_focus`), as an element dict; None here."""
         return None
 
+    async def read_focus(self) -> dict | None:
+        """Ask the client to read keyboard focus now, after the lines that ran
+        have settled, and return `client_focus()` from that fresh report;
+        None when it cannot (no client here, or no report)."""
+        return None
+
+    async def _verify_typing_focus(self, cmd: Command, frame: Frame, plan: dict, assessed: Verdict) -> Verdict:
+        """Plain typed text (`plain_typed_text`) asks only because nothing
+        named the focused element when it was planned (an earlier line of the
+        turn may have moved focus, or the client's report was not in yet).
+        Every line before it has run now: read focus once more, and when an
+        editable text input has it, check the line again with that focus
+        (`focus_verified`); the risk score and every other floor still apply.
+        Otherwise the line asks as assessed."""
+        if not plain_typed_text(cmd) or self._stopping() or not self.focus_reaches_keys():
+            return assessed
+        focus = await self.read_focus()
+        if not self.gate.focus_verified(cmd, focus, plan.get("held", ())) or self._stopping():
+            self._log("focus_check", verb=cmd.verb, outcome="unverified")
+            return assessed
+        context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
+        again = await self.gate.assess(
+            cmd,
+            frame,
+            context,
+            targets=[focus],
+            held=plan.get("held", ()),
+            app=plan.get("app"),
+            focus=focus,
+            allow_fast=False,
+        )
+        self._log("focus_check", verb=cmd.verb, outcome="verified", role=focus.get("role"), verdict=again.action)
+        return again
+
+    def focus_reaches_keys(self) -> bool:
+        """The focus report is about the app the keys go to. Locally (the CLI)
+        both are this computer's front app."""
+        return True
+
     def _note_focus_moved(self) -> None:
         """A line that may have moved keyboard focus just ran: older focus
         reports from the client no longer count."""
@@ -1075,6 +1116,10 @@ class Brain:
         elif focus_key or (v == "type" and any(c in a["text"] for c in " \n\r")):
             out += self._focused()
         targets = [e for e in out if e]
+        # The client's report of where plain typed text goes, read after the
+        # last line that may have moved focus (`_focused`): the gate counts an
+        # editable text input there as verified focus (`focus_verified`).
+        reported = self.client_focus() if v == "type" and not self._client_stale else None
         # Planned state after this line.
         if v in ("move", "click", "double", "scroll") and "x" in a:
             self._pointer_at = (a["x"], a["y"])
@@ -1115,7 +1160,7 @@ class Brain:
             hit = None
         if not keeps_app(cmd, hit, focus_before, held, self.clicks_keep_app()):
             self._plan_app = None
-        return {"targets": targets, "held": held, "app": app}
+        return {"targets": targets, "held": held, "app": app, "focus": reported}
 
     async def _let_go_before_exit(self, why: str) -> None:
         """A run is ending (done, early done, max turns, timeout, an
@@ -1592,7 +1637,10 @@ class Brain:
                 f"{cmd.as_written} refused: move the pointer to the start point first (move X Y), then hold mouse."
             )
         else:
-            verdict = await self._finalize(cmd, await assessment)
+            assessed = await assessment
+            if assessed.action == "confirm" and assessed.reason == UNKNOWN_FOCUS and plan is not None:
+                assessed = await self._verify_typing_focus(cmd, frame, plan, assessed)
+            verdict = await self._finalize(cmd, assessed)
         timing.extra["verdict"] = verdict.action
         if verdict.fast:
             timing.extra["risk_backend"] = verdict.backend
