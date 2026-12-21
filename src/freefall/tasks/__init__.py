@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS notes (
   text TEXT NOT NULL,
   created REAL NOT NULL
 );
+-- Every turn reads one task's notes; the rowid already orders them by id.
+CREATE INDEX IF NOT EXISTS notes_by_task ON notes(task_id);
 CREATE TABLE IF NOT EXISTS history (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   task_id INTEGER,
@@ -57,9 +59,6 @@ class TaskStore:
         self.db.executescript(SCHEMA)
         self.session = session
         self.next_id = next_id
-        if in_memory:
-            # Sessions publish notes for every task. The rowid already orders each task's notes by id.
-            self.db.execute("CREATE INDEX notes_by_task ON notes(task_id)")
 
     def close(self) -> None:
         self.db.close()
