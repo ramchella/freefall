@@ -339,6 +339,16 @@ async def _ping(spec: str, cfg: Config) -> tuple[bool, str]:
 
         # Scrubbed: a provider or proxy error can carry a key or a proxy password.
         return False, "FAIL " + error_text(exc, limit=160)
+    finally:
+        # Doctor and bench give each ping its own asyncio.run(): close this
+        # loop's pooled clients before it ends, so a kept-alive connection is
+        # not left open into the next probe. A close error never masks the result.
+        import httpx
+
+        from .providers._http import aclose_all
+
+        with suppress(httpx.CloseError, OSError):
+            await aclose_all()
 
 
 def _is_loopback(url: str) -> bool:
