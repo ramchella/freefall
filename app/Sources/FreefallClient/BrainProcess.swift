@@ -250,6 +250,7 @@ public final class BrainProcess {
         // brain stopped keeps the error that stopped it.
         BrainLogs.rotate(log)
         if let h = try? FileHandle(forWritingTo: log) {
+            _ = try? h.seekToEnd()  // a log rotate could not move aside is appended to, not overwritten
             p.standardOutput = h
             p.standardError = h
         }
