@@ -1731,3 +1731,55 @@ def test_this_stays_a_stop_word_in_ax_matching():
     assert match_ax("click this", [save, think]) is None
     assert match_ax("this button", [think, save, third]) == match_ax("that button", [think, save, third])
     assert match_ax("this button", [save])[0] is save
+
+
+@pytest.mark.parametrize("require_unique", [False, True])
+@pytest.mark.parametrize(
+    "target,near,name",
+    [
+        ("Save button", "Save As", "Save"),
+        ("the Reply button", "Reply All", "Reply"),
+        ("Print", "Printer", "Print"),
+        ("save to files button", "Save to Files and Close", "Save to Files"),
+    ],
+)
+def test_the_full_visible_name_beats_a_tied_partial_name(target, near, name, require_unique):
+    # "Save As" scored as high as "Save" for "Save button", and the tie went to
+    # the higher control (or, with a grounder, to a slower lookup) (upstream #789).
+    above = dict(role="AXButton", title=near, x=20, y=10, w=80, h=20)
+    exact = dict(role="AXButton", title=name, x=20, y=40, w=80, h=20)
+    for rows in ([above, exact], [exact, above]):
+        found = match_ax(target, rows, require_unique=require_unique)
+        assert found is not None and found[0] is exact
+
+
+def test_an_identifier_or_value_is_not_a_visible_name():
+    above = dict(role="AXButton", title="Schedule", id="send", value="Send", x=20, y=10, w=80, h=20)
+    exact = dict(role="AXButton", label="Send", x=20, y=40, w=80, h=20)
+    assert match_ax("Send button", [above, exact])[0] is exact
+
+
+def test_full_name_preference_keeps_layer_and_duplicate_rules():
+    behind = dict(role="AXButton", title="Save", x=20, y=10, w=80, h=20)
+    sheet = dict(behind, y=80, layer="sheet")
+    near = dict(behind, title="Save As", y=120, layer="sheet")
+    for rows in ([behind, sheet, near], [near, sheet, behind]):
+        assert match_ax("Save button", rows)[0] is sheet
+    twin = dict(behind, y=40)
+    assert match_ax("Save button", [twin, behind])[0] is behind  # unchanged: topmost of equals
+    assert match_ax("Save button", [twin, behind], require_unique=True) is None
+    assert match_ax("second Save button", [twin, behind, dict(near, layer=None)])[0] is twin
+
+
+def test_resolver_finds_the_full_name_through_ax_with_a_grounder():
+    async def run():
+        above = dict(role="AXButton", title="Save As", x=20, y=10, w=80, h=20)
+        exact = dict(role="AXButton", title="Save", x=20, y=40, w=80, h=20)
+        grounder = AsyncMock()
+        grounder.name = "stub"
+        resolver = Resolver(AsyncMock(return_value=[above, exact]), grounder, lambda: None)
+        found = await resolver.find("Save button", wait_s=0)
+        assert found is not None and (found.via, found.y) == ("ax", 50)
+        grounder.locate.assert_not_awaited()
+
+    asyncio.run(run())

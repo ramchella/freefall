@@ -158,6 +158,20 @@ def score_candidate(target_words: list[str], roles: set[str] | None, c: dict) ->
     return min(s, 1.0)
 
 
+def _content(toks: list[str], keep: list[str] | None = None) -> list[str]:
+    """The words that name a control, without filler, ordinals or role words."""
+    return [t for t in toks if (keep and t in keep) or (t not in STOP and t not in ORDINALS and t not in ROLE_WORDS)]
+
+
+def _named(c: dict, content: list[str]) -> bool:
+    """Whether a visible name (not an identifier or value) is exactly `content`."""
+    return any(
+        _content(words(name), content) == content
+        for name in (c.get(k) for k in ("title", "label", "placeholder"))
+        if isinstance(name, str)
+    )
+
+
 def match_ax(
     target: str, candidates: list[dict], threshold: float = 0.5, *, require_unique: bool = False
 ) -> tuple[dict, float] | None:
@@ -171,7 +185,7 @@ def match_ax(
     for t in toks:
         if t in ROLE_WORDS:
             roles = (roles or set()) | ROLE_WORDS[t]
-    content = [t for t in toks if t not in STOP and t not in ORDINALS and t not in ROLE_WORDS]
+    content = _content(toks)
     if roles == TEXT_ROLES:
         candidates = [c for c in candidates if c.get("role") in TEXT_ROLES]
         if not content and "to" in toks:
@@ -188,6 +202,10 @@ def match_ax(
         # controls at different locations need the chooser or a screenshot.
         rank = max((s, bool(c.get("layer"))) for s, c in scored)
         winners = [c for s, c in scored if (s, bool(c.get("layer"))) == rank]
+        if content and len(winners) > 1:
+            # "Save As" scores as high as "Save" for "Save button": prefer the
+            # control whose visible name is exactly what was said.
+            winners = [c for c in winners if _named(c, content)] or winners
         if require_unique and len({(c.get("x"), c.get("y"), c.get("w"), c.get("h")) for c in winners}) != 1:
             return None
         if roles == TEXT_ROLES and len(winners) > 1:
