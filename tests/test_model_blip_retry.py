@@ -8,6 +8,7 @@ Offline: a fake provider, a recording input backend, no model or real input.
 """
 
 import asyncio
+import ssl
 
 import httpx
 import pytest
@@ -47,6 +48,9 @@ def run(*replies, max_turns=4, stop_during_wait=False):
         httpx.ReadTimeout("timed out", request=REQ),
         httpx.ConnectError("refused", request=REQ),
         httpx.RemoteProtocolError("peer closed connection without sending complete message body", request=REQ),
+        # Upstream #2049: a raw TLS failure httpx did not wrap.
+        ssl.SSLError(1, "[SSL: SSLV3_ALERT_BAD_RECORD_MAC] ssl/tls alert bad record mac (_ssl.c:2660)"),
+        ssl.SSLEOFError(8, "EOF occurred in violation of protocol"),
     ],
 )
 def test_a_blip_before_any_line_is_planned_once_more(exc):
@@ -182,3 +186,8 @@ def test_the_turn_planned_again_still_gets_the_feedback_of_the_turn_before():
     assert said in failed, "turn 2 is told what went wrong in turn 1"
     assert said in retried, "and so is the same turn planned again"
     assert turn_of(provider.calls[1]) == turn_of(provider.calls[2])
+
+
+def test_a_certificate_that_does_not_verify_is_not_a_blip():
+    exc = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+    assert blip_delay(exc) is None
