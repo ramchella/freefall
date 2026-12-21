@@ -90,29 +90,67 @@ public final class Executor {
             return []
         }
         let own = OwnWindows.snapshot()
-        return Self.clickStack(info, target: pid, own: self.ownPID, ownClickThrough: own.clickThrough, ownTakingClicks: own.takingClicks)
+        var ids = [CGDirectDisplayID](repeating: 0, count: 32), n: UInt32 = 0
+        let displays = CGGetActiveDisplayList(32, &ids, &n) == .success ? ids.prefix(Int(n)).map { CGDisplayBounds($0) } : []
+        return Self.clickStack(info, target: pid, own: self.ownPID, ownClickThrough: own.clickThrough, ownTakingClicks: own.takingClicks,
+                               ownLabels: own.labels, displays: displays)
     }
+
+    /// Accessibility hit test: the pid owning the element at a global point
+    /// (Quartz points), i.e. the app a real click there reaches; it passes
+    /// through click-through windows (Freefall's overlay, the Dock's
+    /// full-display window). Nil when unknown. Replaceable in tests.
+    public var hitTestPID: (Double, Double) -> pid_t? = { x, y in
+        var element: AXUIElement?
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.5)  // a hung app under the point refuses, never stalls
+        guard AXUIElementCopyElementAtPosition(system, Float(x), Float(y), &element) == .success,
+              let element else { return nil }
+        var pid: pid_t = 0
+        return AXUIElementGetPid(element, &pid) == .success ? pid : nil
+    }
+
+    /// Window Server's cursor window and anything at its level: never takes a click.
+    static let cursorLevel = Int(CGWindowLevelForKey(.cursorWindow))
+    /// System processes whose window can cover a whole display while taking
+    /// clicks only where it draws (the Dock's window, for one).
+    static let systemOverlayOwners: Set<String> = ["Dock", "Window Server", "WindowManager", "Control Center",
+                                                    "Notification Center", "SystemUIServer"]
 
     /// The windows a HID click can land on, front to back, from
     /// CGWindowListCopyWindowInfo rows (already front to back, all layers):
     /// floating panels, banners, the Dock, menus and popovers count like any
     /// window, so another app's on top of the target blocks the point. Rows
-    /// with alpha 0 are dropped. Freefall's own windows are dropped only when
-    /// they ignore mouse events (`ownClickThrough`, by window number), and
-    /// the parts of those that still take clicks (`ownTakingClicks`, Quartz
-    /// global points) go on top as blocking.
+    /// with alpha 0 and the cursor are dropped. Freefall's own windows are
+    /// dropped only when they ignore mouse events (`ownClickThrough`, by
+    /// window number), and the parts of those that still take clicks
+    /// (`ownTakingClicks`, Quartz global points) go on top as blocking; the
+    /// others block, named by `ownLabels` ("command box"). A system
+    /// process's window covering a whole display (`displays`) is kept but
+    /// passes where an Accessibility hit test reaches the target.
     static func clickStack(_ info: [[String: Any]], target pid: pid_t, own: pid_t,
-                           ownClickThrough: Set<Int>, ownTakingClicks: [CGRect]) -> [StackedWindow] {
+                           ownClickThrough: Set<Int>, ownTakingClicks: [CGRect],
+                           ownLabels: [Int: String] = [:], displays: [CGRect] = []) -> [StackedWindow] {
         var out = ownTakingClicks.map {
-            StackedWindow(x: Double($0.minX), y: Double($0.minY), w: Double($0.width), h: Double($0.height), isTarget: false, owner: "Freefall")
+            StackedWindow(x: Double($0.minX), y: Double($0.minY), w: Double($0.width), h: Double($0.height), isTarget: false,
+                          owner: "Freefall", ownLabel: "window")
         }
         for w in info {
             guard let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
             if let a = (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, a <= 0 { continue }
             let owner = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
-            if owner == own, let n = (w[kCGWindowNumber as String] as? NSNumber)?.intValue, ownClickThrough.contains(n) { continue }
-            out.append(StackedWindow(x: Double(b["X"] ?? 0), y: Double(b["Y"] ?? 0), w: Double(b["Width"] ?? 0), h: Double(b["Height"] ?? 0),
-                                     isTarget: owner == pid && owner != own, owner: w[kCGWindowOwnerName as String] as? String))
+            let ownerName = w[kCGWindowOwnerName as String] as? String
+            let layer = (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+            if layer >= cursorLevel || (ownerName == "Window Server" && w[kCGWindowName as String] as? String == "Cursor") { continue }
+            let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue ?? 0
+            if owner == own, ownClickThrough.contains(number) { continue }
+            let rect = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+            let overlay = owner != pid && ownerName.map(systemOverlayOwners.contains) == true
+                && displays.contains { !$0.isEmpty && rect.contains($0) }
+            out.append(StackedWindow(x: Double(rect.minX), y: Double(rect.minY), w: Double(rect.width), h: Double(rect.height),
+                                     isTarget: owner == pid && owner != own, owner: ownerName,
+                                     ownLabel: owner == own ? ownLabels[number] ?? "window" : nil,
+                                     clearIfHitPID: overlay ? pid : nil))
         }
         return out
     }
@@ -120,14 +158,41 @@ public final class Executor {
     /// user only. Another app's name never goes to the brain or a model: the
     /// error says just "blocked by another app's window", and the owner's name
     /// (kCGWindowOwnerName; "Window Server" for the menu bar) goes into the
-    /// local note for the client log and the pill.
+    /// local note for the client log and the pill. Freefall's own window
+    /// (the command box) is named in both.
     static func offTarget(app: String, blocker: StackedWindow?) -> (error: String, localNote: String?) {
         guard let blocker else {
             return ("off_target_window: that point is not on a visible part of \(app)'s windows (a gap or the border "
                 + "around them); aim inside a visible part of the app", nil)
         }
+        if let label = blocker.ownLabel {
+            let note = "Freefall's \(label) is covering the target"
+            return ("off_target_window: " + note, note)
+        }
         let name = blocker.owner.flatMap { $0.isEmpty ? nil : $0 }
         return ("off_target_window: blocked by another app's window", name.map { "Blocked by \($0)" } ?? "Blocked by another window")
+    }
+
+    /// A scroll whose point Freefall's own window covers: the same scroll at
+    /// the clear point of the target's window under it nearest to that
+    /// point (a 7 x 7 grid inside the window), or nil when there is none.
+    static func clearScroll(_ planned: [OSEvent], from p: (x: Double, y: Double), stack: [StackedWindow],
+                            hitTest: ((Double, Double) -> Int32?)?) -> [OSEvent]? {
+        guard let w = stack.first(where: { $0.isTarget && $0.contains(p.x, p.y) }) else { return nil }
+        var grid: [(x: Double, y: Double)] = []
+        for i in 1...7 {
+            for j in 1...7 { grid.append((w.x + w.w * Double(i) / 8, w.y + w.h * Double(j) / 8)) }
+        }
+        func far(_ c: (x: Double, y: Double)) -> Double { hypot(c.x - p.x, c.y - p.y) }
+        for c in grid.sorted(by: { far($0) < far($1) }) {
+            let moved = planned.map { e -> OSEvent in
+                var e = e
+                if e.x != nil, e.y != nil { (e.x, e.y) = (c.x, c.y) }
+                return e
+            }
+            if CaptureSource.offTarget(moved, stack: stack, pointer: c, hitTest: hitTest) == nil { return moved }
+        }
+        return nil
     }
 
     /// The real pointer (Quartz points), where a press without a point lands.
@@ -303,6 +368,8 @@ public final class Executor {
             return ExecOutcome(ok: true, via: cmd.isMutating || cursor != nil ? "dry-run" : "noop", postedAt: clock.now(),
                                planned: planned, cursor: cursor)
         case .drive:
+            var planned = planned, cursor = cursor
+            var observed: [String: String] = [:]
             // A release without a point (`release_mouse`) always goes through.
             if targetApp != nil, restrictClicksToTarget, planned.contains(where: { $0.kind == .mouseDown || $0.kind == .scroll || ($0.kind == .mouseUp && $0.x != nil) }) {
                 // HID events land on the frontmost window under the point:
@@ -310,11 +377,23 @@ public final class Executor {
                 guard let stack = windowStack() else {
                     return ExecOutcome(ok: false, error: "no_target_app", via: "none", planned: planned, cursor: cursor)
                 }
-                if let off = CaptureSource.offTarget(planned, stack: stack, pointer: pointerLocation()) {
-                    let msg = Self.offTarget(app: targetApp ?? "the target app", blocker: off.blocker)
-                    var out = ExecOutcome(ok: false, error: msg.error, via: "none", planned: planned, cursor: cursor)
-                    out.localNote = msg.localNote
-                    return out
+                if let off = CaptureSource.offTarget(planned, stack: stack, pointer: pointerLocation(), hitTest: hitTestPID) {
+                    // Freefall's own window over a scroll point (the model does
+                    // not see it in Private frames): scroll at a clear point
+                    // of the same target window instead.
+                    if case .scroll = cmd, off.blocker?.ownLabel != nil,
+                       let moved = Self.clearScroll(planned, from: off.point, stack: stack, hitTest: hitTestPID),
+                       let at = moved.first(where: { $0.kind == .scroll }), let x = at.x, let y = at.y
+                    {
+                        planned = moved
+                        cursor = CGPoint(x: x, y: y)
+                        observed["detail"] = "scrolled at a nearby point of the app: Freefall's \(off.blocker?.ownLabel ?? "window") covered the given one"
+                    } else {
+                        let msg = Self.offTarget(app: targetApp ?? "the target app", blocker: off.blocker)
+                        var out = ExecOutcome(ok: false, error: msg.error, via: "none", planned: planned, cursor: cursor)
+                        out.localNote = msg.localNote
+                        return out
+                    }
                 }
             }
             // Private mode: HID keys go to whatever app is in front, and focus
@@ -361,7 +440,7 @@ public final class Executor {
             // Keys posted to the shared app's process are not HID events.
             let via = planned.isEmpty ? "noop"
                 : keysTo != nil && planned.allSatisfy({ Self.isKey($0) || $0.kind == .sleep }) ? "pid-events" : "hid-events"
-            return ExecOutcome(ok: true, via: via, postedAt: t, planned: planned, cursor: cursor)
+            return ExecOutcome(ok: true, via: via, postedAt: t, observed: observed, planned: planned, cursor: cursor)
         case .background:
             return background(cmd, mapping: mapping, planned: planned, planHeld: planHeld, cursor: cursor, selection: selection)
         }

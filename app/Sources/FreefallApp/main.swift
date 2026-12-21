@@ -264,6 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             },
             center.addObserver(forName: NSWindow.willCloseNotification, object: p, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated {
+                    if let w = note.object as? NSWindow { OwnWindows.setLabel(w.windowNumber, nil) }
                     // Only this window's close: a replaced window's close must not drop the new one's watch.
                     guard let self, (note.object as? NSWindow) === self.commandPanel else { return }
                     self.stopPanelWatch()
@@ -272,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ]
         commandPanel = p
         p.makeKeyAndOrderFront(nil)
+        OwnWindows.setLabel(p.windowNumber, "command box")  // named when it covers a Drive click
     }
 
     func stopPanelWatch() {

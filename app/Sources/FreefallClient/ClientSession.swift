@@ -1445,10 +1445,12 @@ public final class ClientSession {
         send(EventType.commandResults, CommandResults(results: [commandResult(cmd, out)]))
         // The local note may name another app: log and show it, never send it.
         // While the model may see Freefall the pill can land in a frame, so
-        // it then shows the error without the name.
+        // it then shows the error without the name (unless the error the
+        // brain gets already says it, as for Freefall's own command box).
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
-            if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+            let sent = out.error?.hasSuffix(note) == true
+            if let o = overlay { o.model.showError(o.visibleToCapture && !sent ? "Blocked by another app" : note) }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {
