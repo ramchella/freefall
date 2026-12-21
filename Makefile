@@ -277,12 +277,17 @@ ci-secrets: tools-gitleaks
 	$(TOOLS_BIN)/gitleaks detect --source . --no-banner --redact --exit-code 1
 
 # Known vulnerabilities: every exact Python pin (pyproject.toml, all platforms
-# and extras), the DMG's hashed brain lock, the CI tools' lock; then RustSec
-# advisories, licenses and sources (crates.io only) with cargo-deny.
+# and extras), the DMG's and the MSI's hashed brain locks, the CI tools' lock;
+# then RustSec advisories, licenses and sources (crates.io only) with cargo-deny.
+# A brain lock that is missing fails here instead of being skipped in silence.
+BRAIN_LOCKS := scripts/brain-lock.txt scripts/brain-lock-windows.txt
+
 ci-deps: tools-python tools-cargo-deny
 	$(TPY)/python scripts/ci/gate.py pins --audit
-	@if [ -f scripts/brain-lock.txt ]; then \
-		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/brain-lock.txt; fi
+	@for lock in $(BRAIN_LOCKS); do \
+		[ -f "$$lock" ] || { echo "$$lock is missing: the audit would skip it"; exit 1; }; \
+		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r "$$lock" || exit 1; \
+	done
 	$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/ci/requirements-tools.txt
 	$(TOOLCHAIN_ENV)$(TOOLS_BIN)/cargo-deny --manifest-path $(CLIENTS) --locked check
 
