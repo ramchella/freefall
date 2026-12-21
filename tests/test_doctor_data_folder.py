@@ -146,3 +146,10 @@ def test_reporting_writes_nothing(tmp_path):
     after = {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()}
     assert before == after
     assert stat.S_IMODE(tmp_path.stat().st_mode) == mode
+
+
+def test_app_session_logs_are_counted(tmp_path):
+    # upstream #2271: the app names its session logs s_<32 hex> (server/session.py).
+    Telemetry(str(tmp_path / "runs"), SessionClock())
+    Telemetry(str(tmp_path / "runs"), SessionClock(), session_id="s_" + "0" * 32)
+    assert "2 timing log(s)" in joined(datadir.report(tmp_path))
