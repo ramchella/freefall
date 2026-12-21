@@ -365,7 +365,8 @@ pub fn read_tree(
 }
 
 /// The listed object an element of the table refers to (same role, title,
-/// label and rect as the last walk saw).
+/// label and rect as the last walk saw). None when that description matches
+/// two different objects: acting on either could hit the wrong control.
 pub fn find<'a>(
     listed: &'a [Listed],
     role: &str,
@@ -373,9 +374,13 @@ pub fn find<'a>(
     label: Option<&String>,
     rect: [i64; 4],
 ) -> Option<&'a Listed> {
-    listed
+    // The table has no bus or object path. Two controls can have the same
+    // description and bounds, especially when the toolkit omits extents.
+    let mut matches = listed
         .iter()
-        .find(|l| l.role == role && l.title.as_ref() == title && l.label.as_ref() == label && l.rect == rect)
+        .filter(|l| l.role == role && l.title.as_ref() == title && l.label.as_ref() == label && l.rect == rect);
+    let first = matches.next()?;
+    matches.all(|l| l.obj == first.obj).then_some(first)
 }
 
 #[cfg(test)]
