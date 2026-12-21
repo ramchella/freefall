@@ -110,6 +110,56 @@ def test_a_hand_edited_file_is_trimmed_to_the_caps(store):
     assert notes["App 0"] == ["a", "d", "e", "f", "g"]
 
 
+def crowded_file(store):
+    """A hand-edited file past both caps, with entries the reader skips."""
+    store.path.parent.mkdir(parents=True)
+    apps = {f"App {i}": [f"note {i}"] for i in range(MAX_APPS + 3)}
+    apps["App 0"] = [f"line {j}" for j in range(MAX_LINES + 2)]
+    apps["App 1"] = ["one", 7, "two\nlines"]
+    store.path.write_text(json.dumps({"version": 1, "apps": apps}), encoding="utf-8")
+    return apps
+
+
+def stored_apps(store):
+    return json.loads(store.path.read_text(encoding="utf-8"))["apps"]
+
+
+def test_editing_a_hand_edited_file_keeps_what_the_caps_hide(store):
+    # The caps decide what the model is shown, not what the file keeps: an
+    # add or remove used to write back the capped view, deleting every app
+    # past MAX_APPS and every note past MAX_LINES.
+    apps = crowded_file(store)
+    assert store.add("app 1", "three") == ("App 1", ["one", "three"])
+    apps["App 1"].append("three")
+    assert stored_apps(store) == apps
+    assert store.remove("App 2") == "App 2"
+    del apps["App 2"]
+    assert stored_apps(store) == apps
+    assert len(store.all()) == MAX_APPS and store.all()["App 0"] == [f"line {j}" for j in range(MAX_LINES)]
+
+
+def test_the_caps_still_refuse_on_a_hand_edited_file(store):
+    crowded_file(store)
+    before = store.path.read_bytes()
+    with pytest.raises(AppNotesError, match="at most"):
+        store.add("New app", "note")
+    with pytest.raises(AppNotesError, match="at most"):
+        store.add(f"App {MAX_APPS + 1}", "note")  # in the file, but past the cap: never shown
+    with pytest.raises(AppNotesError, match=f"already has {MAX_LINES} notes"):
+        store.add("App 0", "one more")
+    assert store.remove(f"App {MAX_APPS + 1}") is None
+    assert store.path.read_bytes() == before
+
+
+def test_an_entry_that_is_not_a_list_of_notes_is_named_not_replaced(store):
+    store.path.parent.mkdir(parents=True)
+    content = json.dumps({"version": 1, "apps": {"Mail": "Sign with Sam"}})
+    store.path.write_text(content, encoding="utf-8")
+    with pytest.raises(AppNotesError, match="Mail .* is not a list of notes"):
+        store.add("Mail", MAIL_NOTE)
+    assert store.path.read_text(encoding="utf-8") == content
+
+
 def test_a_broken_file_means_no_notes_and_is_never_overwritten(store):
     store.path.parent.mkdir(parents=True)
     store.path.write_text("{not json", encoding="utf-8")

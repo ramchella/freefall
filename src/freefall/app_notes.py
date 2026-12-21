@@ -137,8 +137,9 @@ class AppNotes:
         return cls(Path(data_dir).expanduser() / FILE_NAME)
 
     # ------------------------------------------------------------------ read
-    def _read(self) -> dict[str, list[str]]:
-        """The stored notes; raises AppNotesError when the file is unreadable."""
+    def _load(self) -> dict:
+        """The apps table exactly as the file holds it ({} without a file);
+        raises AppNotesError when the file is unreadable."""
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"), object_pairs_hook=_one_of_each)
         except FileNotFoundError:
@@ -151,13 +152,19 @@ class AppNotes:
         version = raw.get("version", 1)
         if type(version) is not int or version != 1:
             raise AppNotesError(f"cannot read {self.path}: unsupported app-notes version")
-        # The file can be edited by hand: keep only what the caps allow.
-        out: dict[str, list[str]] = {}
-        for name, lines in apps.items():
+        return apps
+
+    @staticmethod
+    def _shown(apps: dict) -> dict[str, tuple[str, list[str]]]:
+        """What the caps let through, by app name: (the app's key in the
+        file, its notes). The file can be edited by hand, so it may hold
+        more apps, more notes or entries that are not notes at all."""
+        out: dict[str, tuple[str, list[str]]] = {}
+        for key, lines in apps.items():
             if len(out) >= MAX_APPS or not isinstance(lines, list):
                 continue
             try:
-                name = _check_app(name)
+                name = _check_app(key)
             except AppNotesError:
                 continue
             kept = []
@@ -167,8 +174,13 @@ class AppNotes:
                 except AppNotesError:
                     continue
             if kept:
-                out[name] = kept[:MAX_LINES]
+                out[name] = (key, kept[:MAX_LINES])
         return out
+
+    def _read(self) -> dict[str, list[str]]:
+        """The stored notes, capped; raises AppNotesError when the file is
+        unreadable."""
+        return {name: lines for name, (_, lines) in self._shown(self._load()).items()}
 
     def all(self) -> dict[str, list[str]]:
         return self._read()
@@ -215,7 +227,7 @@ class AppNotes:
         finally:
             os.close(fd)  # closing releases a flock
 
-    def _write(self, notes: dict[str, list[str]]) -> None:
+    def _write(self, notes: dict) -> None:
         """Replace the file atomically. Call with the lock held."""
         if not notes:
             self._unlink()
@@ -238,37 +250,47 @@ class AppNotes:
 
     def add(self, app: str, line: str) -> tuple[str, list[str]]:
         """Append one note for `app`; returns the app's stored name (as first
-        added, so "mail.app" adds to "Mail") and its notes."""
+        added, so "mail.app" adds to "Mail") and its notes.
+
+        The caps are checked on what the reader shows, but the change is made
+        to the file's own table: writing back the capped view would delete
+        whatever a hand-edited file holds past the caps."""
         app, line = _check_app(app), _check_line(line)
         with self._locked():
-            notes = self._read()
-            stored = next((a for a in notes if app_key(a) == app_key(app)), None)
+            apps = self._load()
+            shown = self._shown(apps)
+            stored = next((a for a in shown if app_key(a) == app_key(app)), None)
             if stored is None:
-                if len(notes) >= MAX_APPS:
+                if len(shown) >= MAX_APPS:
                     raise AppNotesError(f"notes are kept for at most {MAX_APPS} apps; remove one first")
-                stored, notes[app] = app, []
-            if line in notes[stored]:
+                stored, key, lines = app, app, []
+                if key in apps and not isinstance(apps[key], list):
+                    raise AppNotesError(f"{key} in {self.path} is not a list of notes; fix or remove it")
+            else:
+                key, lines = shown[stored]
+            if line in lines:
                 # Exact text only (case counts). Two equal notes add nothing,
                 # and a list that names one note twice confuses the screen.
                 raise AppNotesError(f"{stored} already has that note")
-            if len(notes[stored]) >= MAX_LINES:
+            if len(lines) >= MAX_LINES:
                 raise AppNotesError(f"{stored} already has {MAX_LINES} notes; remove some first")
-            notes[stored].append(line)
-            self._write(notes)
-        return stored, notes[stored]
+            apps[key] = [*apps.get(key, []), line]
+            self._write(apps)
+        return stored, [*lines, line]
 
     def remove(self, app: str) -> str | None:
         """Forget every note for `app`; returns its stored name, or None when
-        it had none."""
+        it had none. Every other entry in the file is kept as written."""
         if not app_key(app):
             return None
         with self._locked():
-            notes = self._read()
-            stored = next((a for a in notes if app_key(a) == app_key(app)), None)
+            apps = self._load()
+            shown = self._shown(apps)
+            stored = next((a for a in shown if app_key(a) == app_key(app)), None)
             if stored is None:
                 return None
-            del notes[stored]
-            self._write(notes)
+            del apps[shown[stored][0]]
+            self._write(apps)
         return stored
 
     def clear(self) -> None:
