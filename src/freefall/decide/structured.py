@@ -78,9 +78,13 @@ def answers(questions, rows, backend, start):
         if probs is not None:
             if isinstance(probs, list):
                 try:
-                    probs = {str(p["value"]): p["probability"] for p in probs}
+                    pairs = [(str(p["value"]), p["probability"]) for p in probs]
                 except (KeyError, TypeError):
                     raise ValueError("Invalid probabilities") from None
+                probs = dict(pairs)
+                if len(probs) != len(pairs):
+                    # A repeated value would silently keep only its last probability.
+                    raise ValueError("Duplicate probabilities")
             if not isinstance(probs, dict):
                 raise ValueError("Invalid probabilities")
             if q.kind == "choice" and set(probs) != set(q.options):
