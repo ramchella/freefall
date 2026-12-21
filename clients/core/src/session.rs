@@ -748,7 +748,14 @@ impl<T: Transport> Client<T> {
                 && (e.w - el.w).abs() <= 1
                 && (e.h - el.h).abs() <= 1
         };
-        let live = now.into_iter().find(|e| same(&e.element)).ok_or("stale_target")?;
+        let mut matches = now.into_iter().filter(|e| same(&e.element));
+        let live = matches.next().ok_or("stale_target")?;
+        // A row has to name one control. Twins with the same role, names and
+        // frame cannot be told apart, in the table the planner read or on
+        // this re-read, so the line is refused before anything is acted on.
+        if matches.next().is_some() || table.entries.iter().filter(|e| same(&e.element)).count() > 1 {
+            return Err("off_target_element: more than one element matches".into());
+        }
         // The same button, name and bounds can now belong to something else:
         // an OK button whose dialog asks another question (the brain's gate
         // judged the old one), or a Remove button whose list row now holds a
