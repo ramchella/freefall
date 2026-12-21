@@ -285,6 +285,28 @@ def test_qwen_dispatches_on_arguments_done():
     assert asyncio.run(anext(b.events())) == LiveEvent("tool_call", call_id="c1", name="say", args={"text": "hi"})
 
 
+def test_qwen_decodes_its_text_transcript_and_audio_events():
+    # DashScope uses the beta event names; the shared decoder used to drop them,
+    # so Qwen Live showed no reply text and played no audio.
+    b = QwenOmniBackend(api_key="k")
+    messages = [
+        dict(type="response.text.delta", delta="hi "),
+        dict(type="response.audio_transcript.delta", delta="there"),
+        dict(type="response.audio.delta", delta=base64.b64encode(b"\x01\x02").decode()),
+    ]
+    b._ws = Mock(recv=AsyncMock(side_effect=map(json.dumps, messages)))
+
+    async def run():
+        events = b.events()
+        return [await anext(events) for _ in messages]
+
+    assert asyncio.run(run()) == [
+        LiveEvent("transcript_out", text="hi "),
+        LiveEvent("transcript_out", text="there"),
+        LiveEvent("audio_out", audio=b"\x01\x02"),
+    ]
+
+
 @pytest.mark.parametrize(("limit", "expected"), [(1, "FFFFF"), (2, "FCFFC"), (3, "FCCFC")])
 def test_openai_crops_keep_a_full_screen_in_context(limit, expected):
     from freefall.live.agent import LiveAgent

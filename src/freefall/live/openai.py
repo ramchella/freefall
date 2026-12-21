@@ -197,9 +197,16 @@ class OpenAIRealtimeBackend:
                 yield LiveEvent("closed")
                 return
             kind = ev.get("type", "")
-            if kind in ("response.output_text.delta", "response.output_audio_transcript.delta"):
+            # Qwen (DashScope) still sends the beta names: response.text.delta,
+            # response.audio_transcript.delta and response.audio.delta.
+            if kind in (
+                "response.output_text.delta",
+                "response.output_audio_transcript.delta",
+                "response.text.delta",
+                "response.audio_transcript.delta",
+            ):
                 yield LiveEvent("transcript_out", text=ev.get("delta", ""))
-            elif kind == "response.output_audio.delta":
+            elif kind in ("response.output_audio.delta", "response.audio.delta"):
                 yield LiveEvent("audio_out", audio=base64.b64decode(ev.get("delta", "")))
             elif kind == "conversation.item.input_audio_transcription.delta":
                 yield LiveEvent("transcript_in", text=ev.get("delta", ""))
