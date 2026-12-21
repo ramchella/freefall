@@ -32,6 +32,8 @@ from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connect
         ("type ‘don’t’", "type", dict(text="don't")),
         ("Scroll up 5", "scroll", dict(dy=-600)),
         ("scroll down by 2 notches", "scroll", dict(dy=240)),
+        ("scroll down 2 lines", "scroll", dict(dy=80)),
+        ("scroll up 1 line", "scroll", dict(dy=-40)),
         ("scroll down a bit", "scroll", dict(dy=120)),
         ("scroll up a lot", "scroll", dict(dy=-960)),
         ("please scroll down.", "scroll", dict(dy=360)),

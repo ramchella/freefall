@@ -42,6 +42,7 @@ from .open_links import instant_link, link_error
 
 REPEAT_WINDOW_S = 15.0
 NOTCH_PX = 120  # one scroll notch: 3 lines of 40 px in screenshot space
+LINE_PX = NOTCH_PX // 3
 DEFAULT_NOTCHES = 3
 MAX_NOTCHES = 30
 MAX_OPEN_CHARS = 60
@@ -72,7 +73,7 @@ _PLEASE_SUFFIX = re.compile(r"\splease[.!]*$", re.I)
 # without re.I on purpose: Unicode case folding lets a dotless "ı" or long "ſ"
 # match i and s, so "rıght click" left-clicked and "zoom ın" zoomed out.
 _SCROLL = re.compile(
-    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|lines))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
+    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|(lines?)))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
 )
 _NUM = {"a": 1, "one": 1, "1": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 _PAGE_SCROLL = re.compile(
@@ -140,12 +141,12 @@ _BROWSER_NAMES = frozenset(
         "konqueror",
     }
 )
-# Families with channels and editions: "Google Chrome Canary", "Firefox
 # The Linux client sends the matched --private name, which can be an
 # executable name or WM_CLASS (upstream #2465). Matched whole, Linux only.
 _LINUX_BROWSER_NAMES = frozenset(
     {"google-chrome", "google-chrome-stable", "chromium-browser", "firefox-esr", "brave-browser", "microsoft-edge"}
 )
+# Families with channels and editions: "Google Chrome Canary", "Firefox
 # Developer Edition", "Safari Technology Preview", "Microsoft Edge Beta".
 _BROWSER_FAMILY = (
     r"(?:google\s+chrome|chromium|microsoft\s+edge|mozilla\s+firefox|firefox|safari|brave(?:\s+browser)?|opera)"
@@ -173,9 +174,9 @@ def is_browser(app: str | None, *, platform: str | None = None, private_target: 
         if " ".join(stem.split()) != stem:
             return False
         return stem in _BROWSER_NAMES or bool(re.fullmatch(_BROWSER_FAMILY, stem))
-    name = name.removesuffix(".exe").strip()
     if resolve_platform(platform) == "linux" and name in _LINUX_BROWSER_NAMES:
         return True
+    name = name.removesuffix(".exe").strip()
     return name in _BROWSER_NAMES or bool(_BROWSER_DISPLAY_NAME.fullmatch(name))
 
 
@@ -401,10 +402,14 @@ def match(
         notches = DEFAULT_NOTCHES
         if m.group(2):
             notches = int(m.group(2))
+            if m.group(3):  # "scroll down 2 lines": lines, not notches
+                if not 1 <= notches <= MAX_NOTCHES * 3:
+                    return None
+                return Intent("scroll", dy=sign * notches * LINE_PX)
             if not 1 <= notches <= MAX_NOTCHES:
                 return None
-        elif m.group(3):
-            word = m.group(3)
+        elif m.group(4):
+            word = m.group(4)
             notches = 8 if "lot" in word else DEFAULT_NOTCHES if word == "more" else 1
         return Intent("scroll", dy=sign * notches * NOTCH_PX)
 
