@@ -21,7 +21,8 @@ pub fn role(name: &str) -> (&'static str, bool) {
     match name {
         "password text" => ("field", true),
         "push button" | "toggle button" | "button" => ("button", false),
-        "text" | "entry" | "editbar" => ("field", false),
+        // GTK 4 multiline views (GtkTextView, GtkSourceView) report "text box".
+        "text" | "entry" | "editbar" | "text box" => ("field", false),
         "terminal" => ("terminal", false), // not a text field for the focus floor: Return runs a command
         "link" => ("link", false),
         "page tab" => ("tab", false),
@@ -529,6 +530,7 @@ pub mod tests {
         // in a terminal runs a command, so it gets its own role.
         assert_eq!(role("terminal"), ("terminal", false));
         assert_eq!(role("entry"), ("field", false));
+        assert_eq!(role("text box"), ("field", false));
     }
 
     #[test]
