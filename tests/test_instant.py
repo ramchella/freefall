@@ -694,3 +694,66 @@ def _jpeg():
     buf = BytesIO()
     Image.new("RGB", (128, 96), "white").save(buf, "JPEG")
     return buf.getvalue()
+
+
+# ------------------------------------- each request keeps its own pointer
+@pytest.mark.parametrize("first", [dict(pointer=dict(x=110, y=60)), {}], ids=["pointer", "none"])
+def test_a_request_refused_as_busy_cannot_move_a_pending_click(monkeypatch, first):
+    """(upstream #283) The pending click lands where its own request pointed."""
+    NoNetwork(monkeypatch)
+
+    async def run():
+        async with client() as (ws, s):
+            ready = asyncio.Event()
+
+            async def fresh(*, allow_held=False):
+                await ready.wait()
+
+            monkeypatch.setattr(s, "fresh", fresh)
+            await send(ws, "input.text.append", text="click", **first)
+            await send(ws, "input.text.append", text="click", pointer=dict(x=140, y=80))
+            await until(ws, "error", code="bad_event")
+            ready.set()
+            if first:
+                c = (await until(ws, "computer.commands"))["cmds"][0]
+                assert c["line"] == "click 20 20"
+                await ack(ws, c)
+            else:
+                # Nor can the refused request supply a pointer it lacked.
+                assert "pointer" in (await until(ws, "error", code="instant"))["message"]
+            await asyncio.wait_for(s.job, 1)
+
+    asyncio.run(run())
+
+
+def test_a_spoken_click_keeps_its_pointer_while_it_is_transcribed(monkeypatch):
+    """(upstream #283) A typed request while speech is being recognized does
+    not move the spoken click."""
+    NoNetwork(monkeypatch)
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def transcribe(self, pcm, rate):
+        started.set()
+        await finish.wait()
+        return "click"
+
+    monkeypatch.setattr("freefall.audio.stt.FakeSTT.transcribe", transcribe)
+
+    async def run():
+        async with client(stt="fake:click") as (ws, s):
+            await ws.send(HEADER.pack(2, 0, 1) + b"\x00\x10\x00\xf0" * 1200)
+            await send(ws, "input.audio.end", pointer=dict(x=110, y=60))
+            await asyncio.wait_for(started.wait(), 2)
+            await send(ws, "input.text.append", text="scroll down", pointer=dict(x=140, y=80))
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "scroll 80 60 0 360"
+            await ack(ws, c)
+            await page_moved(ws, s, "gray")
+            await asyncio.wait_for(s.job, 2)
+            finish.set()
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "click 20 20"
+            await ack(ws, c)
+            await asyncio.wait_for(s.job, 2)
+
+    asyncio.run(run())
