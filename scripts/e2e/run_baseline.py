@@ -27,7 +27,7 @@ ROOT = HERE.parent.parent
 RESULTS = ROOT / "benchmarks/reliability/results.jsonl"
 # The installed app and the brain it starts (this checkout's src/) are frozen at
 # the campaign build; harness changes after it do not change what is tested.
-COMMIT = "b61eb0aa"
+COMMIT = "524afab83"
 HARNESS = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 BIN_SHA = subprocess.run(["shasum", "-a", "256", str(Path.home() / "Applications/Freefall Development.app/Contents/MacOS/Freefall Development")],
                          capture_output=True, text=True).stdout.split(" ")[0]
