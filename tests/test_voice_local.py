@@ -416,6 +416,44 @@ def test_gemini_transcription_names_the_language_in_its_prompt():
     assert make_stt("gemini:x", Config()).prompt == GeminiTranscription._PROMPT
 
 
+def test_gemini_4_transcription_asks_for_low_thinking_and_drops_it_on_400(monkeypatch):
+    # upstream #552: a thinking model spent the 256-token cap on thoughts and
+    # the transcript came back empty.
+    payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        payloads.append(body)
+        if len(payloads) == 1:
+            parts = [{"text": "internal thought", "thought": True}, {"text": "open the browser"}]
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
+        if "thinkingConfig" in body["generationConfig"]:
+            return httpx.Response(400, json={"error": {"message": "thinkingConfig unsupported"}})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "fallback ok"}]}}]})
+
+    monkeypatch.setattr(
+        "freefall.audio.stt.client", lambda _base_url: httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    stt = make_stt("gemini:gemini-4-hydrogen", Config())
+
+    assert asyncio.run(stt.transcribe(b"\0\0" * 1600, 16000)) == "open the browser"
+    gen = payloads[0]["generationConfig"]
+    assert gen["thinkingConfig"] == {"thinkingLevel": "low"} and gen["maxOutputTokens"] > 256
+
+    # A model that rejects thinkingConfig: one retry without it, remembered.
+    stt._thinking = {"thinkingLevel": "low"}
+    assert asyncio.run(stt.transcribe(b"\0\0" * 1600, 16000)) == "fallback ok"
+    assert "thinkingConfig" in payloads[1]["generationConfig"]
+    assert "thinkingConfig" not in payloads[2]["generationConfig"]
+    assert asyncio.run(stt.transcribe(b"\0\0" * 1600, 16000)) == "fallback ok"
+    assert len(payloads) == 4
+
+    # A model that does not think keeps the plain 256-token cap.
+    lite = make_stt("gemini:gemini-3.5-flash-lite", Config())
+    assert lite._thinking == {"thinkingLevel": "minimal"}
+
+
 # ------------------------------------------------------------------ doctor
 def test_doctor_says_whether_the_local_server_answers(offline, whisper):
     cfg = Config(stt="whisper-local", stt_language="es")
