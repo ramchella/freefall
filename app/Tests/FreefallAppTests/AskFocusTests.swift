@@ -84,3 +84,13 @@ private func askState(_ mode: InputMode, connected: Bool = true, driveConsent: B
     #expect(s.pendingText.map(\.text) == ["Read the report total"])
     #expect(s.draft == "Find the invoice date")
 }
+
+/// History's "Replay in Dry-run" keeps the unsent Ask draft (upstream #815).
+@MainActor @Test func replayKeepsTheUnsentAskDraft() {
+    let (s, _) = askState(.dryRun)
+    s.draft = "Compare the reports"
+    s.ask("Open Calendar", replay: true)
+    #expect(s.draft == "Compare the reports")
+    s.ask(s.draft)
+    #expect(s.draft.isEmpty)
+}

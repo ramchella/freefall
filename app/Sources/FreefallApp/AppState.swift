@@ -1186,8 +1186,9 @@ final class AppState: ObservableObject {
         // prompt. Not for History's replay (Dry run), nor when the request
         // cannot go out (no disclosure, a failed connect: the reason stays in view).
         let yieldsFocus = !replay && effectiveMode == .drive && disclosureAccepted
+        // History's replay leaves an unsent draft in the Ask field (upstream #815).
         if let session, status == .connected, disclosureAccepted {
-            draft = ""
+            if !replay { draft = "" }
             if yieldsFocus { yieldFocus() }
             session.sendText(t, replay: replay)  // also resumes input after a stop
         } else if !pendingText.isEmpty {
@@ -1202,7 +1203,7 @@ final class AppState: ObservableObject {
             // Sent once the session is up (the brain may take a few seconds to start).
             pendingText.append(PendingText(text: t, replay: replay))
             let typedHere = !replay && draft == text
-            draft = ""
+            if !replay { draft = "" }
             if typedHere { unsentDraft = text }  // before connect(): it can fail before it returns
             if status != .connecting { connect() }
             if yieldsFocus, status == .connecting || status == .connected { yieldFocus() }
