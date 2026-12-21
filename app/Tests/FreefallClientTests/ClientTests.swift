@@ -469,6 +469,25 @@ import Testing
                row(500, layer: 0, 80, 60, 1100, 860, number: 40, name: "Google Chrome for Testing", title: "Freefall Scroll Test")]
     }
 
+    /// Sanity run on the final build: Drive moved the real pointer over the pill,
+    /// the overlay panel turned mouse events on (not click-through), and the whole
+    /// screen-sized panel blocked every point ("Blocked by another app"). An overlay
+    /// panel only ever blocks where its pill (`ownTakingClicks`) is.
+    @Test func anOverlayPanelOverThePillBlocksOnlyThePill() {
+        let display = [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+        let pill = CGRect(x: 860, y: 480, width: 120, height: 30)
+        let stack = Executor.clickStack(liveDriveRows(), target: 500, own: 700, ownClickThrough: [12],  // 11 is over the pill
+                                        ownTakingClicks: [pill], displays: display, ownOverlays: [11, 12])
+        func at(_ x: Double, _ y: Double) -> StackedWindow? {
+            CaptureSource.offTarget([OSEvent(.scroll, x: x, y: y, dy: -9)], stack: stack, pointer: (0, 0), hitTest: { _, _ in 500 })?.blocker
+        }
+        #expect(at(300, 300) == nil)  // anywhere else on the target goes through
+        #expect(at(900, 490)?.owner == "Freefall")  // the pill itself takes the click
+        // Without the overlay mark, the same panel blocked everything.
+        let old = Executor.clickStack(liveDriveRows(), target: 500, own: 700, ownClickThrough: [12], ownTakingClicks: [pill], displays: display)
+        #expect(CaptureSource.offTarget([OSEvent(.scroll, x: 300, y: 300, dy: -9)], stack: old, pointer: (0, 0), hitTest: { _, _ in 500 }) != nil)
+    }
+
     /// Where a real click lands: the cursor never blocks, the Dock's
     /// full-display window passes only where an Accessibility hit test
     /// reaches the target, and real app windows over the target still block.

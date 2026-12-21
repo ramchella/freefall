@@ -93,7 +93,7 @@ public final class Executor {
         var ids = [CGDirectDisplayID](repeating: 0, count: 32), n: UInt32 = 0
         let displays = CGGetActiveDisplayList(32, &ids, &n) == .success ? ids.prefix(Int(n)).map { CGDisplayBounds($0) } : []
         return Self.clickStack(info, target: pid, own: self.ownPID, ownClickThrough: own.clickThrough, ownTakingClicks: own.takingClicks,
-                               ownLabels: own.labels, displays: displays)
+                               ownLabels: own.labels, displays: displays, ownOverlays: OwnWindows.overlayNumbers)
     }
 
     /// Accessibility hit test: the pid owning the element at a global point
@@ -131,7 +131,7 @@ public final class Executor {
     /// passes where an Accessibility hit test reaches the target.
     static func clickStack(_ info: [[String: Any]], target pid: pid_t, own: pid_t,
                            ownClickThrough: Set<Int>, ownTakingClicks: [CGRect],
-                           ownLabels: [Int: String] = [:], displays: [CGRect] = []) -> [StackedWindow] {
+                           ownLabels: [Int: String] = [:], displays: [CGRect] = [], ownOverlays: Set<Int> = []) -> [StackedWindow] {
         var out = ownTakingClicks.map {
             StackedWindow(x: Double($0.minX), y: Double($0.minY), w: Double($0.width), h: Double($0.height), isTarget: false,
                           owner: "Freefall", ownLabel: "window")
@@ -144,7 +144,7 @@ public final class Executor {
             let layer = (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
             if layer >= cursorLevel || (ownerName == "Window Server" && w[kCGWindowName as String] as? String == "Cursor") { continue }
             let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue ?? 0
-            if owner == own, ownClickThrough.contains(number) { continue }
+            if owner == own, ownClickThrough.contains(number) || ownOverlays.contains(number) { continue }
             let rect = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
             let overlay = owner != pid && ownerName.map(systemOverlayOwners.contains) == true
                 && displays.contains { !$0.isEmpty && rect.contains($0) }
