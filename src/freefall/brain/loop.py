@@ -2903,6 +2903,14 @@ class Brain:
                 result.status, result.summary = "asked", self.said[-1]
                 self._log("asked", turn=turn, said=self.said[-1])
                 break
+            if self._done_summary is not None and self._turn_actions and len(self._repeat_blocked) == len(
+                self._turn_actions
+            ):
+                # Every action of this done turn was skipped as a repeat, so
+                # nothing it claims ran: stuck, before any done check can pass.
+                result.status = "stuck"
+                result.error = ("skipped a third attempt at the same actions: " + "; ".join(self._repeat_blocked))[:300]
+                break
             if self._done_summary is not None:
                 summary = self._done_summary
                 if self._answered_only():
