@@ -730,7 +730,7 @@ class Session:
         except Exception as exc:
             await self.audio_error(
                 failure or _transcription_error(self.cfg.stt, exc),
-                f"{type(exc).__name__}: {exc}"[:300],
+                error_text(exc),  # keys scrubbed: the detail reaches brain.log
                 fallback=failure is None,  # only when transcription itself failed
             )
 
