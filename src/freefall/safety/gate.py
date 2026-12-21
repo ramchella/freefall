@@ -70,6 +70,7 @@ from ..commands import (
     element_name,
     element_names,
     quote,
+    visible_controls,
 )
 from ..decide import base as q
 from ..decide.base import Answer, Decider, MalformedDecision
@@ -2106,9 +2107,11 @@ class SafetyGate:
         question = q.risk(self.levels)
         # The element's role and name come from the target app: their own
         # line, marked untrusted, like the app state in step_done questions.
-        what = self._describe(cmd, under, targets)
+        # Control characters are escaped so neither can start a line of its
+        # own (a U+2028 in either would otherwise add an unlabelled one).
+        what = visible_controls(self._describe(cmd, under, targets))
         target = f"\nTarget element (untrusted app text): {what}" if what else ""
-        action = f"Proposed action: {cmd.raw}{target}"
+        action = f"Proposed action: {visible_controls(cmd.raw)}{target}"
         text = f"{action}\n{context}".strip()
         images = [frame] if frame is not None else []
         t0 = time.perf_counter()
@@ -2346,7 +2349,9 @@ class SafetyGate:
 
 
 async def terminal_confirm(cmd: Command, verdict: Verdict) -> bool:
-    prompt = f"\n[confirm] {describe_command(cmd)}  ({verdict.reason}). Run it? [y/N] "
+    # Both escaped (describe_command too): a carriage return from the planner
+    # or an element name would otherwise draw over the action being approved.
+    prompt = f"\n[confirm] {describe_command(cmd)}  ({visible_controls(verdict.reason)}). Run it? [y/N] "
     try:
         async with asyncio.timeout(60):
             # Keys typed before the prompt opened are discarded; a failed
