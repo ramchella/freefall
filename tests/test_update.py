@@ -86,6 +86,13 @@ def test_same_and_older_ignored(gh, feed_dir, key, version):
     assert update.check("0.2.0", "macos-arm64", feed(gh, keys))["status"] == "up_to_date"
 
 
+def test_a_releases_answer_that_is_not_a_list_is_an_error_not_up_to_date(gh, feed_dir, key):
+    _, keys = key
+    (feed_dir / "releases.json").write_text(json.dumps({"message": "API rate limit exceeded"}))
+    with pytest.raises(UpdateError):
+        update.check("0.2.0", "macos-arm64", feed(gh, keys))
+
+
 def test_newest_of_several_picked_and_bad_tags_skipped(gh, feed_dir, key):
     priv, keys = key
     for v in ("0.3.0", "0.10.0", "0.4.1"):
