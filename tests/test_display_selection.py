@@ -54,6 +54,15 @@ def test_bench_capture_grabs_nothing_for_an_unavailable_display(monitors, grabbe
     assert f"--display {index} is unavailable" in capsys.readouterr().err
 
 
+
+def test_bench_capture_reports_a_failed_grab_instead_of_a_traceback(monitors, grabber, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_config_from_args", lambda args: Config(display=1))
+    grabber.grab.side_effect = RuntimeError("screen recording revoked")
+
+    assert cli.main(["bench", "capture", "-n", "1"]) == 2
+
+    assert "capture failed: screen recording revoked" in capsys.readouterr().err
+
 def test_bench_capture_uses_the_requested_display(monitors, grabber, monkeypatch):
     main, left = monitors
     monkeypatch.setattr(cli, "_config_from_args", lambda args: Config(display=2))

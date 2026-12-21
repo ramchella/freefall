@@ -1415,9 +1415,13 @@ def cmd_bench(args) -> int:
     grabs, encs, sizes = [], [], []
     for _ in range(args.n):
         t0 = time.perf_counter()
-        img = backend.grab(display, cfg.max_edge)
-        t1 = time.perf_counter()
-        jpeg = encode_jpeg(img, cfg.jpeg_quality)
+        try:
+            img = backend.grab(display, cfg.max_edge)
+            t1 = time.perf_counter()
+            jpeg = encode_jpeg(img, cfg.jpeg_quality)
+        except Exception as exc:
+            print(f"capture failed: {exc}", file=sys.stderr)
+            return 2
         t2 = time.perf_counter()
         grabs.append((t1 - t0) * 1000)
         encs.append((t2 - t1) * 1000)
