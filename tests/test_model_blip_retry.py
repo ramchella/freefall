@@ -182,3 +182,21 @@ def test_the_turn_planned_again_still_gets_the_feedback_of_the_turn_before():
     assert said in failed, "turn 2 is told what went wrong in turn 1"
     assert said in retried, "and so is the same turn planned again"
     assert turn_of(provider.calls[1]) == turn_of(provider.calls[2])
+
+
+@pytest.mark.parametrize("first", ["HTTP 500 from localhost: XML syntax error on line 3: unexpected EOF", "HTTP 503 from x"])
+def test_one_retry_per_turn_across_unreadable_and_blip_failures(first):
+    # Upstream #1789: a parse error sent as an HTTP 500 qualified for both the
+    # unreadable-reply retry and the blip retry, so the turn was planned three
+    # times and the third reply's click ran.
+    msg = "HTTP 500 from localhost: XML syntax error on line 3: unexpected EOF"
+    status = 500 if first.startswith("HTTP 500") else 503
+    result, provider, backend, _ = run(
+        ProviderError(first, status=status),
+        ProviderError(msg, status=500),
+        "click 100 200\n",
+        max_turns=1,
+    )
+    assert len(provider.calls) == 2
+    assert _clicks(backend) == 0
+    assert result.status == "error"
