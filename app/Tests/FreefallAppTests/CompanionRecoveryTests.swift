@@ -81,6 +81,9 @@ struct CompanionRecoveryTests {
         s.events.disconnected("Drive requires Input Monitoring")
         #expect(starts() == 0 && state.reconnectAttempt == 0)
         #expect(state.status == .unreachable("Drive requires Input Monitoring"))
+        // The popover names the missing switch (and offers to open it), not only "Not reachable".
+        #expect(state.brainNote?.contains("Input Monitoring") == true)
+        #expect(PopoverView(state: state).statusText.0 == "Needs Input Monitoring")
     }
 
     @Test func aSessionClosedOnPurposeDoesNotRecover() {

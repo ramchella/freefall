@@ -213,13 +213,18 @@ struct OnboardingView: View {
         }
     }
 
+    /// A Permissions step left with something not allowed carries "!", not a
+    /// check (`OnboardingFlow.mark`), so the header agrees with the page.
     func tabPill(_ tab: OnboardingTab) -> some View {
-        let current = flow.step.tab == tab
-        let done = flow.step.tab.map { tab.rawValue < $0.rawValue } ?? true
+        let mark = flow.mark(tab, permissionsGranted: facts.permissionsGranted)
+        let current = mark == .current
         return HStack(spacing: 5) {
-            if done && !current {
+            switch mark {
+            case .done:
                 Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-            } else {
+            case .incomplete:
+                Image(systemName: "exclamationmark").font(.system(size: 10, weight: .bold))
+            case .current, .upcoming:
                 Text("\(tab.number)").font(.system(.callout, weight: .bold)).monospacedDigit()
             }
             Text(tab.name).font(.system(.callout, weight: current ? .semibold : .medium))
@@ -230,9 +235,13 @@ struct OnboardingView: View {
     }
 
     var progressLabel: String {
-        guard let tab = flow.step.tab else { return "All three steps done. Practice, optional." }
+        let open = flow.mark(.permissions, permissionsGranted: facts.permissionsGranted) == .incomplete
+            ? " Permissions: \(grantedCount) of 3 allowed." : ""
+        guard let tab = flow.step.tab else {
+            return (open.isEmpty ? "All three steps done." : "Steps done." + open) + " Practice, optional."
+        }
         return "Step \(tab.number) of \(OnboardingFlow.tabCount): \(tab.name)"
-            + (flow.step == .share ? ", what is sent" : "")
+            + (flow.step == .share ? ", what is sent" : "") + (open.isEmpty ? "" : "." + open)
     }
 
     var header: some View {
