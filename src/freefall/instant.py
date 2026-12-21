@@ -379,6 +379,13 @@ def match(
         return Intent("type", text=body)
 
     if verb == "open" and rest:
+        # A quoted name is still a name: open "Safari" opens Safari, as open
+        # Safari does (the link branch above already took quoted links).
+        unquoted = _quoted(rest)
+        if unquoted is not None:
+            if unquoted.endswith("."):
+                return None  # the stop may belong to an address: open "example.com."
+            rest = unquoted
         has_kind = bool(re.search(r"\s(app|application|folder)$", rest, flags=re.I))
         name = re.sub(r"^(the|my)\s+", "", rest, flags=re.I).strip()
         name = re.sub(r"\s(app|application)$", "", name, flags=re.I).strip()

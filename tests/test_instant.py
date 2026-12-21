@@ -594,7 +594,7 @@ AGAIN_AFTER = {
     "a little more after a click": (["pick the pricing result"], "a little more", 0, False),
     "keep going after a click": (["pick the pricing result"], "keep going", 0, False),
     # The planner only answered: no input went out, so the scroll still repeats.
-    "after a request that sent no input": (['open "Notes"'], "again", 0, True),
+    "after a request that sent no input": (["summarize this page"], "again", 0, True),
 }
 
 
@@ -822,3 +822,15 @@ def test_repeat_lookalike_falls_through_after_a_scroll():
 )
 def test_command_case_still_matches(text, expected):
     assert instant.match(text, platform="macos") == expected
+
+
+def test_a_quoted_app_or_folder_name_still_opens():
+    """upstream #1251: open "Safari" matches like open Safari."""
+    for text, name in (
+        ('open "Safari"', "Safari"),
+        ("open 'System Settings'", "System Settings"),
+        ('open "the Downloads folder"', "Downloads"),
+        ("open \u201cActivity Monitor\u201d", "Activity Monitor"),
+    ):
+        assert instant.match(text, platform="macos") == instant.Intent("open", text=name), text
+    assert instant.match('open "the first message"', platform="macos") is None
