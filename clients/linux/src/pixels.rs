@@ -137,7 +137,7 @@ impl Canvas {
     /// a larger frame, so a wide `--max-width` on a big display scales down
     /// further instead of leaving the brain without a frame (public #1729).
     pub fn fit_width(self, max_w: u32) -> Canvas {
-        if max_w == 0 {
+        if max_w == 0 || self.height == 0 {
             return self;
         }
         let mut k = self.width.div_ceil(max_w).max(1) as usize;
@@ -149,13 +149,17 @@ impl Canvas {
         if k == 1 {
             return self;
         }
-        let (w, h) = (self.width as usize / k, self.height as usize / k);
+        // A shallow frame (e.g. 3840x1) keeps one row averaged from the rows
+        // it has, instead of becoming a zero-height, unencodable frame.
+        let (w, h) = (self.width as usize / k, (self.height as usize / k).max(1));
         let mut rgb = vec![0u8; w * h * 3];
         for y in 0..h {
+            let (y0, y1) = (y * k, (y * k + k).min(self.height as usize));
+            let count = ((y1 - y0) * k) as u32;
             for x in 0..w {
                 let mut sum = [0u32; 3];
-                for yy in 0..k {
-                    let row = (y * k + yy) * self.width as usize;
+                for sy in y0..y1 {
+                    let row = sy * self.width as usize;
                     for xx in 0..k {
                         let p = (row + x * k + xx) * 3;
                         for (s, v) in sum.iter_mut().zip(&self.rgb[p..p + 3]) {
@@ -165,7 +169,7 @@ impl Canvas {
                 }
                 let d = (y * w + x) * 3;
                 for (out, s) in rgb[d..d + 3].iter_mut().zip(sum) {
-                    *out = (s / (k * k) as u32) as u8;
+                    *out = (s / count) as u8;
                 }
             }
         }
@@ -309,6 +313,19 @@ mod tests {
         assert_eq!(lit, vec![5, 6, 9, 10]);
         assert_eq!(c.paste(&white, 3, 3, 10, 10, [0, 0, 4, 4]), 0, "outside the canvas");
         assert_eq!(c.paste(&white[..5], 3, 3, 0, 0, [0, 0, 4, 4]), 0, "short source");
+    }
+
+    #[test]
+    fn downscaling_keeps_a_shallow_frame_nonempty() {
+        let c = Canvas {
+            width: 3840,
+            height: 1,
+            rgb: vec![255; 3840 * 3],
+        };
+        let small = c.fit_width(MAX_FRAME_WIDTH);
+        assert_eq!((small.width, small.height), (1920, 1));
+        assert!(small.rgb.iter().all(|&v| v == 255));
+        assert!(small.jpeg(JPEG_QUALITY).is_ok());
     }
 
     #[test]
