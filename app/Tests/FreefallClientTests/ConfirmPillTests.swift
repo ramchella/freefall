@@ -299,16 +299,16 @@ import FreefallCore
 
     @MainActor @Test func longSummaryStaysWithinMaxWidthAndShortTextHugs() {
         _ = NSApplication.shared
-        let short = FirstClickHostingView(rootView: ConfirmPill(
+        let short = NSHostingView(rootView: ConfirmPill(
             summary: "Press Send", remaining: 10, total: 10, onApprove: { _ in }, onCancel: {}))
-        #expect(short.acceptsFirstMouse(for: nil))
+        #expect(FirstClickHostingView(rootView: Color.clear).acceptsFirstMouse(for: nil))
         let shortSize = short.fittingSize
         #expect(shortSize.width > 120 && shortSize.width < 380)
         #expect(shortSize.height >= 34 && shortSize.height <= 40)
 
         let long = "type \"I found a UI issue with the approval prompt: when the follow-up text is long, it takes up the entire bar and leaves no room for the Approve button. Can you keep the button visible?\""
         for summary in [long, String(repeating: "x", count: 400)] {
-            let size = FirstClickHostingView(rootView: ConfirmPill(
+            let size = NSHostingView(rootView: ConfirmPill(
                 summary: summary, remaining: 10, total: 10, onApprove: { _ in }, onCancel: {})).fittingSize
             #expect(size.width <= ConfirmPill.defaultMaxWidth + 1)
             #expect(size.width > shortSize.width)

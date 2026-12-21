@@ -52,6 +52,19 @@ final class OverlayPanel: NSPanel {
     }
 }
 
+/// The borderless panel already covers a display. Its SwiftUI content uses
+/// that full rectangle, so it must not add insets or size the panel in turn.
+class OverlayHostingView<Content: View>: NSHostingView<Content> {
+    required init(rootView: Content) {
+        super.init(rootView: rootView)
+        sizingOptions = []
+        safeAreaRegions = []
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
 struct PillFrameKey: PreferenceKey {
     static var defaultValue: CGRect = .null
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
