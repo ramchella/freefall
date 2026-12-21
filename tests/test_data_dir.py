@@ -47,3 +47,27 @@ def test_brain_still_refuses_a_dir_others_could_write(home, unsafe):
     with pytest.raises(PermissionError):
         socket_path(8765)
     assert mode(home / ".freefall") == unsafe
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_the_task_database_is_owner_only(home):
+    # Public #1760: tasks.sqlite was created 0644 under the default umask, so
+    # other local users could read typed or spoken task text.
+    (home / ".freefall").mkdir(mode=0o755)
+    (home / ".freefall").chmod(0o755)
+    store = TaskStore(home / ".freefall" / "tasks.sqlite")
+    store.add("Mail to the accountant")
+    store.close()
+    assert mode(home / ".freefall" / "tasks.sqlite") == 0o600
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_an_older_world_readable_task_database_is_tightened(home):
+    (home / ".freefall").mkdir(mode=0o700)
+    TaskStore(home / ".freefall" / "tasks.sqlite").close()
+    (home / ".freefall" / "tasks.sqlite").chmod(0o644)
+    store = TaskStore(home / ".freefall" / "tasks.sqlite")
+    store.add("x")
+    assert [t.title for t in store.list()] == ["x"]
+    store.close()
+    assert mode(home / ".freefall" / "tasks.sqlite") == 0o600
