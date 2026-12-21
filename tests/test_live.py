@@ -1861,6 +1861,62 @@ def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch
     asyncio.run(run())
 
 
+def test_retries_after_a_decline_fail_and_the_agent_goes_quiet_until_new_speech(monkeypatch):
+    """Seen live: after a declined approval the model retried find and act
+    about 20 times in 70 s, saying "I'm clicking reply..." before each one,
+    because a held call was answered ok. A held call now fails with the
+    decline, and from the second one the agent's voice and captions are
+    dropped until the user speaks again."""
+
+    async def run():
+        s, sent = live_confirm_session(monkeypatch)
+        played = []
+
+        async def emit_media(channel, audio):
+            played.append(audio)
+
+        s.emit_media = emit_media
+        await s.live_start()
+        agent = s.live
+        agent.speak = True
+        try:
+            async with asyncio.timeout(5):
+                await agent._on_event(LiveEvent("tool_call", call_id="a", name="act", args={"lines": ["press return"]}))
+                ask = await next_of(sent, "confirm.request")
+                await s.receive(
+                    json.dumps(dict(type="confirm.reply", data=dict(confirm_id=ask["confirm_id"], approved=False)))
+                )
+                await asyncio.gather(*agent.tasks)
+                await agent._on_event(LiveEvent("tool_call", call_id="r1", name="find", args={"target": "Reply"}))
+                first = agent.backend.results[-1][1]
+                assert first["ok"] is False and "declined" in first["error"], first
+                # One short "I stopped" is still heard.
+                await agent._on_event(LiveEvent("audio_out", audio=b"\0\0" * 240))
+                assert len(played) == 1
+                await agent._on_event(LiveEvent("tool_call", call_id="r2", name="act", args={"lines": ["click 1 1"]}))
+                assert agent.backend.results[-1][1]["ok"] is False
+                # From the second held retry on, its narration is not played or shown.
+                while not sent.empty():
+                    sent.get_nowait()
+                await agent._on_event(LiveEvent("transcript_out", text="I'm clicking reply to start your message."))
+                await agent._on_event(LiveEvent("audio_out", audio=b"\0\0" * 240))
+                await agent._on_event(LiveEvent("turn_complete"))
+                assert len(played) == 1
+                shown = [d for k, d in list(sent._queue) if k == "live.transcript"]
+                assert shown == [], shown
+                # The user speaks again: the agent is heard and may act.
+                await agent._on_event(LiveEvent("activity", active=True))
+                await agent._on_event(LiveEvent("transcript_in", text="Type the reply.", final=True))
+                assert agent.declined_turn is None
+                await agent._on_event(LiveEvent("audio_out", audio=b"\0\0" * 240))
+                assert len(played) == 2
+                assert not s.acted
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
 def test_repeated_action_after_a_decline_is_held_until_new_speech(monkeypatch):
     async def run():
         s, sent = live_confirm_session(monkeypatch)

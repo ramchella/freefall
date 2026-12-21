@@ -60,6 +60,9 @@ _TURN: contextvars.ContextVar[tuple[str, str | None] | None] = contextvars.Conte
 STUCK_AFTER_S = float(os.environ.get("FREEFALL_DIAG_STUCK_S", "6"))
 MEDIA_SUMMARY_S = 5.0
 _SETTINGS = Path.home() / "Library/Application Support/Freefall/diagnostics.json"
+# Characters kept of each text field when "text": true: enough for a whole
+# typed message or model reply, so a session can be tuned from its trace.
+TEXT_LIMIT = 4000
 
 # The verb of a command line, never its arguments: `type hello` -> `type`.
 _VERB = re.compile(r"^\s*([a-z_]+)")
@@ -198,7 +201,7 @@ class Diag:
             return text
         text = _KEY_LIKE.sub("[key]", text)
         if self.text:
-            return text[:400]
+            return text[:TEXT_LIMIT]
         return {"chars": len(text), "h": digest(text)}
 
     def ev(self, stage: str, act: str | None = None, task: Any = None, **fields: Any) -> None:
