@@ -841,7 +841,13 @@ final class AppState: ObservableObject {
         // a capturing session before the permissions page. Stop the brain; the
         // first connect after the consent starts it with the chosen model.
         if !disclosureAccepted && !firstLook {
+            let wasActive = brainIsRunning() || session != nil
             if brainIsRunning() { stopOwnBrain() }
+            // Accepted before, and the new model sends to a company the user has
+            // not agreed to (upstream #2050): ask again instead of leaving no
+            // brain until relaunch. connect() shows the updated disclosure, and
+            // accepting it starts the brain with the new model.
+            if consent.accepted != nil && wasActive { connect() }
             return
         }
         switch BrainLaunch.settingsChange(brainRunning: brainIsRunning(), sessionOpen: session != nil) {
