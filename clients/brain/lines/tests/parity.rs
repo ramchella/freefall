@@ -323,3 +323,35 @@ fn a_separate_number_does_not_turn_a_letter_into_a_function_key() {
         assert!(matches!(parse(line), Some(Parsed::Command(_))), "{line}");
     }
 }
+
+/// Same cases as `test_options_copied_with_the_prompt_brackets` and
+/// `test_brackets_that_name_no_option_are_not_guessed` in tests/test_commands.py.
+#[test]
+fn options_copied_with_the_prompt_brackets() {
+    let parse = |line: &str| parse_line(line, None, None, 0, None, false);
+    for (line, raw) in [
+        ("click 960 10  [left]", "click 960 10 left"),
+        ("click 960 10 [Right] [x2]", "click 960 10 Right x2"),
+        ("click 960 10 [left][x2]", "click 960 10 left x2"),
+        ("click(960, 10, [middle])", "click 960, 10, middle"),
+        ("hold mouse [left]", "hold mouse left"),
+        ("release mouse [right]", "release mouse right"),
+    ] {
+        let got = project(parse(line), None);
+        assert_eq!(got["raw"], raw, "{line}");
+        assert_eq!(got, project(parse(raw), None), "{line}");
+        assert!(got.get("rejected").is_none(), "{line}");
+    }
+    for line in [
+        "click 5 5 [left|right|middle]",
+        "click 5 5 [xN]",
+        "click 5 5 [x9]",
+        "hold mouse [side]",
+    ] {
+        assert_eq!(project(parse(line), None)["rejected"], true, "{line}");
+    }
+    assert_eq!(
+        project(parse(r#"type "click 5 5 [left]""#), None)["args"]["text"],
+        "click 5 5 [left]"
+    );
+}
