@@ -111,11 +111,9 @@ async def mic_chunks(rate: int = 16000, chunk_ms: int = CHUNK_MS) -> AsyncIterat
         # Raise on the reader's side. Normal EOF would flush a cut-off phrase.
         loop.call_soon_threadsafe(q.put_nowait, RuntimeError(message))
 
-    def cb(indata, frames, t, status) -> None:
-        if status and status.input_overflow:
-            # The device can keep recording across a gap in the request.
-            fail("microphone dropped audio. Restart voice input and repeat your request.")
-            return
+    def cb(indata, frames, t, status) -> None:  # pragma: no cover - needs hardware
+        # An input overflow is not fatal: ending the stream would also stop
+        # listening for a spoken "stop" while a task runs.
         loop.call_soon_threadsafe(q.put_nowait, bytes(indata))
 
     def finished() -> None:
