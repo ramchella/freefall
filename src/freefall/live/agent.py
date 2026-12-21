@@ -333,6 +333,8 @@ class LiveAgent:
         self.target_misses = 0
         self.single_request = ""
         self.single_dispatched = False
+        # (speech turn, text) typed successfully: the same text is never typed twice for one request.
+        self._typed_this_request: set[tuple[int, str]] = set()
         self.declined_turn: int | None = None
         self.last_page_scroll = float("-inf")
         self.last_click: tuple[int, str] | None = None
@@ -1156,6 +1158,15 @@ class LiveAgent:
                             "note": "The requested action already ran. Wait for a new request.",
                         }
                     line = line.strip()
+                    typed_key = None
+                    if line.startswith("type "):
+                        # The same text already typed for this spoken request: never again
+                        # (final sanity run: two tool calls typed the sentence twice).
+                        typed_key = (requested_turn, " ".join(line[5:].split()).casefold())
+                        if typed_key in self._typed_this_request:
+                            await self._diagnostic("action_skipped", outcome="already_typed_this_request")
+                            return {"ok": True, "done": done,
+                                    "note": "That text was already typed for this request; it was not typed again."}
                     page_scroll = line in ("scroll up", "scroll down")
                     if page_scroll:
                         delay = self.last_page_scroll + PAGE_INTERVAL_S - time.monotonic()
@@ -1198,6 +1209,9 @@ class LiveAgent:
                         )
                     ):
                         self.single_dispatched = True
+                    if typed_key is not None and not act_failed(status):
+                        self._typed_this_request = {k for k in self._typed_this_request if k[0] == requested_turn}
+                        self._typed_this_request.add(typed_key)
                     if (not act_failed(status) or unconfirmed) and not line.startswith("wait "):
                         self.last_click = (requested_turn, name.casefold()) if name else None
                     if page_scroll and not act_failed(status):
