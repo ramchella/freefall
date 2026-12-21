@@ -90,13 +90,17 @@ done
 echo "5/6 no build machine paths in what we ship"
 SITE=$(echo "$APPDIR"/python/lib/python3*/site-packages)
 OURS=("$APPDIR/usr" "$APPDIR/AppRun" "$APPDIR/freefall.desktop" "$SITE/freefall" "$SITE"/freefall-*.dist-info)
-LEAKS=$(grep -rlF --binary-files=text -e "$HOME" -e "$ROOT" "${OURS[@]}" || true)
+# HOME=/root is also the tail of the AT-SPI object path compiled into the
+# client (/org/a11y/atspi/accessible/root): for that home, match beneath it.
+HOME_PATTERN=$HOME
+[ "$HOME" = /root ] && HOME_PATTERN=/root/
+LEAKS=$(grep -rlF --binary-files=text -e "$HOME_PATTERN" -e "$ROOT" "${OURS[@]}" || true)
 if [ -n "$LEAKS" ]; then
   echo "build machine paths found in:" >&2
   echo "$LEAKS" >&2
   exit 1
 fi
-echo "clean: no $HOME or $ROOT in the client, the brain or its metadata"
+echo "clean: no $HOME_PATTERN or $ROOT in the client, the brain or its metadata"
 
 echo "6/6 AppImage"
 TOOL_PATH=$(fetch "$TOOL")
