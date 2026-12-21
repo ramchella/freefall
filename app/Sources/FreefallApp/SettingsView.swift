@@ -132,7 +132,12 @@ struct SettingsView: View {
 
     var safetySection: some View {
         Section(header: FormHeader("Safety")) {
-            Text("Freefall asks before sending, deleting, paying or entering a password. Choose Cancel to stop the action.")
+            Toggle(isOn: $state.confirmRisky) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ask before sending, deleting, paying or entering a password")
+                    Text("Off: Freefall asks only before quitting an app or closing a window or tab.").font(T.callout).foregroundStyle(P.ink2)
+                }
+            }
             Stepper(value: $state.countdown, in: AppState.countdownRange) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }

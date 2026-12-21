@@ -220,8 +220,11 @@ class Config:
     # skips the decider call; pixel lines never do (docs/safety.md layer 4).
     # False: every mutating command waits for the decider.
     risk_fast_path: bool = True
-    # Legacy setting for confirmation previews in simulated runs.
-    # Real actions always require an answer to each confirmation.
+    # Ask before irreversible, high-risk actions (send, delete, pay,
+    # credentials). False: ask only before quit and close shortcuts; deny
+    # rules still apply. Only the app that started this brain can turn it off
+    # per session (session.create `confirmations: false`); other clients can
+    # only turn it on.
     confirmations: bool = True
     # Providers and deciders an MCP caller (freefall_run_task) or the client's
     # live.start may choose besides `provider`, `decider` and `live_provider`

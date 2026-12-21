@@ -190,6 +190,10 @@ final class AppState: ObservableObject {
     }
     var pickingFirstModel = false
     @Published var driveConsent: Bool { didSet { defaults.set(driveConsent, forKey: "driveConsent"); if !driveConsent && mode == .drive { mode = .background } } }
+    /// Ask before sending, deleting, paying or entering credentials (default
+    /// on). Off: Freefall asks only before quitting an app or closing a window
+    /// or tab; deny rules still apply. Sent to the brain in session.create.
+    @Published var confirmRisky: Bool { didSet { defaults.set(confirmRisky, forKey: "confirmRisky"); captureChanged(oldValue != confirmRisky) } }
     @Published var countdown: Int {
         didSet {
             let clamped = min(Self.countdownRange.upperBound, max(Self.countdownRange.lowerBound, countdown))
@@ -522,6 +526,7 @@ final class AppState: ObservableObject {
             d.set(true, forKey: "providerPickedForMe")
         }
         driveConsent = d.bool(forKey: "driveConsent")
+        confirmRisky = d.object(forKey: "confirmRisky") as? Bool ?? true
         // A new install waits 30 s (time to answer by voice or key, hands
         // free); a saved choice is kept.
         let storedCountdown = d.object(forKey: "countdown") as? Int ?? Int(SessionConfig.defaultConfirmCountdown)
@@ -954,7 +959,7 @@ final class AppState: ObservableObject {
         cfg.driveConsent = driveConsent
         cfg.captureMode = captureMode
         cfg.targetApp = captureMode == .app ? sharedApp : nil  // Private mode: input and capture stay in that app
-        cfg.confirmations = true
+        cfg.confirmations = confirmRisky
         cfg.confirmCountdown = Double(countdown)
         // Each approval is said out loud, so a spoken yes can answer it.
         cfg.voiceApprovals = !quietSessions

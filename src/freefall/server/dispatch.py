@@ -133,7 +133,8 @@ class WireGate(SafetyGate):
             timeout_s=cfg.risk_timeout_s,
             # risk_check = "off" only applies to dry runs. In background and
             # drive mode, sends, deletes, purchases, payments and credentials
-            # always require risk assessment and an explicit response when flagged.
+            # are always risk-checked, whatever the config file says; they ask
+            # first unless the user turned confirmations off in the app.
             mode=cfg.risk_check if not live else "mutating",
             confirmations=getattr(session, "confirmations", True),
             platform=getattr(session, "platform", None),
