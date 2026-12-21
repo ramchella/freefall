@@ -24,6 +24,7 @@ from pathlib import Path
 from websockets.asyncio.server import serve as listen
 from websockets.exceptions import ConnectionClosed, InvalidMessage, InvalidUpgrade
 
+from ..providers import MissingModel
 from .dispatch import DryRunOnly, MissingKey
 from .session import Busy, Session
 
@@ -85,6 +86,29 @@ _HUB_TASK_BLOCKS = itertools.count()
 def _task_id_start() -> int:
     # +1: never 0, even when the random prefix is 0 (code reads a task id 0 as no task).
     return _PROCESS_TASK_BASE + next(_HUB_TASK_BLOCKS) * _TASK_ID_BLOCK + 1
+
+
+async def _while_connected(reader, call):
+    """Await `call`, and cancel it when the caller closes its connection."""
+
+    async def gone():
+        try:
+            while await reader.read(1024):
+                pass  # one request per connection: anything more is ignored
+        except OSError:
+            pass  # a reset connection is gone too
+
+    work, left = asyncio.create_task(call), asyncio.create_task(gone())
+    try:
+        await asyncio.wait({work, left}, return_when=asyncio.FIRST_COMPLETED)
+        if work.done():
+            return work.result()
+        raise ValueError("cancelled: the caller disconnected")
+    finally:
+        left.cancel()
+        work.cancel()
+        # Until the call has let go of any key or button it holds.
+        await asyncio.gather(work, left, return_exceptions=True)
 
 
 class Hub:
@@ -163,6 +187,8 @@ class Hub:
                     await s.receive(msg)
                 except DryRunOnly as exc:
                     await s.emit("error", code="dry_run_only", message=str(exc))
+                except MissingModel as exc:
+                    await s.emit("error", code="missing_model", message=exc.hint)
                 except MissingKey as exc:
                     await s.emit("error", code="missing_key", message=str(exc))
                 except Busy as exc:
@@ -212,13 +238,21 @@ class Hub:
                 elif len(self.sessions) > 1:
                     raise ValueError("connect only one app for MCP control")
                 else:
-                    result = {"value": await next(iter(self.sessions)).call(**req)}
+                    call = next(iter(self.sessions)).call(**req)
+                    # An MCP host cancels a call by closing this connection.
+                    # Lines still to come must not reach the app then. Only
+                    # `act` sends input for as long as it runs: run_task
+                    # returns at once, and a stop must finish whoever waits
+                    # for it.
+                    result = {"value": await (_while_connected(reader, call) if req["op"] == "act" else call)}
             except ValueError as exc:
                 result = {"error": str(exc)}
             except Exception:
                 result = {"error": "control request failed"}
             writer.write(json.dumps(result).encode() + b"\n")
             await writer.drain()
+        except ConnectionError:
+            pass  # the caller has gone
         finally:
             # Also on cancellation, which propagates: nothing is answered then.
             self._control_tasks.discard(task)
@@ -237,6 +271,17 @@ class Hub:
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
+async def _close_windows_control(server, path):
+    # A reader may still have the endpoint open on Windows: report the
+    # filesystem error, but never leave the loopback listener serving.
+    try:
+        if path is not None:
+            path.unlink(missing_ok=True)
+    finally:
+        server.close()
+        await server.wait_closed()
+
+
 class _WindowsControl:
     """Loopback control server plus its endpoint file, removed on exit."""
 
@@ -248,9 +293,7 @@ class _WindowsControl:
         return self
 
     async def __aexit__(self, *exc):
-        self.path.unlink(missing_ok=True)
-        self.server.close()
-        await self.server.wait_closed()
+        await _close_windows_control(self.server, self.path)
         return False
 
 
@@ -266,10 +309,7 @@ async def _start_windows_control(hub, path):
             fh.write(json.dumps({"port": server.sockets[0].getsockname()[1], "token": token}))
         os.replace(tmp, path)
     except BaseException:
-        if tmp is not None:
-            tmp.unlink(missing_ok=True)
-        server.close()
-        await server.wait_closed()
+        await _close_windows_control(server, tmp)
         raise
     return _WindowsControl(server, path)
 

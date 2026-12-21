@@ -163,7 +163,7 @@ def test_each_accepted_utterance_logs_one_transcript_with_its_source(tmp_path, m
         s = _session(tmp_path, monkeypatch)
         started = []
 
-        async def start(text, user=False):
+        async def start(text, user=False, pointer=None):
             started.append(text)
 
         s.start = start

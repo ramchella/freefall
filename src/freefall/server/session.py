@@ -16,6 +16,7 @@ from io import BytesIO
 from PIL import Image
 
 from .. import draw, instant
+from ..act.events import sync_held
 from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
@@ -34,7 +35,7 @@ from ..clock import SessionClock
 from ..commands import MAX_TYPE_CHARS, quote
 from ..decide import Question, get_decider
 from ..diag import Diag
-from ..providers import get_provider
+from ..providers import MissingModel, get_provider
 from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
 from ..safety import egress
@@ -43,13 +44,15 @@ from ..tasks import Task, TaskStore
 from ..tasks.routines import Recording
 from ..elements import ElementStore
 from ..types import Frame
-from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
+from .dispatch import META_WAIT_S, DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
 from . import routines
 
 HEADER = struct.Struct(">BdI")
 OVERLAY_CHARS = 40  # the app's overlay label (CompanionNotice.limit)
 ACTION_TIMES_KEPT = 200
 MODES = {"dry-run", "background", "drive", "guide"}
+LOCAL_CAPTURE_LOST = "screen capture failed"  # frames_held reason when the local grab fails
+LOCAL_CAPTURE_RETRY_S = (0.5, 5.0)  # first and longest wait before the local grab is tried again
 GUIDE_HISTORY = 6  # earlier question/answer pairs a Guide follow-up sees
 # Planners with a local process to start before the first request (Codex's
 # app-server). HTTP providers already reuse one pooled connection.
@@ -360,6 +363,7 @@ class Session:
         self.says: deque[tuple[float, float]] = deque(maxlen=SAYS_KEPT)
         # Push to talk ran past MAX_TALK_S: the rest is dropped and input.audio.end says so.
         self.audio_overflow = False
+        self.audio_invalid = False
         self.job = None
         # A Live `act` or `draw` batch holds the turn (live_turn). idle()
         # watches this as well as `job`: Live does not use `job`, and a second
@@ -389,6 +393,9 @@ class Session:
         # Stop's cutoff: (clock reading, newest ring sequence at that time).
         self._fresh_cutoff: tuple[float, int] | None = None
         self.capture = None
+        self._local_retry: asyncio.TimerHandle | None = None  # the next try after a lost local grab
+        self._local_retries = 0  # tries since the last local frame
+        self._closed = False
         self.transcription = None
         # Transcribes push to talk in the pause before the keys are released
         # (audio/early.py); one per recording, handed to listen() at the end.
@@ -478,8 +485,11 @@ class Session:
         self.user_tasks = set()  # task ids the user started in the app (origin "user")
         self.routines = {}  # supplied by this client only, never read from another session
         self.displays = {}  # display id -> session.create display info (origin, size in points)
-        self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
-        self.request_pointer = None  # {x, y} global points sent with the current request
+        self.last_scroll = None  # (brain clock, dx, dy, app) of the last scroll that ran: "again"
+        # {x, y} global points where the talk keys were last released, for the
+        # app's on-device transcript of that recording (heard). Each request
+        # carries its own pointer to start(): a later one never moves it.
+        self.request_pointer = None
         self.telemetry = None  # also set by the bench for planner runs
         # Opt-in flight recorder (diag.py): every turn, command and result.
         self.diag = Diag(self.id)
@@ -792,14 +802,25 @@ class Session:
             log(f"provider warm-up skipped: {type(exc).__name__}")
 
     def media(self, msg):
-        kind, ts, seq = HEADER.unpack_from(msg)
-        if not math.isfinite(ts) or ts < 0:
-            raise ValueError("invalid timestamp")
-        payload = msg[HEADER.size :]
-        self.diag.media_in(kind, len(payload))
-        if kind == 2 and self.live is not None:
-            if len(payload) % 2:
+        # Even a truncated header can identify audio by its first byte. Only
+        # a push to talk: Live and hands-free have no input.audio.end to end
+        # the discard.
+        push_to_talk = self.live is None and self.handsfree is None and msg[:1] == b"\x02"
+        if push_to_talk and (self.audio_invalid or self.audio_overflow):
+            return  # discard the rest of this press until input.audio.end
+        try:
+            kind, ts, seq = HEADER.unpack_from(msg)
+            if not math.isfinite(ts) or ts < 0:
+                raise ValueError("invalid timestamp")
+            payload = msg[HEADER.size :]
+            if kind == 2 and len(payload) % 2:
                 raise ValueError("invalid PCM16")
+        except (ValueError, struct.error):
+            if push_to_talk:
+                self.drop_audio()
+                self.audio_invalid = True
+            raise
+        if kind == 2 and self.live is not None:
             self.live.feed_audio(payload)
             return
         if kind == 2 and self.handsfree is not None:
@@ -808,13 +829,8 @@ class Session:
             self.handsfree_audio(payload)
             return
         if kind == 2:
-            if len(payload) % 2:
-                self.drop_audio()
-                raise ValueError("invalid PCM16")
             if self.handsfree_off_t is not None and self.now() - self.handsfree_off_t < HANDSFREE_STRAY_S:
                 return  # the open mic's last chunks, sent before it closed
-            if self.audio_overflow:
-                return  # past the cap: dropped until input.audio.end, which says so
             if len(self.audio) + len(payload) > 24000 * 2 * MAX_TALK_S:
                 # Not an invalid event: the user just talked long. Nothing of
                 # this recording is transcribed or sent anywhere.
@@ -938,19 +954,22 @@ class Session:
         """A transcript the app made on device after this brain could not
         transcribe the recording: the same path as this brain's own (noise
         tags dropped, a stop word stops, anything else is the user's task).
-        It is the last push to talk's transcript, so it keeps that span."""
-        await self.listen(b"", transcript=text, span=self.talk_span)
+        It is the last push to talk's transcript, so it keeps that span and
+        the pointer of that release."""
+        await self.listen(b"", transcript=text, span=self.talk_span, pointer=self.request_pointer)
 
-    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None, handsfree=False, span=None):
+    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None, handsfree=False, span=None,
+                     *, pointer=None):
         # diag_turn: the recorder's turn for this recording (a newer turn can
         # arrive while it is transcribed). handsfree: an utterance of the
         # open mic, not a push to talk: noise is not worth a message. span:
         # (start, end) session clock of the recording, for a spoken answer to
-        # the approval pill.
+        # the approval pill. pointer: where the talk keys were released for
+        # this recording (an instant click or scroll lands there).
         with self.diag.for_turn(diag_turn):
-            await self._listen(pcm, early, transcript, handsfree, span)
+            await self._listen(pcm, early, transcript, handsfree, span, pointer)
 
-    async def _listen(self, pcm, early=None, transcript: str | None = None, handsfree=False, span=None):
+    async def _listen(self, pcm, early=None, transcript: str | None = None, handsfree=False, span=None, pointer=None):
         try:
             failure = None
             text = transcript
@@ -1005,7 +1024,7 @@ class Session:
                 return
             if not self.guard_tripped():
                 await self.supersede(text)  # a new request interrupts the user's own running task
-                await self.start(text, user=True)  # spoken by the user
+                await self.start(text, user=True, pointer=pointer)  # spoken by the user
             else:
                 self.diag.refused("capture_guard")
         except Busy as exc:
@@ -1015,6 +1034,11 @@ class Session:
             self.last_error = exc.detail
             log(f"push to talk: Task did not start. {exc.detail}")
             await self.emit("error", code="audio", message=str(exc))
+        except DryRunOnly as exc:
+            # Same refusal a typed request gets (Hub.websocket): the scripted
+            # model only runs in dry-run, so say that instead of "audio failed".
+            self.last_error = str(exc)
+            await self.emit("error", code="dry_run_only", message=str(exc))
         except MissingSTTKey as exc:
             await self.audio_error(
                 _fit(
@@ -1044,6 +1068,9 @@ class Session:
             )
         except LocalSpeechError as exc:
             await self.audio_error(_fit(str(exc), "Speech model not ready. See Settings."), exc.detail, fallback=True)
+        except MissingModel as exc:
+            self.last_error = exc.hint
+            await self.emit("error", code="missing_model", message=exc.hint)
         except MissingKey as exc:
             # Speech was recognized; the model has no key. Same code and words
             # as a typed request, so the app can send the user to Settings.
@@ -1083,6 +1110,7 @@ class Session:
             self.handsfree_off_t = self.now()
             self.drop_audio()
             self.audio_overflow = False
+            self.audio_invalid = False
             await self.emit("handsfree.state", on=False)
             return
         if self.handsfree is None:
@@ -1094,6 +1122,7 @@ class Session:
                 await self.live_stop()  # one open mic: Live's or this one
             self.drop_audio()
             self.audio_overflow = False
+            self.audio_invalid = False
             self.handsfree = Segmenter()
         await self.emit("handsfree.state", on=True)
         if not self.turn_busy():
@@ -1156,9 +1185,11 @@ class Session:
                 # Freefall's voice overlapped it: never a request.
                 self.diag.refused("echo", turn=turn)
                 continue
-            self.request_pointer = _point(self.state.get("pointer"))
+            # Where an instant click or scroll of this utterance lands: the
+            # pointer the client last reported (no talk-key release here).
             task = asyncio.create_task(self.listen(pcm, diag_turn=turn, handsfree=True,
-                                                   span=(start + (off := self.clock.now() - self.now()), end + off)))
+                                                   span=(start + (off := self.clock.now() - self.now()), end + off),
+                                                   pointer=_point(self.state.get("pointer"))))
             self.transcription = task
             await asyncio.wait({task})
 
@@ -1217,6 +1248,10 @@ class Session:
                 # Readers wake on a push; this frame may only match now that
                 # its capture time is known (_settle, ring.shows_after).
                 self.ring.notify()
+            case "input.audio.end" if self.audio_invalid:
+                # The client enters Thinking on release. Say why nothing started.
+                self.audio_invalid = False
+                await self.emit("error", code="audio", message="Invalid audio. Please try again.")
             case "input.audio.end":
                 talk_ms = d.get("talk_ms")
                 if talk_ms is not None and (
@@ -1249,7 +1284,7 @@ class Session:
                     return
                 # Where a spoken "click" lands: the pointer when the talk keys
                 # were released (instant commands).
-                self.request_pointer = _point(d.get("pointer"))
+                pointer = self.request_pointer = _point(d.get("pointer"))
                 early, self.early = self.early, None
                 now = self.clock.now()
                 length = len(self.audio) / 2 / 24000
@@ -1264,7 +1299,7 @@ class Session:
                 self.talk_span = (start, now)
                 self.audio_first_t = None
                 self.transcription = asyncio.create_task(
-                    self.listen(bytes(self.audio), early, diag_turn=self.diag.turn, span=self.talk_span)
+                    self.listen(bytes(self.audio), early, diag_turn=self.diag.turn, span=self.talk_span, pointer=pointer)
                 )
                 self.audio.clear()
             case "input.text.append":
@@ -1285,7 +1320,7 @@ class Session:
                     # as speech, with the pointer from its input.audio.end.
                     await self.heard(d["text"])
                 else:
-                    self.request_pointer = _point(d.get("pointer"))
+                    self.request_pointer = None  # a typed request ends the last release's
                     if not replay and self.turn_busy() and is_stop(d["text"]):
                         # "stop" typed while work runs: the same stop as a
                         # spoken one, never a new task that replaces it.
@@ -1300,7 +1335,7 @@ class Session:
                         raise
                     # Typed by the user, unless it is a History replay: a replayed
                     # title may be model text, so it never becomes a user task.
-                    await self.start(d["text"], user=not replay)
+                    await self.start(d["text"], user=not replay, pointer=_point(d.get("pointer")))
             case "client.state":
                 held = d.get("held", [])
                 if not isinstance(held, list) or not all(isinstance(k, str) for k in held):
@@ -1395,7 +1430,8 @@ class Session:
                     # Re-activation keeps the task's origin: a model-added task stays "model".
                     await self.start(task.title, key=key, user=key in self.user_tasks)
                 else:
-                    self.tasks.done(key)
+                    if self.tasks.get(key).status != "done":  # stop() above may have finished it
+                        self.tasks.done(key)
                     self.asked.discard(key)  # the user closed it: no longer waiting
                     if event["type"] == "task.dismiss":
                         self.stopped.add(key)
@@ -1507,7 +1543,7 @@ class Session:
             except Exception:
                 decision = None  # no key yet: the gate's offline checker answers
         sink = WireSink(self, scripted=planning and scripted(provider or cfg.provider))
-        sink.held.keys = list(self.state.get("held", []))
+        sync_held(sink.held, self.state.get("held", []))
         guide = self.mode == "guide"
         b = SessionBrain(
             provider=model or get_provider(provider or cfg.provider, cfg, self.platform),
@@ -1673,12 +1709,14 @@ class Session:
             envs = self.cfg.key_envs.get(vendor) or [vendor.upper() + "_API_KEY"]
             raise MissingKey(vendor, envs[0], self.platform)
 
-    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False):
+    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, pointer=None):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
-        remember them. Live delegation, MCP clients and model-added tasks are not."""
+        remember them. Live delegation, MCP clients and model-added tasks are not.
+        `pointer`: the {x, y} sent with this request (typed text, or the talk
+        keys' release), where an instant click or scroll lands."""
         try:
-            return self._start(text, mode, provider, decider, key, user)
+            return self._start(text, mode, provider, decider, key, user, pointer)
         except Exception as exc:
             if self.diag.enabled:
                 busy = self.turn_busy()
@@ -1692,7 +1730,7 @@ class Session:
                 )
             raise
 
-    def _start(self, text, mode, provider, decider, key, user):
+    def _start(self, text, mode, provider, decider, key, user, pointer=None):
         self.idle()
         if not text.strip():
             raise ValueError("empty task")
@@ -1710,14 +1748,20 @@ class Session:
         if routine is None and key is None and provider is None:
             # Browser shortcuts need the app input goes to: the target, else
             # the app the client reports in front (None when it does not say).
-            front = self.state.get("frontmost_app")
-            app = self.target_app or (front if isinstance(front, str) else None)
+            app = self.input_app()
             intent = instant.match(
                 text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app
             )
-            if intent is not None:
+            # Linux Background acts on elements only, so pointer/key instant
+            # lines are always refused there. Let the planner use type #N /
+            # press #N instead; `open` keeps its instant path.
+            if intent is not None and not (
+                intent.kind != "open"
+                and (mode or self.mode) == "background"
+                and resolve_platform(self.platform) == "linux"
+            ):
                 self.diag.ev("route", route="instant", intent=intent.kind)
-                return self.start_instant(text, intent, mode, decider, user=user)
+                return self.start_instant(text, intent, mode, decider, user=user, pointer=pointer)
         self.require_key(provider or self.cfg.provider)
         # A scripted planner (fake:demo and friends) replays fixed clicks and
         # keys without looking at the screen: never let them reach a real app.
@@ -1727,10 +1771,10 @@ class Session:
         self.mode = mode or self.mode
         try:
             b = self.brain(provider, decider, planning=True, model=NoModel() if routine else None)
+            t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         except Exception:
             self.mode = previous
             raise
-        t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         if self.telemetry:
             self.telemetry.event("task_start", task_id=t.id, mode=self.mode)
         if user:
@@ -1744,8 +1788,13 @@ class Session:
                      mode=self.mode, task=t.id)
         b.diag_task = t.id
         self.diag.task_started(t.id, "routine" if routine else "planner", user=user)
-        self._start_job(self.plan, b, t, routine)
+        self._start_job(previous, self.plan, b, t, routine)
         return self.describe(t)
+
+    def restore_mode(self, previous):
+        # Drive consent revoked during the task already set dry-run: never
+        # go back to Drive without it.
+        self.mode = "dry-run" if previous == "drive" and not self.consent else previous
 
     def note_frames_held(self, reason):
         """client.state's frames_held: a short reason while the client holds
@@ -1776,6 +1825,71 @@ class Session:
         if self._frame_hold and (frame is None or frame.meta.get("hold_generation", 0) != self._frame_generation):
             return self._frame_hold
         return None
+
+    def _start_local_capture(self):
+        from ..capture.backends import make_backend
+        from ..capture.capturer import Capturer
+        from ..capture.displays import pick_display
+        from ..capture.gate import ChangeGate
+
+        loop = asyncio.get_running_loop()
+        self.capture = Capturer(
+            make_backend("auto", self.cfg.exclude_bundle_ids),
+            pick_display(self.cfg.display),
+            self.clock,
+            self.ring,
+            fps=self.cfg.fps,
+            max_edge=self.cfg.max_edge,
+            jpeg_quality=self.cfg.jpeg_quality,
+            gate=ChangeGate(self.cfg.change_threshold, self.cfg.heartbeat_s),
+            on_frame=lambda f: loop.call_soon_threadsafe(self._local_frame, f),
+            on_capture_lost=lambda: loop.call_soon_threadsafe(self._local_capture_lost),
+        ).start()
+
+    def _local_capture_lost(self):
+        """The local screen grab failed after a frame (a lock screen, a UAC
+        prompt, a lost display): hold frames as for an app that stops sending
+        them, so the last frame is not shown, judged or acted on. The capture
+        thread has ended: a fresh one is tried after a wait that doubles on
+        each failure, so a running task resumes when the screen is back."""
+        self.capture = None
+        self.note_frames_held(LOCAL_CAPTURE_LOST)
+        if self._closed or self._local_retry is not None:
+            return
+        first, longest = LOCAL_CAPTURE_RETRY_S
+        # The doubling is bounded before it is taken: 2**1024 is too large
+        # for a float, so after about 1,000 tries (an hour and a half of a
+        # locked screen) the wait could not be worked out and capture would
+        # never be tried again. The count itself still grows.
+        wait = min(longest, first * 2 ** min(self._local_retries, 32))
+        self._local_retries += 1
+        self._local_retry = asyncio.get_running_loop().call_later(wait, self._retry_local_capture)
+
+    def _retry_local_capture(self):
+        self._local_retry = None
+        if self._closed or self.capture is not None:
+            return
+        try:
+            self._start_local_capture()
+        except Exception as exc:  # no backend or display yet: keep holding, try again later
+            log(f"local capture retry failed: {exc}")
+            self._local_capture_lost()
+
+    def _local_frame(self, frame):
+        """A local frame, marked as an app frame is. The first one after a
+        lost capture ends that hold."""
+        self._local_retries = 0
+        if self._local_retry is not None:
+            # A call started capture again before the background try was due.
+            # Retire that try, so the next loss waits the first 0.5 s again
+            # instead of what was left of the old wait (up to 5 s).
+            self._local_retry.cancel()
+            self._local_retry = None
+        if self.frames_held is not None and self.frames_held[0] == LOCAL_CAPTURE_LOST:
+            self.note_frames_held(None)
+        if self._frame_generation:
+            frame.meta["hold_generation"] = self._frame_generation if self.frames_held is None else -1
+            self.ring.notify()
 
     def held_message(self):
         if self.frames_held is not None:
@@ -1837,21 +1951,37 @@ class Session:
             self.fresh_after = None
             return
 
-    def _start_job(self, run, *args):
+    def _start_job(self, previous, run, *args, **kwargs):
         """Run a task's plan or instant command as the session job. A
         cancellation anywhere in it, including inside an error handler that
-        is still sending its reply, finishes the task (_cancelled_job)."""
+        is still sending its reply, finishes the task (_cancelled_job).
+        The mode goes back to `previous` when it ends: `mode` in run_task (MCP
+        freefall_run_task) and Live delegation is for that one task; it used
+        to stay set, so a later request from the user ran in the caller's
+        mode (upstream #2268). A job stopped before its first step never runs
+        its own `finally`, so a done callback restores the mode then."""
+        entered = False
 
         async def job():
+            nonlocal entered
+            entered = True
             self._job_started = True
             try:
-                await run(*args)
+                await run(*args, **kwargs)
             except asyncio.CancelledError:
                 await self._cancelled_job(asyncio.current_task())
                 raise
+            finally:
+                self.restore_mode(previous)
 
         self._job_started = False
-        self.job = asyncio.create_task(job())
+        self.job = task = asyncio.create_task(job())
+
+        def stopped_before_start(task):
+            if task.cancelled() and not entered and self.job is task:
+                self.restore_mode(previous)
+
+        task.add_done_callback(stopped_before_start)
 
     async def cancel_delegate(self, job: asyncio.Task) -> None:
         """Closing Live cancels the job its delegate started. A job cancelled
@@ -2017,8 +2147,9 @@ class Session:
         "unchecked": "scroll sent, but no new screen frame came to check that anything moved.",
     }
 
-    def start_instant(self, text, intent, mode=None, decider=None, user=False):
+    def start_instant(self, text, intent, mode=None, decider=None, user=False, *, pointer=None):
         """Run an instant command as a task of its own (src/freefall/instant.py)."""
+        previous = self.mode
         self.mode = mode or self.mode
         t = self.tasks.add(text, activate=True)
         if user:
@@ -2029,17 +2160,33 @@ class Session:
         self.asked.discard(t.id)
         self.current = t.id
         self.diag.task_started(t.id, "instant", intent=intent.kind, user=user)
-        self._start_job(self.run_instant, t, intent, decider)
+        self._start_job(previous, self.run_instant, t, intent, decider, pointer=pointer)
         return self.describe(t)
 
-    def pointer_px(self, frame):
-        """The pointer sent with this request (push to talk), in `frame`
-        pixels, or None: typed text carries none, so its scrolls land at the
-        frame centre and a typed "click" asks the user to point and say it."""
-        p = self.request_pointer
+    def input_app(self) -> str | None:
+        """The app input goes to: the target app, else the app the client
+        reports in front (None when it does not say)."""
+        front = self.state.get("frontmost_app")
+        return self.target_app or (front if isinstance(front, str) else None)
+
+    def record_scroll(self, dx, dy, sent_app: str | None) -> None:
+        """Remember the scroll "again" may repeat, with `sent_app`, the app
+        input went to when it was sent. When that app no longer has input at
+        the acknowledgement (the user switched, or the client stopped naming
+        it), there is nothing to repeat."""
+        now_app = self.input_app()
+        if sent_app is not None and (now_app is None or not instant.same_app(sent_app, now_app)):
+            self.last_scroll = None
+            return
+        self.last_scroll = (self.clock.now(), dx, dy, sent_app)
+
+    def pointer_px(self, frame, p):
+        """`p`, the pointer sent with this request, in `frame` pixels, or
+        None: a request without one scrolls at the frame centre, and a
+        "click" asks the user to point and say it."""
         return instant.pointer_in_frame(p["x"], p["y"], frame, self.displays) if p else None
 
-    async def run_instant(self, t, intent, decider=None):
+    async def run_instant(self, t, intent, decider=None, *, pointer=None):
         """The matched lines go through the same safety gate, mode checks and
         client acknowledgements as a model's lines; no model is called."""
         b = None
@@ -2063,6 +2210,10 @@ class Session:
                             "Open one, or share another app."
                         )
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
+                if pointer and not frame.meta.get("meta_received"):
+                    # The pointer maps through the frame's display or window
+                    # crop, which native clients send just after the JPEG.
+                    await self.ring.wait_for(lambda f: f is frame and f.meta.get("meta_received"), META_WAIT_S)
                 shortcut = instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode) if self.private_capture else None
                 if shortcut and shortcut.startswith("press page") and self.focus_in_control():
                     shortcut = None  # a page key would act on the focused control, not the page
@@ -2079,7 +2230,7 @@ class Session:
                 lines = (
                     [shortcut]
                     if shortcut
-                    else pages or instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                    else pages or instant.plan(intent, frame.width, frame.height, self.pointer_px(frame, pointer))
                 )
                 await self.publish_tasks()
                 # Pages are paced and checked one by one; arrow-key steps (a notch
@@ -2090,7 +2241,10 @@ class Session:
                     sent, moved = await self._page_keys(b, pages)
                 else:
                     sent, moved = len(lines), True
-                    await b.raw(lines)
+                    # A newer frame can arrive during the update: the lines keep
+                    # the frame their pixels were computed on, so the stale check
+                    # compares the two (a window that moved refuses the click).
+                    await b.raw(lines, frame=frame)
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
                 ran = not failed and len(b.timings) >= sent
                 if ran and pages:
@@ -2315,6 +2469,7 @@ class Session:
             await self.emit("handsfree.state", on=False)
         self.drop_audio()
         self.audio_overflow = False
+        self.audio_invalid = False
         await self.emit("live.state", on=True, provider=backend.name, fps=backend.max_fps, audio_rate=24000)
         # Listening tells clients to drop pending commands and release held input.
         if not self.turn_busy():
@@ -2462,17 +2617,25 @@ class Session:
         # plain-words reason kept on the stopped task (shown in History).
         # `closing`: the session is closing, so a cancelled Live tool queues
         # no reply.
+        # The request this stop is for, by its run: the task and the job
+        # running it. Another stop can overlap this one (the app's Esc and an
+        # MCP or Live stop); once the first finishes, the socket loop may start
+        # the next request (even of the same task, with a new job), which a
+        # later-finishing stop must not close or label "Paused" (upstream #2056).
+        run = (self.current, self.job)
         caller = None
         if self.diag.enabled:
             caller = sys._getframe(1).f_code.co_name
             self.diag.cancel(initiator=caller, reason=why or caller,
                              job=bool(self.job and not self.job.done()), live_tools=self.live is not None)
+        ended = (why, caller, note)
         self.stopping = True
         try:
             cancelled = []
             tools = []
             self.drop_audio()
             self.audio_overflow = False
+            self.audio_invalid = False
             if why not in ("superseded_by_new_request", "spoken_stop"):
                 # Esc, Stop, a takeover: what hands-free heard before it is
                 # dropped too. A new request or a spoken stop keeps what the
@@ -2485,42 +2648,67 @@ class Session:
                 # Live `task stop` tool runs this and must finish it).
                 tools = self.live.cancel_tools(reply_queued=not closing)
             self.fresh_after = self.clock.now()
-            for job in (self.transcription, self.job):
-                if job and not job.done() and job != asyncio.current_task():
-                    job.cancel()
-                    cancelled.append(job)
+            # Every job this session started, finished or not. A finished one
+            # is collected too: its exception is retrieved here, so a speech or
+            # planning failure that landed while the client was going away does
+            # not also leave "Task exception was never retrieved" in brain.log.
+            jobs = [job for job in (self.transcription, self.job) if job and job != asyncio.current_task()]
+            cancelled = [job for job in jobs if not job.done()]
+            for job in cancelled:
+                job.cancel()
             # Cancel all before waiting so the planner cannot send another
             # command while the speech recognizer closes, and a Live batch
             # has let go of the turn before the next request is accepted.
-            waits = [asyncio.gather(*cancelled, return_exceptions=True)]
+            waits = [asyncio.gather(*jobs, return_exceptions=True)]
             if tools:
                 # A cancelled Live tool lets go of the turn first, then sends
                 # its "stopped by the user" reply. A stalled provider socket can
                 # hold that send for tens of seconds: stop waits for it only briefly.
                 waits.append(asyncio.wait(tools, timeout=LIVE_TOOL_STOP_WAIT_S))
             await asyncio.gather(*waits)
-            if self.current:
-                self.diag.task_ended(self.current, "superseded" if (why or "").startswith("superseded") else "stopped", why or caller,
-                                     stopped_by=why or caller)
-                if note:
-                    self.tasks.note(note, self.current)
-                    log(f"task {self.current} stopped: {note}")
-                self.stopped.add(self.current)
-                self.tasks.done(self.current)
-                self.current = None
+        except asyncio.CancelledError:
+            # This stop was cancelled while it waited (Live cancels the `task
+            # stop` call that runs it). The job it cancelled left closing its
+            # request to the stop, so the stop still closes it and says so.
+            self._close_stopped(run, *ended)
+            self.stopping = False
+            if notify:
+                with suppress(Exception):  # a disconnected client must not mask cancellation
+                    await self._stopped_notice(run)
+            raise
         finally:
+            self._close_stopped(run, *ended)
             # Never leave the session busy for good, even when the caller is
             # cancelled while waiting.
             self.stopping = False
         if notify:
-            # As in _cancelled_job: "stopped" first, and Paused even when
-            # publishing fails.
-            try:
-                await self.publish_tasks()
-            finally:
+            await self._stopped_notice(run)
+
+    def _close_stopped(self, run, why=None, caller=None, note=None):
+        if self.current and (self.current, self.job) == run:
+            self.diag.task_ended(self.current, "superseded" if (why or "").startswith("superseded") else "stopped",
+                                 why or caller, stopped_by=why or caller)
+            if note:
+                self.tasks.note(note, self.current)
+                log(f"task {self.current} stopped: {note}")
+            self.stopped.add(self.current)
+            self.tasks.done(self.current)
+            self.current = None
+
+    async def _stopped_notice(self, run):
+        # As in _cancelled_job: "stopped" first, and Paused even when
+        # publishing fails; never over a newer request's labels.
+        try:
+            await self.publish_tasks()
+        finally:
+            if self.current is None or (self.current, self.job) == run:
                 await self.label("Paused")
 
     async def close(self):
+        self._closed = True
+        if self._local_retry is not None:
+            self._local_retry.cancel()
+            self._local_retry = None
         async with AsyncExitStack() as cleanup:
             cleanup.callback(self.diag.close)
             if self.telemetry:
@@ -2549,30 +2737,15 @@ class Session:
                     "Keep the client running. Check that MCP and the brain use the same home directory "
                     "and that FREEFALL_PORT in MCP matches the brain port (default 8765)."
                 )
-            from ..capture.backends import make_backend
-            from ..capture.capturer import Capturer
-            from ..capture.displays import pick_display
-            from ..capture.gate import ChangeGate
-
-            self.capture = Capturer(
-                make_backend("auto", self.cfg.exclude_bundle_ids),
-                pick_display(self.cfg.display),
-                self.clock,
-                self.ring,
-                fps=self.cfg.fps,
-                max_edge=self.cfg.max_edge,
-                jpeg_quality=self.cfg.jpeg_quality,
-                gate=ChangeGate(self.cfg.change_threshold, self.cfg.heartbeat_s),
-            ).start()
-        if self.local and op in ("act", "decide") and not await self.ring.wait_first():
+            self._start_local_capture()
+        needs_frame = op in ("observe", "decide") or (self.local and op == "act")
+        if needs_frame and not await self.ring.wait_first():
             raise ValueError("no screen frame")
         if op in ("act", "observe", "decide") and self.frames_held is not None:
             # MCP: the newest frame may be stale, so nothing is shown, judged or acted on.
             raise ValueError(self.held_message())
         match op:
             case "observe":
-                if not await self.ring.wait_first():
-                    raise ValueError("no screen frame")
                 await self.fresh()
                 f = self.ring.newest()
                 return dict(
@@ -2602,6 +2775,7 @@ class Session:
                 return dict(stopped=True)
             case "run_task":
                 args.pop("user", None)
+                args.pop("pointer", None)  # only the app's own requests carry one
                 # The caller names where frames go only within what the user
                 # configured (public #957): anything else is refused, never
                 # swapped for another backend.

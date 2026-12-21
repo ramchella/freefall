@@ -93,6 +93,10 @@ RETURN_KEYCODES = frozenset({0x0D}) if sys.platform == "win32" else frozenset({3
 # The sink saw a stop after its last await before posting the line: the
 # line was never sent (server/dispatch.py WireSink.execute).
 STOPPED_BEFORE_SEND = "stopped_before_send"
+# The line went to the app and no answer came back in time. It may have run, so
+# it is reported as unknown, never as failed: "failed" invites the planner to
+# repeat an action that already happened.
+NO_ACKNOWLEDGEMENT = "sent_without_acknowledgement"
 # A keyboard line after a terminal confirmation whose target app could not be
 # brought back to the front (issue #236): refused, nothing typed.
 TARGET_NOT_IN_FRONT = "target app is not in front; nothing was typed"
@@ -1184,7 +1188,7 @@ class Brain:
         if frame is None or not isinstance(release, Command):
             return
         now = self.clock.now()
-        timing = ActionTiming(0, 0, f"release mouse  [{why}]", frame.t, now, now, now, now)
+        timing = ActionTiming.unplanned(0, 0, f"release mouse  [{why}]", frame.t, now)
         self._releasing = True
         try:
             await self._release_where_pressed(release, timing, frame)
@@ -1232,8 +1236,8 @@ class Brain:
             done = asyncio.get_running_loop().create_future()
             done.set_result(Verdict("allow", "release where pressed (the release was refused)"))
             now = self.clock.now()
-            t = ActionTiming(
-                timing.turn, timing.index, f"{c.raw}  [release where pressed]", timing.frame_t, now, now, now, now
+            t = ActionTiming.unplanned(
+                timing.turn, timing.index, f"{c.raw}  [release where pressed]", timing.frame_t, now
             )
             self._moving_back = c is back  # stays set if the move stalls and is cancelled
             await self._dispatch(c, t, frame, done)
@@ -1777,7 +1781,12 @@ class Brain:
                 self._last_mutating_cmd, self._changes_at_mutation = cmd, changes0
                 self._seq_at_mutation = seq0
                 self._last_posted_client_t = res.posted_client_t
-        status = "ok" if res.error is None else f"error: {res.error}"
+        if res.error is None:
+            status = "ok"
+        elif res.error == NO_ACKNOWLEDGEMENT:
+            status = "sent, no acknowledgement: it may have run"
+        else:
+            status = f"error: {res.error}"
         if self.cfg.dry_run and res.events:
             status = "ok, simulated"
         if verdict.action == "confirm":
@@ -1803,8 +1812,15 @@ class Brain:
             self._not_run(cmd)
             if cmd.verb in draw.ALL_DRAW_VERBS:
                 self.draw_budget.release(cmd)  # not on screen: its kept slot is free
-            self.feedback.append(f"{cmd.as_written} failed: {res.error}")
-            self._stop_on_refused(cmd, f"{cmd.verb} failed: {res.error}")
+            if res.error == NO_ACKNOWLEDGEMENT:
+                self.feedback.append(
+                    f"{cmd.as_written} was sent but the app did not acknowledge it, so it may have run. "
+                    "Check the screen before repeating it."
+                )
+                self._stop_on_refused(cmd, f"{cmd.verb}: sent, no acknowledgement (it may have run)")
+            else:
+                self.feedback.append(f"{cmd.as_written} failed: {res.error}")
+                self._stop_on_refused(cmd, f"{cmd.verb} failed: {res.error}")
         self._finish_timing(timing)
 
     def _stop_on_refused(self, cmd: Command, why: str) -> None:
@@ -1838,7 +1854,7 @@ class Brain:
                 return False
             sub_index += 1
             now = self.clock.now()
-            t = ActionTiming(timing.turn, timing.index, f"{line}  [point {sub_index}]", f.t, now, now, now, now)
+            t = ActionTiming.unplanned(timing.turn, timing.index, f"{line}  [point {sub_index}]", f.t, now)
             self.print(f"  point -> {line}")
             try:
                 await self._dispatch(sub, t, f)

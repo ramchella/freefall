@@ -3,6 +3,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -171,7 +172,7 @@ def test_live_reports_the_outcome_of_a_delegated_task(monkeypatch, verb, outcome
                 s.job.add_done_callback(lambda _: s.tasks.activate(key))
             await ack(ws, (await until(ws, "computer.commands"))["cmds"][0])
             update = await until(ws, "task.updated", state="done")
-            await asyncio.gather(s.job, *agent.tasks)
+            await asyncio.gather(s.job, *agent.tasks, *agent.delegates)
 
             expected = await s.call("task_status", id=key)
             assert expected["outcome"] == outcome
@@ -250,5 +251,27 @@ def test_task_status_treats_an_out_of_range_id_as_unknown_and_task_actions_take_
                     await s.call("task_status", id=key)
             await s.receive(json.dumps({"type": "task.finish", "data": {"task_id": "0" + str(task.id)}}))
             assert (await s.call("task_status", id=task.id))["state"] == "done"
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("event", ["task.finish", "task.dismiss"])
+def test_finishing_the_running_task_logs_completion_once(event):
+    # upstream #690: stop() already finishes the running task.
+    async def run():
+        async def send(raw):
+            pass
+
+        s = Session(Config(provider="fake", decider="fake"), ws=SimpleNamespace(send=send))
+        task = s.tasks.add("one", activate=True)
+        s.current = task.id
+        s.job = asyncio.create_task(asyncio.Event().wait())
+        try:
+            await s.receive(json.dumps({"type": event, "data": {"task_id": task.id}}))
+            rows = s.tasks.db.execute("SELECT task_id FROM history WHERE kind = ?", ("task_done",)).fetchall()
+            assert rows == [(task.id,)]
+            assert s.tasks.get(task.id).status == "done" and s.current is None
+        finally:
+            await s.close()
 
     asyncio.run(run())

@@ -337,7 +337,7 @@ class NoNetwork:
 
 
 @asynccontextmanager
-async def client(mode="dry-run", **cfg):
+async def client(mode="dry-run", platform=None, **cfg):
     # A real provider and decider spec with no key set: instant commands must
     # not need either.
     config = Config(**{"provider": "openai:gpt-6-luna", "decider": "openai:gpt-6-luna", "stt": "fake:search", **cfg})
@@ -350,6 +350,7 @@ async def client(mode="dry-run", **cfg):
                 mode=mode,
                 modes=["dry-run", "background", "drive"],
                 drive_consent=True,
+                **({"platform": platform} if platform else {}),
                 **owner_fields(),
                 displays=[dict(id=7, width_pt=64, height_pt=48, scale=2, origin=[100, 50])],
             )
@@ -416,7 +417,9 @@ def test_done_check_scroll_down_text_to_posted_event_under_50_ms_no_network(monk
                 await ack(ws, c)
                 report = await until(ws, "clock.report", cmd_id=c["cmd_id"])
                 to_ack.append((time.perf_counter() - t0) * 1000)
-                assert report["inf"] is not None
+                # No model wrote the line: not measured, never a made-up 0 ms.
+                assert report["inf"] is None and report["net"] is None and report["line"] is None
+                assert report["obs"] is not None
                 await until(ws, "computer.label.updated", label="Listening")
                 await asyncio.wait_for(s.job, 1)
 
@@ -603,6 +606,47 @@ def test_unmatched_text_still_goes_to_the_model(monkeypatch):
     assert built == ["openai:gpt-6-luna", "openai:gpt-6-luna"]
 
 
+def test_linux_background_instant_commands_go_to_the_planner(monkeypatch):
+    # Linux Background refuses pointer/key lines, so "type hello" must reach
+    # the planner (which can use type #N), not the instant path. `open`
+    # stays instant: the client answers it itself.
+    as_brain_host(monkeypatch, "linux")
+    built = []
+
+    class Planner:
+        name = "fake:test"
+        timing = None
+
+        async def stream(self, *a, **kw):
+            yield 'done "ok"\n'
+
+    def provider(*args, **kwargs):
+        built.append(args[0])
+        return Planner()
+
+    monkeypatch.setattr("freefall.server.session.get_provider", provider)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+
+    async def run():
+        async with client("background", platform="linux", decider="fake") as (ws, s):
+            await send(ws, "input.text.append", text="type hello")
+            await until(ws, "computer.label.updated", label="Thinking")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'done "ok"'
+            await ack(ws, c)
+            await asyncio.wait_for(s.job, 3)
+
+            await send(ws, "input.text.append", text="open Nonexistent App")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'open "Nonexistent"'
+            await ack(ws, c, ok=False, error="open_not_found")
+            assert "no app or folder" in (await until(ws, "error", code="instant"))["message"]
+            await asyncio.wait_for(s.job, 3)
+
+    asyncio.run(run())
+    assert built == ["openai:gpt-6-luna"]
+
+
 @pytest.mark.parametrize(
     "request_text, expected_line, refusal, expected_err",
     [
@@ -668,3 +712,142 @@ def test_half_a_chord_never_presses_the_modifier_alone(text):
 ])
 def test_explicit_messaging_app_keeps_the_full_request_on_the_planner_path(request_text, app):
     assert instant.messaging_app(request_text) == app
+
+
+# ------------------------------------------- "again" stays in the scroll's app
+def test_a_repeat_stays_in_the_app_the_scroll_ran_in():
+    """(upstream #1378) Once another app has input, "again" is not that
+    scroll any more: it goes to the planner, which looks at the screen."""
+    made = (100.0, 0, 120, "Safari")
+    same = instant.match("again", last_scroll=made, now=105.0, app="Safari")
+    assert same is not None and same.kind == "repeat" and same.dy == 120
+    assert instant.match("a little more", last_scroll=made, now=105.0, app="safari.app").kind == "repeat"
+    assert instant.match("again", last_scroll=made, now=105.0, app="Notes") is None
+    assert instant.match("keep going", last_scroll=made, now=105.0, app="Notes") is None
+    # "another page" falls back to a page in the app that has input now,
+    # never to the other app's scroll.
+    other = instant.match("another page", last_scroll=(100.0, 0, -680, "Safari"), now=105.0, app="Notes")
+    assert other.kind == "scroll" and other.pages == 1.0
+    # A client that reports no app: nothing to compare, the 15 s window decides.
+    assert instant.match("again", last_scroll=(100.0, 0, 120, None), now=105.0, app=None).kind == "repeat"
+    assert instant.match("again", last_scroll=(100.0, 0, 120, None), now=105.0, app="Notes").kind == "repeat"
+
+
+@pytest.mark.parametrize(
+    "front, during, after, repeats",
+    [
+        ("Safari", None, "Safari", True),
+        ("Safari", None, "Notes", False),
+        ("Safari", "Notes", "Notes", False),  # switched while the scroll was in flight
+        ("Safari", "", "Safari", False),  # the client stopped naming the app
+        (None, None, None, True),  # a client that never names one
+    ],
+)
+def test_a_scroll_remembers_the_app_it_was_sent_to(front, during, after, repeats):
+    from unittest.mock import AsyncMock
+
+    from freefall.server.dispatch import WireSink
+    from freefall.server.session import Session
+
+    async def run():
+        s = Session(Config(provider="fake", decider="fake"), ws=AsyncMock())  # over the wire
+        s.mode = "dry-run"
+        s.cmd_id = "c_000000000001"
+        if front:
+            s.state["frontmost_app"] = front
+
+        async def request(*args, **kwargs):
+            if during is not None:
+                s.state.pop("frontmost_app", None)
+                if during:
+                    s.state["frontmost_app"] = during
+            return {"ok": True}
+
+        async def label(_):
+            pass
+
+        s.request, s.label = request, label
+        try:
+            s.media(HEADER.pack(1, 0.5, 1) + _jpeg())
+            result = await WireSink(s).execute(parse_line("scroll 1 1 0 120"), s.ring.newest())
+            assert result.error is None
+            s.state.pop("frontmost_app", None)
+            if after:
+                s.state["frontmost_app"] = after
+            intent = instant.match("again", last_scroll=s.last_scroll, now=s.clock.now(), app=after)
+            assert (intent is not None and intent.kind == "repeat") is repeats
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def _jpeg():
+    buf = BytesIO()
+    Image.new("RGB", (128, 96), "white").save(buf, "JPEG")
+    return buf.getvalue()
+
+
+# ------------------------------------- each request keeps its own pointer
+@pytest.mark.parametrize("first", [dict(pointer=dict(x=110, y=60)), {}], ids=["pointer", "none"])
+def test_a_request_refused_as_busy_cannot_move_a_pending_click(monkeypatch, first):
+    """(upstream #283) The pending click lands where its own request pointed."""
+    NoNetwork(monkeypatch)
+
+    async def run():
+        async with client() as (ws, s):
+            ready = asyncio.Event()
+
+            async def fresh(*, allow_held=False):
+                await ready.wait()
+
+            monkeypatch.setattr(s, "fresh", fresh)
+            await send(ws, "input.text.append", text="click", **first)
+            # A History replay never supersedes the running task, so it is
+            # refused as busy (a new typed request would replace the click).
+            await send(ws, "input.text.append", text="click", pointer=dict(x=140, y=80), replay=True)
+            await until(ws, "error", code="bad_event")
+            ready.set()
+            if first:
+                c = (await until(ws, "computer.commands"))["cmds"][0]
+                assert c["line"] == "click 20 20"
+                await ack(ws, c)
+            else:
+                # Nor can the refused request supply a pointer it lacked.
+                assert "pointer" in (await until(ws, "error", code="instant"))["message"]
+            await asyncio.wait_for(s.job, 1)
+
+    asyncio.run(run())
+
+
+def test_a_spoken_click_keeps_its_pointer_while_it_is_transcribed(monkeypatch):
+    """(upstream #283) A typed request while speech is being recognized does
+    not move the spoken click."""
+    NoNetwork(monkeypatch)
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def transcribe(self, pcm, rate):
+        started.set()
+        await finish.wait()
+        return "click"
+
+    monkeypatch.setattr("freefall.audio.stt.FakeSTT.transcribe", transcribe)
+
+    async def run():
+        async with client(stt="fake:click") as (ws, s):
+            await ws.send(HEADER.pack(2, 0, 1) + b"\x00\x10\x00\xf0" * 1200)
+            await send(ws, "input.audio.end", pointer=dict(x=110, y=60))
+            await asyncio.wait_for(started.wait(), 2)
+            await send(ws, "input.text.append", text="scroll down", pointer=dict(x=140, y=80))
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "scroll 80 60 0 360"
+            await ack(ws, c)
+            await page_moved(ws, s, "gray")
+            await asyncio.wait_for(s.job, 2)
+            finish.set()
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "click 20 20"
+            await ack(ws, c)
+            await asyncio.wait_for(s.job, 2)
+
+    asyncio.run(run())

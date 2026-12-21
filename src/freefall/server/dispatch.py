@@ -12,8 +12,9 @@ from io import BytesIO
 from PIL import Image
 from .. import draw
 from ..act.quartz import DryRunBackend
+from ..act.events import sync_held
 from ..act.executor import Executor, ExecResult
-from ..brain.loop import STOPPED_BEFORE_SEND, Brain
+from ..brain.loop import NO_ACKNOWLEDGEMENT, STOPPED_BEFORE_SEND, Brain
 from ..clock import ActionTiming
 from ..commands import (
     COORD_VERBS,
@@ -92,19 +93,33 @@ def crop_png(frame, a):
 # screen that changed since cannot make them act on the wrong thing.
 READS_ITS_FRAME = frozenset({"inspect"})
 
+# Frame metadata that places a frame's pixels on the desktop (media.frame.meta).
+MAPPING_KEYS = ("display", "scale", "region")
+# Native clients send a frame's metadata just after its JPEG: how long a line
+# waits for it before counting the mapping as unknown (changed).
+META_WAIT_S = 0.05
 
-def stale(cmd, frame, latest, now, mouse_held=False):
+
+def stale_checked(cmd):
+    """Whether `cmd` acts on a point of its frame that the screen can move."""
     if cmd.verb in ELEMENT_REF_VERBS:
         return False  # the client re-reads the element itself before acting
     if cmd.verb in READS_ITS_FRAME:
         return False  # posts no input; its zoom comes from the turn's own frame (public #938)
-    point = target(cmd, frame)
-    if not point or latest is frame or now - frame.t <= 1.5:
+    return cmd.verb in COORD_VERBS
+
+
+def stale(cmd, frame, latest, now, mouse_held=False):
+    if not stale_checked(cmd):
         return False
-    if (frame.width, frame.height, frame.meta.get("display")) != (
-        latest.width,
-        latest.height,
-        latest.meta.get("display"),
+    point = target(cmd, frame)
+    if not point or latest is frame:
+        return False
+    # The client maps the point through the frame it was planned on (its
+    # frame_seq). A window that moved keeps an identical JPEG, so a changed
+    # mapping counts at once, before the grace period for pixel changes.
+    if (frame.width, frame.height) != (latest.width, latest.height) or any(
+        frame.meta.get(k) != latest.meta.get(k) for k in MAPPING_KEYS
     ):
         return True
     if cmd.verb == "move" and mouse_held:
@@ -114,7 +129,7 @@ def stale(cmd, frame, latest, now, mouse_held=False):
         # to the start point, then hold mouse) was checked before the button
         # went down.
         return False
-    if frame.jpeg == latest.jpeg:
+    if now - frame.t <= 1.5 or frame.jpeg == latest.jpeg:
         return False
     x, y = point["x"], point["y"]
     u, v = cmd.args.get("x2", x), cmd.args.get("y2", y)
@@ -284,6 +299,24 @@ class MissingKey(ValueError):
             super().__init__(f"No key for {name}. Add it in Settings > Models, or export {env}=<your key>.")
 
 
+def wire_line(cmd) -> str:
+    """The line the client parses and runs. A model can write a number in
+    another script's digits (`click ٤١٤ ٣٨٤`, fullwidth `１２`): the brain
+    reads them, but the clients read only 0-9 and refuse the line. A pointer
+    or wait line that is not ASCII goes out in its canonical form, with the
+    numbers the brain parsed and the gate checked. Text lines (type, say,
+    open...) keep their text, digits included."""
+    from ..commands import format_command
+
+    if cmd.raw.isascii():
+        return cmd.raw
+    if cmd.verb == "wait":
+        return f"wait {cmd.args['ms']}"
+    if cmd.verb in COORD_VERBS:
+        return format_command(cmd)
+    return cmd.raw
+
+
 SCRIPTED_VENDORS = {"fake"}
 
 
@@ -304,6 +337,23 @@ class WireSink(Executor):
         self.stopping = lambda: False
         self.releasing = lambda: False
 
+    async def outdated(self, cmd, frame):
+        """stale() against the newest frame. When only one of the two frames
+        has its metadata yet (native clients send it just after the JPEG),
+        wait briefly for it: a mapping still unknown, or a newer frame
+        arriving meanwhile, counts as changed. Clients that send no metadata
+        compare as before."""
+        s = self.s
+        latest = s.ring.newest()
+        if latest is None or not stale_checked(cmd):
+            return False
+        if latest is not frame and bool(frame.meta.get("meta_received")) != bool(latest.meta.get("meta_received")):
+            pending = latest if frame.meta.get("meta_received") else frame
+            ready = await s.ring.wait_for(lambda f: f is pending and f.meta.get("meta_received"), META_WAIT_S)
+            if ready is None or s.ring.newest() is not latest:
+                return True
+        return stale(cmd, frame, latest, s.clock.now(), mouse_held="mouse" in getattr(s, "held", ()))
+
     async def execute(self, cmd, frame):
         s = self.s
         if self.scripted and not s.scripted_ok(s.mode):
@@ -317,18 +367,17 @@ class WireSink(Executor):
             await s.publish_tasks()
         if s.local:
             s.sent_cmd_id = s.cmd_id  # runs here, in the brain: not withdrawn
+            sent_app = s.input_app() if cmd.verb == "scroll" else None
             res = await super().execute(cmd, frame)
             if cmd.verb == "scroll" and res.error is None:
-                s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
+                s.record_scroll(cmd.args["dx"], cmd.args["dy"], sent_app)
             return res
         s.validate_mode(s.mode)
-        if stale(cmd, frame, s.ring.newest(), s.clock.now(), mouse_held="mouse" in getattr(s, "held", ())):
-            return ExecResult(cmd, error="stale_target")
         if cmd.verb == "inspect":
             await s.emit("ink.draw", shape="rect", params=cmd.args, color="#4285ff", ttl_ms=1200)
         item = dict(
             cmd_id=s.cmd_id,
-            line=cmd.raw,
+            line=wire_line(cmd),
             seq=frame.seq,
             frame_seq=frame.seq,
             mode=s.mode,
@@ -353,6 +402,8 @@ class WireSink(Executor):
                 item["ax_only"] = True
         decided = s.clock.now()
         await s.label("Working")
+        # Checked after the label: the window can move while it goes out.
+        outdated = await self.outdated(cmd, frame)
         if self.stopping():
             # A stop or interrupt landed while the label went out: post nothing.
             return ExecResult(cmd, error=STOPPED_BEFORE_SEND)
@@ -360,10 +411,21 @@ class WireSink(Executor):
             # A hold can arrive during the gate, confirmation or label. Even
             # after recovery this line still belongs to its pre-hold frame.
             return ExecResult(cmd, error=s.held_message())
+        if outdated:
+            return ExecResult(cmd, error="stale_target")
         s.sent_cmd_id = s.cmd_id
+        # The app a scroll goes to, as it is sent: the user can switch apps
+        # before the acknowledgement.
+        sent_app = s.input_app() if cmd.verb == "scroll" else None
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
-        if not reply or reply.get("ok") is not True:
-            return ExecResult(cmd, error=(reply or {}).get("error") or "no acknowledgement")
+        if reply is None:
+            # Sent, and the app never answered: it may have run. The planner is
+            # told that, not "it failed", so it checks the screen instead of
+            # repeating a click that already happened.
+            return ExecResult(cmd, error=NO_ACKNOWLEDGEMENT)
+        if not isinstance(reply, dict) or reply.get("ok") is not True:
+            error = reply.get("error") if isinstance(reply, dict) else None
+            return ExecResult(cmd, error=error or "refused by the app")
         if cmd.verb in MUTATING:
             acked = s.clock.now()
             s.acted.append((acked, cmd.verb, cmd.raw))
@@ -381,7 +443,7 @@ class WireSink(Executor):
             self.clipboard_said = True
             await s.emit("say", text=CLIPBOARD_NOTICE)
         if cmd.verb == "scroll":  # "again" / "a little more" repeat it (instant.py)
-            s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
+            s.record_scroll(cmd.args["dx"], cmd.args["dy"], sent_app)
         at = reply.get("at")
         client_t = (
             float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None
@@ -479,6 +541,7 @@ def client_to_session(at, frame):
 class SessionBrain(Brain):
     recording: Recording | None = None
     _recoveries = 0
+    _skip_settle = False
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
     diag_task = None  # the session task this brain plans (None: a Live act or insert)
     _DIAG_PLAIN = ("provider", "model", "finish_reason", "error_category", "outcome")
@@ -610,7 +673,7 @@ class SessionBrain(Brain):
         if self.refuses_long_type(cmd, timing, assessment):
             return  # too long for Windows Drive: no command id, the model splits it next turn
         if not s.local:
-            self.executor.held.keys = list(s.state.get("held", []))
+            sync_held(self.executor.held, s.state.get("held", []))
         s.serial += 1
         s.cmd_id = f"c_{s.serial:012d}"
         # Where the line will act, so the overlay can fly there while the gate
@@ -622,6 +685,9 @@ class SessionBrain(Brain):
             await s.emit("computer.safety.started", cmd_id=cmd_id, target=preview, frame_seq=frame.seq)
         else:
             await s.emit("computer.safety.started", cmd_id=cmd_id)
+        previous_dispatch = self._last_dispatch_t
+        previous_dispatch_client = self._last_dispatch_client_t
+        previous_client_t = self._last_posted_client_t
         try:
             await super()._dispatch(cmd, timing, frame, assessment, plan)
         finally:
@@ -645,6 +711,15 @@ class SessionBrain(Brain):
             # the model gets the feedback line, nothing was acted on, the run
             # goes on. Interrupting here dropped the turn's `done` (public #938).
             return
+        if error == NO_ACKNOWLEDGEMENT:
+            # The line went out and the app never answered, so it may have
+            # run. Stopping is right; "failed or denied" is not, because it
+            # says nothing happened and invites the same click again.
+            self._done_summary = None
+            self._refused_turn = True
+            self.interrupt("command not acknowledged")
+            self.killswitch.trigger("command sent, no acknowledgement: it may have run")
+            return
         if error or timing.extra.get("verdict") == "deny":
             self._done_summary = None
             # A previous click may have succeeded. Its screen cannot verify the refused step.
@@ -654,8 +729,12 @@ class SessionBrain(Brain):
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger(f"{refusal_reason(cmd, timing)} and no fresh frame arrived")
             elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
-                # The client refused the line and posted nothing: tell the
-                # planner why and let it try another way on the next turn.
+                # Nothing was posted. Keep both clocks on the last real input
+                # and wait only if an earlier action still needs a reaction.
+                self._last_dispatch_t = previous_dispatch
+                self._last_dispatch_client_t = previous_dispatch_client
+                self._last_posted_client_t = previous_client_t
+                self._skip_settle = self._last_mutating_cmd is None
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
@@ -670,6 +749,17 @@ class SessionBrain(Brain):
                     x, y = ("x1", "y1") if cmd.verb == "drag" else ("x", "y")
                     hit = self._hit(cmd.args[x], cmd.args[y])
                 self.recording.acknowledge(cmd, hit)
+
+    async def _settle(self) -> bool:
+        if self._skip_settle:
+            return False
+        return await super()._settle()
+
+    async def _watch_app_response(self, timing: ActionTiming) -> None:
+        # Don't attribute a later screen change to an action the client refused.
+        if isinstance(self.executor, WireSink) and recoverable(timing.extra.get("error"), self.executor.s.mode):
+            return
+        await super()._watch_app_response(timing)
 
     def refuses_long_type(self, cmd, timing, assessment) -> bool:
         """A Windows Drive `type` line over WINDOWS_DRIVE_TYPE_CHARS is refused
@@ -767,6 +857,7 @@ class SessionBrain(Brain):
         return self.client_focus() if await self.refresh_focus() else None
 
     async def _turn(self, turn):
+        self._skip_settle = False
         if "ax.focus" in self.executor.s.capabilities and self.client_focus() is None:
             await self.refresh_focus()
         result = await super()._turn(turn)
@@ -778,8 +869,11 @@ class SessionBrain(Brain):
         await self.report_updates()
         return result
 
-    async def raw(self, lines, *, named_click=None):
-        frame = self.ring.newest()
+    async def raw(self, lines, *, named_click=None, frame=None):
+        """`frame`: the frame the lines' coordinates were computed on
+        (default the newest)."""
+        if frame is None:
+            frame = self.ring.newest()
         if not frame or not lines:
             raise ValueError("need a frame and at least one command")
         # The table read for this frame, as a planner turn waits for it
@@ -822,7 +916,7 @@ class SessionBrain(Brain):
                             self._focus = None
                         self._plan_app = None if self._client_stale else await self.front_bundle()
                     t = self.clock.now()
-                    await self._dispatch(cmd, ActionTiming(1, i, cmd.raw, frame.t, t, t, t, t), frame)
+                    await self._dispatch(cmd, ActionTiming.unplanned(1, i, cmd.raw, frame.t, t), frame)
                     if self.interrupted.is_set() or self.killswitch.stopped:
                         break  # a line skipped by the stop leaves no timing to read (upstream #327)
                     last = self.timings[-1].extra
@@ -831,7 +925,13 @@ class SessionBrain(Brain):
             finally:
                 # MCP act, Live act and Insert end here, and the caller then goes
                 # back to Listening: never leave the mouse button down.
+                task = asyncio.current_task()
+                before = task.cancelling() if task is not None else 0
                 await self._let_go_bounded("direct commands ended")
+            # Cleanup catches cancellation to finish releasing input. Only a
+            # new cancellation during cleanup should turn success into Stop.
+            if task is not None and task.cancelling() > before:
+                raise asyncio.CancelledError
         return self.confirmed
 
     async def _release_after_stalled_move(self):
