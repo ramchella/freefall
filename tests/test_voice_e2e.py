@@ -128,6 +128,24 @@ def test_not_stop_words(text):
     assert not is_stop(text)
 
 
+@pytest.mark.parametrize("word", ["停", "停止", "停下", "别动", "取消", "やめて", "止めて", "ストップ", "止まれ"])
+def test_repeated_stop_with_optional_separators(word):
+    """Upstream #1034: a Chinese or Japanese transcript can drop the pause in a
+    repeated stop (停停停, やめてやめて), so the running task kept going."""
+    for text in (word * 2, word * 3, f"{word}，{word * 2}", f"{word * 2}、{word}"):
+        assert is_stop(text + "！"), text
+    assert not is_stop(word * 4)
+    assert not is_stop(f"{word * 2}、{word * 2}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["不要停停停", "停止停止播放", "取消取消订阅", "停，止停止", "やめてやめてと書いて", "stopstop", "멈춰멈춰"],
+)
+def test_joined_stops_only_match_whole_chinese_or_japanese_requests(text):
+    assert not is_stop(text)
+
+
 # -------------------------------------------------------- through the wire
 class Client:
     def __init__(self, ws):
