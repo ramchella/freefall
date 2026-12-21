@@ -188,3 +188,18 @@ def test_a_later_utterance_that_works_still_runs_the_task(tmp_path, monkeypatch,
     out = capsys.readouterr().out
     assert code == 0, out
     assert "task: Open a new tab." in out and "speech-to-text failed" not in out
+
+
+def test_an_early_voice_exit_closes_the_run_log_and_task_store(tmp_path, monkeypatch, capsys):
+    """Upstream #2000/#2008: returning before the task ran must still close both."""
+    from freefall.tasks import TaskStore
+    from freefall.telemetry import Telemetry
+
+    closed = []
+    for cls in (Telemetry, TaskStore):
+        orig = cls.close
+        monkeypatch.setattr(cls, "close", lambda self, _o=orig, _c=cls: (closed.append(_c.__name__), _o(self))[1])
+    with mocked(lambda req: httpx.Response(503)):
+        code = run(tmp_path, monkeypatch, silence(2.0))
+    assert code == 1, capsys.readouterr().out
+    assert sorted(closed) == ["TaskStore", "Telemetry"]
