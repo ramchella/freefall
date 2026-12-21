@@ -1741,3 +1741,33 @@ def test_live_never_presses_again_after_an_unconfirmed_press():
     assert not first["ok"] and "do not press it again" in first.get("note", "")
     assert seen == ["press return"], seen  # never sent twice
     assert again["ok"] and "already ran" in again.get("note", "")
+
+
+def test_a_provider_cancel_never_withdraws_a_waiting_approval():
+    """Final sanity run: the user starting to answer made the provider cancel the
+    pending call, which withdrew the approval and the model asked again."""
+    from freefall.live.base import LiveEvent
+
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        waiting = asyncio.Event()
+
+        async def act(**_):
+            waiting.set()
+            await asyncio.sleep(10)
+            return {"ok": True}
+
+        agent.tool_act = act
+        s.confirming = object()  # an approval is waiting on the user
+        await agent._on_event(LiveEvent("tool_call", name="act", args={"lines": ["press return"]}, call_id="c1"))
+        await asyncio.wait_for(waiting.wait(), 2)
+        await agent._on_event(LiveEvent("tool_cancel", args={"ids": ["c1"]}))
+        await asyncio.sleep(0.05)
+        task = agent._tool_tasks.get("c1")
+        alive = task is not None and not task.done()
+        if task:
+            task.cancel()
+        return alive
+
+    assert asyncio.run(run())
