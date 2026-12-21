@@ -577,6 +577,8 @@ class Brain:
         self._seq_at_mutation: int | None = None  # the ring's newest frame seq before that command
         self._watchers: list[asyncio.Task] = []  # app-response clocks, outlive their turn
         self._hold: asyncio.Event | None = None  # set = the next turn's commands may run
+        self._held_complete = False  # the held turn's full reply arrived and parsed cleanly
+        self._held_verbs: set[str] = set()  # verbs of the lines that turn handed to the dispatcher
         self._turn_mutated = False
         self._gating = False  # the dispatcher is waiting on a line's gate check or confirmation
         self._ever_mutated = False  # a mutating line succeeded at some point in this run
@@ -2117,6 +2119,7 @@ class Brain:
                     continue
                 n_cmds += 1
                 self._turn_commands = n_cmds  # a line went to the dispatcher: this turn is never planned again
+                self._held_verbs.add(p.verb)
                 t = ActionTiming(
                     turn=turn,
                     index=n_cmds,
@@ -2196,7 +2199,10 @@ class Brain:
                         "Resend that command, and keep replies shorter."
                     )
                 else:
+                    truncated = getattr(getattr(self.provider, "timing", None), "truncated", False)
                     handle(parser.flush(), self.clock.now(), line_start)
+                    if not truncated and not rejected and n_cmds > 0:
+                        self._held_complete = True
             queue.put_nowait(None)
             if self.killswitch.stopped and self._gating:
                 # A stop broke out of the reply while the dispatcher waits on a
@@ -2273,6 +2279,17 @@ class Brain:
         """This turn said something and did nothing else: no action, no wait,
         no pointing or inspecting, no done."""
         return "say" in self._turn_verbs and self._turn_verbs <= {"say", "note", "task"}
+
+    def _preserve_held_reply(self) -> bool:
+        """True when the overlapped turn's reply is completely parsed and only
+        answers (with done) or asks the user a question: an early step_done
+        verdict lets it reach the user instead of discarding it (upstream #2033)."""
+        if not self._held_complete or self.killswitch.stopped or self.interrupted.is_set():
+            return False
+        verbs = self._held_verbs
+        if "done" in verbs and verbs & {"answer", "el_answer", "say"} and verbs <= {"answer", "el_answer", "say", "done"}:
+            return True
+        return verbs == {"say"}
 
     def _answered_only(self) -> bool:
         """This run never acted on screen, and this turn wrote an answer card
@@ -2768,6 +2785,7 @@ class Brain:
                 break
             turn += 1
             early = None
+            early_verified_p: float | None = None
             if (
                 self._turn_mutated
                 and not self._refused_turn  # let the planner act on the refusal before judging completion
@@ -2788,6 +2806,7 @@ class Brain:
             self._turn_strokes = self._stroke_points = 0
             self._stroke_capped = False
             self._turn_verbs = set()
+            self._held_complete, self._held_verbs = False, set()
             self._turn_actions, self._turn_keys, self._repeat_blocked = [], [], []
             changes0 = getattr(self.ring, "changes", None)
             self._model_failed = False
@@ -2807,6 +2826,10 @@ class Brain:
                 # A verdict on a partial voice request says nothing about the
                 # final one that replaced it during the check (upstream #950).
                 complete = p is not None and p >= self.cfg.early_done_threshold and self.task == early_task
+                if complete and self._preserve_held_reply():
+                    # The planner already wrote the answer or question in full:
+                    # let it reach the user, with this verdict for its done.
+                    complete, early_verified_p = False, p
                 if complete or self.killswitch.stopped or self.interrupted.is_set():
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
@@ -2918,8 +2941,11 @@ class Brain:
                     # changed, so there is nothing for step_done to verify.
                     result.status, result.summary = "done", summary
                     break
+                # An answer or question kept from an early step_done verdict
+                # acted on nothing: that verdict already judged this screen.
+                reuse = early_verified_p is not None and not self._turn_mutated
                 acted = self._last_mutating_cmd is not None
-                refused = (self.cfg.verify_done or acted) and await self._settle()
+                refused = not reuse and (self.cfg.verify_done or acted) and await self._settle()
                 if self.killswitch.stopped:  # Esc twice while the screen caught up
                     result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
                     break
@@ -2942,7 +2968,10 @@ class Brain:
                     result.error = "model said done but its last action changed nothing on screen (no turns left)"
                     break
                 verified_task = self.task
-                p = await self._verify_done(summary) if self.cfg.verify_done else None
+                if reuse:
+                    p = early_verified_p
+                else:
+                    p = await self._verify_done(summary) if self.cfg.verify_done else None
                 if self.killswitch.stopped:  # a stop during the check wins over its verdict
                     result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
                     break
