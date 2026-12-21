@@ -207,10 +207,26 @@ class GeminiTranscription:
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
+        result = resp.json()
+        block_reason = (result.get("promptFeedback") or {}).get("blockReason")
+        if block_reason and block_reason != "BLOCK_REASON_UNSPECIFIED":
+            raise RuntimeError("Gemini blocked the transcription request")
+        # Candidates are alternative transcripts: only the first is the
+        # answer, and joining them would make a command nobody said. A cut-off
+        # or filtered transcript could also be a different command, so only
+        # a finished one counts (a missing finish reason is accepted).
+        candidates = result.get("candidates") or []
+        if not candidates:
+            return ""
+        cand = candidates[0]
+        reason = cand.get("finishReason")
+        if reason == "MAX_TOKENS":
+            raise RuntimeError("Gemini cut off the transcription at the output limit")
+        if reason is not None and reason != "STOP":
+            raise RuntimeError("Gemini did not complete the transcription")
         parts = [
             part.get("text", "")
-            for cand in resp.json().get("candidates", [])
-            for part in cand.get("content", {}).get("parts", [])
+            for part in (cand.get("content") or {}).get("parts", [])
             if part.get("text") and not part.get("thought")
         ]
         return "".join(parts).strip()
