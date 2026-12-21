@@ -18,7 +18,8 @@ between copies with the same name, pass the full executable path, for example
 image's path (either slash style, ignoring ASCII case). If there is no match,
 the client stops without sharing another copy. Use the full path as Windows
 reports it, since relative paths and aliases are not resolved. Only the file
-name goes to the brain.
+name goes to the brain. The taskbar and the desktop never belong to an app, so
+`--private explorer` binds a File Explorer window and shares neither.
 
 Background mode needs `--private APP`: it only acts on the bound app, and a full-screen
 session binds none. The client prints what it shares before the first
