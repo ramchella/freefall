@@ -74,6 +74,30 @@ def test_noise_tags_are_not_a_request():
 
 
 @pytest.mark.parametrize(
+    "request_text",
+    [
+        'Please type "Call (212) 555-0147".',
+        "Translate (hello) into French",
+        "Search for (2024) revenue",
+        "Type the formula (2 + 3) * 4",
+        "Open the file named Draft [2026].txt",
+        "Type the expression 2 * x * 4",
+    ],
+)
+def test_dictated_brackets_stay_in_the_request(request_text):
+    """Upstream #363, #1540, #2076: only recognizer annotations are dropped."""
+    assert clean_transcript(f"[BLANK_AUDIO] {request_text} (coughing) [Music]") == request_text
+
+
+def test_annotations_alone_are_still_noise_and_stops_still_stop():
+    for text in ("(upbeat music)", "[inaudible]", "(wind blowing)", "（音楽）", "[MUSIC PLAYING] (footsteps)"):
+        assert clean_transcript(text) == "", text
+    assert is_stop("Stop (coughing)")
+    assert is_stop("stop (wind blowing)")
+    assert not is_stop("stop the music")
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "Stop.",

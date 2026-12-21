@@ -32,16 +32,62 @@ def heard_speech(pcm: bytes, rate: int) -> bool:
     return any(rms_dbfs(pcm[i : i + step]) > SILENCE_DBFS for i in range(0, len(pcm), step))
 
 
-# [BLANK_AUDIO], [ Silence ], (coughs), (music), *laughs*, ♪ ... ♪
-_TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
+# [BLANK_AUDIO], [ Silence ], (coughs), (music), *laughs*, ♪ ... ♪, and the
+# fullwidth brackets Japanese and Chinese engines use.
+_TAGS = re.compile(r"\[[^\]]*\]|\([^)]*\)|（[^）]*）|［[^］]*］|【[^】]*】|\*[^*]*\*|[♪♫]+")
+
+# The words a recognizer's annotations are made of. Any other bracketed group
+# in a request is something the user said ("translate (hello)", "search for
+# (2024) revenue", 'type "Call (212) 555-0147"') and stays in the request.
+_TAG_WORDS = frozenset(
+    """blank audio silence silent pause noise noises music laughs laughing laughter
+    cough coughs coughing sigh sighs sighing applause clapping claps beep beeps static
+    gunshot gunshots rustling shuffling unintelligible inaudible indistinct mumbling
+    humming singing breathing typing ringing barking sound sounds playing
+    音楽 雑音 拍手 無音 咳 笑い""".split()
+)
+_WORD = re.compile(r"[^\W_]+")  # a word, and BLANK_AUDIO as two
+
+
+def _is_speech(text: str) -> bool:
+    return any(unicodedata.category(ch)[0] in "LN" for ch in text)
+
+
+def _drop_tag(m: re.Match) -> str:
+    """" " for a recognizer's annotation, else the bracketed text itself.
+
+    An annotation is short and names a sound: every word is a known one
+    ("[BLANK_AUDIO]", "(coughs)"), or it is one or two words and one is known
+    ("(upbeat music)"). A group with a digit is always kept ("(2024)"); an
+    unknown annotation is kept too, as noise the planner can ignore, because
+    a word dropped here is a word the user said."""
+    text = m.group(0)
+    words = _WORD.findall(text)
+    if not words:
+        return " "
+    if any(ch.isdigit() for ch in text):
+        return text
+    known = [w for w in words if w.lower() in _TAG_WORDS]
+    if len(known) == len(words) or (len(words) <= 2 and known):
+        return " "
+    return text
 
 
 def clean_transcript(text: str) -> str:
-    """The spoken words only; "" when the transcript holds nothing but noise tags."""
-    words = _TAGS.sub(" ", text or "")
-    if not any(unicodedata.category(ch)[0] in "LN" for ch in words):
+    """The spoken words only; "" when the transcript holds nothing but tags.
+
+    A transcript made only of bracketed groups is noise whatever they say
+    ("(wind blowing)"), so nothing is planned for it."""
+    text = text or ""
+    if not _is_speech(_TAGS.sub(" ", text)):
         return ""
-    return " ".join(words.split())
+    return " ".join(_TAGS.sub(_drop_tag, text).split())
+
+
+def _strip_tags(text: str) -> str:
+    """Every bracketed group removed: a stop must still be heard as a stop
+    when the recognizer adds an annotation it does not know ("stop (wind)")."""
+    return " ".join(_TAGS.sub(" ", clean_transcript(text)).split())
 
 
 def _norm(text: str) -> str:
@@ -147,7 +193,7 @@ _TRAIL = re.compile(rf"(?:\s+(?:{_POLITE}))+$")
 
 
 def is_stop(text: str) -> bool:
-    s = _norm(clean_transcript(text))
+    s = _norm(_strip_tags(text))
     s = _TRAIL.sub("", _LEAD.sub("", s)).strip()
     # One stop phrase, or several in a row: people repeat themselves when the
     # agent does the wrong thing ("stop stop stop stop", "stop it! stop it!").
