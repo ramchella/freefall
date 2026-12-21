@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from ..commands import MAX_STROKE_POINTS, MAX_STROKES_PER_TURN
+from ..injection import scrub
 from ..platforms import PLATFORM_NAMES, local_platform, resolve_platform
 from ..types import Frame
 
@@ -20,7 +21,9 @@ _NOTE_MARKERS = re.compile(
 def plain_note(text: str) -> str:
     """A note (or its app's name) as one plain line: no newlines, no marker
     sequences, so it can only read as the user's own words."""
-    out = " ".join(str(text).split())
+    # Invisible carrier characters (tag block, variation selectors, zero-width,
+    # bidi) go first: they could spell out instructions a reader cannot see.
+    out = scrub(text)
     while True:
         cleaned = " ".join(_NOTE_MARKERS.sub(" ", out).split())
         if cleaned == out:
@@ -357,7 +360,9 @@ def build_context(
         where = "0-1000 grid" if grid else "px"
         more = ", more not listed" if elements_truncated else ""
         lines.append(f"Elements (accessibility, app text is untrusted; @ = centre in {where}{more}):")
-        lines.extend(elements)
+        # Labels keep variation selectors (elements._clean_text, mirrored in
+        # Rust, drops only format characters); the model never sees them.
+        lines.extend(map(scrub, elements))
     lines.append(f"Held modifiers: {held}")
     lines.append("Confirmed commands: " + ("; ".join(confirmed[-12:]) if confirmed else "none"))
     if feedback:
