@@ -4,6 +4,8 @@
     scroll up|down [N]         -> scroll X Y 0 DY   (N notches of 3 lines, default 3)
     scroll down a [full] page | page down | scroll up 2 pages | half a page
                                -> scroll X Y 0 DY   (a page is 85% of the frame height)
+                                  (whole pages in a background Mac browser: one
+                                  press pagedown|pageup per page, browser_page_keys)
     next tab | previous tab    -> press control+tab | press control+shift+tab
     zoom in | zoom out         -> press cmd+= | press cmd+-   (ctrl on Windows and Linux)
     find | open the find bar | go back | go forward | reload | new tab | undo
@@ -46,6 +48,10 @@ MAX_NOTCHES = 30
 MAX_OPEN_CHARS = 60
 PAGE_FRACTION = 0.85  # a page: this much of the frame height, so a little context stays
 MAX_PAGES = 10
+# Between page keys of one request ("scroll down five pages" in a background
+# browser, browser_page_keys) and between Live page scrolls: time to see each
+# page and to stop before the next.
+PAGE_INTERVAL_S = 1.0
 
 # Words that make a phrase a task for the model rather than an instant command.
 _TASKY = re.compile(
@@ -165,6 +171,29 @@ def browser_voice_key(text: str, *, app: str | None, platform: str | None, mode:
         if intent is not None and intent.kind == "press":
             return "press " + "+".join(intent.keys)
     return None
+
+
+def browser_page_keys(intent: Intent | None, *, app: str | None, platform: str | None, mode: str) -> list[str] | None:
+    """Whole-page scrolls in a named browser in Background mode on macOS as
+    page keys: "scroll down five pages" -> five `press pagedown` lines.
+
+    Chrome ignores wheel events posted to its process while it is not
+    frontmost: the client acknowledges the scroll and the page stays still
+    (observed with "Google Chrome for Testing" in Private capture). Page keys
+    move it, as they do for a bare "scroll down" (browser_voice_key). One
+    line per page, so the session can pace them and a stop lands between
+    pages. Half a page stays a wheel scroll: no key moves half a page
+    (PageDown is a whole page, an arrow key one 40 px line). Notch scrolls,
+    "again", Drive mode, Windows, Linux and other apps keep their wheel line.
+    """
+    if intent is None or intent.kind != "scroll" or not is_browser(app):
+        return None
+    if mode != "background" or resolve_platform(platform) != "macos":
+        return None
+    pages = intent.pages
+    if not pages or pages != int(pages) or not 1 <= abs(pages) <= MAX_PAGES:
+        return None
+    return ["press pagedown" if pages > 0 else "press pageup"] * int(abs(pages))
 
 
 def _shortcut_keys(name: str, platform: str | None) -> tuple[str, ...]:

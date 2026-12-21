@@ -28,7 +28,7 @@ from .. import draw
 from ..audio.utterance import is_stop
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
-from ..instant import browser_voice_key, is_browser, match as instant_match
+from ..instant import PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
 from ..platforms import resolve_platform
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
@@ -60,7 +60,6 @@ Tools:
 If a tool fails, fix it or tell the user in a few words. If the user corrects you, follow the correction. Spelled letters ("J E V") mean that exact word."""
 
 ACT_LINE_LIMIT = 12
-PAGE_INTERVAL_S = 1.0  # Leave time to see and interrupt consecutive Live page scrolls.
 OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 # Agent voice counts as still playing this long after its estimated end:
 # the client starts playing a little after the audio arrives here.

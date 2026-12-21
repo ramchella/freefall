@@ -1441,18 +1441,32 @@ class Session:
                     if self.private_capture
                     else None
                 )
+                # Whole pages in a background Mac browser: one page key per
+                # page (its wheel events are acknowledged and ignored).
+                pages = (
+                    instant.browser_page_keys(intent, app=self.target_app, platform=self.platform, mode=self.mode)
+                    if self.private_capture and not shortcut
+                    else None
+                )
                 lines = (
-                    [shortcut] if shortcut else instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                    [shortcut]
+                    if shortcut
+                    else pages or instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 )
                 await self.publish_tasks()
-                await b.raw(lines)
+                paced = bool(pages) and len(pages) > 1
+                if paced:
+                    # Each page is checked on screen as it goes (_page_keys).
+                    sent, moved = await self._page_keys(b, pages)
+                else:
+                    sent, moved = len(lines), True
+                    await b.raw(lines)
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
-                ran = not failed and len(b.timings) >= len(lines)
+                ran = not failed and len(b.timings) >= sent
                 # A scroll the client accepted can still move nothing (the
                 # point is over a part that does not scroll, or the app
                 # ignores the event): it is done only when the screen shows it.
-                moved = True
-                if ran and intent.kind in ("scroll", "repeat") and not b.cfg.dry_run:
+                if ran and not paced and intent.kind in ("scroll", "repeat") and not b.cfg.dry_run:
                     moved = await b.screen_moved()
             self.tasks.note("instant: " + "; ".join(b.confirmed), t.id)
             if ran and moved is not True:
@@ -1505,6 +1519,39 @@ class Session:
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    async def _page_keys(self, b, lines):
+        """Page keys for a multi-page scroll (instant.browser_page_keys), one
+        line at a time: each page must show on screen before the next key
+        goes, and pages go at most one per instant.PAGE_INTERVAL_S (as Live
+        paces its page scrolls), so the user sees each page and a stop
+        cancels the job before the next one. A page that moves nothing ends
+        the scroll there: the end of the document, or a browser that ignored
+        the key; the pages before it count. Returns (lines sent, moved), moved
+        as from screen_moved: True when any page moved, False when the first
+        check saw no change, None when no new frame came to tell."""
+        moved = None
+        for n, line in enumerate(lines, 1):
+            started = time.monotonic()
+            before = len(b.timings)
+            await b.raw([line])
+            new = b.timings[before:]
+            if not new or b.interrupted.is_set() or any(
+                m.extra.get("error") or m.extra.get("verdict") == "deny" for m in new
+            ):
+                # Stopped or refused: as for one batch, fewer timings than
+                # lines (or a failed one) and run_instant reports why.
+                return len(lines), True
+            if b.cfg.dry_run:
+                moved = True
+            else:
+                seen = await b.screen_moved()
+                if seen is False:
+                    return n, moved or False
+                moved = moved or seen
+            if n < len(lines):
+                await asyncio.sleep(max(0.0, started + instant.PAGE_INTERVAL_S - time.monotonic()))
+        return len(lines), moved
 
     def _log_instant(self, kind, status, timings):
         # Omit arguments, client errors and the placeholder model timestamps from raw().
