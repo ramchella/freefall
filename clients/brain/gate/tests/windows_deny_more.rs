@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -99,6 +99,13 @@ const DENIED: &[&str] = &[
     r#"cmd /c robocopy src dst /mir"#,
     r#"powershell -c "robocopy src dst /mir""#,
     r#"start robocopy src dst /purge"#,
+    // takeown takes ownership of files and folders (#1522).
+    r#"takeown /f dir /r"#,
+    r#"takeown /F C:\Windows /R /D Y"#,
+    r#"takeown.exe /f C:\data\file.txt"#,
+    r#"cmd /c takeown /f dir /r"#,
+    r#"powershell -c "takeown /f dir /r""#,
+    r#"dir C:\x & takeown /f C:\x /r"#,
 ];
 
 const ALLOWED: &[&str] = &[
@@ -159,6 +166,9 @@ const ALLOWED: &[&str] = &[
     r#"robocopy src dst /s /r:2 /w:1"#,
     r#"robocopy.exe C:\src C:\dst file.txt"#,
     r#"echo robocopy src dst /mir"#,
+    r#"Get-Acl C:\folder"#,
+    r#"echo takeown /f dir /r"#,
+    r#"use takeown to change the owner"#,
 ];
 
 const UNITS: &[&str] = &[

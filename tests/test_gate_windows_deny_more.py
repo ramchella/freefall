@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516, #1302, #1351, #1603, #1356, #1519, #1522).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -112,6 +112,13 @@ DENIED = [
     "cmd /c robocopy src dst /mir",
     "powershell -c \"robocopy src dst /mir\"",
     "start robocopy src dst /purge",
+    # takeown takes ownership of files and folders (#1522).
+    "takeown /f dir /r",
+    "takeown /F C:\\Windows /R /D Y",
+    "takeown.exe /f C:\\data\\file.txt",
+    "cmd /c takeown /f dir /r",
+    "powershell -c \"takeown /f dir /r\"",
+    "dir C:\\x & takeown /f C:\\x /r",
 ]
 
 ALLOWED = [
@@ -172,6 +179,9 @@ ALLOWED = [
     "robocopy src dst /s /r:2 /w:1",
     "robocopy.exe C:\\src C:\\dst file.txt",
     "echo robocopy src dst /mir",
+    "Get-Acl C:\\folder",
+    "echo takeown /f dir /r",
+    "use takeown to change the owner",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
