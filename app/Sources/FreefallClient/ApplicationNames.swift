@@ -46,18 +46,23 @@ enum ApplicationNames {
         let fm = FileManager.default
         let query = name.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty, !query.contains("/"), !query.hasPrefix("~") else { return nil }
-        var identity: [URL] = [], localized: [URL] = []
+        let spokenName = query.filter { !$0.isWhitespace }.lowercased()
+        var identity: [URL] = [], localized: [URL] = [], spoken: [URL] = []
         for dir in directories {
             let urls = (try? fm.contentsOfDirectory(at: URL(fileURLWithPath: dir), includingPropertiesForKeys: nil)) ?? []
             for url in urls where url.pathExtension.lowercased() == "app" {
                 switch match(query, url: url) {
                 case .identity?: identity.append(url)
                 case .localized?: localized.append(url)
-                case nil: break
+                case nil:
+                    let filename = url.deletingPathExtension().lastPathComponent
+                    if filename.filter({ !$0.isWhitespace }).lowercased() == spokenName { spoken.append(url) }
                 }
             }
         }
-        let hits = identity.isEmpty ? localized : identity
+        // Dictation can split FaceTime into “Face Time”. Use this fallback only
+        // for a unique full filename, after all exact and translated matches.
+        let hits = [identity, localized, spoken].first { !$0.isEmpty } ?? []
         guard hits.count == 1, let url = hits.first else { return nil }
         return .app(path: url.path)
     }

@@ -210,6 +210,22 @@ def _quoted(s: str) -> str | None:
     return None
 
 
+def messaging_app(text: str) -> str | None:
+    """An explicit app launch before a messaging task. Leave ambiguous requests to the planner."""
+    if not isinstance(text, str) or re.search(r"\b(if|unless|before|instead)\b", text, re.I):
+        return None
+    first = re.match(
+        r"^(open\s+[^,;!?\n]+?)[,.]?\s+(?:and(?:\s+then)?|then)\s+"
+        r"(?:send|write|compose|draft|message|text)\b", _POLITE.sub("", text.strip()), re.I,
+    )
+    if first is None:
+        return None
+    intent = match(first[1])
+    if intent and intent.kind == "open" and re.fullmatch(r"[\w -]+(?:\.app)?", intent.text, re.I):
+        return intent.text
+    return None
+
+
 def match(
     text: str,
     *,

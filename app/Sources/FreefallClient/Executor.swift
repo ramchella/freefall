@@ -910,9 +910,14 @@ public final class Executor {
             }
         }
         var observed = ["open": kind]
-        if mode == .drive, case .app(let path) = target, let pid = runningPID(path),
-           let app = NSRunningApplication(processIdentifier: pid), app.bundleURL?.path == path {
-            observed["opened_app"] = app.localizedName
+        if mode == .drive, case .app(let path) = target {
+            let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+            let front = Apps.frontmost
+            if front?.bundleURL?.resolvingSymlinksInPath() == url, let name = front?.localizedName {
+                observed["opened_app"] = name
+            } else {
+                observed["opened_app"] = url.deletingPathExtension().lastPathComponent
+            }
         }
         return ExecOutcome(ok: true, via: "workspace", postedAt: t, observed: observed)
     }
@@ -989,7 +994,17 @@ public final class Executor {
             ExecOutcome(ok: false, error: why, via: "none", observed: detail.map { ["detail": $0] } ?? [:])
         }
         if mode == .guide && !cmd.isGuideSafe { return fail(Self.guideRefusal) }
-        guard let name = targetApp, let pid = Apps.find(name)?.processIdentifier else { return fail("no_target_app") }
+        let pid: pid_t
+        if let name = targetApp {
+            guard let target = Apps.find(name) else { return fail("no_target_app") }
+            pid = target.processIdentifier
+        } else {
+            guard axOnly, mode == .drive, let front = frontmostPID(), front != ownPID,
+                  let window = node.node(kAXWindowAttribute),
+                  let focused = AXNode.application(pid: front).node(kAXFocusedWindowAttribute),
+                  CFEqual(window.element, focused.element) else { return fail("off_target_element") }
+            pid = front
+        }
         guard expected.pid == pid, node.pid == pid else { return fail("off_target_element") }
         let now = ElementReader.snapshot(node)
         if let why = ElementCheck.changed(expected, now) { return fail("stale_target", why) }

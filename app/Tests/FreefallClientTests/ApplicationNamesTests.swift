@@ -40,6 +40,20 @@ import Testing
 
     private func real(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
 
+    @Test func dictatedSpacesResolveOnlyAUniqueFullFilename() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let chat = try writeApp(in: dir, file: "TestChat")
+        func resolve(_ name: String) -> OpenTarget? {
+            ApplicationNames.installed(name, directories: [dir.path])
+        }
+        #expect(path(resolve("Test Chat")) == real(chat))
+        #expect(resolve("Chat") == nil)
+        try writeApp(in: dir, file: "Te stChat")
+        #expect(resolve("Test Chat") == nil)
+        #expect(path(resolve("TestChat")) == real(chat))
+    }
+
     @Test func exactLocalizedNameResolvesOnlyOneBundle() throws {
         let dir = tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -43,7 +43,7 @@ from ..commands import (
 from ..decide import base as dq
 from ..decide.base import Decider
 from ..open_links import SCHEME
-from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply
+from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply, verify_visible
 from ..redact import error_text
 from ..safety.gate import (
     AX_FOCUS_FAILED,
@@ -2280,6 +2280,8 @@ class Brain:
 
     async def _early_done(self) -> float | None:
         """step_done about the whole task on the settled frame."""
+        if getattr(self.decider, "name", None) == "local":
+            return None  # the offline safety checker cannot inspect pixels
         if self._frames_held_now():
             return None  # the newest frame may be stale; the turn waits for a fresh one
         frame = self.ring.newest()
@@ -2313,6 +2315,17 @@ class Brain:
         frame = self.ring.newest()
         if frame is None:
             return None
+        if getattr(self.decider, "name", None) == "local" and self.cfg.app_client and not self.cfg.dry_run:
+            # The selected planner already receives this app's frames. Keep the
+            # offline safety gate separate from judging a visible outcome.
+            try:
+                async with asyncio.timeout(15):
+                    answer = await verify_visible(self.provider, f"Task: {self.task}\nClaimed outcome: {summary}", frame)
+            except Exception as exc:
+                self._log("done_check", ok=False, reason=type(exc).__name__)
+                return None
+            self._log("done_check", answer=answer or "unknown", backend=self.provider.name)
+            return {"yes": 1.0, "no": 0.0}.get(answer)
         answers = await self._decide(
             [dq.step_done()],
             text=f"Task: {self.task}\nExpected effect: {summary}" + await self._app_state(frame),

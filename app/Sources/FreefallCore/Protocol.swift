@@ -253,6 +253,7 @@ public struct LiveActivity: Codable, Equatable, Sendable {
 }
 
 public struct AXQuery: Codable, Equatable, Sendable {
+    public var focus_only: Bool? = nil
     public var query_id: String
     public var app: String?
 }
@@ -490,6 +491,7 @@ public struct FrameMeta: Codable, Equatable, Sendable {
 
 public struct SessionCreated: Codable, Equatable, Sendable {
     public var routines: Bool? = nil
+    public var foreground_elements: Bool? = nil
     public var session: String
     public var brain: String?
     public var provider: String?

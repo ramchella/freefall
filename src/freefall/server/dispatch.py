@@ -1,8 +1,10 @@
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
+import asyncio
 import base64
 import math
 import os
+import time
 import uuid
 from contextlib import suppress
 from io import BytesIO
@@ -17,7 +19,7 @@ from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Co
 from ..elements import _clean_text
 from ..platforms import resolve_platform
 from ..act.keys import normalize_key
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside
+from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside, presses_focus
 from ..tasks.routines import Recording
 
 
@@ -649,7 +651,34 @@ class SessionBrain(Brain):
                 await self.report(t)
                 t.extra["reported"] = (t.app_response_t, t.feedback_t)
 
+    async def refresh_focus(self):
+        """Ask the client to read OS focus after the last action has settled."""
+        s = self.executor.s
+        delay = getattr(s, "focus_moved_t", 0.0) + FOCUS_REPORT_LAG_S - time.monotonic()
+        if delay > 0:
+            await asyncio.sleep(delay)
+        start = time.monotonic()
+        key = "focus_" + uuid.uuid4().hex
+        reply = await s.request(key, "ax.query", 1.5, query_id=key, focus_only=True)
+        if reply is None:
+            outcome = "client_timeout"
+        elif getattr(s, "state_t", 0.0) < start:
+            outcome = "missing_report"
+        elif not s.state.get("ax_focus"):
+            outcome = "no_native_focus"
+        elif self.client_focus() is None:
+            outcome = "stale_or_invalid_focus"
+        else:
+            outcome = "known"
+        if s.state.get("voice_diagnostics") is True:
+            await s.emit(
+                "live.diagnostic", stage="focus_check", outcome=outcome, ms=round((time.monotonic() - start) * 1000)
+            )
+        return outcome == "known"
+
     async def _turn(self, turn):
+        if "ax.focus" in self.executor.s.capabilities and self.client_focus() is None:
+            await self.refresh_focus()
         result = await super()._turn(turn)
         await self.report_updates()
         return result
@@ -671,7 +700,7 @@ class SessionBrain(Brain):
 
             # Keep the native handle only when the fresh table and the resolved
             # click agree on the named control and the exact screen position.
-            match = match_ax(named_click, list(table.elements.values()), threshold=0.9)
+            match = match_ax(named_click, list(table.elements.values()), threshold=0.9, require_unique=True)
             if match:
                 el, _ = match
                 x, y = el["x"] + el["w"] // 2, el["y"] + el["h"] // 2
@@ -697,6 +726,11 @@ class SessionBrain(Brain):
                         # the batch may have opened a dialog.
                         newest = self.ring.newest() or frame
                         self.table = await self.elements.wait_for(newest.seq, frame.width, frame.height)
+                    if "ax.focus" in self.executor.s.capabilities and presses_focus(cmd) and "element" not in cmd.args:
+                        self._client_stale = not await self.refresh_focus()
+                        if self._client_stale:
+                            self._focus = None
+                        self._plan_app = None if self._client_stale else await self.front_bundle()
                     t = self.clock.now()
                     await self._dispatch(cmd, ActionTiming(1, i, cmd.raw, frame.t, t, t, t, t), frame)
                     last = self.timings[-1].extra

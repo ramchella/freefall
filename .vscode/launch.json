@@ -1,0 +1,64 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:freefall}/app",
+            "name": "Debug FreefallApp (app)",
+            "target": "FreefallApp",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug FreefallApp (app)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:freefall}/app",
+            "name": "Release FreefallApp (app)",
+            "target": "FreefallApp",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release FreefallApp (app)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:freefall}/app",
+            "name": "Debug freefall-client (app)",
+            "target": "freefall-client",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug freefall-client (app)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:freefall}/app",
+            "name": "Release freefall-client (app)",
+            "target": "freefall-client",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release freefall-client (app)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:freefall}/app",
+            "name": "Debug FixtureApp (app)",
+            "target": "FixtureApp",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug FixtureApp (app)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:freefall}/app",
+            "name": "Release FixtureApp (app)",
+            "target": "FixtureApp",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release FixtureApp (app)"
+        }
+    ]
+}

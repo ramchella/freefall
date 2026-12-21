@@ -15,13 +15,14 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Awaitable, Callable
 
 from ..capture.ring import FrameRing
 from ..commands import POINTER, Command, parse_line
+from ..config import split_spec
 from ..elements import ElementStore, ElementTable
-from ..providers.base import Message
+from ..providers.base import Message, verify_visible
 from ..types import Frame
 
 TEXT_ROLES = {"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"}
@@ -104,7 +105,7 @@ INTERACTIVE = (
 
 def words(text: str) -> list[str]:
     out = []
-    for w in re.findall(r"[a-z0-9]+", text.lower()):
+    for w in re.findall(r"[^\W_]+", text.casefold()):
         out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
     return out
 
@@ -118,6 +119,7 @@ class Found:
     ms: float
     score: float = 1.0
     role: str = ""
+    query: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {"x": self.x, "y": self.y, "label": self.label, "via": self.via, "ms": round(self.ms, 1)}
@@ -153,8 +155,13 @@ def score_candidate(target_words: list[str], roles: set[str] | None, c: dict) ->
     return min(s, 1.0)
 
 
-def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tuple[dict, float] | None:
+def match_ax(
+    target: str, candidates: list[dict], threshold: float = 0.5, *, require_unique: bool = False
+) -> tuple[dict, float] | None:
     """Best AX candidate for a description, with ordinals ("second result")."""
+    # "Text box" describes the role; it need not contain the word
+    # "text" in its accessible name (for example, a field named "Message").
+    target = re.sub(r"\btext[ -]+(?:box|field|area|input)\b", "field", target, flags=re.I)
     toks = words(target)
     ordinal = next((ORDINALS[t] for t in toks if t in ORDINALS), None)
     roles: set[str] | None = None
@@ -162,6 +169,10 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
         if t in ROLE_WORDS:
             roles = (roles or set()) | ROLE_WORDS[t]
     content = [t for t in toks if t not in STOP and t not in ORDINALS and t not in ROLE_WORDS]
+    if roles == TEXT_ROLES:
+        candidates = [c for c in candidates if c.get("role") in TEXT_ROLES]
+        if not content and "to" in toks:
+            content = ["to"]  # the conventional recipient field label
     scored = [(score_candidate(content, roles, c), c) for c in candidates]
     scored = [(s, c) for s, c in scored if s > 0]
     if not scored:
@@ -170,10 +181,15 @@ def match_ax(target: str, candidates: list[dict], threshold: float = 0.5) -> tup
     if best < threshold:
         return None
     if ordinal is None:
-        # Equal matches: what sits in an open menu, popover, sheet or dialog
-        # wins (it is on top; the one behind may be covered), then the higher.
-        s, c = max(scored, key=lambda sc: (sc[0], bool(sc[1].get("layer")), -sc[1].get("y", 0)))
-        return c, s
+        # Prefer the control in the active sheet or menu. Equally good
+        # controls at different locations need the chooser or a screenshot.
+        rank = max((s, bool(c.get("layer"))) for s, c in scored)
+        winners = [c for s, c in scored if (s, bool(c.get("layer"))) == rank]
+        if require_unique and len({(c.get("x"), c.get("y"), c.get("w"), c.get("h")) for c in winners}) != 1:
+            return None
+        if roles == TEXT_ROLES and len(winners) > 1:
+            return None
+        return min(winners, key=lambda c: c.get("y", 0)), rank[0]
     # Ordinals: among good matches, keep the most common role (rows of
     # results rather than the heading that also says "results"), then count
     # in reading order.
@@ -206,11 +222,16 @@ class ProviderGrounder:
         from ..providers import get_provider
 
         self.spec = spec
+        if split_spec(spec)[0] in ("chatgpt", "codex") and config.grounder_codex_effort:
+            config = replace(config, codex_effort=config.grounder_codex_effort)
         self.provider = get_provider(spec, config)
         self.name = spec
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
+
+    async def verify(self, question: str, frame: Frame) -> str | None:
+        return await verify_visible(self.provider, question, frame)
 
     async def locate(self, target: str, frame: Frame) -> tuple[int, int] | None:
         from ..commands import GRID, NORM1000, coordinate_space, grid_to_frame
@@ -321,7 +342,7 @@ class Resolver:
     async def _matching_table(self, target: str, previous: ElementTable | None) -> None:
         while True:
             previous = await self.elements.next_table(previous)
-            if match_ax(target, list(previous.elements.values())):
+            if match_ax(target, list(previous.elements.values()), require_unique=self.grounder is not None):
                 return
 
     async def _wait_for_retry(self, target: str, previous: ElementTable | None, delay: float, seq: int) -> None:
@@ -359,7 +380,7 @@ class Resolver:
             cands = await self.ax_query()
             if cands is None:  # client cannot answer AX queries
                 break
-            m = match_ax(target, cands)
+            m = match_ax(target, cands, require_unique=self.grounder is not None)
             if m:
                 c, s = m
                 self.stats["ax"] += 1
@@ -368,11 +389,15 @@ class Resolver:
             if remaining <= 0:
                 break
             await self._wait_for_retry(target, previous, min(AX_POLL_S, remaining), seq)
-        if cands and self.chooser is not None:
+        if cands and self.chooser is not None and self.chooser.name != "local":
             c = await self._choose(target, cands)
             if c is not None:
                 self.stats["ax_choice"] += 1
                 return self._found(c, "ax+choice", t0, 0.8)
+        return await self.find_visually(target, started=t0)
+
+    async def find_visually(self, target: str, *, started: float | None = None) -> Found | None:
+        t0 = time.perf_counter() if started is None else started
         frame = self.frame()
         if self.grounder is not None and frame is not None:
             try:

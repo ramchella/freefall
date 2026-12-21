@@ -22,7 +22,7 @@ from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.early import EarlyTranscriber, early_enabled
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
-from ..brain import BrainConfig
+from ..brain import BrainConfig, RunResult
 from ..brain.loop import REFUSED_STUCK
 from ..brain.prompt import BACKGROUND_HINT
 from ..commands import PIXELS
@@ -350,6 +350,7 @@ class Session:
         self.app_notes = getattr(cfg, "app_notes", True)  # per-app notes in the prompt
         self.last_error = None
         self.capabilities = set()
+        self.foreground_elements = False
         # (t, verb, line) per acknowledged mutating command, newest ACTION_TIMES_KEPT
         # only: the lines hold typed text, and benches read just their own run.
         self.acted: deque[tuple] = deque(maxlen=ACTION_TIMES_KEPT)
@@ -362,6 +363,7 @@ class Session:
         self.action_times: deque[dict] = deque(maxlen=ACTION_TIMES_KEPT)
         self.media_seq = 0
         self.frame_guard = None  # optional per-frame privacy check (privacy.FrameGuard)
+        self.ax_app: str | None = None
         self.ax_windows = []  # target window rects from the last ax.result, frame px
         self.ax_frame = None  # [w, h] of the frame those rects belong to
         self.elements = ElementStore()  # accessibility element tables (ax.elements)
@@ -478,6 +480,10 @@ class Session:
         # Clients from before capture modes limited capture to the target app.
         # ("app" without a target app: the client captures nothing.)
         self.capture_mode = capture or ("app" if self.target_app else "screen")
+        self.foreground_elements = (
+            not self.local and self.mode == "drive" and self.capture_mode == "screen"
+            and not self.target_app and "ax.foreground_elements" in self.capabilities
+        )
         asked = data.get("confirmations")
         if asked is True:
             self.confirmations = True  # anyone may ask for confirmations
@@ -501,6 +507,7 @@ class Session:
             # Speech-to-text runs on this Mac (whisper-local): the app says
             # "your voice stays on this Mac" only when its brain reports this.
             voice_local=voice_stays_local(self.cfg),
+            **({"foreground_elements": True} if self.foreground_elements else {}),
             **({"routines": True} if "routines" in self.capabilities else {}),
             **({"owner_proof": self.owner_proof} if self.owner_proof else {}),
         )
@@ -883,9 +890,8 @@ class Session:
             case "ax.result":
                 self.resolve(d["query_id"], d)
             case "ax.elements":
-                # Only from a client bound to one target app: its tables hold
-                # that app's elements and nothing else (PROTOCOL.md).
-                if not self.target_app or self.local:
+                # Target-bound tables or a negotiated foreground window in desktop Drive.
+                if not self.foreground_elements and (not self.target_app or self.local):
                     raise ValueError("element tables need a client with a target app")
                 self.elements.receive(d)
             case "task.activate" | "task.dismiss" | "task.finish":
@@ -1017,7 +1023,7 @@ class Session:
             gate=WireGate(self, decision),
             printer=lambda _: None,
             pointer=None if guide else self.pointer(),  # the pointer lane clicks: never in Guide
-            elements=self.elements if self.target_app and not self.local else None,
+            elements=self.elements if (self.target_app and not self.local) or self.foreground_elements else None,
             app_notes=AppNotes.in_data_dir(cfg.data_dir) if self.app_notes and getattr(cfg, "data_dir", "") else None,
             telemetry=self.telemetry,
             frames_held=lambda: self.frames_held,
@@ -1236,6 +1242,35 @@ class Session:
             await self.label("Listening")
             await self.publish_tasks()
 
+    async def plan_request(self, brain, text):
+        # For an explicit launch, establish the intended app before giving a
+        # whole-desktop planner an actionable view of the previous application.
+        app = None
+        if self.foreground_elements and self.mode == "drive" and resolve_platform(self.platform) == "macos":
+            app = instant.messaging_app(text)
+        if app:
+            frame = self.ring.newest() or await self.ring.wait_first()
+            if not frame or await brain._wait_frames() is not None:
+                return RunResult("unverified", error="Waiting for a current screen before opening the app.")
+            await brain.raw(["open " + quote(app)])
+            if not brain._opened or brain.killswitch.stopped or brain.interrupted.is_set():
+                return RunResult("stopped", error=f"Could not open {app}.")
+            # Native open reports the localized display name. Require it in
+            # a fresh foreground AX query before attempting any form edits.
+            for _ in range(6):
+                if brain.killswitch.stopped:
+                    return RunResult("stopped")
+                if await self.ax_query() is not None and (self.ax_app or "").casefold() == brain._opened.casefold():
+                    break
+                await asyncio.sleep(0.15)
+            else:
+                return RunResult("unverified", error=f"Could not verify {app} is in front.")
+            after = self.clock.now()
+            if not await self.ring.wait_for(lambda f: f.t > after, timeout=3):
+                return RunResult("unverified", error=f"Waiting for a current view of {app}.")
+            brain.feedback.append("The requested app is open and in front. Use its current numbered fields and buttons to complete the request.")
+        return await brain.run(text)
+
     async def plan(self, b, t, routine=None):
         candidate = None
         try:
@@ -1246,7 +1281,11 @@ class Session:
                 self.planning = b
                 try:
                     if routine is None:
-                        result = await b.run(t.title)
+                        result = await self.plan_request(b, t.title)
+                        if self.state.get("voice_diagnostics") is True and (result.verified_p is not None or result.status == "unverified"):
+                            verdict = result.verified_p
+                            await self.emit("live.diagnostic", stage="planner_verification",
+                                            outcome="unknown" if verdict is None else ("yes" if verdict >= b.cfg.done_threshold else "no"))
                     else:
                         result = await routines.replay(b, routine)
                         if result is None:
@@ -1518,7 +1557,7 @@ class Session:
                         grounder = None
                 ax = self.ax_query if "ax.query" in self.capabilities else None
                 decider = get_decider(cfg.decider, cfg)
-                elements = self.elements if self.target_app and not self.local else None
+                elements = self.elements if (self.target_app and not self.local) or self.foreground_elements else None
                 resolver = Resolver(ax, grounder, self.ring.newest, chooser=decider, elements=elements, ring=self.ring)
                 agent = LiveAgent(self, backend, resolver, decider, speak=speak)
                 await agent.start()
@@ -1569,6 +1608,7 @@ class Session:
         reply = await self.request(key, "ax.query", 2.0, query_id=key)
         if not reply:
             return None
+        self.ax_app = reply.get("app")
         wins = reply.get("windows")
         self.ax_windows = [r for r in wins if isinstance(r, list)] if isinstance(wins, list) else []
         self.ax_frame = reply.get("frame")

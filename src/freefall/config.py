@@ -109,6 +109,7 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # and sends screen crops to the grounder.
         "live_provider",
         "grounder",
+        "grounder_codex_effort",
         # Session logs and run records: a cloned repo must not turn logging on
         # or point it into a folder it controls, where it could be committed.
         "data_dir",
@@ -262,7 +263,8 @@ class Config:
 
     # live mode (README: Live mode)
     live_provider: str = "gemini-live:gemini-live-1"
-    grounder: str = "gemini-computer-use:gemini-3.5-flash-lite"  # "" = AX only
+    grounder: str = "gemini:gemini-3.1-flash-lite"  # "" = AX only
+    grounder_codex_effort: str = ""  # ChatGPT visual targeting override; empty inherits codex_effort
     live_silence_ms: int = 300  # end-of-speech silence before the live model answers
 
     # ChatGPT plan (provider "chatgpt:"): runs the user's own Codex CLI. Off

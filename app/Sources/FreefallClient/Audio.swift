@@ -156,6 +156,11 @@ public final class MicStreamer: MicrophoneStreaming {
     /// Core Audio device to open; nil = the system default input.
     public var deviceID: UInt32?
 
+    /// Use Core Audio echo cancellation when Live plays replies through the
+    /// default output. Keep explicit input routing for headsets and virtual devices.
+    public var echoCancellationRequested = false
+    public var echoCancellationActive: Bool { engine.inputNode.isVoiceProcessingEnabled }
+
     public init() {}
 
     public static var permission: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .audio) }
@@ -163,12 +168,24 @@ public final class MicStreamer: MicrophoneStreaming {
     public func start() throws {
         guard !running else { return }
         let input = engine.inputNode
+        let useVoiceProcessing = echoCancellationRequested && deviceID == nil
+        if input.isVoiceProcessingEnabled != useVoiceProcessing {
+            // Some audio devices do not implement voice processing.
+            try? input.setVoiceProcessingEnabled(useVoiceProcessing)
+        }
+        if #available(macOS 14.0, *), input.isVoiceProcessingEnabled {
+            // Live replies play on a separate output engine. Keep that audio audible.
+            var ducking = input.voiceProcessingOtherAudioDuckingConfiguration
+            ducking.enableAdvancedDucking = false
+            ducking.duckingLevel = .min
+            input.voiceProcessingOtherAudioDuckingConfiguration = ducking
+        }
         if var id = deviceID, let unit = input.audioUnit {
             // A device that vanished since Settings listed it: keep the default.
             _ = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
                                      &id, UInt32(MemoryLayout<UInt32>.size))
         }
-        let fmt = Self.tapFormat(hardware: input.inputFormat(forBus: 0), node: input.outputFormat(forBus: 0))
+        let fmt = input.isVoiceProcessingEnabled ? input.outputFormat(forBus: 0) : Self.tapFormat(hardware: input.inputFormat(forBus: 0), node: input.outputFormat(forBus: 0))
         converter = PCMConverter(from: fmt)
         input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak self] buf, _ in self?.handle(buf) }
         do {

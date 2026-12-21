@@ -51,6 +51,7 @@ def test_without_an_open_container_the_higher_one_still_wins():
     plain = [{k: v for k, v in e.items() if k != "layer"} for e in POPOVER]
     found = match_ax("archive", plain)
     assert found is not None and found[0]["id"] == "window-archive"
+    assert match_ax("archive", plain, require_unique=True) is None
 
 
 def test_a_better_match_behind_still_wins_over_a_weaker_one_on_top():

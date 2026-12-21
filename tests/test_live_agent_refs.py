@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from io import BytesIO
+from unittest.mock import AsyncMock
 
 from PIL import Image
 
@@ -125,4 +126,32 @@ def test_drag_rejects_ungrounded_destination_coordinates():
         finally:
             await s.live_stop()
 
+    asyncio.run(run())
+
+def test_click_reference_preserves_native_target_and_negative_check_retries_with_vision():
+    async def run():
+        s = _session()
+        await s.live_start()
+        try:
+            a = s.live
+            s.foreground_elements = True
+            a.resolver.elements = s.elements
+            s.live_act = AsyncMock(return_value=["press #2 (ok)"])
+            found = await a.tool_find("Search button")
+            action = await a.tool_act(["click @" + found["ref"]])
+            assert action["ok"], action
+            s.live_act.assert_awaited_once_with(["click 1200 568"], named_click="Search button")
+
+            a.decider.name = "local"
+            a.resolver.grounder = AsyncMock()
+            a.resolver.grounder.name = "fixture"
+            a.resolver.grounder.verify.return_value = "no"
+            a.resolver.grounder.locate.return_value = (90, 100)
+            s.ring.push(Frame(_jpeg(), 1280, 831, s.clock.now()))
+            assert (await a.tool_check("Did the intended field gain focus?"))["answer"] == "no"
+            resolved, error = await a._resolve_line("click @" + found["ref"])
+            assert error is None and resolved == "click 90 100"
+            a.resolver.grounder.locate.assert_awaited_once()
+        finally:
+            await s.close()
     asyncio.run(run())

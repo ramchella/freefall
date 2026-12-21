@@ -613,6 +613,10 @@ def smoke(py: Path) -> None:
     out = subprocess.run([py, "-I", "-B", "-c", code], capture_output=True, text=True, env=env, cwd="/")
     if out.returncode != 0:
         raise SystemExit(f"error: the staged brain did not import:\n{out.stderr[-2000:]}")
+    subprocess.run(
+        [py, "-I", "-B", Path(__file__).with_name("check_desktop_stack.py").resolve(), "--local-stt"],
+        cwd="/", env=env, check=True,
+    )
     log(f"smoke import ok (Python {out.stdout.strip()}, no outside interpreter)")
 
 

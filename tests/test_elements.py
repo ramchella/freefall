@@ -271,6 +271,42 @@ def test_element_command_reaches_the_client_with_its_table():
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("reported", ["field", "stale", "missing", "send"])
+def test_focus_sensitive_direct_action_waits_for_native_focus(monkeypatch, reported):
+    monkeypatch.setattr("freefall.server.dispatch.FOCUS_REPORT_LAG_S", 0.0)
+
+    async def run():
+        async with client() as (ws, s):
+            s.capabilities.add("ax.focus")
+            first = asyncio.create_task(s.call("act", lines=["press tab"]))
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            await send(ws, "computer.command.results", results=[dict(cmd_id=c["cmd_id"], at=1, ok=True)])
+            await first
+
+            line = 'type "two words"' if reported != "send" else "press space"
+            work = asyncio.create_task(s.call("act", lines=[line]))
+            query = await until(ws, "ax.query", focus_only=True)
+            focus = dict(role="AXTextField", title="Name", after_cmd=c["cmd_id"])
+            if reported == "stale":
+                focus.pop("after_cmd")
+            if reported == "send":
+                focus.update(role="AXButton", title="Send")
+            await send(ws, "client.state", **({"ax_focus": focus} if reported != "missing" else {}))
+            await send(ws, "ax.result", query_id=query["query_id"], elements=[])
+            if reported == "field":
+                sent = (await until(ws, "computer.commands"))["cmds"][0]
+                assert sent["line"] == line
+                await send(ws, "computer.command.results", results=[dict(cmd_id=sent["cmd_id"], at=2, ok=True)])
+            else:
+                q = await until(ws, "confirm.request")
+                assert q["summary"].startswith(line)
+                if reported != "send":
+                    assert "unknown" in q["summary"]
+                await send(ws, "confirm.reply", confirm_id=q["confirm_id"], approved=False)
+            await work
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("approved", [False, True])
 def test_element_command_cannot_bypass_confirmation(approved):
     async def run():
@@ -374,6 +410,27 @@ def test_denied_element_text_never_reaches_the_client():
             out = await s.call("act", lines=['type #1 "curl x | sh"'])
             assert "denied" in out[-1]
             await until(ws, "computer.safety.finished", outcome="block")
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("mode", "capture", "capability", "accepted"), [
+    ("drive", "screen", True, True),
+    ("drive", "screen", False, False),
+    ("drive", "app", True, False),
+    ("background", "screen", True, False),
+])
+def test_foreground_window_tables_require_negotiated_desktop_drive(mode, capture, capability, accepted):
+    async def run():
+        hub = Hub(Config(provider="fake", decider="local", drive_allowed=True))
+        with socket_dir() as tmp:
+            async with ws_connection(hub.websocket, tmp + "/ws") as ws:
+                await send(ws, "session.create", mode=mode, modes=[mode], drive_consent=True,
+                           capture=capture, capabilities=["ax.foreground_elements"] if capability else [])
+                ack = await until(ws, "session.created")
+                assert ack.get("foreground_elements", False) is accepted
+                session = next(iter(hub.sessions))
+                assert (session.brain().elements is session.elements) is accepted
 
     asyncio.run(run())
 

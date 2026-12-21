@@ -499,7 +499,7 @@ final class AppState: ObservableObject {
             d.set(true, forKey: "providerPickedForMe")
         }
         driveConsent = d.bool(forKey: "driveConsent")
-        let storedCountdown = d.object(forKey: "countdown") as? Int ?? 3
+        let storedCountdown = d.object(forKey: "countdown") as? Int ?? 10
         countdown = min(10, max(1, storedCountdown))
         showBuddy = d.object(forKey: "showBuddy") as? Bool ?? true
         followCursor = d.object(forKey: "followCursor") as? Bool ?? true
@@ -1080,6 +1080,7 @@ final class AppState: ObservableObject {
                 let category = String(error.prefix(while: { $0.isLetter || $0 == "_" }))
                 fields["reason"] = ["no_target_app", "target_changed", "stale_target", "no_frame_mapping",
                                     "off_target_window", "target_not_front", "ax_focus_failed", "element_disabled",
+                                    "off_target_element", "open_not_found", "open_failed", "off_target_app",
                                     "scroll_boundary"].contains(category) ? category : "execution_failed"
             }
             if ["press cmd+t", "press command+t", "press ctrl+t"].contains(c.line.lowercased()) {
@@ -1288,6 +1289,7 @@ final class AppState: ObservableObject {
     /// Starts the watchdog for one capture run and wires the mic callbacks to
     /// that run's generation, so a late callback from an earlier run is ignored.
     private func beginAudioCapture(requiresLive: Bool) {
+        (mic as? MicStreamer)?.echoCancellationRequested = requiresLive && liveVoice
         voiceTrace.resetLevels()
         voiceTrace.record("microphone_requested", ["input": chosenMicrophone.map { String($0) } ?? "system_default",
                                                     "mode": requiresLive ? "live" : "push_to_talk"])
@@ -1428,6 +1430,9 @@ final class AppState: ObservableObject {
             endAudioCapture()
             overlay.model.showError("Microphone unavailable")
             return
+        }
+        if let stream = mic as? MicStreamer {
+            voiceTrace.record("microphone_processing", ["echo_cancellation": String(stream.echoCancellationActive)])
         }
         live = true
         liveDetail = "Starting"

@@ -60,6 +60,58 @@ def test_match_ax_targets_and_ordinals():
     assert get("the second result in the list") == "result-2"
     assert get("last result") == "result-3"
     assert get("send button") is None
+    assert get("the text box") == "search-field"
+    assert match_ax("the text box", [*FIXTURE, dict(FIXTURE[1], id="other")]) is None
+
+
+def test_field_lookup_requires_an_editable_role_and_preserves_recipient_names():
+    button = dict(FIXTURE[2], title="Recipient")
+    assert match_ax("recipient text field", [button]) is None
+    to = dict(FIXTURE[1], title="To")
+    body = dict(FIXTURE[1], title="Message")
+    assert match_ax("the To field", [body, to])[0] == to
+    lee = dict(FIXTURE[1], title="李", id="contact-a")
+    lin = dict(FIXTURE[1], title="林", id="contact-b")
+    assert match_ax("林", [lee, lin])[0] == lin
+
+
+def test_live_screenshot_check_never_treats_an_uninformed_verdict_as_success():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            agent.decider.name = "local"
+            assert not (await agent.tool_check("Is the message delivered?"))["ok"]
+            grounder = AsyncMock()
+            grounder.verify.return_value = "no"
+            agent.resolver.grounder = grounder
+            result = await agent.tool_check("Is the message delivered?")
+            assert result == {"ok": True, "answer": "no"}
+            grounder.verify.assert_awaited_once_with("Is the message delivered?", s.ring.newest())
+        finally:
+            await s.close()
+    asyncio.run(run())
+
+
+def test_delegate_request_keeps_the_spoken_words_across_turn_completion():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            text = "Open Chat and send Robin a message saying the train is ready."
+            await agent._on_event(LiveEvent("transcript_in", text=text, final=True))
+            await agent._on_event(LiveEvent("turn_complete"))
+            s.start = AsyncMock(return_value={"task_id": 1, "state": "running"})
+            agent._watch_delegate = AsyncMock()
+            assert (await agent.tool_task("delegate_request", "send something else"))["ok"]
+            s.start.assert_awaited_once_with(text, user=False)
+            await agent._on_event(LiveEvent("activity", active=True))
+            assert not (await agent.tool_task("delegate_request"))["ok"]
+        finally:
+            await s.close()
+    asyncio.run(run())
 
 
 def test_voiced_and_resample():
@@ -606,6 +658,11 @@ def test_live_scroll_requires_a_current_private_window_at_the_frame_centre():
             s.ax_frame, s.ax_windows = [f.width, f.height], [[0, 0, f.width, f.height]]
             line, err = await agent._resolve_line("scroll down")
             assert not err and line == f"scroll {f.width // 2} {f.height // 2} 0 {round(f.height * 0.85)}"
+            s.capture_mode, s.mode, s.target_app = "screen", "drive", None
+            s.ax_app, s.ax_windows = "Google Chrome for Testing", [[100, 50, 400, 300]]
+            assert await agent._resolve_line("scroll down") == ("press pagedown", None)
+            s.ax_app = "FixtureApp"
+            assert await agent._resolve_line("scroll down") == ("scroll 300 200 0 255", None)
             s.ax_windows *= 2
             assert not (await agent.tool_scroll_page("up"))["ok"]
         finally:
@@ -650,7 +707,10 @@ def test_one_spoken_page_request_runs_once_until_the_next_utterance():
             for count in (1, 2):
                 await agent._on_event(LiveEvent("activity", active=True))
                 await agent._on_event(LiveEvent("transcript_in", text="Scroll down.", final=True))
-                await agent.tool_scroll_page("down")
+                # A second provider spelling of the same page command still
+                # goes through the per-request gate.
+                await agent.tool_act(["press pagedown", "press pagedown"])
+                agent._resolve_line.assert_awaited_with("scroll down")
                 await agent._on_event(LiveEvent("turn_complete"))
                 await agent.tool_scroll_page("down")
                 assert s.live_act.await_count == count
@@ -660,7 +720,7 @@ def test_one_spoken_page_request_runs_once_until_the_next_utterance():
     asyncio.run(run())
 
 
-def test_live_stops_repeated_target_searches_with_an_explanation():
+def test_live_pauses_repeated_target_searches_and_keeps_listening():
     async def run():
         s, _ = local_session()
         s.emit = AsyncMock()
@@ -675,8 +735,8 @@ def test_live_stops_repeated_target_searches_with_an_explanation():
             await agent._tool(ev)
             assert s.live is agent
             await agent._tool(ev)
-            assert s.live is None
-            assert any("three unsuccessful searches" in c.kwargs.get("message", "") for c in s.emit.await_args_list)
+            assert s.live is agent and agent.declined_turn == agent.speech_turn
+            assert "Target not found" in agent.backend.results[-1][1]["note"]
         finally:
             await s.close()
 
@@ -728,6 +788,23 @@ def test_punctuated_live_stop_pauses_even_without_a_final_transcript_flag():
             assert agent.heard_stop and s.status == "Paused"
         finally:
             await s.live_stop()
+
+    asyncio.run(run())
+
+
+def test_spoken_stop_without_punctuation_waits_for_end_of_speech():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            agent = s.live
+            await agent._on_event(LiveEvent("activity", active=True))
+            await agent._on_event(LiveEvent("transcript_in", text="stop", final=False))
+            assert not agent.heard_stop
+            await agent._on_event(LiveEvent("activity", active=False))
+            assert agent.heard_stop and s.status == "Paused"
+        finally:
+            await s.close()
 
     asyncio.run(run())
 
@@ -955,6 +1032,17 @@ def test_scripted_models_need_dry_run_or_a_declared_target_app():
     out = asyncio.run(run())
     assert out["dry"] and not out["bg_no_target"] and out["bg_target"] and not out["drive_target"]
     assert out["live_act_no_target"][0].startswith("denied")
+
+
+def test_screenshot_reasoning_effort_is_independent_of_planner():
+    from freefall.live.resolve import ProviderGrounder
+
+    cfg = Config(codex_effort="low", grounder_codex_effort="medium")
+    targeting = ProviderGrounder("chatgpt:gpt-6.1-terra", cfg)
+    assert targeting.provider.effort == "medium"
+    assert cfg.codex_effort == "low"
+    cfg.grounder_codex_effort = ""
+    assert ProviderGrounder("codex:default", cfg).provider.effort == "low"
 
 
 def test_grounder_follows_the_provider_coordinate_space():
@@ -1331,7 +1419,7 @@ def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch
     asyncio.run(run())
 
 
-def test_repeated_action_after_a_decline_closes_live_without_new_input(monkeypatch):
+def test_repeated_action_after_a_decline_is_held_until_new_speech(monkeypatch):
     async def run():
         s, sent = live_confirm_session(monkeypatch)
         await s.live_start()
@@ -1349,7 +1437,11 @@ def test_repeated_action_after_a_decline_closes_live_without_new_input(monkeypat
                     LiveEvent("tool_call", call_id="retry", name="act", args={"lines": ['type "Jev"']})
                 )
                 await asyncio.gather(*agent.tasks)
-                assert s.live is None and agent.closed
+                assert s.live is agent and not agent.closed
+                assert agent.backend.results[-1][1]["done"] == []
+                await agent._on_event(LiveEvent("activity", active=True))
+                await agent._on_event(LiveEvent("transcript_in", text="Scroll down.", final=True))
+                assert agent.declined_turn is None
                 assert not s.acted and all(k != "computer.commands" for k, _ in list(sent._queue))
         finally:
             await s.close()

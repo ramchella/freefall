@@ -80,6 +80,11 @@ else
   "$VENV/bin/python" -m pip install --quiet --disable-pip-version-check -e "$TARGET"
 fi
 "$VENV/bin/python" -m freefall.cli --version >/dev/null || fail "the brain did not import; see the pip output above"
+if [ "$TARGET" = "$ROOT[local-stt]" ]; then
+  "$VENV/bin/python" -I "$ROOT/scripts/check_desktop_stack.py" --local-stt
+else
+  "$VENV/bin/python" -I "$ROOT/scripts/check_desktop_stack.py"
+fi
 echo "    brain installed (pinned dependencies)"
 
 # Tell the app where its brain is. Paths only, never keys.

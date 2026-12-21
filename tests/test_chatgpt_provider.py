@@ -745,6 +745,25 @@ def test_stub_process_round_trip_is_locked_down_on_the_wire(codex):
     assert not list(Path(start["cwd"]).iterdir())
 
 
+def test_verification_uses_a_text_response_with_no_command_tool(codex):
+    from freefall.providers.base import verify_visible
+
+    codex.mode("verify-text")
+
+    async def check():
+        try:
+            # The stub answers in commands. The verifier must reject them.
+            return await verify_visible(provider_for(codex), "Was it delivered?", FRAME)
+        finally:
+            await chatgpt.close_all()
+
+    assert asyncio.run(check()) is None
+    start = next(e["in"]["params"] for e in codex.entries()
+                 if e.get("in", {}).get("method") == "thread/start")
+    assert start["dynamicTools"] == []
+    assert chatgpt.TOOL_PREAMBLE not in start["baseInstructions"]
+
+
 def test_signed_out_codex_fails_with_the_sign_in_hint(codex, monkeypatch):
     codex.mode("signed-out")
     with pytest.raises(ProviderError, match="not signed in.*codex login"):

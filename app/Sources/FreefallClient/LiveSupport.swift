@@ -45,18 +45,18 @@ public enum AXSearch {
         role == "AXTextField" && subrole == "AXSearchField" ? "AXSearchField" : role
     }
 
-    public static func elements(of a: NSRunningApplication?, mapping: Mapping?, limit: Int = 300, maxNodes: Int = 4000) -> (String?, [AXElementInfo]) {
-        let (name, found) = collect(of: a, mapping: mapping, limit: limit, maxNodes: maxNodes)
+    public static func elements(of a: NSRunningApplication?, mapping: Mapping?, limit: Int = 300, maxNodes: Int = 4000, focusedWindowOnly: Bool = false) -> (String?, [AXElementInfo]) {
+        let (name, found) = collect(of: a, mapping: mapping, limit: limit, maxNodes: maxNodes, focusedWindowOnly: focusedWindowOnly)
         return (name, found.map(\.1))
     }
 
     /// The walk behind `elements` and the element table (`ElementReader`):
     /// each listed element with its AX handle.
-    static func collect(of a: NSRunningApplication?, mapping: Mapping?, limit: Int, maxNodes: Int) -> (String?, [(AXNode, AXElementInfo)]) {
+    static func collect(of a: NSRunningApplication?, mapping: Mapping?, limit: Int, maxNodes: Int, focusedWindowOnly: Bool = false) -> (String?, [(AXNode, AXElementInfo)]) {
         guard let a, let m = mapping else { return (nil, []) }
         let root = AXNode.application(pid: a.processIdentifier)
         var out: [(AXNode, AXElementInfo)] = []
-        let windows = root.allWindows
+        let windows = focusedWindowOnly ? root.node(kAXFocusedWindowAttribute).map { [$0] } ?? [] : root.allWindows
         // Open menus, popovers, sheets and dialogs are walked first, so the
         // node and element caps never cut them for controls behind them.
         // Only this app's tree: the same root, the same secure-field rule.
@@ -90,7 +90,7 @@ public enum AXSearch {
                 let help = String((n.string(kAXHelpAttribute) ?? "").prefix(ElementContext.nameLimit))
                 let value = String((n.value ?? "").prefix(120))
                 let named = !(title.isEmpty && label.isEmpty && id.isEmpty && placeholder.isEmpty && value.isEmpty)
-                if named || ElementContext.listsUnnamed(pressable: AXNode.pressRoles.contains(role), help: help, ancestor: ancestor) {
+                if named || n.isText || ElementContext.listsUnnamed(pressable: AXNode.pressRoles.contains(role), help: help, ancestor: ancestor) {
                     let unnamed = title.isEmpty && label.isEmpty && placeholder.isEmpty && help.isEmpty && id.isEmpty
                     out.append((n, AXElementInfo(role: reportedRole(role: role, subrole: subrole), title: title.nilIfEmpty, label: label.nilIfEmpty, placeholder: placeholder.nilIfEmpty,
                                                  id: id.nilIfEmpty, value: value.nilIfEmpty,
@@ -159,11 +159,13 @@ public enum AXSearch {
     /// its role, name (title, description, placeholder, help, else its
     /// nearest named ancestor) and the dialog around it. Never a value.
     /// Call it off the main thread: an app that hangs answers late.
-    public static func focus(of a: NSRunningApplication?) -> (role: String, title: String, context: String)? {
+    public static func focus(of a: NSRunningApplication?, allowSystemFocus: Bool = false) -> (role: String, title: String, context: String)? {
         guard let a else { return nil }
         let root = AXNode.application(pid: a.processIdentifier)
         AXUIElementSetMessagingTimeout(root.element, 0.1)
-        guard let f = root.focused else { return nil }
+        let element = root.focused ?? root.node(kAXFocusedWindowAttribute)?.focused
+            ?? (allowSystemFocus && Apps.frontmost?.processIdentifier == a.processIdentifier ? AXNode.systemWide.focused : nil)
+        guard let f = element, f.pid == a.processIdentifier else { return nil }
         let role = isSecure(role: f.role, subrole: f.subrole) ? "AXSecureTextField" : reportedRole(role: f.role, subrole: f.subrole)
         var title = ElementContext.name(title: f.title, label: f.label, placeholder: f.string("AXPlaceholderValue") ?? "",
                                         help: f.string(kAXHelpAttribute) ?? "")
@@ -186,8 +188,12 @@ public enum AXSearch {
     /// The app's on-screen window rectangles in frame pixels (the same
     /// rectangles the capture mask keeps), so the brain can check that a
     /// frame shows nothing outside them.
-    public static func windowRects(of a: NSRunningApplication?, mapping: Mapping?) -> [[Int]] {
+    public static func windowRects(of a: NSRunningApplication?, mapping: Mapping?, focusedWindowOnly: Bool = false) -> [[Int]] {
         guard let a, let m = mapping else { return [] }
+        if focusedWindowOnly {
+            guard let f = AXNode.application(pid: a.processIdentifier).node(kAXFocusedWindowAttribute)?.frame else { return [] }
+            return CaptureSource.maskRects(windows: [(f.minX, f.minY, f.width, f.height)], mapping: m)
+        }
         return CaptureSource.maskRects(windows: ScreenCapturer.windowBounds(pid: a.processIdentifier), mapping: m)
     }
 }

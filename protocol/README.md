@@ -64,6 +64,17 @@ on one side and not here fails the tests.
 ## Saved routines
 
 A client that owns local routines advertises `routines` in `session.create`.
+A client advertising `ax.focus` handles `ax.query` with `focus_only: true`
+by reading keyboard focus in its authorized app. It sends the resulting
+`client.state` even if identical to the previous report, then acknowledges
+the query with an empty `ax.result`. The normal command-serial and freshness
+checks still apply.
+
+In whole-desktop Drive, a client can advertise `ax.foreground_elements`.
+After the brain acknowledges `session.created.foreground_elements`, it can send
+`ax.elements` for the frontmost app's focused window. The macOS client checks
+the app, window and element again before acting on a numbered control.
+
 Wait for `session.created.routines == true` before sending `routines.set`.
 That message replaces the named plans in this session only. An empty list
 clears them. Registration never starts a task or reads another client's files.

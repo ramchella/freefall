@@ -609,3 +609,14 @@ def test_open_refusals_stay_instant_and_never_call_planner(
 
     asyncio.run(run())
     assert net.calls == []
+
+@pytest.mark.parametrize(("request_text", "app"), [
+    ("Could you open Free Fall Test Chat and send a message to Robin", "Free Fall Test Chat"),
+    ("Open Messages, then draft a message", "Messages"),
+    ("Open Messages and send a message if Robin agrees", None),
+    ("Open https://example.com and send a message", None),
+    ("Ask Robin to open Messages and send a reply", None),
+    ("Open Messages", None),
+])
+def test_explicit_messaging_app_keeps_the_full_request_on_the_planner_path(request_text, app):
+    assert instant.messaging_app(request_text) == app

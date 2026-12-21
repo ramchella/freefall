@@ -181,6 +181,8 @@ public final class ClientSession {
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read
     var lastRanCmd: String?  // cmd_id of the last command this client finished
     var seenCmds = SeenCommands()  // each cmd_id runs once per session
+    var focusReadGeneration = 0
+    var lastFocusPID: pid_t?
     var readingFocus = false
     var stateTimer: Timer?
     /// The brain answered session.created and, for the brain the app
@@ -263,6 +265,10 @@ public final class ClientSession {
     /// What this client tells the brain it can do.
     var capabilities: [String] {
         var c = Freefall.capabilities
+        c.append("ax.focus")
+        if config.captureMode == .screen && config.targetApp == nil && config.mode == .drive {
+            c.append("ax.foreground_elements")
+        }
         if overlay != nil {
             c.append("draw")
             if config.drawingsVisible && config.captureMode == .screen && !config.isPrivate { c.append("draw.visible") }
@@ -385,6 +391,7 @@ public final class ClientSession {
             }
         }
         brainVerified = true
+        foregroundElementTables = c.foreground_elements == true && capabilities.contains("ax.foreground_elements")
         if config.captureEnabled {
             startCapture()
         } else if config.blankFrames {
@@ -651,6 +658,14 @@ public final class ClientSession {
     }
 
     func answerAX(_ q: AXQuery) {
+        if q.focus_only == true {
+            readFocus { [weak self] in
+                guard let self, self.mayTalk else { return }
+                self.publishState(force: true, pollFocus: false)
+                self.send(EventType.axResult, AXResult(queryID: q.query_id, app: nil, elements: []))
+            }
+            return
+        }
         // A session with a target app answers about that target only (in
         // Private mode, the process the capture is bound to); the query's own
         // `app` is ignored.
@@ -660,8 +675,8 @@ public final class ClientSession {
         let t0 = Date()
         axWork.async { [weak self] in
             let app = AXSearch.app(target: target, bound: bound)
-            let (name, els) = AXSearch.elements(of: app, mapping: mapping)
-            let wins = AXSearch.windowRects(of: app, mapping: mapping)
+            let (name, els) = AXSearch.elements(of: app, mapping: mapping, focusedWindowOnly: target == nil)
+            let wins = AXSearch.windowRects(of: app, mapping: mapping, focusedWindowOnly: target == nil)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.send(EventType.axResult, AXResult(queryID: q.query_id, app: name, elements: els, windows: wins,
@@ -724,18 +739,20 @@ public final class ClientSession {
 
     var tables = ElementTableStore<AXNode>()
     var lastTable: (id: String, entries: [ElementEntry<AXNode>], size: [Int])?
+    var foregroundElementTables = false
     var readingElements = false
     var pendingElements: (seq: UInt32, mapping: Mapping)?
     public private(set) var elementReads: [Double] = []  // ms per table read, for logs and benches
 
     /// After each frame, read the target app's element table for it and send
     /// it when it changed (else a short `unchanged` note, so the brain knows
-    /// the table it has still holds for this frame). Only with a target app:
+    /// the table it has still holds for this frame). With a target app,
     /// the table holds that app's elements and nothing else (in Private mode,
-    /// of the process instance the capture is bound to). One read at a time;
+    /// of the process instance the capture is bound to). Whole-desktop Drive
+    /// reads only the frontmost app’s focused window. One read at a time;
     /// the newest frame waiting goes next.
     func refreshElements(seq: UInt32, mapping: Mapping) {
-        guard config.targetApp != nil, !stopped else { return }
+        guard (config.targetApp != nil || foregroundElementTables), !stopped else { return }
         let bound = capturer?.bound
         if config.isPrivate && bound == nil { return }
         if readingElements {
@@ -747,7 +764,7 @@ public final class ClientSession {
         axWork.async { [weak self] in
             let t0 = Date()
             let app = AXSearch.app(target: target, bound: bound)
-            let (entries, truncated) = ElementReader.table(of: app, mapping: mapping)
+            let (entries, truncated) = ElementReader.table(of: app, mapping: mapping, focusedWindowOnly: target == nil)
             let ms = Date().timeIntervalSince(t0) * 1000
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -766,7 +783,8 @@ public final class ClientSession {
     func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool) {
         guard connection.isOpen else { return }
         let size = [mapping.shotW, mapping.shotH]
-        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries) {
+        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries),
+           !foregroundElementTables || zip(last.entries, entries).allSatisfy({ CFEqual($0.ref.element, $1.ref.element) }) {
             send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
             return
         }
@@ -840,7 +858,35 @@ public final class ClientSession {
 
     public var voiceDiagnostics = false { didSet { if oldValue != voiceDiagnostics { publishState(force: true) } } }
 
-    func publishState(force: Bool = false) {
+    private func focusApp() -> NSRunningApplication? {
+        let bound = config.isPrivate ? capturer?.bound : nil
+        guard !config.isPrivate || bound != nil else { return nil }
+        return AXSearch.app(target: config.targetApp, bound: bound)
+    }
+
+    private func readFocus(completion: (() -> Void)? = nil) {
+        focusReadGeneration += 1
+        let generation = focusReadGeneration
+        let after = lastRanCmd
+        let app = focusApp()
+        let desktop = config.captureMode == .screen && config.targetApp == nil
+        readingFocus = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let focus = AXPermission.trusted ? AXSearch.focus(of: app, allowSystemFocus: desktop) : nil
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if generation == self.focusReadGeneration {
+                    self.readingFocus = false
+                    self.lastFocus = focus
+                    self.lastFocusAfter = after
+                    self.lastFocusPID = app?.processIdentifier
+                }
+                completion?()
+            }
+        }
+    }
+
+    func publishState(force: Bool = false, pollFocus: Bool = true) {
         guard mayTalk else { return }
         let front = Apps.frontmost
         let p = Displays.pointer
@@ -855,20 +901,10 @@ public final class ClientSession {
         // Each read carries the last command that had run when it started
         // (`after_cmd`): the brain discards a read that a later focus-moving
         // command may have made stale, however late the read arrives.
-        if AXPermission.trusted, !readingFocus {
-            readingFocus = true
-            let app = AXSearch.app(target: config.targetApp, bound: capturer?.bound)
-            let after = lastRanCmd
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                let f = AXSearch.focus(of: app)
-                DispatchQueue.main.async {
-                    self?.lastFocus = f
-                    self?.lastFocusAfter = after
-                    self?.readingFocus = false
-                }
-            }
-        }
-        let focus = lastFocus
+        if pollFocus && !readingFocus { readFocus() }
+        let currentPID = config.targetApp == nil ? front?.processIdentifier : targetPID
+        let focus = AXPermission.trusted && currentPID != nil && currentPID == lastFocusPID && lastFocusAfter == lastRanCmd
+            && (!config.isPrivate || capturer?.bound != nil) ? lastFocus : nil
         var s = ClientState(held: executor.held.names, frontmostApp: frontName, pointerX: p.x.rounded(), pointerY: p.y.rounded(),
                             axFocus: focus.map { ($0.role, $0.title) }, focusContext: focus?.context,
                             focusAfterCmd: lastFocusAfter)
@@ -885,7 +921,7 @@ public final class ClientSession {
         // Only on change, and the pointer only coarsely, to keep traffic low.
         var coarse = s
         coarse.pointer = .init(x: (p.x / 50).rounded() * 50, y: (p.y / 50).rounded() * 50)
-        guard coarse != lastState else { return }
+        guard force || coarse != lastState else { return }
         lastState = coarse
         var data = (try? JSONValue.from(s)) ?? [:]
         if case .object(var o) = data {
@@ -1312,7 +1348,7 @@ public final class ClientSession {
             // Stopped while this waited on the queue: post nothing.
             guard let self, self.generation == ticket else { return }
             let out = backend.executeElement(command, node: entry.ref, expected: entry.snapshot, mapping: mapping,
-                                             axOnly: cmd.ax_only == true)
+                                             axOnly: cmd.ax_only == true || self.foregroundElementTables)
             DispatchQueue.main.async {
                 guard self.generation == ticket else { return }
                 if out.ok, case .draw(let d) = command, let area = out.area {

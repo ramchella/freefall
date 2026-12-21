@@ -128,8 +128,8 @@ def locked_down(p):
         p.get("sandbox") == "read-only"
         and p.get("approvalPolicy") == "never"
         and p.get("ephemeral") is True
-        and len(tools) == 1
-        and tools[0].get("name") == "freefall_commands"
+        and (p.get("dynamicTools") == [] if MODE == "verify-text" else
+             len(tools) == 1 and tools[0].get("name") == "freefall_commands")
         and (p.get("config") or {}).get("web_search") == "disabled"
     )
 
@@ -234,7 +234,7 @@ def serve():
                     }
                 )
                 continue
-            if MODE == "text":
+            if MODE in ("text", "verify-text"):
                 for chunk in ["press cmd", "+t\n", 'done "typed as text"']:
                     out({"method": "item/agentMessage/delta", "params": {**base, "itemId": "a1", "delta": chunk}})
             else:
