@@ -5,7 +5,8 @@ object raised AttributeError out of parse(), which neither `catalog.load` nor
 `freefall models` catches: a traceback, and every good row lost with it. A row
 the cache reader rejects (blank id, negative context) was written to the cache
 and made the whole saved list unusable. And an answer whose every row was
-malformed parsed to an empty list that replaced the last good cache.
+malformed parsed to an empty list that replaced the last good cache. An answer
+with no usable model at all keeps the saved list too (upstream #1387).
 """
 
 import json
@@ -76,15 +77,19 @@ def test_an_all_malformed_answer_without_a_cache_is_an_error(tmp_path, vendor):
 
 
 @pytest.mark.parametrize("empty", [True, False])
-def test_an_empty_or_unsupported_answer_is_still_a_refresh(tmp_path, vendor, empty):
+def test_an_empty_or_unsupported_answer_keeps_the_saved_list(tmp_path, vendor, empty):
+    # Zero usable models is a hiccup, not a catalog (upstream #1387): saved, it
+    # would empty the picker for 24 h, so the saved list and its date stay.
     cfg = Config(data_dir=str(tmp_path))
+    path = catalog.cache_path(cfg, vendor)
     catalog.load(vendor, cfg, transport=answer([{"id": "old"}]), now=lambda: 1000)
+    before = path.read_bytes()
     unsupported = (
         {"id": "images", "architecture": {"output_modalities": ["image"]}}
         if vendor == "openrouter"
         else {"id": "video", "type": "video"}
     )
-    fresh = catalog.load(vendor, cfg, refresh=True, transport=answer([] if empty else [unsupported]), now=lambda: 2000)
-    assert fresh.models == [] and fresh.source == "network"
-    cached = catalog.load(vendor, cfg, transport=answer([{"id": "unexpected"}]), now=lambda: 2001)
-    assert cached.models == [] and cached.source == "cache"
+    stale = catalog.load(vendor, cfg, refresh=True, transport=answer([] if empty else [unsupported]), now=lambda: 2000)
+    assert stale.source.startswith("stale cache") and "no models" in stale.source
+    assert stale.fetched_at == 1000 and [m.id for m in stale.models] == ["old"]
+    assert path.read_bytes() == before
