@@ -615,6 +615,17 @@ class LiveAgent:
         elif ev.kind == "tool_cancel":
             self._diag("live.tool_cancel_by_provider", calls=[str(c) for c in ev.args.get("ids") or ()],
                        running=[str(c) for c in ev.args.get("ids") or () if str(c) in self._tool_tasks])
+            if getattr(self.s, "confirming", None) is not None:
+                # An approval is waiting on the user. The provider cancels a pending
+                # call as soon as the user starts talking (activity interrupts), and
+                # the user talking is usually the user answering it: cancelling here
+                # withdrew the approval a moment after it appeared and the model asked
+                # again (seen in the final sanity run: Send asked twice). The user's
+                # answer decides instead: yes runs it, no or stop declines it, and the
+                # pill's countdown declines it when nobody answers.
+                self._diag("live.tool_cancel_held", calls=[str(c) for c in ev.args.get("ids") or ()],
+                           reason="approval_waiting")
+                return
             for cid in ev.args.get("ids") or ():
                 cid_str = str(cid)
                 task = self._tool_tasks.get(cid_str)
