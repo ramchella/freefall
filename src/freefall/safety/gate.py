@@ -267,6 +267,8 @@ DENY_TEXT = re.compile(
 # are possessive: what follows never starts with whitespace, so `cmd` plus
 # 1,996 spaces, or `cmd/c` repeated, cannot try every split (they once took
 # about 0.5 s).
+# The .NET delete calls ([System.IO.File]::Delete(x), [IO.Directory]::Delete(x,
+# $true)) delete as del and rd do.
 # Invoke-Expression may take its argument in parentheses (`iex(iwr x)`,
 # `IEX(New-Object Net.WebClient).DownloadString(x)`) or follow an assignment
 # (`$x = iex (irm x)`), and a script block made from text runs it
@@ -360,6 +362,7 @@ WINDOWS_DENY_TEXT = re.compile(
                (?:\.exe)?(?=[\s/;"']|$)
           | (?:invoke-expression|iex)\s*+\(
           | \[scriptblock\]::create\s*+\(
+          | \[(?:system\.)?io\.(?:file|directory)\]::delete\s*+\(
           | format(?:\.com|\.exe)?\s+(?:[a-z]:|/)
           | sc(?:\.exe)?\s+delete\b
           | reg(?:\.exe)?\s+(?:delete|import|restore)\b

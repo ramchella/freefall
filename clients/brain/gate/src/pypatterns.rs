@@ -13,6 +13,7 @@ pub const WINDOWS_DENY_TEXT: &str = r#"(?:(?:^|[;&|({'\r\n"]|(?:(?:\b(?:cmd|powe
                (?:\.exe)?(?=[\s/;"']|$)
           | (?:invoke-expression|iex)\s*+\(
           | \[scriptblock\]::create\s*+\(
+          | \[(?:system\.)?io\.(?:file|directory)\]::delete\s*+\(
           | format(?:\.com|\.exe)?\s+(?:[a-z]:|/)
           | sc(?:\.exe)?\s+delete\b
           | reg(?:\.exe)?\s+(?:delete|import|restore)\b
