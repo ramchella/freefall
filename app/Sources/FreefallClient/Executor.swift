@@ -65,8 +65,10 @@ public final class Executor {
     /// whatever the pointer was dragged onto.
     var lastPoint: CGPoint?
     public private(set) var pressedAt: CGPoint?
-    /// Our own pid, never targeted.
-    let ownPID = ProcessInfo.processInfo.processIdentifier
+    /// Freefall's own process: never a Background or Drive target (upstream
+    /// #2488). Settable only so tests that use this process's own AX tree as
+    /// a stand-in target can name another owner.
+    var ownPID = ProcessInfo.processInfo.processIdentifier
     /// Where the last pid-targeted command went (keyboard follows the last click).
     public private(set) var lastPID: pid_t?
     /// Background mode tries AX before events. Off = always CGEventPostToPid.

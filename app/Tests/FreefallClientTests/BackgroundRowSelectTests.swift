@@ -13,6 +13,7 @@ import Testing
 
     @Test func aRowWithNothingToPressIsSelected() {
         let ex = Executor(mode: .background, poster: RecordingPoster())
+        ex.ownPID = -1  // `hit` is this process: stand in for another app (own input is refused)
         var asked = 0
         ex.axSelect = { _ in asked += 1; return true }
         let out = ex.axClick(hit, planned: [], cursor: CGPoint(x: 102, y: 390))
@@ -22,6 +23,7 @@ import Testing
 
     @Test func aRefusedSelectionFallsBackToEvents() {
         let ex = Executor(mode: .background, poster: RecordingPoster())
+        ex.ownPID = -1  // `hit` is this process: stand in for another app (own input is refused)
         ex.axSelect = { _ in false }
         #expect(ex.axClick(hit, planned: [], cursor: CGPoint(x: 102, y: 390)) == nil)
     }
