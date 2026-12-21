@@ -404,6 +404,7 @@ class Session:
         self.diag = Diag(self.id)
         self.diag.job_running = lambda: bool(self.job and not self.job.done()) or self.acting
         self.diag.status = lambda: self.status
+        self.diag.task_of = lambda: self.current
         if getattr(cfg, "log_sessions", False):
             from ..telemetry import Telemetry
 
@@ -676,8 +677,7 @@ class Session:
                 selected = spec
             except Exception:
                 raise exc from None
-        self.diag.ev("stt.final", stt=selected, ms=round((time.monotonic() - started) * 1000),
-                     text=self.diag.red(text))
+        self.stt_used = selected
         if self.state.get("voice_diagnostics") is True:
             await self.emit(
                 "live.diagnostic",
@@ -693,23 +693,42 @@ class Session:
         tags dropped, a stop word stops, anything else is the user's task)."""
         await self.listen(b"", transcript=text)
 
-    async def listen(self, pcm, early=None, transcript: str | None = None):
+    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None):
+        # diag_turn: the recorder's turn for this recording (a newer turn can
+        # arrive while it is transcribed).
+        with self.diag.for_turn(diag_turn):
+            await self._listen(pcm, early, transcript)
+
+    async def _listen(self, pcm, early=None, transcript: str | None = None):
         try:
             failure = None
             text = transcript
+            source = "on_device" if text is not None else None
+            started = time.monotonic()
             if text is None and early is not None:
                 # Started in the pause before release; None when they spoke
                 # again after it, or it failed: then transcribe it all.
                 text = await early.take()
-                if text is not None and self.telemetry:
-                    self.telemetry.event("stt_early", wait_ms=round(early.stats.wait_ms, 1))
+                if text is not None:
+                    source = "early"
+                    if self.telemetry:
+                        self.telemetry.event("stt_early", wait_ms=round(early.stats.wait_ms, 1))
             if text is None:
                 # Silence is never transcribed (nor sent to a cloud speech service).
-                text = await self.transcribe(pcm) if heard_speech(pcm, 24000) else ""
+                if heard_speech(pcm, 24000):
+                    text = await self.transcribe(pcm)
+                    source = "full"
+                else:
+                    text = ""
+            if source:
+                self.diag.ev("stt.final", source=source, ms=round((time.monotonic() - started) * 1000),
+                             stt=getattr(self, "stt_used", None) if source == "full" else
+                             (self.cfg.stt if source == "early" else None), text=self.diag.red(text))
             # Speech-to-text writes noise as tags ("[BLANK_AUDIO]", "(coughing)"):
             # those are not a request, so nothing is planned for them.
             text = clean_transcript(text)
             if not text:
+                self.diag.refused("no_speech", silence=source is None)
                 await self.emit("error", code="audio", message="No speech heard")
                 return
             failure = "Speech recognized. Task did not start."
@@ -723,9 +742,12 @@ class Session:
             if not self.guard_tripped():
                 await self.supersede(text)  # a new request interrupts the user's own running task
                 await self.start(text, user=True)  # spoken by the user
+            else:
+                self.diag.refused("capture_guard")
         except Busy as exc:
             # Not audio_error: the overlay line may quote the running task's
             # title, and brain.log keeps no request text.
+            self.diag.refused("busy", detail=exc.detail, running_task=self.current)
             self.last_error = exc.detail
             log(f"push to talk: Task did not start. {exc.detail}")
             await self.emit("error", code="audio", message=str(exc))
@@ -835,17 +857,21 @@ class Session:
                 # tap shorter than the mic's start-up sends no PCM, and a
                 # second utterance can end while the first is transcribing.
                 if self.transcription and not self.transcription.done():
+                    self.diag.refused("audio_busy", running="transcription")
                     self.drop_audio()  # never prepend it to the next utterance
                     await self.emit("error", code="audio_busy", message="Still transcribing, try again")
                     return
                 if not self.audio:
+                    self.diag.refused("audio_empty")
                     await self.emit("error", code="audio_empty", message="No audio: hold the talk keys")
                     return
                 # Where a spoken "click" lands: the pointer when the talk keys
                 # were released (instant commands).
                 self.request_pointer = _point(d.get("pointer"))
                 early, self.early = self.early, None
-                self.transcription = asyncio.create_task(self.listen(bytes(self.audio), early))
+                self.transcription = asyncio.create_task(
+                    self.listen(bytes(self.audio), early, diag_turn=self.diag.turn)
+                )
                 self.audio.clear()
             case "input.text.append":
                 replay = d.get("replay", False)
@@ -946,7 +972,7 @@ class Session:
                 if not self.tasks.get(key):
                     raise ValueError("unknown task")
                 if self.current == key or (event["type"] == "task.activate" and self.job and not self.job.done()):
-                    await self.stop()
+                    await self.stop(why="superseded" if event["type"] == "task.activate" else "client_" + event["type"])
                 if event["type"] == "task.activate":
                     # Re-activation keeps the task's origin: a model-added task stays "model".
                     await self.start(self.tasks.get(key).title, key=key, user=key in self.user_tasks)
@@ -1228,6 +1254,22 @@ class Session:
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
+        try:
+            return self._start(text, mode, provider, decider, key, user)
+        except Exception as exc:
+            if self.diag.enabled:
+                busy = self.turn_busy()
+                self.diag.refused(
+                    "busy" if busy else type(exc).__name__,
+                    detail=None if busy else self.diag.red(str(exc)),
+                    running_task=self.current if busy else None,
+                    stopping=self.stopping or None,
+                    live_act=self.acting or None,
+                    user=user,
+                )
+            raise
+
+    def _start(self, text, mode, provider, decider, key, user):
         self.idle()
         if not text.strip():
             raise ValueError("empty task")
@@ -1277,6 +1319,8 @@ class Session:
             b.recording = Recording(t.title, self.target_app)
         self.diag.ev("route", route="routine" if routine else "planner", provider=provider or self.cfg.provider,
                      mode=self.mode, task=t.id)
+        b.diag_task = t.id
+        self.diag.task_started(t.id, "routine" if routine else "planner", user=user)
         self.job = asyncio.create_task(self.plan(b, t, routine))
         return self.describe(t)
 
@@ -1354,6 +1398,7 @@ class Session:
         self.stopped.add(t.id)
         self.tasks.done(t.id)
         self.current = None
+        self.diag.task_ended(t.id, "stopped", "job cancelled", stopped_by="cancelled")
         with suppress(Exception):  # a disconnected client must not mask cancellation
             await self.label("Listening")
             await self.publish_tasks()
@@ -1389,6 +1434,8 @@ class Session:
 
     async def plan(self, b, t, routine=None):
         candidate = None
+        end = ("error", None)  # the recorder's task.end: status, reason
+        result = None
         try:
             await self.publish_tasks()
             await self.label("Thinking")
@@ -1430,6 +1477,7 @@ class Session:
                 self.remember(t, outcome)
             # "asked": the model put a question to the user (spoken as a say
             # line); the user answers with a new request. Not a failure.
+            end = (result.status, result.error or result.summary or None)
             if result.status in ("done", "asked"):
                 self.tasks.note(result.summary or result.status, t.id)
                 if result.status == "asked":
@@ -1446,6 +1494,7 @@ class Session:
                 await self.emit("error", code=result.status, message=message)
         except TimeoutError:
             message = with_hint("Task exceeded its time limit", slow_local_hint(self.cfg, self.platform))
+            end = ("timeout", message)
             self.stopped.add(t.id)
             self.tasks.note(message, t.id)
             log(f"task {t.id} timeout: {message}")
@@ -1455,12 +1504,16 @@ class Session:
             raise
         except AgentActing as exc:
             # Another run acts on this computer (safety/acting.py).
+            end = ("error", acting_code(exc))
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
             log(f"task {t.id} refused: {acting_code(exc)}")
             await self.emit("error", code=acting_code(exc), message=str(exc))
         except Exception as exc:
+            end = ("error", f"{type(exc).__name__}: {error_text(exc)}")
             await self.task_crashed(t, exc)
+        self.diag.task_ended(t.id, end[0], end[1], turns=result.turns if result else None,
+                             commands=result.commands if result else len(getattr(b, "timings", ()) or ()))
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks(t.id, candidate)
@@ -1503,6 +1556,7 @@ class Session:
         self.stopped.discard(t.id)
         self.asked.discard(t.id)
         self.current = t.id
+        self.diag.task_started(t.id, "instant", intent=intent.kind, user=user)
         self.job = asyncio.create_task(self.run_instant(t, intent, decider))
         return self.describe(t)
 
@@ -1518,10 +1572,12 @@ class Session:
         client acknowledgements as a model's lines; no model is called."""
         b = None
         status = "stopped"
+        reason = None  # the recorder's task.end reason
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
                 await self.fresh(allow_held=True)
                 b = self.brain(decider=decider, model=NoModel())
+                b.diag_task = t.id
                 # Frames held by the app: the newest is from before the hold.
                 if (why := await b._wait_frames()) is not None:
                     raise instant.InstantError(f"Nothing was done: the app stopped sending the screen ({why}).")
@@ -1583,14 +1639,17 @@ class Session:
                     )
                 )
                 why = self.INSTANT_ERRORS.get(why.split(":")[0], why)
+                reason = why
                 await self.emit("error", code="instant", message=f"“{t.title[:80]}” did not run: {why}"[:300])
             else:
                 status = "done"
         except AgentActing as exc:
+            reason = acting_code(exc)
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
             await self.emit("error", code=acting_code(exc), message=str(exc))
         except instant.InstantError as exc:
+            reason = str(exc)
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
             await self.emit("error", code="instant", message=str(exc))
@@ -1605,10 +1664,15 @@ class Session:
             raise
         except Exception as exc:
             status = "error"
+            reason = f"{type(exc).__name__}: {error_text(exc)}"
             await self.task_crashed(t, exc)
         finally:
             if self.telemetry:
                 self._log_instant(intent.kind, status, b.timings if b else ())
+        # A command that did not run is an error, not a stop: a stop cancels the job.
+        # A command that did not run is an error; a user stop or interrupt ("stopped") stays a stop (review).
+        self.diag.task_ended(t.id, "error" if status == "stopped" and reason and reason != "stopped" else status, reason, turns=0,
+                             commands=len(b.timings) if b else 0)
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()
@@ -1829,6 +1893,7 @@ class Session:
         """
         with self.live_turn() as held:
             if not held:
+                self.diag.refused("busy", source="live_act", running_task=self.current, live_act=self.acting or None)
                 return ["busy: another action is running (task stop to cancel it)"]
             self.validate_mode(self.mode)
             if self.live is not None and scripted(self.live.backend.name) and not self.scripted_ok(self.mode):
@@ -1889,6 +1954,7 @@ class Session:
     async def stop(self, notify=True, why=None):
         # `why`: what asked for the stop ("superseded_by_new_request"), for
         # the record; every caller gets the same cancellation.
+        caller = None
         if self.diag.enabled:
             caller = sys._getframe(1).f_code.co_name
             self.diag.cancel(initiator=caller, reason=why or caller,
@@ -1919,6 +1985,8 @@ class Session:
                 waits.append(asyncio.wait(tools, timeout=LIVE_TOOL_STOP_WAIT_S))
             await asyncio.gather(*waits)
             if self.current:
+                self.diag.task_ended(self.current, "superseded" if why == "superseded" else "stopped", why or caller,
+                                     stopped_by=why or caller)
                 self.stopped.add(self.current)
                 self.tasks.done(self.current)
                 self.current = None

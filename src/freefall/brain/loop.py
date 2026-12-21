@@ -16,6 +16,7 @@ import time
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Callable, TextIO, Protocol
+from urllib.parse import urlsplit
 
 from ..console import pad, truncate
 from ..act.events import HeldState, OSEvent
@@ -44,6 +45,7 @@ from ..decide import base as dq
 from ..decide.base import Decider
 from ..open_links import SCHEME
 from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply, verify_visible
+from ..diag import error_category
 from ..redact import error_text
 from ..safety.gate import (
     AX_FOCUS_FAILED,
@@ -335,6 +337,39 @@ class RunResult:
     # call itself failed (bad key, rate limit, network, a reply that could not
     # be read); "" for any other failure.
     failed_model: str = ""
+
+
+def _loopback(provider) -> bool:
+    """A model server on this computer (Ollama, LM Studio): its response
+    headers come after model load and prompt prefill, not network time."""
+    url = getattr(provider, "base_url", None)
+    if not isinstance(url, str) or not url:
+        return False
+    host = urlsplit(url).hostname or ""
+    return host in ("localhost", "::1") or host.startswith("127.")
+
+
+def _stream_stats(provider, chars: int) -> dict:
+    """Times (ms from the request) to response headers, first token and end,
+    usage and finish reason of the provider's last stream. On a loopback
+    server `headers_ms` includes model load and prefill."""
+    pt = getattr(provider, "timing", None)
+    start = getattr(pt, "request_start", None)
+
+    def ms(at):
+        return round((at - start) * 1000) if isinstance(at, (int, float)) and start is not None else None
+
+    finish = getattr(pt, "finish_reason", None) or ("length" if getattr(pt, "truncated", False) else None)
+    return {
+        "headers_ms": ms(getattr(pt, "headers_at", None)),
+        "first_token_ms": ms(getattr(pt, "first_token_at", None)),
+        "done_ms": ms(getattr(pt, "done_at", None)),
+        "input_tokens": getattr(pt, "input_tokens", None),
+        "output_tokens": getattr(pt, "output_tokens", None),
+        "finish_reason": finish,
+        "reply_chars": chars,
+        "loopback": _loopback(provider) or None,
+    }
 
 
 class Printer:
@@ -1850,6 +1885,16 @@ class Brain:
             ax_table=bool(table),
             ax_rows=len(getattr(table, "rows", []) or []) if table else 0,
             images=len(images) if images else 0,
+            # Request size: what the model reads before its first token.
+            text_chars=sum(len(m.content) for m in messages),
+            image_bytes=sum(len(f.jpeg) for f in images),
+            image_px=sum(f.width * f.height for f in images),
+            feedback_lines=len(parts["feedback"]),
+            confirmed_lines=len(self.confirmed),
+            transcript_lines=len(self.transcript),
+            hints=len(self.hints),
+            max_tokens=self.cfg.max_tokens,
+            loopback=_loopback(self.provider) or None,
         )
         stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
         line_start: float | None = None
@@ -1971,7 +2016,14 @@ class Brain:
                 self._model_failed = not failed
                 detail = error_text(exc, limit=500)
                 self.print(f"provider error: {detail[:300]}")
-                self._log("provider_error", error=detail)
+                self._log("provider_error", error=detail, error_category=error_category(exc))
+            self._log(
+                "provider_response",
+                turn=turn,
+                outcome="cancelled" if isinstance(exc, asyncio.CancelledError) else "error",
+                error_category=error_category(exc),
+                **_stream_stats(self.provider, len(guard.text)),
+            )
             children = [disp_task, *assessments, *watchers]
             for child in children:
                 child.cancel()
@@ -1991,6 +2043,12 @@ class Brain:
         ttft = None
         if pt is not None and pt.first_token_at is not None:
             ttft = (pt.first_token_at - pt.request_start) * 1000
+        self._log(
+            "provider_response",
+            turn=turn,
+            outcome="stopped" if stopped else "ok",
+            **_stream_stats(self.provider, len(guard.text)),
+        )
         self._log(
             "turn_done",
             turn=turn,

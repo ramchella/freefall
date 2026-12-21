@@ -173,6 +173,7 @@ class StreamTiming:
     # The reply stopped at the output token limit (max_tokens): its last
     # line may be cut in the middle, so the loop does not run it.
     truncated: bool = False
+    finish_reason: str | None = None  # as the provider reported it ("stop", "length", "end_turn"...)
 
     def mark_headers(self) -> None:
         if self.headers_at is None:

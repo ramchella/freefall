@@ -435,6 +435,8 @@ class SessionBrain(Brain):
     recording: Recording | None = None
     _recoveries = 0
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
+    diag_task = None  # the session task this brain plans (None: a Live act or insert)
+    _DIAG_PLAIN = ("provider", "model", "finish_reason", "error_category", "outcome")
 
     def _log(self, type_, **fields):
         super()._log(type_, **fields)
@@ -442,9 +444,12 @@ class SessionBrain(Brain):
         if diag is not None and diag.enabled:
             # Planner events: text fields (model prose, typed lines, errors)
             # are reduced to length and hash unless the trace is synthetic.
-            diag.ev("planner." + type_, **{k: diag.red(v) if isinstance(v, str) and k not in
-                                           ("provider", "model") else (None if k == "prose" else v)
-                                           for k, v in fields.items()})
+            # The planner's turn number is not the recorder's turn id.
+            out = {k: diag.red(v) if isinstance(v, str) and k not in self._DIAG_PLAIN
+                   else (None if k == "prose" else v) for k, v in fields.items()}
+            if "turn" in out:
+                out["planner_turn"] = out.pop("turn")
+            diag.ev("planner." + type_, task=self.diag_task, **out)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
