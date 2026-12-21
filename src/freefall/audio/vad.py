@@ -81,7 +81,11 @@ class EnergyVAD:
             self.noise_db = 0.95 * self.noise_db + 0.05 * db
         out: list[VADEvent] = []
         if not self._active:
-            self._pre = (self._pre + [pcm])[-10:]
+            self._pre.append(pcm)
+            # Bound idle pre-roll, but keep every block of an onset that is
+            # still accumulating toward start_ms in small blocks.
+            if not self._voiced_samples or not voiced:
+                self._pre = self._pre[-10:]
             self._voiced_samples = self._voiced_samples + samples if voiced else 0
             self._peak_db = max(self._peak_db, db) if voiced else -120.0
             if self._voiced_samples * 1000 >= self.start_ms * self.rate:
