@@ -177,3 +177,11 @@ def test_a_file_name_with_a_tld_extension_is_never_a_website():
         assert quoted is None or not quoted.text.startswith("https://")
     assert instant.match("open https://example.zip").text == "https://example.zip"
     assert instant.match("open claude.ai").text == "https://claude.ai"
+
+
+@pytest.mark.parametrize("folder", [r"C:\Users\me", "D:/data", r"c:\temp"])
+def test_windows_drive_path_is_a_folder_not_an_unknown_scheme(folder):
+    # Upstream #921: "C:" is a drive letter, not the URL scheme "c".
+    command = parse_line("open " + quote(folder))
+    assert isinstance(command, Command) and command.args["text"] == folder
+    assert instant.plan(instant.match("open " + folder), 640, 400) == ["open " + quote(folder)]

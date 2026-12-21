@@ -8,6 +8,8 @@ from urllib.parse import unquote, urlsplit
 from .tlds import TLDS
 
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+# A Windows drive path is a folder, not a URL scheme ("C:\Users" is not scheme "C").
+_DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
 # Never infer a web address from an absolute path or an application suffix.
 _DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", re.I | re.ASCII)
 REFUSED = "open_scheme_refused: use an HTTP or HTTPS link or a mailto draft"
@@ -49,7 +51,7 @@ def instant_link(name: str) -> str | None:
 def link_error(name: str) -> str | None:
     """Plain app and folder names are resolved by the client as before."""
     name = name.strip()
-    if not SCHEME.match(name):
+    if _DRIVE_PATH.match(name) or not SCHEME.match(name):
         return None
     if name.partition(":")[0].lower() not in {"http", "https", "mailto"}:
         return REFUSED

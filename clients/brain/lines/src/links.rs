@@ -18,6 +18,12 @@ pub const INVALID: &str = "open_invalid_url: check the address and encode spaces
 /// `scheme:`) is the client's to resolve, as before.
 pub fn link_error(name: &str) -> Option<&'static str> {
     let name = strip(name);
+    // A Windows drive path is a folder, not a URL scheme ("C:\Users" is not scheme "C").
+    if let [drive, b':', b'\\' | b'/', ..] = name.as_bytes()
+        && drive.is_ascii_alphabetic()
+    {
+        return None;
+    }
     let colon = scheme_end(name)?;
     let scheme = name[..colon].to_ascii_lowercase();
     if !matches!(scheme.as_str(), "http" | "https" | "mailto") {
@@ -309,12 +315,15 @@ mod tests {
             "mailto:a@example.org",
             "mailto:a@example.org?subject=Hi%20there&body=x",
             "https://example.org/%C3%A9",
+            "C:\\Users\\me",
+            "D:/data",
         ] {
             assert_eq!(link_error(ok), None, "{ok}");
         }
         for (bad, why) in [
             ("file:///etc/passwd", REFUSED),
             ("javascript:alert(1)", REFUSED),
+            ("C:Users", REFUSED),
             ("https://a b", INVALID),
             ("https://example.org/%zz", INVALID),
             ("https://example.org/%00", INVALID),
