@@ -863,3 +863,23 @@ def test_paging_key_under_held_modifier_is_not_treated_as_bare_paging_key():
         ("key_up", "pageup"),
         ("key_up", "cmd"),
     ]
+
+
+def test_a_stream_failure_still_counts_the_commands_it_ran():
+    """Upstream #1637: a turn that fails mid-stream dropped its dispatched
+    lines from run.commands (and from the run_done log that reads it)."""
+    from freefall.providers.base import ProviderError
+
+    brain, provider, backend, _ = make("", dry_run=True)
+
+    async def stream(*args, **kwargs):
+        yield "click 100 200\n"
+        async with asyncio.timeout(2):
+            while not _clicks(backend):
+                await asyncio.sleep(0)
+        raise ProviderError("offline interruption")
+
+    provider.stream = stream
+    run = asyncio.run(brain.run("test"))
+    assert run.status == "error"
+    assert _clicks(backend) == 1 and run.commands == 1
