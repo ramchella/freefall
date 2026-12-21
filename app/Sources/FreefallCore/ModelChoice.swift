@@ -75,7 +75,8 @@ public enum ModelChoice {
     /// Ollama model names that take images. Kept in step with
     /// `VISION_HINTS` in src/freefall/first_model.py.
     static let visionHints = ["qwen3-vl", "qwen2.5vl", "qwen3.5", "holo", "llava", "llama3.2-vision", "minicpm-v",
-                              "moondream", "gemma3", "granite3.2-vision", "mistral-small3", "-vl", "vision"]
+                              "moondream", "gemma3", "gemma4", "gemma-4", "granite3.2-vision", "mistral-small3",
+                              "-vl", "vision"]
 
     /// gemma3 sizes that take images: Ollama's 270m and 1b are text-only.
     /// Kept in step with `VISION_GEMMA3_SIZES` in src/freefall/first_model.py.
