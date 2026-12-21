@@ -999,7 +999,8 @@ public final class Executor {
             guard let target = Apps.find(name) else { return fail("no_target_app") }
             pid = target.processIdentifier
         } else {
-            guard axOnly, mode == .drive, let front = frontmostPID(), front != ownPID,
+            guard axOnly, mode == .drive else { return fail("no_target_app") }
+            guard let front = frontmostPID(), front != ownPID,
                   let window = node.node(kAXWindowAttribute),
                   let focused = AXNode.application(pid: front).node(kAXFocusedWindowAttribute),
                   CFEqual(window.element, focused.element) else { return fail("off_target_element") }

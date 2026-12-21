@@ -175,6 +175,8 @@ pub struct ClientState {
     pub drive_consent: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ax_focus: Option<AxFocus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_diagnostics: Option<bool>,
     /// While the client holds frames (a password field it cannot hide, or
     /// no Accessibility access): the reason, and since when.
     #[serde(default, skip_serializing_if = "Option::is_none")]
