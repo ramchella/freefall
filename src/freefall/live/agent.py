@@ -357,6 +357,7 @@ class LiveAgent:
         self.last_act_t: float | None = None
         self.agent_text = ""
         self.user_text = ""
+        self._user_final = False  # user_text is a whole (final) utterance
         self.last_utterance = ""
         self.closed = False
         # Full-duplex models (gemini-live-duplex-1) send no `interrupted` and
@@ -659,7 +660,12 @@ class LiveAgent:
         elif ev.kind == "transcript_in":
             if self.declined_turn is not None and self.speech_turn > self.declined_turn and ev.text.strip():
                 self.declined_turn = None
-            self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
+            # A final transcript is the whole utterance, so the next partial
+            # starts a new one, even with no speech start in between (upstream
+            # #1815): otherwise the caption shows the last utterance's words.
+            base = "" if self._user_final else self.user_text
+            self.user_text = (base + ev.text) if not ev.final else ev.text
+            self._user_final = ev.final
             text = self.user_text.strip().casefold().strip(".!?").strip()
             exact = {
                 "scroll down": "scroll down",
