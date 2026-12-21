@@ -954,7 +954,12 @@ async def _run_async(args, cfg: Config) -> int:
         tele.close()
         return 2
     killswitch = KillSwitch()
-    exec_backend = make_input_backend(live)
+    try:
+        exec_backend = make_input_backend(live)
+    except RuntimeError as exc:
+        out(f"live input unavailable: {exc}")
+        tele.close()
+        return 2
     executor = Executor(exec_backend, clock, killswitch, live=live)
     watch_foreground(executor)
     call_soon = asyncio.get_running_loop().call_soon_threadsafe
