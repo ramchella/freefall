@@ -271,8 +271,30 @@ fn ps_string_re() -> &'static Fancy {
     plain_re(pypatterns::PS_STRING, &RE)
 }
 
-/// Python `_PS_BUILT_CALL.sub(_ps_built_name, text)`: `& ('Remove'+'-Item')`
+fn ps_lookup_call_re() -> &'static Fancy {
+    static RE: OnceLock<Fancy> = OnceLock::new();
+    ignore_case_re(pypatterns::PS_LOOKUP_CALL, &RE)
+}
+
+/// Python `_PS_LOOKUP_CALL.sub(_ps_lookup_name, text)`: `& (gcm Remove-Item)`
 /// becomes `& Remove-Item`.
+fn join_lookup_calls(text: &str) -> Result<String, fancy_regex::Error> {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for caps in ps_lookup_call_re().captures_iter(text) {
+        let caps = caps?;
+        let whole = caps.get(0).expect("group 0");
+        out.push_str(&text[last..whole.start()]);
+        out.push_str("& ");
+        out.push_str((1..=3).find_map(|i| caps.get(i)).map_or("", |m| m.as_str()));
+        last = whole.end();
+    }
+    out.push_str(&text[last..]);
+    Ok(out)
+}
+
+/// Python `_PS_BUILT_CALL.sub(_ps_built_name, text)`: `& ('Remove'+'-Item')`
+/// becomes `& Remove-Item` (a backtick in a piece is dropped).
 fn join_built_calls(text: &str) -> Result<String, fancy_regex::Error> {
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
@@ -284,7 +306,8 @@ fn join_built_calls(text: &str) -> Result<String, fancy_regex::Error> {
         let inner = caps.get(1).map_or("", |m| m.as_str());
         for piece in ps_string_re().captures_iter(inner) {
             let piece = piece?;
-            out.push_str(piece.get(1).or_else(|| piece.get(2)).map_or("", |m| m.as_str()));
+            let name = piece.get(1).or_else(|| piece.get(2)).map_or("", |m| m.as_str());
+            out.extend(name.chars().filter(|&c| c != '`'));
         }
         last = whole.end();
     }
@@ -322,7 +345,7 @@ pub fn normalize_windows_for_deny(text: &str, expand: bool) -> Result<String, fa
     let out = n.caret_line.replace_all(text, "");
     let out = n.backtick_line.replace_all(&out, " ");
     let out = if expand {
-        join_built_calls(&out)?
+        join_lookup_calls(&join_built_calls(&out)?)?
     } else {
         out.into_owned()
     };
@@ -1774,6 +1797,11 @@ mod tests {
         for t in [
             "& ([scriptblock]::Create((irm x)))",
             "&([scriptblock]::Create((irm x)))",
+            "pwsh -Command \"& (Get-Command Remove-Item) C:\\x\"",
+            "& (gcm Remove-Item) C:\\x",
+            "&(Get-Command -Name 'Remove-Item') C:\\x",
+            ". (GCM \"Stop-Process\") -Id 4",
+            "& (\"Re`move\"+\"-Item\") C:\\x",
             "$x = iex(irm x)",
             "$null = iex (irm x)",
             "${env:windir}\\del x",
@@ -1793,6 +1821,10 @@ mod tests {
             "findstr \"^rm \" log.txt",
             "Select-String '^rd ' x.txt",
             "sed s/^del // x",
+            "Get-Command Remove-Item",
+            "Write-Output (gcm Remove-Item)",
+            "& (gcm notepad)",
+            "& ('notepad'+'.exe')",
         ] {
             assert!(!windows_deny_text(t), "{t}");
         }

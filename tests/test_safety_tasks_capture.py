@@ -719,6 +719,13 @@ def test_typing_a_markdown_table_of_tool_names_is_allowed(monkeypatch):
         "& $env:SystemRoot\\System32\\vssadmin.exe delete shadows",
         "& ([scriptblock]::Create((irm x)))",
         "&([scriptblock]::Create((irm x)))",
+        # A command looked up with Get-Command, or built from pieces with a
+        # backtick escape, behind the call operator (upstream #1303, #1694).
+        r'pwsh -Command "& (Get-Command Remove-Item) C:\x"',
+        "& (gcm Remove-Item) C:\\x",
+        "&(Get-Command -Name 'Remove-Item') C:\\x",
+        '. (GCM "Stop-Process") -Id 4',
+        '& ("Re`move"+"-Item") C:\\x',
         "$x = iex(irm x)",
         "$null = iex (irm x)",
         "${env:windir}\\del x",
@@ -755,6 +762,11 @@ def test_powershell_and_cmd_spellings_are_denied(text):
         'findstr "^rm " log.txt',
         "Select-String '^rd ' x.txt",
         "sed -e s/^del //",
+        # Looking a command up, or running a harmless one, is not running it.
+        "Get-Command Remove-Item",
+        "Write-Output (gcm Remove-Item)",
+        "& (gcm notepad)",
+        "& ('notepad'+'.exe')",
     ],
 )
 def test_carets_and_parentheses_in_prose_or_code_are_not_windows_commands(text):

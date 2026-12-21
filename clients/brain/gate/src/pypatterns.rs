@@ -208,10 +208,14 @@ pub const WINDOWS_DENY_LAUNCH: &str = r#"(?:\bcmd(?:\.exe)?|%comspec%|\$\{?env:c
 pub const WIN_SPLIT_VAR: &str = r#"(?<=[A-Za-z])%[A-Za-z_][\w#$@.{}()-]*+(?::[^%\r\n]*+)?%|%[A-Za-z_][\w#$@.{}()-]*+(?::[^%\r\n]*+)?%(?=[A-Za-z])|(?<=[A-Za-z])![A-Za-z_][\w#$@.{}()-]*+(?::[^!\r\n]*+)?!|![A-Za-z_][\w#$@.{}()-]*+(?::[^!\r\n]*+)?!(?=[A-Za-z])"#;
 
 /// `freefall.safety.gate._PS_BUILT_CALL`: & or . on a command name built from strings.
-pub const PS_BUILT_CALL: &str = r#"[&.]\s*+\(\s*+((?:'([\w./-]*+)'|"([\w./-]*+)")(?:\s*+\+\s*+(?:'([\w./-]*+)'|"([\w./-]*+)"))++)\s*+\)"#;
+pub const PS_BUILT_CALL: &str = r#"[&.]\s*+\(\s*+((?:'([\w./-]*+)'|"([\w./`-]*+)")(?:\s*+\+\s*+(?:'([\w./-]*+)'|"([\w./`-]*+)"))++)\s*+\)"#;
 
 /// `freefall.safety.gate._PS_STRING`: one quoted piece of that name.
-pub const PS_STRING: &str = r#"(?:'([\w./-]*+)'|"([\w./-]*+)")"#;
+pub const PS_STRING: &str = r#"(?:'([\w./-]*+)'|"([\w./`-]*+)")"#;
+
+/// `freefall.safety.gate._PS_LOOKUP_CALL` (re.I): & or . on a command looked
+/// up by name with Get-Command.
+pub const PS_LOOKUP_CALL: &str = r#"[&.]\s*+\(\s*+(?:get-command|gcm)\s++(?:-name\s++)?(?:'([\w.-]++)'|"([\w.-]++)"|([\w.-]++))\s*+\)"#;
 
 /// `freefall.safety.gate.WIN_COMMAND_WORD` (re.I): a command word or an
 /// encoded-command switch, without which neither WINDOWS_DENY_COMMAND nor

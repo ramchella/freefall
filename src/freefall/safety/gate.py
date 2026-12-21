@@ -694,13 +694,24 @@ WIN_SHELL_WORD = re.compile(r"cmd|comspec|powershell|pwsh", re.I)
 _WIN_VARS = (r"%[A-Za-z_][\w#$@.{}()-]*+(?::[^%\r\n]*+)?%", r"![A-Za-z_][\w#$@.{}()-]*+(?::[^!\r\n]*+)?!")
 _WIN_SPLIT_VAR = re.compile("|".join(rf"(?<=[A-Za-z]){v}|{v}(?=[A-Za-z])" for v in _WIN_VARS))
 # A command name built from strings and run by the call operator & or the
-# dot: & ('Remove'+'-Item') runs Remove-Item.
-_PS_STRING = r"""(?:'([\w./-]*+)'|"([\w./-]*+)")"""
+# dot: & ('Remove'+'-Item') runs Remove-Item. A double-quoted piece may hold
+# a backtick escape, which PowerShell drops before a letter ("Re`move").
+_PS_STRING = r"""(?:'([\w./-]*+)'|"([\w./`-]*+)")"""
 _PS_BUILT_CALL = re.compile(rf"""[&.]\s*+\(\s*+({_PS_STRING}(?:\s*+\+\s*+{_PS_STRING})++)\s*+\)""")
+# A command looked up by name and run by & or the dot: & (Get-Command
+# Remove-Item), & (gcm -Name 'Remove-Item') run Remove-Item.
+_PS_LOOKUP_CALL = re.compile(
+    r"""[&.]\s*+\(\s*+(?:get-command|gcm)\s++(?:-name\s++)?(?:'([\w.-]++)'|"([\w.-]++)"|([\w.-]++))\s*+\)""",
+    re.I,
+)
 
 
 def _ps_built_name(match: re.Match[str]) -> str:
-    return "& " + "".join(a or b for a, b in re.findall(_PS_STRING, match.group(1)))
+    return "& " + "".join(a or b for a, b in re.findall(_PS_STRING, match.group(1))).replace("`", "")
+
+
+def _ps_lookup_name(match: re.Match[str]) -> str:
+    return "& " + next(g for g in match.groups() if g)
 
 
 def normalize_windows_for_deny(text: str, expand: bool = False) -> str:
@@ -708,7 +719,8 @@ def normalize_windows_for_deny(text: str, expand: bool = False) -> str:
     splitting for the Windows deny check only; backslashes stay, as they are
     path separators. The gate checks the raw text too, so this only adds denies.
     With expand, also read a command name built from strings and run with
-    & or . (`& ('Remove'+'-Item')`) and drop cmd variables inside a word: windows_deny_texts checks that as a third text,
+    & or . (`& ('Remove'+'-Item')`) or looked up with Get-Command
+    (`& (gcm Remove-Item)`), and drop cmd variables inside a word: windows_deny_texts checks that as a third text,
     as it can also remove what made a deny (a %COMSPEC% touching a word)."""
     # cmd joins the next line on after a caret at the end of a line (d^ then
     # el on the next line runs del); a PowerShell backtick there continues
@@ -717,6 +729,7 @@ def normalize_windows_for_deny(text: str, expand: bool = False) -> str:
     out = re.sub(r"`\r?\n", " ", out)
     if expand:
         out = _PS_BUILT_CALL.sub(_ps_built_name, out)
+        out = _PS_LOOKUP_CALL.sub(_ps_lookup_name, out)
     # Quotes inside or around a bare word vanish: d"e"l, d""el and 'del' run del.
     out = re.sub(r"""(['"])([\w./-]*)\1""", r"\2", out)
     # cmd drops a caret and PowerShell a backtick before a letter: d^el, Re`move-Item.
