@@ -305,6 +305,33 @@ def test_windows_delete_and_backspace_are_distinct():
         assert [windows.VK_NAMES[e.key] for e in events] == [vk, vk]
 
 
+@pytest.mark.parametrize(
+    "spoken, vk, confirm",
+    [
+        ("backspace", 0x08, False),
+        ("ctrl+bksp", 0x08, False),
+        ("shift backspace", 0x08, False),
+        ("delete", 0x2E, False),
+        ("shift del", 0x2E, True),
+    ],
+)
+def test_instant_press_keeps_backspace_and_delete_apart(spoken, vk, confirm):
+    # A spoken press is planned as a line that the brain parses again. The
+    # internal name of Backspace is "delete", which a Windows brain reads as
+    # forward Delete: "press backspace" erased the next character instead, and
+    # "shift backspace" became Shift+Delete (permanent delete in Explorer).
+    from freefall import instant
+
+    intent = instant.match("press " + spoken, platform="windows")
+    (line,) = instant.plan(intent, 640, 400)
+    cmd = parse_line(line)
+    assert cmd.args["keys"] == list(intent.keys), line
+    events = plan_events(cmd, None, HeldState())
+    assert [windows.VK_NAMES[e.key] for e in events if e.key not in keys.MODIFIERS] == [vk, vk]
+    verdict = gate.SafetyGate().rule_check(cmd)
+    assert (verdict.action if verdict else None) == ("confirm" if confirm else None)
+
+
 def test_windows_prompt_preserves_coordinate_space_and_pointer():
     text = prompt.system_prompt("norm1000", pointer=True)
     assert "Windows" in text and "ctrl+l" in text and "alt+tab" in text

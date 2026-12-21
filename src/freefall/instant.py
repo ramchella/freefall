@@ -33,7 +33,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from .act.keys import parse_combo
+from .act.keys import command_key, parse_combo
 from .platforms import resolve_platform
 from .commands import MAX_TYPE_CHARS, quote
 from .commands import MAX_OPEN_CHARS as MAX_LINK_CHARS
@@ -379,11 +379,10 @@ def match(
     if verb == "press" and rest:
         chord = re.sub(r"^(the\s+)", "", rest, flags=re.I)
         chord = re.sub(r"\s(key|keys)$", "", chord, flags=re.I).strip()
-        words = chord.replace("+", " ").split()
-        if not words or len(words) > 5:
-            return None
-        keys = parse_combo("+".join(words))
-        if keys is None:
+        # Spoken spaces separate keys too, but a written "+" stays, so
+        # parse_combo tells "ctrl++" (Ctrl and +) from an incomplete "ctrl+".
+        keys = parse_combo("+".join("+".join(part.split()) for part in chord.split("+")))
+        if keys is None or len(keys) > 5:
             return None
         return Intent("press", keys=tuple(keys))
 
@@ -433,7 +432,7 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
     if k == "repeat":
         return [f"scroll {x} {y} {_scaled(intent.dx, intent.scale)} {_scaled(intent.dy, intent.scale)}"]
     if k == "press":
-        return ["press " + "+".join(intent.keys)]
+        return ["press " + "+".join(command_key(key) for key in intent.keys)]
     if k == "type":
         return ["type " + quote(intent.text)]
     if k == "open":

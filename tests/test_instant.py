@@ -203,6 +203,33 @@ def test_plan_lines_parse_and_pass_through_the_gate():
     assert instant.plan(instant.match("scroll up"), 640, 400, (5, 6)) == ["scroll 5 6 0 -360"]
 
 
+@pytest.mark.parametrize(
+    "chord, expected",
+    [
+        ("Ctrl++", ("control", "+")),
+        ("Command + +", ("cmd", "+")),
+        ("control shift++", ("control", "shift", "+")),
+        ("ctrl + c", ("control", "c")),
+        ("ctrl t", ("control", "t")),
+        ("ctrl plus", ("control", "+")),
+        ("ctrl+period", ("control", ".")),
+    ],
+)
+def test_press_keeps_every_spoken_key_through_command_parsing(chord, expected):
+    intent = instant.match("press " + chord)
+    assert intent is not None and intent.keys == expected
+    (line,) = instant.plan(intent, 640, 400)
+    cmd = parse_line(line)
+    assert isinstance(cmd, Command) and cmd.args["keys"] == list(expected)
+
+
+# "ctrl+." loses its period as the end of a sentence: an incomplete chord goes
+# to the model instead of pressing what is left (Ctrl alone).
+@pytest.mark.parametrize("chord", ["ctrl+", "ctrl+.", "shift +", "+x", "ctrl++c", "ctrl+alt+cmd+shift+fn++"])
+def test_press_never_runs_an_incomplete_or_oversize_chord(chord):
+    assert instant.match("press " + chord) is None
+
+
 @pytest.mark.parametrize("platform", ["macos", "windows"])
 def test_open_is_a_gated_command(monkeypatch, platform):
     # The client's own platform, with its brain on the same machine.
