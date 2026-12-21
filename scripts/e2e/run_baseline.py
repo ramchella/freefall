@@ -27,7 +27,7 @@ ROOT = HERE.parent.parent
 RESULTS = ROOT / "benchmarks/reliability/results.jsonl"
 # The installed app and the brain it starts (this checkout's src/) are frozen at
 # the campaign build; harness changes after it do not change what is tested.
-COMMIT = "516f670"
+COMMIT = "87480cf7"
 HARNESS = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
 BIN_SHA = subprocess.run(["shasum", "-a", "256", str(Path.home() / "Applications/Freefall Development.app/Contents/MacOS/Freefall Development")],
                          capture_output=True, text=True).stdout.split(" ")[0]
@@ -36,6 +36,12 @@ BIN_SHA = subprocess.run(["shasum", "-a", "256", str(Path.home() / "Applications
 def talk(phrase: str, route: str, hold_after: float = 0.35) -> dict:
     if route == "typed":
         return type_command(phrase)
+    if route == "live_virtual":
+        # Hands-free (Live, or the local hands-free mode): the mic is open, so the
+        # phrase is only spoken into it; no talk key (a key is a Drive takeover).
+        info = h.play(phrase, "recorded_virtual")
+        info["route"] = "live_virtual"
+        return info
     # One process holds the keys for the whole utterance (a real held key, with repeats).
     wav_s = h.duration(h.speech_file(phrase))
     hold = subprocess.Popen([h.AX, "talk-hold", f"{0.4 + wav_s + hold_after:.2f}"], stdout=subprocess.PIPE, text=True)

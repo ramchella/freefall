@@ -69,8 +69,13 @@ def play(phrase: str, route: str) -> dict:
     wav = speech_file(phrase)
     start = now()
     if route == "recorded_virtual":
+        # Also on the speakers (default output) so the person nearby hears what Freefall is
+        # told. Freefall listens only to the virtual device, so this never reaches it twice.
+        monitor = subprocess.Popen(["afplay", str(wav)]) if os.environ.get("FREEFALL_E2E_MONITOR", "1") == "1" else None
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-re", "-i", str(wav), "-f", "audiotoolbox",
                         "-audio_device_index", ZOOM_INDEX, "-"], check=True)
+        if monitor:
+            monitor.wait(timeout=30)
     elif route == "recorded_acoustic":
         subprocess.run(["afplay", str(wav)], check=True)
     else:

@@ -253,13 +253,24 @@ def brain(t0: float) -> list[dict]:
     return [r for r in h.trace_window(t0, h.now() + 1) if r.get("src") == "brain"]
 
 
+LIVE_QUIET_S = 6.0
+
+
 def terminal_after(t0: float, after: float):
     """The task's own end after `after`: task.end (final build) or planner.run_done.
     Not a "Paused" label or an error line: in Drive the talk key itself is a user
-    takeover that pauses briefly, and a refused line can be followed by a retry."""
-    for r in brain(t0):
-        if r["m"] > after and r.get("stage") in ("task.end", "planner.run_done"):
+    takeover that pauses briefly, and a refused line can be followed by a retry.
+    Live answers most requests itself (no planner task): its final reply or tool
+    answer followed by LIVE_QUIET_S of no further activity counts as the end."""
+    rows = [r for r in brain(t0) if r["m"] > after]
+    for r in rows:
+        if r.get("stage") in ("task.end", "planner.run_done"):
             return r
+    live = [r for r in rows if r.get("stage") in ("live.tool_reply", "transcript.agent.final")]
+    active = [r for r in rows if r.get("stage") in ("live.tool_call", "action.dispatch", "transcript.agent.final", "live.tool_reply",
+                                                    "speech.generated.first_chunk", "vad")]
+    if live and active and h.now() - active[-1]["m"] >= LIVE_QUIET_S:
+        return live[-1]
     return None
 
 
