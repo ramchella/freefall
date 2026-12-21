@@ -245,7 +245,9 @@ def test_a_bare_yes_just_after_an_approval_closed_answers_nothing(monkeypatch):
             monkeypatch.setattr(session_mod, "AFTER_CONFIRM_S", 0.0)
             await talk(ws, s, "yes")
             seen = await events_until(ws, "error")
-            assert seen[-1][1]["message"] == "Speech recognized. Task did not start." and ("say", {"text": NO_QUESTION}) not in seen
+            # The demo model names why it cannot plan here (a lane fix made the
+            # refusal specific); what matters is that it is a request again.
+            assert seen[-1][1]["message"].startswith("The Demo model is scripted") and ("say", {"text": NO_QUESTION}) not in seen
 
     asyncio.run(run())
 

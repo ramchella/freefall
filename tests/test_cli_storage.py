@@ -28,7 +28,7 @@ def test_task_database_failure_stops_before_capture(tmp_path, monkeypatch, capsy
     log = Mock(session_id="dry-run")
     start = Mock()
     monkeypatch.setattr(cli, "load_config", lambda *_: cfg)
-    monkeypatch.setattr(telemetry, "Telemetry", lambda *_: log)
+    monkeypatch.setattr(telemetry, "Telemetry", lambda *_, **__: log)
     monkeypatch.setattr(displays, "pick_display", lambda *_: DisplayGeometry(1, 0, 0, 320, 240, 1))
     monkeypatch.setattr(backends, "make_backend", lambda *_: Mock())
     monkeypatch.setattr(Capturer, "start", start)
