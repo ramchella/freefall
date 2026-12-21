@@ -10,6 +10,7 @@ import asyncio
 import json
 import sys
 from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -42,6 +43,22 @@ def test_control_port_needs_the_run_token_and_removes_its_endpoint(tmp_path):
         assert not path.exists()
 
     asyncio.run(run())
+
+
+def test_locked_endpoint_still_closes_the_listener():
+    # upstream #1253: a reader holding the endpoint open on Windows must not
+    # leave the loopback listener serving.
+    listener = Mock(wait_closed=AsyncMock())
+    path = Mock(unlink=Mock(side_effect=PermissionError("endpoint in use")))
+
+    async def run():
+        async with server._WindowsControl(listener, path):
+            pass
+
+    with pytest.raises(PermissionError, match="endpoint in use"):
+        asyncio.run(run())
+    listener.close.assert_called_once_with()
+    listener.wait_closed.assert_awaited_once_with()
 
 
 def test_bridge_reads_the_endpoint_or_falls_back(tmp_path):
