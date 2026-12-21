@@ -187,7 +187,11 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   minute for the connection check to pass (`freefall-windows --fake` with no
   task: fake backends, so the check installs no input hooks and captures no
   screen), then asks for tasks and runs each one with `freefall-windows` in
-  dry-run. `cmd.exe` runs both launchers, so no new program ships for them;
+  dry-run. The bundled Python asks (`freefall.windows_launcher`): each line,
+  of any length, reaches the client whole and exactly as typed, as one
+  argument, and blank lines ask again (`set /p` split lines over 1023
+  characters and cmd quoting broke trailing backslashes, public #1292,
+  #1061). `cmd.exe` runs both launchers, so no new program ships for them;
   the build writes them with CRLF line ends. Apps and features lists Freefall
   with links to the project and its issues, and removes it.
 - **Package check.** Before installing anything, the `msi` CI job and the

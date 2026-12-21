@@ -10,6 +10,8 @@ check all of that and remove it (check-msi.ps1). These tests read the files;
 the MSI is built and installed on Windows in CI.
 """
 
+import io
+import json
 import os
 import re
 import subprocess
@@ -217,9 +219,11 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     notice = START.index("It does not click or type yet.")
     assert notice < START.index('"%CLIENT%"') and "plans each task and shows what it would do" in START
     assert 'start "Freefall brain" /min "%HERE%freefall-brain.cmd" --only-named-hosted' in body
-    # A typed task stays text: delayed expansion, quotes dropped, one argument.
-    assert "setlocal EnableDelayedExpansion" in body and 'set "TASK=!TASK:"=!"' in body
-    assert '"!CLIENT!" --text "!TASK!"' in body
+    # The bundled Python asks for the tasks, not set /p (1023 characters per
+    # line, public #1292) and cmd quoting (trailing backslashes, public #1061).
+    assert 'set "PYTHON=%HERE%brain\\python\\python.exe"' in body
+    assert '"%PYTHON%" -I -B -X utf8 -m freefall.windows_launcher "%CLIENT%"' in body
+    assert "set /p" not in body.lower() and "--text" not in body
     assert "--mode" not in body, "the Start menu entry runs in the client's default mode, dry-run"
 
 
@@ -247,7 +251,9 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     script = START.replace(r"bin\freefall-windows.exe", r"bin\freefall-windows.cmd")
     script = script.replace('"%CLIENT%" --fake', 'call "%CLIENT%" --fake')
     script = script.replace('start "Freefall brain" /min "%HERE%', 'call "%HERE%')
-    script = script.replace('set /p "TASK=What should Freefall do? "', "echo TASK-PROMPT& exit /b 0")
+    prompt = '"%PYTHON%" -I -B -X utf8 -m freefall.windows_launcher "%CLIENT%"'
+    assert prompt in script
+    script = script.replace(prompt, "echo TASK-PROMPT& exit /b 0")
     # The owner token comes from the bundled Python; the stand-in prints a fixed one.
     token_call = 'call "%MISSING%" -I -B -c "import secrets; print(secrets.token_hex(32))"'
     assert token_call in script
@@ -306,14 +312,428 @@ def test_the_launcher_stops_when_the_client_fails_and_never_says_ready(tmp_path)
     assert code == 0 and started
     stopped(run([1], brain=False), "Free fall (x86) & co\\freefall-brain.cmd")
     stopped(run([1], python=False), "Free fall (x86) & co\\brain\\python\\python.exe")
-    # Unchanged: a brain that answers is reused without its files; one that
-    # starts is waited for, through a crash on a retry; 61 probes then stop.
-    code, out, probes, started = run([0], brain=False, python=False)
+    # A brain that answers is reused without its own launcher, but the
+    # bundled Python asks for the tasks: without it, stop before ready.
+    stopped(run([0], brain=False, python=False), "Free fall (x86) & co\\brain\\python\\python.exe")
+    code, out, probes, started = run([0], brain=False)
     assert code == 0 and "Freefall is ready" in out and "TASK-PROMPT" in out and probes == 1 and not started
+    # Unchanged: one that starts is waited for, through a crash on a retry;
+    # 61 probes then stop.
     code, out, probes, started = run([1, -1073741819])
     assert code == 0 and "Freefall is ready" in out and probes == 3 and started
     code, out, probes, started = run([], default=1)
     assert code == 1 and "within a minute" in out and "Freefall is ready" not in out and probes == 61 and started
+
+
+def _windows_argv(cmdline: str) -> list[str]:
+    """How CommandLineToArgvW and Rust's std::env::args on Windows split a
+    command line (the rules since 2008): 2n backslashes and a quote are n
+    backslashes and a quote that opens or closes; 2n+1 are n and a literal
+    quote; "" inside quotes is a literal quote; other backslashes are
+    literal; spaces and tabs outside quotes separate arguments."""
+    args: list[str] = []
+    arg, quoted, have, i = [], False, False, 0
+    while i < len(cmdline):
+        c = cmdline[i]
+        if c == "\\":
+            n = len(cmdline[i:]) - len(cmdline[i:].lstrip("\\"))
+            i += n
+            if i < len(cmdline) and cmdline[i] == '"':
+                arg.append("\\" * (n // 2))
+                if n % 2:
+                    arg.append('"')
+                    i += 1
+            else:
+                arg.append("\\" * n)
+            have = True
+            continue
+        if c == '"':
+            if quoted and cmdline[i + 1 : i + 2] == '"':
+                arg.append('"')
+                i += 1
+            else:
+                quoted = not quoted
+            have = True
+        elif c in " \t" and not quoted:
+            if have:
+                args.append("".join(arg))
+            arg, have = [], False
+        else:
+            arg.append(c)
+            have = True
+        i += 1
+    if have:
+        args.append("".join(arg))
+    return args
+
+
+CLIENT_EXE = r"C:\Program Files\Freefall\bin\freefall-windows.exe"
+# What users typed in public #1061 and #1292, and other text cmd.exe changes.
+TYPED = [
+    "open C:\\",
+    "open C:\\Windows\\Temp\\",
+    'open "C:\\Windows\\Temp\\"',
+    "open C:\\a\\\\",
+    "\\",
+    '"',
+    '""',
+    "a\tb\\",
+    " \ta\tb\\",
+    ";hello",
+    "set a=1 & echo b | findstr ^c <in >out",
+    "a&b|c<d>e^f(g)h%PATH%!TEMP!=1*2?3\\",
+    "caf\u00e9 \u4e2d\u6587 \U0001f600",
+    "A" * 1023,
+    "B" * 1024,
+    "C" * 1120,
+    "D" * 4096,
+]
+
+
+def test_the_old_cmd_quoting_is_what_mangled_the_tasks():
+    """The model above reproduces what #1061 saw on Windows 11 through
+    `"!CLIENT!" --text "!TASK!"` (quotes dropped first), so the round trip
+    below checks the real rules."""
+
+    def old(typed: str) -> str:
+        return _windows_argv(f'"{CLIENT_EXE}" --text "{typed.replace(chr(34), "")}"')[2]
+
+    assert old("open C:\\") == 'open C:"'
+    assert old("open C:\\Windows\\Temp\\") == 'open C:\\Windows\\Temp"'
+    assert old('open "C:\\Windows\\Temp\\"') == 'open C:\\Windows\\Temp"'
+    assert old("open C:\\a\\\\") == "open C:\\a\\"
+
+
+def test_each_typed_task_reaches_the_client_whole_and_as_typed():
+    """Public #1061, #1292: the Start menu entry's task prompt runs one client
+    per line, with the line as one argument. subprocess builds the Windows
+    command line with list2cmdline; the client splits it as above."""
+    from freefall import windows_launcher
+
+    for typed in TYPED:
+        argv = windows_launcher.client_argv(CLIENT_EXE, typed)
+        assert argv == [CLIENT_EXE, "--text", typed], "no --mode: dry-run"
+        assert _windows_argv(subprocess.list2cmdline(argv)) == argv, typed[:40]
+
+    seen: list[list[str]] = []
+    blank = ["", "   ", "\t", " \t ", "\r"]
+    stdin = io.StringIO("\r\n".join([*blank, *TYPED, *blank, "NEXT"]) + "\r\n")
+    stdout, stderr = io.StringIO(), io.StringIO()
+    code = windows_launcher.prompt_loop(
+        CLIENT_EXE, stdin=stdin, stdout=stdout, stderr=stderr, run=lambda argv: seen.append(argv) or 0
+    )
+    assert code == 0 and stderr.getvalue() == ""
+    assert seen == [[CLIENT_EXE, "--text", t] for t in [*TYPED, "NEXT"]]
+    # One prompt per line read, and one at the end of input.
+    assert stdout.getvalue().count(windows_launcher.PROMPT) == 2 * len(blank) + len(TYPED) + 2
+
+
+def test_the_task_prompt_survives_a_failed_start_and_stops_on_ctrl_c():
+    from freefall import windows_launcher
+
+    tried: list[str] = []
+
+    def run(argv: list[str]) -> int:
+        tried.append(argv[2])
+        if len(tried) == 1:
+            raise OSError("The filename or extension is too long")
+        return 2
+
+    stderr = io.StringIO()
+    code = windows_launcher.prompt_loop(
+        CLIENT_EXE, stdin=io.StringIO("too long\nNEXT\n"), stdout=io.StringIO(), stderr=stderr, run=run
+    )
+    assert code == 0 and tried == ["too long", "NEXT"]
+    assert "could not run the task: The filename or extension is too long" in stderr.getvalue()
+
+    class CtrlC(io.StringIO):
+        def readline(self, size: int = -1) -> str:
+            raise KeyboardInterrupt
+
+    assert windows_launcher.prompt_loop(CLIENT_EXE, stdin=CtrlC(), stdout=io.StringIO()) == 130
+
+    def interrupted(argv: list[str]) -> int:
+        raise KeyboardInterrupt
+
+    code = windows_launcher.prompt_loop(CLIENT_EXE, stdin=io.StringIO("x\ny\n"), stdout=io.StringIO(), run=interrupted)
+    assert code == 130
+    assert windows_launcher.main([]) == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Windows command line round trip")
+def test_each_typed_task_survives_a_real_windows_command_line(tmp_path):
+    from freefall import windows_launcher
+
+    out = tmp_path / "argv.json"
+    rec = tmp_path / "rec.py"
+    rec.write_text(
+        "import json, pathlib, sys\npathlib.Path(sys.argv[1]).write_text(json.dumps(sys.argv[2:]), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    for typed in TYPED:
+        out.unlink(missing_ok=True)
+        argv = [sys.executable, "-I", "-B", "-X", "utf8", str(rec), str(out)]
+        argv += windows_launcher.client_argv("x", typed)[1:]
+        assert windows_launcher.run_client(argv, inherit_stdin=False) == 0
+        assert json.loads(out.read_text(encoding="utf-8")) == ["--text", typed], typed[:40]
+
+
+def _run_in_conpty(cmdline: str, inputs: list[str], cwd: str, env: dict[str, str]) -> int:
+    import ctypes
+    import ctypes.wintypes as w
+    import threading
+    import time
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class COORD(ctypes.Structure):
+        _fields_ = [("X", w.SHORT), ("Y", w.SHORT)]
+
+    class STARTUPINFOEXW(ctypes.Structure):
+        _fields_ = [
+            ("cb", w.DWORD),
+            ("lpReserved", w.LPWSTR),
+            ("lpDesktop", w.LPWSTR),
+            ("lpTitle", w.LPWSTR),
+            ("dwX", w.DWORD),
+            ("dwY", w.DWORD),
+            ("dwXSize", w.DWORD),
+            ("dwYSize", w.DWORD),
+            ("dwXCountChars", w.DWORD),
+            ("dwYCountChars", w.DWORD),
+            ("dwFillAttribute", w.DWORD),
+            ("dwFlags", w.DWORD),
+            ("wShowWindow", w.WORD),
+            ("cbReserved2", w.WORD),
+            ("lpReserved2", ctypes.POINTER(w.BYTE)),
+            ("hStdInput", w.HANDLE),
+            ("hStdOutput", w.HANDLE),
+            ("hStdError", w.HANDLE),
+            ("lpAttributeList", ctypes.c_void_p),
+        ]
+
+    class PROCESS_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("hProcess", w.HANDLE),
+            ("hThread", w.HANDLE),
+            ("dwProcessId", w.DWORD),
+            ("dwThreadId", w.DWORD),
+        ]
+
+    kernel32.CreatePipe.argtypes = [ctypes.POINTER(w.HANDLE), ctypes.POINTER(w.HANDLE), ctypes.c_void_p, w.DWORD]
+    kernel32.CreatePseudoConsole.argtypes = [COORD, w.HANDLE, w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]
+    kernel32.CreatePseudoConsole.restype = ctypes.c_long
+    kernel32.ClosePseudoConsole.argtypes = [w.HANDLE]
+    kernel32.InitializeProcThreadAttributeList.argtypes = [
+        ctypes.c_void_p,
+        w.DWORD,
+        w.DWORD,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    kernel32.UpdateProcThreadAttribute.argtypes = [
+        ctypes.c_void_p,
+        w.DWORD,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    kernel32.DeleteProcThreadAttributeList.argtypes = [ctypes.c_void_p]
+    kernel32.CreateProcessW.argtypes = [
+        w.LPCWSTR,
+        w.LPWSTR,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        w.BOOL,
+        w.DWORD,
+        ctypes.c_void_p,
+        w.LPCWSTR,
+        ctypes.c_void_p,
+        ctypes.POINTER(PROCESS_INFORMATION),
+    ]
+    kernel32.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+    kernel32.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
+    kernel32.CloseHandle.argtypes = [w.HANDLE]
+    kernel32.WriteFile.argtypes = [w.HANDLE, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD), ctypes.c_void_p]
+    kernel32.ReadFile.argtypes = [w.HANDLE, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD), ctypes.c_void_p]
+
+    in_r, in_w = w.HANDLE(), w.HANDLE()
+    out_r, out_w = w.HANDLE(), w.HANDLE()
+    assert kernel32.CreatePipe(ctypes.byref(in_r), ctypes.byref(in_w), None, 0)
+    assert kernel32.CreatePipe(ctypes.byref(out_r), ctypes.byref(out_w), None, 0)
+    hpc = w.HANDLE()
+    assert kernel32.CreatePseudoConsole(COORD(120, 30), in_r, out_w, 0, ctypes.byref(hpc)) == 0
+    kernel32.CloseHandle(in_r)
+    kernel32.CloseHandle(out_w)
+
+    size = ctypes.c_size_t(0)
+    kernel32.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
+    attr_buf = ctypes.create_string_buffer(size.value)
+    assert kernel32.InitializeProcThreadAttributeList(attr_buf, 1, 0, ctypes.byref(size))
+    assert kernel32.UpdateProcThreadAttribute(attr_buf, 0, 0x00020016, hpc, ctypes.sizeof(w.HANDLE), None, None)
+
+    env_block = "\0".join(f"{k}={v}" for k, v in env.items()) + "\0\0"
+    env_buf = ctypes.create_unicode_buffer(env_block)
+
+    si = STARTUPINFOEXW()
+    si.cb = ctypes.sizeof(STARTUPINFOEXW)
+    si.dwFlags = 0x00000100  # STARTF_USESTDHANDLES: attach ConPTY instead of parent pipes
+    si.lpAttributeList = ctypes.addressof(attr_buf)
+    pi = PROCESS_INFORMATION()
+    cmd_buf = ctypes.create_unicode_buffer(cmdline)
+    ok = kernel32.CreateProcessW(
+        None,
+        cmd_buf,
+        None,
+        None,
+        False,
+        0x00080000 | 0x00000400,  # EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
+        ctypes.addressof(env_buf),
+        cwd,
+        ctypes.byref(si),
+        ctypes.byref(pi),
+    )
+    assert ok, f"CreateProcessW failed: {ctypes.get_last_error()}"
+
+    ansi = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+    cond = threading.Condition()
+    seen_text = [""]
+
+    def drain() -> None:
+        buf = ctypes.create_string_buffer(4096)
+        read = w.DWORD()
+        while kernel32.ReadFile(out_r, buf, 4096, ctypes.byref(read), None) and read.value > 0:
+            chunk = buf.raw[: read.value].decode("utf-8", errors="replace")
+            with cond:
+                seen_text[0] += chunk
+                cond.notify_all()
+
+    t = threading.Thread(target=drain, daemon=True)
+    t.start()
+
+    def wait_for_prompts(count: int, timeout: float = 10.0) -> None:
+        deadline = time.monotonic() + timeout
+        with cond:
+            while ansi.sub("", seen_text[0]).count("What should Freefall do?") < count:
+                remaining = deadline - time.monotonic()
+                assert remaining > 0, f"timed out waiting for prompt #{count}; output={seen_text[0][-300:]!r}"
+                cond.wait(remaining)
+
+    try:
+        for idx, line in enumerate(inputs, 1):
+            wait_for_prompts(idx)
+            data = (line + "\r").encode("utf-8")
+            for i in range(0, len(data), 256):
+                chunk = data[i : i + 256]
+                written = w.DWORD()
+                kernel32.WriteFile(in_w, chunk, len(chunk), ctypes.byref(written), None)
+                time.sleep(0.002)
+        assert kernel32.WaitForSingleObject(pi.hProcess, 15000) == 0
+        exit_code = w.DWORD()
+        assert kernel32.GetExitCodeProcess(pi.hProcess, ctypes.byref(exit_code))
+        return int(exit_code.value)
+    finally:
+        kernel32.ClosePseudoConsole(hpc)
+        kernel32.CloseHandle(in_w)
+        kernel32.CloseHandle(out_r)
+        kernel32.DeleteProcThreadAttributeList(attr_buf)
+        kernel32.CloseHandle(pi.hThread)
+        kernel32.CloseHandle(pi.hProcess)
+        t.join(timeout=2.0)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd.exe and ConPTY are Windows-only")
+def test_freefall_cmd_reads_long_console_lines_without_splitting(tmp_path):
+    """Public #1292: under a real Windows console (GetConsoleMode succeeds),
+    freefall.cmd passes 1023-, 1024-, 1120-, and 2500-character lines each as
+    one complete `--text` task instead of splitting at 1023 characters."""
+    install = tmp_path / "Program Files" / "Freefall"
+    (install / "bin").mkdir(parents=True)
+    out_file = tmp_path / "calls.jsonl"
+    rec = tmp_path / "record.py"
+    rec.write_text(
+        "import ctypes, json, os, pathlib, sys\n"
+        "k32 = ctypes.windll.kernel32\n"
+        "mode = ctypes.c_uint()\n"
+        "is_con = bool(k32.GetConsoleMode(k32.GetStdHandle(-10), ctypes.byref(mode)))\n"
+        "with pathlib.Path(os.environ['FREEFALL_TEST_OUT']).open('a', encoding='utf-8') as f:\n"
+        "    f.write(json.dumps({'argv': sys.argv[1:], 'is_con': is_con}) + '\\n')\n",
+        encoding="utf-8",
+    )
+    stub = install / "bin" / "stub.cmd"
+    stub.write_bytes(
+        (
+            "@echo off\r\n"
+            "setlocal DisableDelayedExpansion\r\n"
+            'if "%~1"=="--fake" exit /b 0\r\n'
+            '"%FREEFALL_TEST_PY%" -I -B -X utf8 "%FREEFALL_TEST_REC%" %*\r\n'
+        ).encode("ascii")
+    )
+    # Stage freefall.cmd with CRLF like build-msi.ps1; only swap the client
+    # binary and bundled python path for the test harness.
+    patched = (
+        START.replace(r"bin\freefall-windows.exe", r"bin\stub.cmd")
+        .replace('"%CLIENT%" --fake', 'call "%CLIENT%" --fake')
+        .replace(r'set "PYTHON=%HERE%brain\python\python.exe"', f'set "PYTHON={sys.executable}"')
+    )
+    launcher = install / "freefall.cmd"
+    launcher.write_bytes(patched.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii"))
+
+    env = os.environ.copy()
+    env["FREEFALL_TEST_PY"] = sys.executable
+    env["FREEFALL_TEST_REC"] = str(rec)
+    env["FREEFALL_TEST_OUT"] = str(out_file)
+
+    # 1. Real console (ConPTY, GetConsoleMode succeeds): 1023/1024/1120/2500 + blanks + NEXT + Ctrl+Z EOF.
+    rc = _run_in_conpty(
+        f'cmd.exe /d /c "{launcher}"',
+        [
+            "",
+            "   ",
+            " \t ",
+            "A" * 1023,
+            "B" * 1024,
+            "C" * 1120,
+            "D" * 2500,
+            r"open C:\Windows\Temp" + "\\",
+            "a\tb\\",
+            "NEXT",
+            "\x1a",
+        ],
+        str(install),
+        env,
+    )
+    assert rc == 0
+    rows = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert rows and all(r["is_con"] for r in rows), "must run with a real Windows console handle"
+    assert [r["argv"] for r in rows] == [
+        ["--text", "A" * 1023],
+        ["--text", "B" * 1024],
+        ["--text", "C" * 1120],
+        ["--text", "D" * 2500],
+        ["--text", r"open C:\Windows\Temp" + "\\"],
+        ["--text", "a\tb\\"],
+        ["--text", "NEXT"],
+    ]
+
+    # 2. Redirected CRLF stdin through real cmd.exe (including 45 consecutive blank lines).
+    out_file.unlink(missing_ok=True)
+    inp_file = tmp_path / "in.txt"
+    redirected = ["", "   ", "\t", " \t "] * 12 + ["B" * 1024, "C" * 1120, ";hello", "NEXT"]
+    inp_file.write_bytes(("\r\n".join(redirected) + "\r\n").encode("utf-8"))
+    with inp_file.open("rb") as fh:
+        res = subprocess.run(
+            ["cmd.exe", "/d", "/c", str(launcher)], stdin=fh, capture_output=True, text=True, env=env, timeout=15
+        )
+    assert res.returncode == 0 and res.stderr == "", (res.returncode, res.stderr)
+    redir_rows = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert [r["argv"] for r in redir_rows] == [
+        ["--text", "B" * 1024],
+        ["--text", "C" * 1120],
+        ["--text", ";hello"],
+        ["--text", "NEXT"],
+    ]
 
 
 def test_ci_and_release_install_check_and_remove_the_msi():

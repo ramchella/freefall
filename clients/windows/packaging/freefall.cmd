@@ -2,12 +2,14 @@
 rem Freefall (the Start menu entry): start the bundled brain in its own window
 rem unless one already answers, then ask for tasks and run each one with the
 rem Windows client in its default mode, dry-run: nothing is clicked or typed.
-rem No program of its own: cmd.exe runs this, and the brain runs through
-rem freefall-brain.cmd (python.exe -I -B).
+rem No program of its own: cmd.exe runs this, the brain runs through
+rem freefall-brain.cmd (python.exe -I -B) and the bundled Python also asks for
+rem the tasks (freefall.windows_launcher).
 setlocal EnableExtensions DisableDelayedExpansion
 title Freefall
 set "HERE=%~dp0"
 set "CLIENT=%HERE%bin\freefall-windows.exe"
+set "PYTHON=%HERE%brain\python\python.exe"
 
 echo Windows preview: Freefall plans each task and shows what it would do.
 echo It does not click or type yet.
@@ -33,7 +35,7 @@ rem started it. A second brain could not get the port: say so instead.
 if "%CODE%"=="3" goto other_freefall
 if not "%CODE%"=="1" goto client_failed
 rem No brain answers: start one, but only when its files are there. A brain
-rem that already answers needs none of them.
+rem that already answers needs only the bundled Python (it asks for tasks).
 set "MISSING=%HERE%freefall-brain.cmd"
 if not exist "%MISSING%" goto missing
 set "MISSING=%HERE%brain\python\python.exe"
@@ -84,7 +86,7 @@ echo Run that file in a terminal to see the error, or reinstall Freefall.
 goto stop
 
 :missing
-echo Freefall cannot start its brain: this file is missing:
+echo Freefall cannot start: this file is missing:
 echo   "%MISSING%"
 echo Reinstall Freefall to put it back.
 goto stop
@@ -94,19 +96,23 @@ pause
 exit /b 1
 
 :ready
+set "MISSING=%PYTHON%"
+if not exist "%MISSING%" goto missing
 echo Freefall is ready. Esc twice stops a task.
 echo The brain keeps running in its own window; close that window to stop it.
 echo.
 
-:ask
-set "TASK="
-set /p "TASK=What should Freefall do? "
-if not defined TASK goto ask
-rem Delayed expansion keeps & | < > ^ in the task as text; quotes are dropped
-rem so the task stays one argument.
-setlocal EnableDelayedExpansion
-set "TASK=!TASK:"=!"
-"!CLIENT!" --text "!TASK!"
-endlocal
-echo.
-goto ask
+rem The bundled Python asks for each task and runs the client with it as one
+rem argument, exactly as typed: set /p split lines over 1023 characters into
+rem two tasks (public #1292), and cmd quoting let a trailing backslash escape
+rem the closing quote and ran blank tasks (public #1061). The client runs in
+rem its default mode, dry-run. End of input (Ctrl+Z) exits 0 and Ctrl+C 130;
+rem any other code means the prompt itself failed: say so before closing.
+"%PYTHON%" -I -B -X utf8 -m freefall.windows_launcher "%CLIENT%"
+set "CODE=%errorlevel%"
+if "%CODE%"=="0" exit /b 0
+if "%CODE%"=="130" exit /b 0
+echo Freefall's task prompt exited with code %CODE%:
+echo   "%PYTHON%"
+echo Reinstall Freefall to put it back.
+goto stop
