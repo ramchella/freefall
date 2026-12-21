@@ -60,6 +60,37 @@ struct PillFrameKey: PreferenceKey {
     }
 }
 
+/// Pure screen-bounds geometry for the companion's pill.
+enum OverlayLayout {
+    static let edgeInset: CGFloat = 8
+    static let pillSlotHeight: CGFloat = 84
+    /// A flipped pill clears the pointer: companion centre to pointer is
+    /// tipToCenter + restOffset, plus 12 pt of breathing room.
+    static let flipAboveClearance: CGFloat = Theme.Buddy.tipToCenter.height + Theme.Buddy.restOffset.height + 12
+
+    static func maxPillWidth(for screenWidth: CGFloat) -> CGFloat {
+        min(ConfirmPill.defaultMaxWidth, max(0, screenWidth - edgeInset * 2))
+    }
+
+    /// Centre the pill below the companion, clamped horizontally inside the
+    /// display and flipped above the companion when below would clip.
+    static func pillCenter(around center: CGPoint, pillSize: CGSize, maxWidth: CGFloat, screenSize: CGSize) -> CGPoint {
+        let w = pillSize.width > 0 ? min(pillSize.width, maxWidth) : maxWidth
+        let h = pillSize.height > 0 ? pillSize.height : 34
+        let halfW = w / 2
+        let minX = min(screenSize.width / 2, halfW + edgeInset)
+        let maxX = max(screenSize.width / 2, screenSize.width - halfW - edgeInset)
+        let x = min(max(center.x, minX), maxX)
+        let belowY = center.y + Theme.Buddy.pillGap + h / 2
+        let aboveY = center.y - flipAboveClearance - h / 2
+        let preferredY = belowY + h / 2 + edgeInset <= screenSize.height ? belowY : aboveY
+        let minY = min(screenSize.height / 2, h / 2 + edgeInset)
+        let maxY = max(screenSize.height / 2, screenSize.height - h / 2 - edgeInset)
+        let y = min(max(preferredY, minY), maxY)
+        return CGPoint(x: x, y: y)
+    }
+}
+
 /// Everything drawn on one screen: ink, trail, ripple, buddy, bubble, pill.
 struct OverlayRootView: View {
     @ObservedObject var model: BuddyModel
@@ -74,6 +105,11 @@ struct OverlayRootView: View {
         let tip = local(pose.tip)
         let center = CGPoint(x: tip.x + Theme.Buddy.tipToCenter.width, y: tip.y + Theme.Buddy.tipToCenter.height)
         let onThisScreen = CGRect(origin: .zero, size: size).insetBy(dx: -60, dy: -60).contains(tip)
+        let pillOnThisScreen = CGRect(origin: .zero, size: size).contains(tip)
+        let maxPillWidth = OverlayLayout.maxPillWidth(for: size.width)
+        let fallbackWidth = model.confirm != nil ? maxPillWidth : min(180, maxPillWidth)
+        let measuredSize = model.pillRect?.size ?? CGSize(width: fallbackWidth, height: 34)
+        let pillPos = OverlayLayout.pillCenter(around: center, pillSize: measuredSize, maxWidth: maxPillWidth, screenSize: size)
         ZStack(alignment: .topLeading) {
             Color.clear
             if !model.ink.isEmpty { InkLayer(inks: model.ink, origin: origin, time: pose.time) }
@@ -114,15 +150,17 @@ struct OverlayRootView: View {
                         .allowsHitTesting(false)
                 }
             }
-            if onThisScreen && (model.visible || model.confirm != nil) {
-                // Pill: centred on the body centre, its centre 22 pt + half height below it.
-                // Confirmations still show when "Show the buddy" is off.
-                PillContent(model: model, time: pose.time)
+            // Pill: below the companion (above it near the bottom edge), kept on
+            // screen. Only the screen the tip is on draws it, so a clamped pill
+            // is not duplicated on a neighbour across a display seam.
+            // Confirmations still show when "Show the buddy" is off.
+            if pillOnThisScreen && (model.visible || model.confirm != nil) {
+                PillContent(model: model, time: pose.time, maxWidth: maxPillWidth)
                     .background(GeometryReader { g in
                         Color.clear.preference(key: PillFrameKey.self, value: g.frame(in: .named("overlay")))
                     })
-                    .frame(width: 600, height: 60)
-                    .position(x: center.x, y: center.y + Theme.Buddy.pillGap + 15)
+                    .frame(width: maxPillWidth, height: OverlayLayout.pillSlotHeight)
+                    .position(pillPos)
             }
         }
         .coordinateSpace(name: "overlay")
@@ -210,10 +248,12 @@ struct InkLayer: View {
 struct PillContent: View {
     @ObservedObject var model: BuddyModel
     let time: Double
+    var maxWidth: CGFloat = ConfirmPill.defaultMaxWidth
     var body: some View {
         Group {
             if let c = model.confirm {
                 ConfirmPill(summary: c.summary, remaining: c.remaining(at: time), total: c.total, hovering: c.hoverStart != nil,
+                            maxWidth: maxWidth,
                             onApprove: { model.answerConfirm(true, source: $0) }, onCancel: { model.answerConfirm(false) })
                     .onHover { model.hoverConfirm($0) }
             } else if model.visible && model.state != .idle && !model.labelText.isEmpty {
@@ -284,7 +324,8 @@ public final class OverlayController {
             let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
             let p = OverlayPanel(screen: screen, displayID: id)
             let b = CGDisplayBounds(id)
-            let host = NSHostingView(rootView: OverlayRootView(model: model, origin: b.origin, size: b.size))
+            // First click on a pill button acts at once: the panel never activates.
+            let host = FirstClickHostingView(rootView: OverlayRootView(model: model, origin: b.origin, size: b.size))
             p.contentView = host
             p.orderFrontRegardless()
             OwnWindows.set(p.windowNumber, ignoresMouseEvents: p.ignoresMouseEvents)

@@ -294,4 +294,52 @@ import FreefallCore
         #expect(panel.ignoresMouseEvents)
         #expect(OwnWindows.snapshot().takingClicks.isEmpty)
     }
+
+    // MARK: Long summaries keep Cancel and Approve on screen (upstream #1804, #1805)
+
+    @MainActor @Test func longSummaryStaysWithinMaxWidthAndShortTextHugs() {
+        _ = NSApplication.shared
+        let short = FirstClickHostingView(rootView: ConfirmPill(
+            summary: "Press Send", remaining: 10, total: 10, onApprove: { _ in }, onCancel: {}))
+        #expect(short.acceptsFirstMouse(for: nil))
+        let shortSize = short.fittingSize
+        #expect(shortSize.width > 120 && shortSize.width < 380)
+        #expect(shortSize.height >= 34 && shortSize.height <= 40)
+
+        let long = "type \"I found a UI issue with the approval prompt: when the follow-up text is long, it takes up the entire bar and leaves no room for the Approve button. Can you keep the button visible?\""
+        for summary in [long, String(repeating: "x", count: 400)] {
+            let size = FirstClickHostingView(rootView: ConfirmPill(
+                summary: summary, remaining: 10, total: 10, onApprove: { _ in }, onCancel: {})).fittingSize
+            #expect(size.width <= ConfirmPill.defaultMaxWidth + 1)
+            #expect(size.width > shortSize.width)
+            #expect(size.height <= 72)
+        }
+    }
+
+    @Test func maxPillWidthFitsNarrowAndDegenerateScreens() {
+        #expect(OverlayLayout.maxPillWidth(for: 1512) == ConfirmPill.defaultMaxWidth)
+        #expect(OverlayLayout.maxPillWidth(for: 240) == 224)
+        for width: CGFloat in [0, 8, 16] {
+            #expect(OverlayLayout.maxPillWidth(for: width) == 0)
+        }
+    }
+
+    @Test func overlayLayoutClampsPillInsideScreenBounds() {
+        let screen = CGSize(width: 1512, height: 982)
+        let maxW = OverlayLayout.maxPillWidth(for: screen.width)
+        let pill = CGSize(width: maxW, height: 48)
+        let right = OverlayLayout.pillCenter(around: CGPoint(x: 1490, y: 400), pillSize: pill, maxWidth: maxW, screenSize: screen)
+        #expect(right.x + pill.width / 2 <= screen.width - OverlayLayout.edgeInset + 0.01)
+        let left = OverlayLayout.pillCenter(around: CGPoint(x: 20, y: 400), pillSize: pill, maxWidth: maxW, screenSize: screen)
+        #expect(left.x - pill.width / 2 >= OverlayLayout.edgeInset - 0.01)
+        let bottom = OverlayLayout.pillCenter(around: CGPoint(x: 750, y: 950), pillSize: pill, maxWidth: maxW, screenSize: screen)
+        #expect(bottom.y < 950)
+        #expect(bottom.y + pill.height / 2 <= screen.height - OverlayLayout.edgeInset + 0.01)
+        // A pill flipped above the companion near the bottom edge clears the pointer.
+        let pointer = CGPoint(x: 900, y: 960)
+        let center = CGPoint(x: pointer.x + Theme.Buddy.restOffset.width + Theme.Buddy.tipToCenter.width,
+                             y: pointer.y + Theme.Buddy.restOffset.height + Theme.Buddy.tipToCenter.height)
+        let flipped = OverlayLayout.pillCenter(around: center, pillSize: pill, maxWidth: maxW, screenSize: screen)
+        #expect(flipped.y + pill.height / 2 <= pointer.y - 12 + 0.01)
+    }
 }
