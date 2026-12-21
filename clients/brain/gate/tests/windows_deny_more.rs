@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -28,6 +28,16 @@ const DENIED: &[&str] = &[
     r"Clear-Content -Path C:\tmp\proof -Force",
     r#"powershell -c "Clear-Content C:\tmp\proof""#,
     r"Get-ChildItem *.log | %{ Clear-Content $_ }; echo ok",
+    // PowerShell 7 switches after two dashes (#1304).
+    r"pwsh --enc SQBFAFgA",
+    r"pwsh -NoProfile --encodedcommand SQBFAFgA",
+    r"pwsh --NoProfile --enc SQBFAFgA",
+    r"powershell --ec SQBFAFgA",
+    r"pwsh --Command Remove-Item -Recurse C:\x",
+    r"pwsh --NoProfile --Command del C:\x",
+    r"pwsh --ExecutionPolicy Bypass --Command del C:\x",
+    r"powershell --Command format C:",
+    r"pwsh --Command Stop-Computer",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -44,6 +54,10 @@ const ALLOWED: &[&str] = &[
     r"Set-Content C:\tmp\notes.txt 'hello'",
     r"echo Clear-Content C:\tmp\proof",
     r"clc",
+    r"pwsh --Version",
+    r"pwsh -NoProfile --Command Get-Content x.txt -Encoding utf8",
+    r"pwsh --NoProfile --Command Get-Content x.txt -Encoding utf8",
+    r"pwsh --Command Write-Output hello",
     "git status",
 ];
 
@@ -55,6 +69,8 @@ const UNITS: &[&str] = &[
     "${a}",
     "$a",
     "clear-content",
+    r"pwsh --",
+    r"pwsh --x ",
 ];
 
 #[test]

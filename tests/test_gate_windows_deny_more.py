@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -41,6 +41,16 @@ DENIED = [
     "Clear-Content -Path C:\\tmp\\proof -Force",
     'powershell -c "Clear-Content C:\\tmp\\proof"',
     "Get-ChildItem *.log | %{ Clear-Content $_ }; echo ok",
+    # PowerShell 7 switches after two dashes (#1304).
+    "pwsh --enc SQBFAFgA",
+    "pwsh -NoProfile --encodedcommand SQBFAFgA",
+    "pwsh --NoProfile --enc SQBFAFgA",
+    "powershell --ec SQBFAFgA",
+    "pwsh --Command Remove-Item -Recurse C:\\x",
+    "pwsh --NoProfile --Command del C:\\x",
+    "pwsh --ExecutionPolicy Bypass --Command del C:\\x",
+    "powershell --Command format C:",
+    "pwsh --Command Stop-Computer",
 ]
 
 ALLOWED = [
@@ -57,11 +67,15 @@ ALLOWED = [
     "Set-Content C:\\tmp\\notes.txt 'hello'",
     "echo Clear-Content C:\\tmp\\proof",
     "clc",
+    "pwsh --Version",
+    "pwsh -NoProfile --Command Get-Content x.txt -Encoding utf8",
+    "pwsh --NoProfile --Command Get-Content x.txt -Encoding utf8",
+    "pwsh --Command Write-Output hello",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content"]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x "]
 
 
 @pytest.mark.parametrize("text", DENIED)
