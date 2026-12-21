@@ -1583,7 +1583,9 @@ def cmd_replay(args) -> int:
             fields = {k: ev.get(k) for k in ActionTiming.__dataclass_fields__}
             timings.append(ActionTiming(**fields))
         elif kind == "run_done":
-            emit(f"[{ev['t']:7.3f}] {ev['status']}: {ev.get('summary', '')}")
+            # A failed run can log an empty summary with the reason in "error".
+            detail = ev.get("summary") or ev.get("error") or ""
+            emit(f"[{ev['t']:7.3f}] {ev['status']}: {detail}")
     if timings:
         emit("\n" + timing_table(timings))
     return 1 if incomplete else 0

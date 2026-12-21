@@ -85,3 +85,13 @@ def test_replay_error_with_unencodable_path(tmp_path):
         assert main(["replay", str(path)]) == 1
         message = buf.getvalue().decode("cp1252")
     assert r"\u4f60\u597d.jsonl" in message and "line 1" in message
+
+
+def test_replay_shows_the_error_of_a_failed_run_with_no_summary(tmp_path, capsys):
+    log = tmp_path / "run.jsonl"
+    log.write_text(
+        json.dumps({"type": "run_done", "t": 1.0, "status": "error", "summary": "", "error": "model timed out"}) + "\n",
+        encoding="utf-8",
+    )
+    main(["replay", str(log)])
+    assert "error: model timed out" in capsys.readouterr().out
