@@ -93,6 +93,14 @@ def test_a_releases_answer_that_is_not_a_list_is_an_error_not_up_to_date(gh, fee
         update.check("0.2.0", "macos-arm64", feed(gh, keys))
 
 
+@pytest.mark.parametrize("assets", [7, "x", [{"name": ["a"]}, {"name": {}}]])
+def test_a_release_with_malformed_assets_is_skipped(assets):
+    good = {"tag_name": "v9.0.0", "draft": False, "prerelease": False,
+            "assets": [{"name": update.MANIFEST_NAME}, {"name": update.SIGNATURE_NAME}]}
+    bad = {"tag_name": "v10.0.0", "draft": False, "prerelease": False, "assets": assets}
+    assert update.pick_release([bad, good], (0, 1, 0)) is good
+
+
 def test_newest_of_several_picked_and_bad_tags_skipped(gh, feed_dir, key):
     priv, keys = key
     for v in ("0.3.0", "0.10.0", "0.4.1"):
