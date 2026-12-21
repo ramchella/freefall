@@ -268,9 +268,30 @@ def _perm_checks_macos() -> list[tuple[str, str, str]]:
     return rows
 
 
+def _perm_checks_linux() -> list[tuple[str, str, str]]:
+    """Linux has no TCC-style permission prompts, and this brain has no Linux
+    capture or input of its own: the Freefall Linux client does both."""
+    rows = [
+        ("Screen capture", "not here", "the Freefall Linux client captures (X11, or the desktop portal on Wayland)"),
+        ("Input injection", "not here", "the Freefall Linux client types and clicks (X11 XTEST, or the portal)"),
+    ]
+    try:
+        import sounddevice  # noqa: F401
+    except ImportError:
+        rows.append(("Microphone", "not checked", "--voice needs pip install 'freefall[voice]'"))
+    except Exception:  # PortAudio missing or broken; doctor must still finish.
+        rows.append(("Microphone", "unavailable", "--voice could not load PortAudio"))
+    else:
+        rows.append(("Microphone", "not checked", "--voice (no permission prompt on Linux)"))
+    return rows
+
+
 def _perm_checks() -> list[tuple[str, str, str]]:
     if sys.platform == "win32":
         return _perm_checks_windows()
+    if sys.platform.startswith("linux"):
+        # Not the macOS checks: those print a Quartz error and macOS settings fixes.
+        return _perm_checks_linux()
     return _perm_checks_macos()
 
 
