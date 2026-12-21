@@ -771,8 +771,9 @@ public final class ClientSession {
         }
         // A session with a target app answers about that target only (in
         // Private mode, the process the capture is bound to); the query's own
-        // `app` is ignored.
-        let target = config.targetApp ?? q.app
+        // `app` is ignored: without a session target the read is the frontmost
+        // app's, never another app the query names (upstream #2274).
+        let target = config.targetApp
         let bound = config.isPrivate ? capturer?.bound : nil
         let mapping = latest
         let t0 = Date()
