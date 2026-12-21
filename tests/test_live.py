@@ -536,7 +536,8 @@ def test_provider_disconnect_releases_live_session_for_restart():
 
 @pytest.mark.parametrize("text", ["draft notes", "scroll down"])
 @pytest.mark.parametrize("disconnect", [False, True])
-def test_live_close_finishes_cancelled_delegate(monkeypatch, text, disconnect):
+@pytest.mark.parametrize("in_flight", [False, True])
+def test_live_close_finishes_cancelled_delegate(monkeypatch, text, disconnect, in_flight):
     from freefall.providers.fake import FakeProvider
 
     monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: FakeProvider(script="wait 100\n"))
@@ -558,17 +559,58 @@ def test_live_close_finishes_cancelled_delegate(monkeypatch, text, disconnect):
         try:
             await s.live_start()
             agent = s.live
-            await agent.tool_task("delegate", text)
-            await sent.wait()
+            assert (await agent.tool_task("delegate", text))["ok"]
+            # Without this wait, close runs before the job or its watcher gets a turn.
+            if in_flight:
+                await sent.wait()
             if disconnect:
                 await agent.backend.q.put(LiveEvent("closed"))
                 await agent.loops[0]
             else:
                 await s.live_stop()
             await asyncio.wait({s.job})
+            assert sent.is_set() == in_flight
             assert s.job.cancelled() and s.tasks.active() is None
-            assert states == ["active", "stopped"]
+            # Closed before the job's first step: no "active" update was ever sent.
+            assert states == (["active", "stopped"] if in_flight else ["stopped"])
             assert s.current is None and not s.turn_busy() and not s.pending
+            assert s.status == "Listening"
+        finally:
+            await s.close()
+
+    asyncio.run(asyncio.wait_for(run(), 2))
+
+
+@pytest.mark.parametrize(("text", "code"), [("draft notes", "timeout"), ("click", "instant")])
+def test_live_close_while_reporting_delegate_error(text, code):
+    # Upstream #947: Live closing while the job's error handler is still
+    # sending its reply left the task active and the label on Thinking.
+    async def run():
+        s, _ = local_session()
+        if code == "timeout":
+            s.fresh_after = s.ring.newest().t  # Time out waiting for a newer frame.
+            s.cfg.max_seconds = 0
+        # A click without a pointer fails before the first task update.
+        sending = asyncio.Event()
+        updates = []
+
+        async def emit(kind, **data):
+            if kind == "error" and data["code"] == code:
+                sending.set()
+                await asyncio.Event().wait()
+            elif kind == "task.updated":
+                updates.append(data)
+
+        s.local, s.ws, s.emit = False, object(), emit
+        try:
+            await s.live_start()
+            assert (await s.live.tool_task("delegate", text))["ok"]
+            await sending.wait()
+            await s.live_stop()
+            await asyncio.wait({s.job})
+            assert s.job.cancelled()
+            assert s.current is None and s.tasks.active() is None
+            assert [u["state"] for u in updates] == (["active", "stopped"] if code == "timeout" else ["stopped"])
             assert s.status == "Listening"
         finally:
             await s.close()

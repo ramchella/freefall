@@ -1161,7 +1161,7 @@ class Session:
         self.current = t.id
         if not routine and user and self.private_capture and "routines" in self.capabilities and not b.cfg.guide:
             b.recording = Recording(t.title, self.target_app)
-        self.job = asyncio.create_task(self.plan(b, t, routine))
+        self._start_job(self.plan, b, t, routine)
         return self.describe(t)
 
     def note_frames_held(self, reason):
@@ -1230,13 +1230,36 @@ class Session:
             self.fresh_after = None
             return
 
-    async def _cancelled_job(self, t):
-        # Closing Live can cancel a job through its delegate watcher.
-        # Explicit Stop and session shutdown already finish it in stop().
-        if self.stopping or self.job is not asyncio.current_task() or self.current != t.id:
+    def _start_job(self, run, *args):
+        """Run a task's plan or instant command as the session job. A
+        cancellation anywhere in it, including inside an error handler that
+        is still sending its reply, finishes the task (_cancelled_job)."""
+
+        async def job():
+            self._job_started = True
+            try:
+                await run(*args)
+            except asyncio.CancelledError:
+                await self._cancelled_job(asyncio.current_task())
+                raise
+
+        self._job_started = False
+        self.job = asyncio.create_task(job())
+
+    async def cancel_delegate(self, job: asyncio.Task) -> None:
+        """Closing Live cancels the job its delegate started. A job cancelled
+        before its first step never runs its handler, so finish it here."""
+        if self.stopping or self.job is not job:
             return
-        self.stopped.add(t.id)
-        self.tasks.done(t.id)
+        if job.cancel() and not self._job_started:
+            await self._cancelled_job(job)
+
+    async def _cancelled_job(self, job: asyncio.Task | None) -> None:
+        # Explicit Stop and session shutdown already finish the task in stop().
+        if self.stopping or self.job is not job or self.current is None:
+            return
+        self.stopped.add(self.current)
+        self.tasks.done(self.current)
         self.current = None
         with suppress(Exception):  # a disconnected client must not mask cancellation
             await self.label("Listening")
@@ -1334,9 +1357,6 @@ class Session:
             self.tasks.note(message, t.id)
             log(f"task {t.id} timeout: {message}")
             await self.emit("error", code="timeout", message=message)
-        except asyncio.CancelledError:
-            await self._cancelled_job(t)
-            raise
         except AgentActing as exc:
             # Another run acts on this computer (safety/acting.py).
             self.stopped.add(t.id)
@@ -1387,7 +1407,7 @@ class Session:
         self.stopped.discard(t.id)
         self.asked.discard(t.id)
         self.current = t.id
-        self.job = asyncio.create_task(self.run_instant(t, intent, decider))
+        self._start_job(self.run_instant, t, intent, decider)
         return self.describe(t)
 
     def pointer_px(self, frame):
@@ -1468,9 +1488,6 @@ class Session:
             self.stopped.add(t.id)
             self.tasks.note(message, t.id)
             await self.emit("error", code="timeout", message=message)
-        except asyncio.CancelledError:
-            await self._cancelled_job(t)
-            raise
         except Exception as exc:
             status = "error"
             await self.task_crashed(t, exc)

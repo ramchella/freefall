@@ -310,6 +310,7 @@ class LiveAgent:
         self.metrics = LiveMetrics()
         self.refs: dict[str, Found] = {}
         self.tasks: set[asyncio.Task] = set()
+        self._delegate: asyncio.Task | None = None  # the session job a delegate started
         self._tool_tasks: dict[str, asyncio.Task] = {}
         self._cancelled_calls: set[str] = set()
         # Answers to finished calls by id (the newest 64): a call the
@@ -387,6 +388,8 @@ class LiveAgent:
         others = [t for t in self.loops if t is not asyncio.current_task()]
         for t in others:
             t.cancel()
+        if self._delegate is not None:
+            await self.s.cancel_delegate(self._delegate)
         await asyncio.gather(*others, return_exceptions=True)
         await self.backend.close()
 
@@ -1126,7 +1129,8 @@ class LiveAgent:
                 t = await s.start(text, user=False)
             except ValueError as exc:
                 return {"ok": False, "error": str(exc)}
-            watcher = asyncio.create_task(self._watch_delegate(t["task_id"]))
+            self._delegate = s.job
+            watcher = asyncio.create_task(self._watch_delegate(t["task_id"], s.job))
             self.tasks.add(watcher)
             watcher.add_done_callback(self.tasks.discard)
             return {
@@ -1144,10 +1148,10 @@ class LiveAgent:
             return {"ok": True}
         return {"ok": True, "tasks": [s.describe(t) for t in s.tasks.recent(8)]}
 
-    async def _watch_delegate(self, task_id: int) -> None:
-        job = self.s.job
+    async def _watch_delegate(self, task_id: int, job: asyncio.Task | None) -> None:
+        # Only the session cancels the job (Stop, or Live closing), never the watcher.
         if job is not None:
-            await asyncio.gather(job, return_exceptions=True)
+            await asyncio.shield(asyncio.gather(job, return_exceptions=True))
         d = self.s.describe(self.s.tasks.get(task_id))
         await self._diagnostic("planner_result", outcome=d["state"])
         note = (d.get("notes") or [""])[-1]
