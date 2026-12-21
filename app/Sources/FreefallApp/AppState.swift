@@ -83,6 +83,25 @@ enum TaskBook {
         }
     }
 
+    /// Settles the unfinished runs of other brain sessions as stopped. A run
+    /// is only ever reported by the session that started it (every
+    /// connection is a new session), so one left active or queued when the
+    /// app or the brain quit mid-task would otherwise stay unfinished in
+    /// History forever. Returns whether anything changed.
+    @discardableResult
+    static func settleStale(session: String?, note: String, in tasks: inout [TaskRecord], now: Date = Date()) -> Bool {
+        let prefix = run(session: session, task: "")
+        var changed = false
+        for i in tasks.indices where tasks[i].state == "active" || tasks[i].state == "queued" {
+            if session != nil, tasks[i].run?.hasPrefix(prefix) ?? false { continue }
+            tasks[i].state = "stopped"
+            tasks[i].ended = tasks[i].ended ?? now
+            tasks[i].notes.append(note)
+            changed = true
+        }
+        return changed
+    }
+
     /// The active task of this session (never a stale record from history).
     static func activeIndex(session: String?, in tasks: [TaskRecord]) -> Int? {
         let prefix = run(session: session, task: "")
@@ -737,7 +756,14 @@ final class AppState: ObservableObject {
         return "\(p.name) needs a key. Paste it in Settings > Models."
     }
 
-    var current: TaskRecord? { tasks.first { $0.state == "active" } }
+    /// The running task of the connected brain session. History can still
+    /// say "active" for a run of an earlier session (a disconnect, or a quit
+    /// mid-task); that run is never shown under Now, where Stop cannot reach it.
+    var current: TaskRecord? {
+        guard status == .connected, let brainSession,
+              let i = TaskBook.activeIndex(session: brainSession, in: tasks) else { return nil }
+        return tasks[i]
+    }
     var recent: [TaskRecord] { Array(tasks.filter { $0.state != "active" }.prefix(3)) }
 
     // MARK: - Session
@@ -998,6 +1024,10 @@ final class AppState: ObservableObject {
                                                  "capture": self.captureMode.rawValue, "private_app": self.sharedApp ?? "",
                                                  "planner": created.provider ?? "unknown"])
             self.brainSession = created.session
+            if TaskBook.settleStale(session: created.session, note: "Stopped: the brain session that ran this ended.",
+                                    in: &self.tasks) {
+                HistoryStore.save(self.tasks, session: created.session)
+            }
             self.brainReportsVoiceLocal = created.voice_local
             self.brainReportsDecider = created.decider
             // An older brain reports its planner and checker but not `stt`:

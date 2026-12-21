@@ -96,3 +96,46 @@ private func step(_ id: String, _ line: String) -> Step {
     #expect(!tasks.contains { $0.id == "stale" })
     #expect(tasks.contains { $0.title == "B" && $0.state == "active" })
 }
+
+/// Upstream #1862, #2675: a run left active by an earlier session is
+/// settled when a new session connects; this session's runs are kept.
+@Test func anotherSessionsUnfinishedRunIsSettledAsStopped() {
+    let start = Date(timeIntervalSince1970: 1000), now = Date(timeIntervalSince1970: 2000)
+    var tasks = [
+        TaskRecord(id: "mine", run: "s_b/1", title: "Mine", state: "active", started: start, mode: "guide"),
+        TaskRecord(id: "old", run: "s_a/1", title: "Old", state: "active", started: start, mode: "guide"),
+        TaskRecord(id: "queued", run: "s_a/2", title: "Queued", state: "queued", started: start, mode: "guide"),
+        TaskRecord(id: "legacy", title: "Legacy", state: "active", started: start, mode: "guide"),
+        TaskRecord(id: "done", run: "s_a/3", title: "Done", state: "done", started: start, ended: start, mode: "guide"),
+    ]
+    #expect(TaskBook.settleStale(session: "s_b", note: "ended", in: &tasks, now: now))
+    #expect(tasks.map(\.state) == ["active", "stopped", "stopped", "stopped", "done"])
+    #expect(tasks[1].ended == now && tasks[1].notes == ["ended"])
+    #expect(tasks[4].ended == start && tasks[4].notes.isEmpty)
+    #expect(!TaskBook.settleStale(session: "s_b", note: "ended", in: &tasks, now: now))
+}
+
+/// Upstream #1032: Now shows only the connected session's running task.
+@MainActor
+@Test func currentTaskIgnoresUnfinishedRunsFromPreviousSessions() throws {
+    let suite = "ai.freefall.app.current-task-tests-\(UUID().uuidString)"
+    let store = try #require(UserDefaults(suiteName: suite))
+    defer { store.removePersistentDomain(forName: suite) }
+    let state = AppState(store: store)
+    let old = TaskRecord(id: "old", run: "s_a/1", title: "Interrupted", state: "active", started: Date(), mode: "guide")
+    let legacy = TaskRecord(id: "1", title: "Legacy", state: "active", started: Date(), mode: "guide")
+    state.tasks = [old, legacy]
+    state.status = .connected
+    state.brainSession = nil
+    #expect(state.current == nil)
+    state.brainSession = "s_a"
+    #expect(state.current?.id == old.id)
+    state.status = .unreachable("disconnected")
+    #expect(state.current == nil)
+    state.brainSession = "s_b"
+    state.status = .connected
+    #expect(state.current == nil)
+    TaskBook.update(TaskUpdated(taskID: "1", state: "active", title: "New"),
+                    session: state.brainSession, mode: "guide", in: &state.tasks)
+    #expect(state.current?.run == "s_b/1")
+}
