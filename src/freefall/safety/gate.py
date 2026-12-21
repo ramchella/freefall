@@ -1629,7 +1629,9 @@ UNKNOWN_FOCUS = "the focused element is unknown"
 # Linux "field". Never a secure field (the Mac client reports one as
 # AXSecureTextField), a Windows "combobox" (a drop-down list) or a "document"
 # (a browser page is one).
-TYPING_FOCUS_ROLES = frozenset({"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "field"})
+# Mac roles only: the Rust clients' generic "field" carries no secure flag in its
+# focus report (a Linux password field maps to it), so it never counts (review).
+TYPING_FOCUS_ROLES = frozenset({"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"})
 FOCUS_VERIFIED = "focus verified"
 
 

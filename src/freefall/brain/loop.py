@@ -1034,7 +1034,7 @@ class Brain:
         editable text input has it, check the line again with that focus
         (`focus_verified`); the risk score and every other floor still apply.
         Otherwise the line asks as assessed."""
-        if not plain_typed_text(cmd) or self._stopping():
+        if not plain_typed_text(cmd) or self._stopping() or not self.focus_reaches_keys():
             return assessed
         focus = await self.read_focus()
         if not self.gate.focus_verified(cmd, focus, plan.get("held", ())) or self._stopping():
@@ -1053,6 +1053,11 @@ class Brain:
         )
         self._log("focus_check", verb=cmd.verb, outcome="verified", role=focus.get("role"), verdict=again.action)
         return again
+
+    def focus_reaches_keys(self) -> bool:
+        """The focus report is about the app the keys go to. Locally (the CLI)
+        both are this computer's front app."""
+        return True
 
     def _note_focus_moved(self) -> None:
         """A line that may have moved keyboard focus just ran: older focus

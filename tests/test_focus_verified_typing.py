@@ -52,7 +52,6 @@ def verdict(line, focus=None, **kw):
         dict(role="AXSearchField", title="Search"),
         dict(role="AXComboBox", title="Assignee"),
         dict(role="AXTextArea"),  # an unnamed contenteditable is still a text input
-        dict(role="field", title="Subject"),  # Windows / Linux
     ],
 )
 def test_spaced_text_into_a_reported_text_input_runs_and_says_why(focus):
@@ -69,6 +68,7 @@ def test_without_a_report_spaced_text_still_asks():
     "focus",
     [
         dict(role="AXSecureTextField", title="Password"),
+        dict(role="field", title="Subject"),  # Windows / Linux: no secure flag in the report (review)
         dict(role="AXSecureTextField"),
         dict(role="AXTextField", subrole="AXSecureTextField"),
         dict(role="AXButton", title="OK"),
@@ -218,3 +218,19 @@ def test_a_client_without_focus_reports_still_asks(monkeypatch):
     ran, asked, _ = asyncio.run(replay(monkeypatch, SENTENCES, COMMENT, report_before=False, capability=False))
     assert asked and asked[0].endswith(f"({UNKNOWN_FOCUS})"), asked
     assert ran == [], ran
+
+
+def test_focus_counts_only_for_the_app_the_keys_reach():
+    """Review: in Background with no target app, keys go to the app under the
+    pointer or last clicked, not the front app whose focus the client reports."""
+    from types import SimpleNamespace
+
+    from freefall.server.dispatch import SessionBrain
+
+    def reaches(mode, target, private):
+        s = SimpleNamespace(mode=mode, target_app=target, private_capture=private)
+        return SessionBrain.focus_reaches_keys(SimpleNamespace(executor=SimpleNamespace(s=s)))
+
+    assert reaches("drive", None, False)
+    assert reaches("background", "ClickUp", True)
+    assert not reaches("background", None, False)

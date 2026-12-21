@@ -42,12 +42,11 @@ public enum ElectronAccessibility {
         guard let app else { return }
         let pid = app.processIdentifier
         guard pid > 0, pid != ProcessInfo.processInfo.processIdentifier else { return }
-        let key = Key(pid: pid, launched: app.launchDate?.timeIntervalSince1970)
-        let decision = claim(key) { isElectron(bundleURL: app.bundleURL) }
-        guard decision else { return }
-        let root = AXNode.application(pid: pid)
-        AXUIElementSetMessagingTimeout(root.element, 0.25)
-        record(key, ok: root.set(attribute, kCFBooleanTrue))
+        // Through the secure-field mask's ledger (review): it records the processes it
+        // switched on and turns the flag back off when the session ends, the app
+        // quits or after a crash. A write of our own here would bypass that record,
+        // and the mask would then see the flag as the app's own and leave it on.
+        SecureFieldMask.enableManualAccessibility(pid: pid)
     }
 
     /// Whether to write the attribute for `key` now: not for a process
