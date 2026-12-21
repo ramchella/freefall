@@ -255,6 +255,11 @@ mod linux {
 
     pub fn build(mode: Mode, private: Option<&str>) -> Result<Real, String> {
         let server = display::detect(&|k| std::env::var(k).ok());
+        // A build without PipeWire cannot read Wayland frames: fail before the
+        // portal opens a screen-share dialog the user would answer for nothing.
+        if server == DisplayServer::Wayland {
+            require_pipewire()?;
+        }
         let probe = ProcProbe;
         let (monitor, tx) = ChannelMonitor::new();
         // AT-SPI only in Private mode: full screen reads no app's tree, so it
@@ -363,12 +368,22 @@ mod linux {
         Ok(Box::new(pw::PipeWireFrames::start(fd, stream)?))
     }
 
+    const NO_PIPEWIRE: &str = "this build has no PipeWire support (Wayland capture); rebuild with --features pipewire";
+
+    pub(super) fn require_pipewire() -> Result<(), String> {
+        if cfg!(feature = "pipewire") {
+            Ok(())
+        } else {
+            Err(NO_PIPEWIRE.into())
+        }
+    }
+
     #[cfg(not(feature = "pipewire"))]
     fn frame_source(
         _fd: zbus::zvariant::OwnedFd,
         _stream: &crate::portal::Stream,
     ) -> Result<Box<dyn portal_dbus::FrameSource>, String> {
-        Err("this build has no PipeWire support (Wayland capture); rebuild with --features pipewire".into())
+        Err(NO_PIPEWIRE.into())
     }
 }
 
@@ -379,6 +394,12 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn wayland_is_refused_up_front_only_without_pipewire() {
+        assert_eq!(linux::require_pipewire().is_ok(), cfg!(feature = "pipewire"));
     }
 
     #[test]
