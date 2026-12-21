@@ -28,8 +28,12 @@ from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connect
     "text, kind, extra",
     [
         ("scroll down", "scroll", dict(dy=360)),
+        ("type ‘hello’", "type", dict(text="hello")),
+        ("type ‘don’t’", "type", dict(text="don't")),
         ("Scroll up 5", "scroll", dict(dy=-600)),
         ("scroll down by 2 notches", "scroll", dict(dy=240)),
+        ("scroll down 2 lines", "scroll", dict(dy=80)),
+        ("scroll up 1 line", "scroll", dict(dy=-40)),
         ("scroll down a bit", "scroll", dict(dy=120)),
         ("scroll up a lot", "scroll", dict(dy=-960)),
         ("please scroll down.", "scroll", dict(dy=360)),
@@ -75,6 +79,8 @@ from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connect
         ("open Safari", "open", dict(text="Safari")),
         ("open\tSafari", "open", dict(text="Safari")),
         ("open\u00a0Safari", "open", dict(text="Safari")),
+        ("open Messages", "open", dict(text="Messages")),
+        ("open the Messages app", "open", dict(text="Messages")),
         ("open the Downloads folder", "open", dict(text="Downloads")),
         ("open System Settings", "open", dict(text="System Settings")),
         ("open ~/Projects", "open", dict(text="~/Projects")),
@@ -93,6 +99,12 @@ def test_grammar_matches(text, kind, extra):
         "find the cheapest flight to Lisbon",
         "open settings and turn on dark mode",
         "open the file in Preview",
+        "open the first Gmail message",
+        "open first Gmail message",
+        "open the latest email",
+        "open the result",
+        "open unread messages",
+        "open first result",
         "type a reply to Anna",
         "type thanks, see you then",
         "press the blue button",
@@ -555,6 +567,115 @@ def test_again_repeats_the_last_scroll_and_click_uses_the_pointer(monkeypatch):
     asyncio.run(run())
 
 
+class ClickingPlanner:
+    """A stand-in planner: clicks once for "pick the pricing result", else
+    just answers. `tasks` records each task it was asked to plan."""
+
+    name = "fake:test"
+    timing = None
+
+    def __init__(self):
+        self.tasks = []
+        self.clicked = False
+
+    async def stream(self, messages, *a, **kw):
+        text = messages[-1].content
+        self.tasks.append(text.split("Task: ", 1)[-1].split("\n", 1)[0])
+        if "pick the pricing result" in text and not self.clicked:
+            self.clicked = True
+            yield 'click 10 10\ndone "opened"\n'
+        else:
+            yield 'done "answered"\n'
+
+
+async def request(ws, s, text, refuse_clicks=False):
+    """Send one typed request, ack what the client is asked to run, and return
+    those lines once the task ends."""
+    lines = []
+    await send(ws, "input.text.append", text=text, pointer=dict(x=110, y=60))
+    async with asyncio.timeout(5):
+        while True:
+            event = json.loads(await ws.recv())
+            if event["type"] == "computer.commands":
+                for c in event["data"]["cmds"]:
+                    lines.append(c["line"])
+                    refused = refuse_clicks and c["line"].startswith("click")
+                    await ack(ws, c, ok=not refused, error="stale_target" if refused else None)
+                    if refused:  # the planner looks again at a newer frame
+                        seq = s.ring.newest().seq + 1
+                        await ws.send(frame(seq))
+                        await send(ws, "media.frame.meta", seq=seq, display=7)
+            data = event["data"]
+            if event["type"] == "task.updated" and data["title"] == text and data["state"] != "active":
+                break
+    while s.job and not s.job.done():
+        await asyncio.sleep(0)
+    return lines
+
+
+AGAIN_AFTER = {
+    # case: (requests between "scroll down" and the repeat, repeat phrase, seconds later, replays the scroll)
+    "right after": ([], "again", 0, True),
+    "after 16 s": ([], "again", 16, False),
+    "after a planner click": (["pick the pricing result"], "again", 0, False),
+    "after a click that failed": (["pick the pricing result!refuse"], "again", 0, False),
+    "after a key": (["press tab"], "again", 0, False),
+    "after typed text": (['type "hello"'], "again", 0, False),
+    "a little more after a click": (["pick the pricing result"], "a little more", 0, False),
+    "keep going after a click": (["pick the pricing result"], "keep going", 0, False),
+    # The planner only answered: no input went out, so the scroll still repeats.
+    "after a request that sent no input": (["summarize this page"], "again", 0, True),
+}
+
+
+@pytest.mark.parametrize("case", list(AGAIN_AFTER))
+def test_again_repeats_a_scroll_only_while_no_other_input_went_out(monkeypatch, case):
+    """Once a click, key or typed text has gone out (even a refused one), the
+    scroll is not what the user is looking at any more: "again" goes to the
+    planner, which sees the screen."""
+    between, phrase, later, replays = AGAIN_AFTER[case]
+    net = NoNetwork(monkeypatch)
+    planner = ClickingPlanner()
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *a, **kw: planner)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")  # stand-in planner: a task's start checks that one is set
+
+    async def run():
+        async with client("dry-run", decider="fake") as (ws, s):
+            assert await request(ws, s, "scroll down") == ["scroll 20 20 0 360"]
+            for text in between:
+                await request(ws, s, text.removesuffix("!refuse"), refuse_clicks=text.endswith("!refuse"))
+            if later:
+                now = s.clock.now
+                monkeypatch.setattr(s.clock, "now", lambda: now() + later)
+            planned = len(planner.tasks)
+            return await request(ws, s, phrase), planner.tasks[planned:]
+
+    lines, planned = asyncio.run(run())
+    if replays:
+        assert lines == ["scroll 20 20 0 360"] and planned == []
+    else:
+        assert not any(line.startswith("scroll") for line in lines)
+        assert planned == [phrase]
+    assert [c for c in net.calls if c[0] != "model"] == []
+
+
+def test_another_page_after_a_click_is_a_page_not_the_old_scroll(monkeypatch):
+    NoNetwork(monkeypatch)
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *a, **kw: ClickingPlanner())
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+
+    async def run():
+        async with client("dry-run", decider="fake") as (ws, s):
+            await request(ws, s, "scroll down 5")
+            right_after = await request(ws, s, "another page")
+            await request(ws, s, "pick the pricing result")
+            return right_after, await request(ws, s, "another page")
+
+    right_after, after_click = asyncio.run(run())
+    assert right_after == ["scroll 20 20 0 600"]  # the same scroll again
+    assert len(after_click) == 1 and after_click[0].startswith("scroll ") and after_click != right_after
+
+
 def test_spoken_click_lands_at_the_pointer_from_push_to_talk(monkeypatch):
     """Voice: synthesized PCM and a fake recognizer, never the microphone."""
     NoNetwork(monkeypatch)
@@ -851,3 +972,97 @@ def test_a_spoken_click_keeps_its_pointer_while_it_is_transcribed(monkeypatch):
             await asyncio.wait_for(s.job, 2)
 
     asyncio.run(run())
+@pytest.mark.parametrize(
+    ("text", "keys", "line"),
+    [
+        ("press cmd++", ("cmd", "+"), "press cmd++"),
+        ("press plus", ("+",), "press plus"),
+        ("press cmd + shift + t", ("cmd", "shift", "t"), "press cmd+shift+t"),
+        ("press ctrl+f 4", ("control", "f", "4"), "press control+f+4"),
+        ("press ctrl+f 4++", ("control", "f", "4", "+"), "press control+f+4++"),
+    ],
+)
+def test_press_keeps_a_literal_plus_key(text, keys, line):
+    # upstream #1161, #2293: "press cmd +" posted a bare cmd (the Windows key opens Start).
+    intent = instant.match(text, platform="macos")
+    assert intent is not None and intent.keys == keys
+    assert instant.plan(intent, 640, 400) == [line]
+    parsed = parse_line(line)
+    assert isinstance(parsed, Command) and parsed.args["keys"] == list(keys)
+
+
+# A spoken "cmd +" reads as an unfinished "cmd+" (main): it goes to the model
+# rather than pressing a bare modifier.
+@pytest.mark.parametrize(
+    "text",
+    ["press +", "press cmd +", "press ctrl +", "press cmd+++", "press +cmd++", "press cmd++shift++", "press a b c d e f"],
+)
+def test_press_with_an_empty_or_extra_key_goes_to_the_model(text):
+    assert instant.match(text, platform="macos") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'type "Ada" then press Tab and type "Lovelace"',
+        'type "Ada" into "First Name"',
+        "type ‘Ada’ into ‘First Name’",
+        "type 'Ada' into John's 'First Name'",
+        r'type "Say \"yes\"" then type "no"',
+        "type “Ada”, THEN type “Lovelace”",
+    ],
+)
+def test_two_quoted_values_with_a_task_between_go_to_the_model(text):
+    # upstream #869: the first and last quote were paired, so this typed 'Ada" then press Tab ...'.
+    assert instant.match(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "typed"),
+    [
+        ('type "Meet at 5, then call"', "Meet at 5, then call"),
+        ("type 'Don't stop, we'll call'", "Don't stop, we'll call"),
+        ('type "Say "yes" and "no""', 'Say "yes" and "no"'),
+        ('type "["yes", "no"]"', '["yes", "no"]'),
+    ],
+)
+def test_one_quoted_value_with_inner_quotes_is_still_typed(text, typed):
+    intent = instant.match(text)
+    assert intent is not None and intent.kind == "type" and intent.text == typed
+
+
+@pytest.mark.parametrize("text", ["rıght click", "zoom ın", "scroll up fıve pages", "ſcroll down", "ſcroll up 2"])
+def test_unicode_command_lookalikes_fall_through(text):
+    # upstream #1675: re.I case folding read "rıght click" as a left click and "zoom ın" as zoom out.
+    assert instant.match(text, platform="macos") is None
+
+
+def test_repeat_lookalike_falls_through_after_a_scroll():
+    last = (100.0, 0, 360)
+    assert instant.match("again", last_scroll=last, now=101).kind == "repeat"
+    assert instant.match("agaın", last_scroll=last, now=101) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("RIGHT CLICK", instant.Intent("click", button="right")),
+        ("right\u00a0click", instant.Intent("click", button="right")),
+        ("Zoom In", instant.Intent("press", keys=("cmd", "="))),
+        ("Scroll Up Five Pages", instant.Intent("scroll", pages=-5.0)),
+    ],
+)
+def test_command_case_still_matches(text, expected):
+    assert instant.match(text, platform="macos") == expected
+
+
+def test_a_quoted_app_or_folder_name_still_opens():
+    """upstream #1251: open "Safari" matches like open Safari."""
+    for text, name in (
+        ('open "Safari"', "Safari"),
+        ("open 'System Settings'", "System Settings"),
+        ('open "the Downloads folder"', "Downloads"),
+        ("open \u201cActivity Monitor\u201d", "Activity Monitor"),
+    ):
+        assert instant.match(text, platform="macos") == instant.Intent("open", text=name), text
+    assert instant.match('open "the first message"', platform="macos") is None

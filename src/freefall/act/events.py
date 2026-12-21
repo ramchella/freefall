@@ -79,6 +79,29 @@ SCROLL_PX_PER_LINE = 40
 TYPE_CHUNK = 20  # CGEventKeyboardSetUnicodeString handles up to 20 UTF-16 units
 
 
+def type_chunks(text: str, limit: int = TYPE_CHUNK) -> list[str]:
+    """The `unicode` events one `type` posts: at most `limit` UTF-16 units
+    each (an emoji is two), and a CR LF never split, since the Windows
+    backend reads each event's CR LF as one Return but a CR ending one event
+    and the LF starting the next as two. Matches the Rust brain's events.rs."""
+    out: list[str] = []
+    current = ""
+    used = 0
+    i, n = 0, len(text)
+    while i < n:
+        piece = "\r\n" if text.startswith("\r\n", i) else text[i]
+        size = sum(2 if ord(ch) > 0xFFFF else 1 for ch in piece)
+        if used + size > limit and current:
+            out.append(current)
+            current, used = "", 0
+        current += piece
+        used += size
+        i += len(piece)
+    if current:
+        out.append(current)
+    return out
+
+
 def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[OSEvent]:
     """Translate one command. Mutates `held` for hold/release."""
     a = cmd.args
@@ -86,6 +109,11 @@ def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[
     v = cmd.verb
     if v in {"move", "click", "double", "scroll", "drag"} and mapping is None:
         raise ValueError("pointer command without a frame mapping")
+
+    # The executor tracks one button. A second down/up pair would forget
+    # the original hold, leaving no button to release when the task stops.
+    if held.button and v in {"click", "double", "drag"}:
+        raise ValueError(f"release mouse before {v}, or use move to drag the held button")
 
     if v == "move":
         x, y = mapping.to_global(a["x"], a["y"])
@@ -127,49 +155,35 @@ def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[
         return [OSEvent("mouse_move", x, y, flags=f), OSEvent("scroll", x, y, dx=lines_x, dy=lines_y, flags=f)]
 
     if v == "type":
-        text = a["text"]
-        evs = []
-        # Chunks are measured in UTF-16 units (an emoji is two), so none goes
-        # past what one event carries, and a CRLF is never cut in two: a
-        # Windows backend folds it into one Return per event, so split it
-        # would press Return twice.
-        start = units = 0
-        for i, char in enumerate(text):
-            width = 2 if ord(char) > 0xFFFF else 1
-            needed = 2 if text.startswith("\r\n", i) else width
-            if units + needed > TYPE_CHUNK:
-                evs.append(OSEvent("unicode", text=text[start:i], flags=f))
-                start, units = i, 0
-            units += width
-        if start < len(text):
-            evs.append(OSEvent("unicode", text=text[start:], flags=f))
-        return evs
+        return [OSEvent("unicode", text=chunk, flags=f) for chunk in type_chunks(a["text"])]
 
     if v == "press":
         keys = a["keys"]
-        mods = [k for k in keys if k in MODIFIERS]
-        mains = [k for k in keys if k not in MODIFIERS] or []
-        flags = f | flags_for(mods)
+        # A shortcut releases only the modifiers it pressed. Releasing a
+        # previous hold here would change the next command.
+        mods = [k for k in dict.fromkeys(keys) if k in MODIFIERS and k not in held.keys]
+        mains = [k for k in keys if k not in MODIFIERS]
         evs = []
-        acc = f
-        # A modifier already down from `hold` stays down: pressing it again
-        # would end with its key_up and let it go while held says it is held.
-        mods = [m for m in mods if m not in held.keys]
+        flags = f
         for m in mods:
-            acc |= flags_for([m])
-            evs.append(OSEvent("key_down", keycode=KEY_CODES[m], key=m, flags=acc))
+            flags |= flags_for([m])
+            evs.append(OSEvent("key_down", keycode=KEY_CODES[m], key=m, flags=flags))
         for k in mains:
             evs.append(OSEvent("key_down", keycode=KEY_CODES[k], key=k, flags=flags))
             evs.append(OSEvent("key_up", keycode=KEY_CODES[k], key=k, flags=flags))
-        for m in reversed(mods):
-            acc &= ~flags_for([m]) | f
-            evs.append(OSEvent("key_up", keycode=KEY_CODES[m], key=m, flags=acc))
+        while mods:
+            m = mods.pop()
+            # Left and right modifiers have distinct key codes but share a flag.
+            evs.append(OSEvent("key_up", keycode=KEY_CODES[m], key=m, flags=f | flags_for(mods)))
         return evs
 
     if v == "hold" and a["key"] == "mouse":
+        button = a.get("button", "left")
+        if held.button and held.button != button:
+            raise ValueError("release mouse before holding a different button")
         if held.button:
             return []
-        held.button = a.get("button", "left")
+        held.button = button
         return [OSEvent("mouse_down", button=held.button, flags=f)]
 
     if v == "release" and a["key"] == "mouse":

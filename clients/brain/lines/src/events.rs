@@ -11,8 +11,36 @@ use crate::mapping::Mapping;
 
 /// Pixels per scroll "line" in the screenshot space the model sees.
 pub const SCROLL_PX_PER_LINE: f64 = 40.0;
-/// UTF-16 code units per `unicode` event.
+/// UTF-16 units per `unicode` event (CGEventKeyboardSetUnicodeString's limit).
 pub const TYPE_CHUNK: usize = 20;
+
+/// The `unicode` events one `type` posts (`type_chunks`): at most
+/// [`TYPE_CHUNK`] UTF-16 units each (an emoji is two), and a CR LF never
+/// split, since a CR ending one event and the LF starting the next are typed
+/// as two Returns on Windows.
+pub fn type_chunks(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut used = 0;
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        let mut piece = String::from(ch);
+        if ch == '\r' && chars.peek() == Some(&'\n') {
+            piece.push(chars.next().unwrap_or('\n'));
+        }
+        let size: usize = piece.chars().map(char::len_utf16).sum();
+        if used + size > TYPE_CHUNK && !current.is_empty() {
+            out.push(std::mem::take(&mut current));
+            used = 0;
+        }
+        current.push_str(&piece);
+        used += size;
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
 
 /// One input event (`OSEvent`).
 #[derive(Debug, Clone, PartialEq)]
@@ -283,28 +311,14 @@ pub fn plan_events(
         }
         "type" => {
             let text = a.get("text").and_then(Value::as_str).ok_or(PlanError::Invalid)?;
-            let unicode = |part: &str| OsEvent {
-                text: Some(part.to_string()),
-                flags: f,
-                ..OsEvent::new("unicode")
-            };
-            // UTF-16 units per chunk, and a CRLF never cut in two (Python).
-            let mut evs = Vec::new();
-            let (mut start, mut units) = (0, 0);
-            for (i, ch) in text.char_indices() {
-                let width = ch.len_utf16();
-                let needed = if text[i..].starts_with("\r\n") { 2 } else { width };
-                if units + needed > TYPE_CHUNK {
-                    evs.push(unicode(&text[start..i]));
-                    start = i;
-                    units = 0;
-                }
-                units += width;
-            }
-            if start < text.len() {
-                evs.push(unicode(&text[start..]));
-            }
-            Ok(evs)
+            Ok(type_chunks(text)
+                .into_iter()
+                .map(|c| OsEvent {
+                    text: Some(c),
+                    flags: f,
+                    ..OsEvent::new("unicode")
+                })
+                .collect())
         }
         "press" => {
             let keys: Vec<&str> = a
@@ -400,4 +414,38 @@ pub fn release_all(held: &mut HeldState) -> Result<Vec<OsEvent>, PlanError> {
         evs.push(OsEvent::key("key_up", &k, held.flags())?);
     }
     Ok(evs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn units(s: &str) -> usize {
+        s.encode_utf16().count()
+    }
+
+    #[test]
+    fn type_chunks_fit_the_utf16_limit() {
+        let text = format!("{}{}x", "\u{1F600}".repeat(20), "é".repeat(21));
+        let chunks = type_chunks(&text);
+        assert_eq!(chunks.concat(), text);
+        assert!(chunks.iter().all(|c| units(c) <= TYPE_CHUNK), "{chunks:?}");
+        let ascii: Vec<usize> = type_chunks(&"a".repeat(45)).iter().map(|c| c.len()).collect();
+        assert_eq!(ascii, vec![20, 20, 5]);
+    }
+
+    #[test]
+    fn type_chunks_never_split_a_crlf() {
+        for pad in TYPE_CHUNK - 2..=TYPE_CHUNK {
+            let text = format!("{}\r\nnext", "x".repeat(pad));
+            let chunks = type_chunks(&text);
+            assert_eq!(chunks.concat(), text);
+            assert!(chunks.iter().all(|c| units(c) <= TYPE_CHUNK));
+            assert!(
+                !chunks[..chunks.len() - 1].iter().any(|c| c.ends_with('\r')),
+                "{chunks:?}"
+            );
+            assert!(!chunks[1..].iter().any(|c| c.starts_with('\n')), "{chunks:?}");
+        }
+    }
 }

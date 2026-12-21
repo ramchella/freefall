@@ -1750,7 +1750,12 @@ class Session:
             # the app the client reports in front (None when it does not say).
             app = self.input_app()
             intent = instant.match(
-                text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app
+                text,
+                last_scroll=self.last_scroll,
+                now=self.clock.now(),
+                platform=self.platform,
+                app=app,
+                private_target=self.private_capture,
             )
             # Linux Background acts on elements only, so pointer/key instant
             # lines are always refused there. Let the planner use type #N /
@@ -2814,9 +2819,13 @@ class Session:
                     await self.label("Thinking")
                 try:
                     await self.fresh()
+                    images = self.ring.latest()
+                    # Local capture keeps the last good frame after a failed
+                    # grab: never judge it as the current screen (public #771).
+                    if self.local and images and images[-1].meta.get("grab_failed"):
+                        raise ValueError("screen capture failed")
                     answers = await get_decider(self.cfg.decider, self.cfg).decide(
-                        [Question(**q) for q in args["questions"]],
-                        images=self.ring.latest(),
+                        [Question(**q) for q in args["questions"]], images=images
                     )
                 finally:
                     if thinking and self.status == "Thinking":

@@ -17,7 +17,7 @@ import asyncio
 import pytest
 from brain_host import as_brain_host
 
-from freefall.commands import LineParser, describe_command, parse_line, visible_controls
+from freefall.commands import LineParser, Rejected, describe_command, parse_line, visible_controls
 from freefall.decide.fake import FakeDecider
 from freefall.safety import gate as gate_module
 from freefall.safety import terminal_confirm
@@ -59,8 +59,12 @@ def test_the_terminal_confirmation_shows_the_whole_line(monkeypatch, brk):
 
 
 def test_a_carriage_return_cannot_draw_over_the_action():
+    # A second command after the combo is refused outright (upstream #1052).
     (cmd,) = LineParser(width=1280, height=800).feed(PAYLOAD + "\n")
-    assert describe_command(cmd) == "press return\\r[confirm] wait 1  (nothing risky). Run it? [y/N]"
+    assert isinstance(cmd, Rejected) and cmd.reason.startswith("press takes one combo")
+    # Text that names no command still parses, and shows the \r escaped.
+    (cmd,) = LineParser(width=1280, height=800).feed("press return\r[confirm] nothing risky. OK? [y/N]\n")
+    assert describe_command(cmd) == "press return\\r[confirm] nothing risky. OK? [y/N]"
 
 
 def test_quoted_text_keeps_its_line_breaks_for_the_gate_and_shows_them_escaped(monkeypatch):

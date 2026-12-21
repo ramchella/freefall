@@ -91,6 +91,17 @@ def test_same_app_matching():
     assert not same_app("Google Chrome", "Safari")
 
 
+def test_finder_in_front_is_not_an_app_the_client_opened():
+    # Public #490: with a reported kind, only a folder (or Finder) is shown by Finder.
+    assert not same_app("Safari", "Finder", "app")
+    assert not same_app("Path Finder", "Finder", "app")
+    assert same_app("Finder", "Finder", "app")
+    assert same_app("com.apple.finder", "Finder", "app")
+    assert same_app("Downloads", "Finder", "folder")
+    assert same_app("Safari", "Finder")  # an older client reports no kind: as before
+    assert same_app("Safari", "Safari", "app")
+
+
 def test_done_after_open_is_refused_while_another_app_is_in_front():
     scripts = [
         'open "Google Chrome"\ndone "Opened Google Chrome."\n',

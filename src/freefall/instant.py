@@ -16,8 +16,8 @@
     press <key chord>          -> press <chord>
     click | double click | right click   -> at the pointer
     type <text>                -> type "<text>"
-    again | a little more      -> within 15 s of a scroll: the same scroll
-                                  (a little more: half of it)
+    again | a little more      -> within 15 s of a scroll, and no other input
+                                  since: the same scroll (a little more: half of it)
     another page | one more page -> the same scroll again within 15 s, else one page down
 
 A match becomes ordinary command lines. The session runs them through the
@@ -34,6 +34,7 @@ import math
 import re
 import unicodedata
 from dataclasses import dataclass
+from pathlib import PureWindowsPath
 
 from .act.keys import command_key, parse_combo
 from .platforms import resolve_platform
@@ -43,6 +44,7 @@ from .open_links import instant_link, link_error
 
 REPEAT_WINDOW_S = 15.0
 NOTCH_PX = 120  # one scroll notch: 3 lines of 40 px in screenshot space
+LINE_PX = NOTCH_PX // 3
 DEFAULT_NOTCHES = 3
 MAX_NOTCHES = 30
 MAX_OPEN_CHARS = 60
@@ -58,27 +60,38 @@ _TASKY = re.compile(
     r"\b(and|then|in|into|on|onto|to|with|for|from|at|about|after|before|until|so|that|which|if)\b|[,;:!?]", re.I
 )
 _ARTICLE = re.compile(r"^(a|an|the|my|some|this|that|new)\b", re.I)
+# Words that name something on screen, not an app: "open the first Gmail
+# message" or "open the result" is a task for the planner (public #1944).
+_UI_TARGET = re.compile(
+    r"\b(first|second|third|fourth|fifth|last|latest|newest|oldest|top|bottom|unread|"
+    r"message|messages|email|emails|thread|threads|inbox|post|link|result|item|row|card|"
+    r"menu|sidebar|dialog|modal|dropdown|button|video|report)\b",
+    re.I,
+)
+# App names that are also such words: "open Messages" stays an app launch.
+_UI_TARGET_APPS = {"messages"}
 _OPEN_NAME = re.compile(r"^[\w .'&+~/-]+$")
 _POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+|can you\s+|could you\s+)+", re.I)
 # For trailing words (also app, folder and key below), match only the last
 # separator and strip the rest. On a miss, \s+ retries at every space in a run.
 _PLEASE_SUFFIX = re.compile(r"\splease[.!]*$", re.I)
+# The command patterns below match the lowercased request and are compiled
+# without re.I on purpose: Unicode case folding lets a dotless "ı" or long "ſ"
+# match i and s, so "rıght click" left-clicked and "zoom ın" zoomed out.
 _SCROLL = re.compile(
-    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|lines))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
-    re.I,
+    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(\d{1,3})(?:\s+(?:times|notches|steps|(lines?)))?|\s+(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more))?$",
 )
 _NUM = {"a": 1, "one": 1, "1": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 _PAGE_SCROLL = re.compile(
     r"^(?:scroll|go|move)\s+(up|down)\s+(?:by\s+)?"
     r"(?:(half)\s+(?:a\s+|of\s+a\s+)?|(a|one|two|three|four|five|\d{1,2})\s+(?:full\s+|whole\s+|entire\s+)?)"
     r"(?:page|screen)s?$",
-    re.I,
 )
-_PAGE_KEY = re.compile(r"^page\s+(up|down)$", re.I)
-_ANOTHER_PAGE = re.compile(r"^(?:another|one\s+more|next)\s+(?:full\s+)?(?:page|screen)$|^another(?:\s+one)?$", re.I)
-_TAB = re.compile(r"^(?:(?:go|switch)\s+to\s+)?(?:the\s+)?(next|previous|prev)\s+tab$", re.I)
-_ZOOM = re.compile(r"^zoom\s+(in|out)$", re.I)
-_CLICK = re.compile(r"^(?:(double|right)[\s-]+)?click(?:\s+(?:here|there|it|that))?$", re.I)
+_PAGE_KEY = re.compile(r"^page\s+(up|down)$")
+_ANOTHER_PAGE = re.compile(r"^(?:another|one\s+more|next)\s+(?:full\s+)?(?:page|screen)$|^another(?:\s+one)?$")
+_TAB = re.compile(r"^(?:(?:go|switch)\s+to\s+)?(?:the\s+)?(next|previous|prev)\s+tab$")
+_ZOOM = re.compile(r"^zoom\s+(in|out)$")
+_CLICK = re.compile(r"^(?:(double|right)[\s-]+)?click(?:\s+(?:here|there|it|that))?$")
 # Common app shortcuts, English and Spanish, by exact phrasing only: anything
 # longer ("find Jev on this page", "go back to the inbox") goes to the model.
 # Each is one key chord, so nothing is typed and no text field is involved.
@@ -97,7 +110,7 @@ _SHORTCUT_PHRASES = {
     "new_tab": r"(?:open\s+)?(?:a\s+)?new\s+tab|(?:abr[ea]\s+)?(?:una\s+)?nueva\s+pesta[nñ]a",
     "undo": r"undo(?:\s+(?:that|it|this))?|deshac(?:er|e)(?:\s+eso)?",
 }
-_SHORTCUT = re.compile("^(?:" + "|".join(f"(?P<{name}>{rx})" for name, rx in _SHORTCUT_PHRASES.items()) + ")$", re.I)
+_SHORTCUT = re.compile("^(?:" + "|".join(f"(?P<{name}>{rx})" for name, rx in _SHORTCUT_PHRASES.items()) + ")$")
 # These keys mean something else outside a browser: cmd+r is Run in Xcode and
 # Reply in Mail, cmd+[ outdents in code editors, cmd+t opens the Fonts panel
 # in Mail, cmd+f finds in the source, not on a page. They run locally only
@@ -134,20 +147,43 @@ _BROWSER_NAMES = frozenset(
         "konqueror",
     }
 )
+# The Linux client sends the matched --private name, which can be an
+# executable name or WM_CLASS (upstream #2465). Matched whole, Linux only.
+_LINUX_BROWSER_NAMES = frozenset(
+    {"google-chrome", "google-chrome-stable", "chromium-browser", "firefox-esr", "brave-browser", "microsoft-edge"}
+)
 # Families with channels and editions: "Google Chrome Canary", "Firefox
 # Developer Edition", "Safari Technology Preview", "Microsoft Edge Beta".
-_BROWSER_FAMILY = re.compile(
-    r"^(?:google\s+chrome|chromium|microsoft\s+edge|mozilla\s+firefox|firefox|safari|brave(?:\s+browser)?|opera)"
-    r"(?:\s.*)?$"
+_BROWSER_FAMILY = (
+    r"(?:google\s+chrome|chromium|microsoft\s+edge|mozilla\s+firefox|firefox|safari|brave(?:\s+browser)?|opera)"
 )
+_BROWSER_DISPLAY_NAME = re.compile(_BROWSER_FAMILY + r"(?:\s.*)?")
 
 
-def is_browser(app: str | None) -> bool:
+def is_browser(app: str | None, *, platform: str | None = None, private_target: bool = False) -> bool:
     """True when `app` (a reported or target app name) is a known web browser."""
     if not isinstance(app, str):
         return False
-    name = re.sub(r"\.exe$", "", app.strip().lower()).strip()
-    return name in _BROWSER_NAMES or bool(_BROWSER_FAMILY.match(name))
+    windows = resolve_platform(platform) == "windows"
+    name = app.lower() if windows and private_target else app.strip().lower()
+    if "\\" in name or "/" in name:
+        path = PureWindowsPath(name)
+        if not windows or not path.is_absolute() or path.suffix != ".exe":
+            return False
+        name = path.name
+    if windows and (private_target or name.endswith(".exe")):
+        # Windows --private takes an executable name even when .exe is
+        # omitted. "Firefox Installer" and "Firefox Installer.exe" bind
+        # the same program. Only display names may include edition suffixes.
+        stem = name.removesuffix(".exe")
+        # The process resolver preserves spaces in the executable name.
+        if " ".join(stem.split()) != stem:
+            return False
+        return stem in _BROWSER_NAMES or bool(re.fullmatch(_BROWSER_FAMILY, stem))
+    if resolve_platform(platform) == "linux" and name in _LINUX_BROWSER_NAMES:
+        return True
+    name = name.removesuffix(".exe").strip()
+    return name in _BROWSER_NAMES or bool(_BROWSER_DISPLAY_NAME.fullmatch(name))
 
 
 def browser_voice_key(text: str, *, app: str | None, platform: str | None, mode: str) -> str | None:
@@ -235,7 +271,6 @@ def _shortcut_keys(name: str, platform: str | None) -> tuple[str, ...]:
 _REPEAT = re.compile(
     r"^(?:(again|once\s+more|one\s+more\s+time|keep\s+going|keep\s+scrolling|scroll\s+more|more)"
     r"|((?:a\s+)?(?:little|tiny|bit|wee)(?:\s+bit)?\s+more))$",
-    re.I,
 )
 
 
@@ -262,7 +297,32 @@ def _quoted(s: str) -> str | None:
         return s[1:-1]
     if len(s) >= 2 and s[0] == "“" and s[-1] == "”":
         return s[1:-1]
+    # Curly single quotes (public #1092). match() has already turned ’ into ',
+    # so ‘hello’ arrives as ‘hello'.
+    if len(s) >= 2 and s[0] == "‘" and s[-1] in "’'":
+        return s[1:-1]
     return None
+
+
+def _task_between_quotes(body: str, mark: str) -> bool:
+    """`type "Ada" into "First Name"`: _quoted pairs the first and last mark,
+    so the body holds two quoted values and the task words between them.
+
+    Only the gap between the first and last inner mark can separate two
+    values; checking every gap would split 'Say "yes" and "no"'. Escapes and
+    word apostrophes ("Don't") are ignored for this check only.
+    """
+    body = re.sub(r"\\.", "", body)
+    if mark == "‘":
+        body, mark = body.replace("‘", "'").replace("’", "'"), "'"
+    if mark == "“":
+        body = body.replace("”", mark)
+    elif mark == "'":
+        body = re.sub(r"(?<=\w)'(?=\w)", "", body)
+    _, _, tail = body.partition(mark)
+    gap, _, _ = tail.rpartition(mark)
+    separators = " ,;:!?"
+    return bool(gap and gap[0] in separators and gap.endswith(" ") and _TASKY.match(gap.lstrip(separators)))
 
 
 def messaging_app(text: str) -> str | None:
@@ -309,6 +369,7 @@ def match(
     now: float | None = None,
     platform: str | None = None,
     app: str | None = None,
+    private_target: bool = False,
 ) -> Intent | None:
     """The instant command `text` asks for, or None (send it to the model).
 
@@ -319,6 +380,7 @@ def match(
     `app` is the app input goes to (the target app, else the frontmost app
     the client reports; None: unknown). Find, back, forward, reload and new
     tab match only when it is a known browser (BROWSER_ONLY).
+    `private_target` distinguishes a bound executable from a frontmost app label on Windows.
     """
     if not isinstance(text, str) or "\n" in text.strip() or len(text) > MAX_TYPE_CHARS + 16:
         return None
@@ -372,7 +434,7 @@ def match(
         # only this copy: the text that gets typed must stay as it was sent.
         m = _SHORTCUT.match(unicodedata.normalize("NFC", low).lstrip("¡¿").strip())
         if m and m.lastgroup:
-            if m.lastgroup in BROWSER_ONLY and not is_browser(app):
+            if m.lastgroup in BROWSER_ONLY and not is_browser(app, platform=platform, private_target=private_target):
                 # Not here, and not as anything else either: "open the find
                 # bar" must not become `open "find bar"`.
                 return None
@@ -381,6 +443,8 @@ def match(
     if verb == "type" and rest:
         q = _quoted(rest)
         if q is not None:
+            if _task_between_quotes(q, rest[0]):
+                return None
             body = q
         else:
             # Unquoted: literal text only when it does not read like a task
@@ -393,6 +457,14 @@ def match(
         return Intent("type", text=body)
 
     if verb == "open" and rest:
+        # A quoted name is still a name: open "Safari" opens Safari, as open
+        # Safari does (the link branch above already took quoted links).
+        unquoted = _quoted(rest)
+        if unquoted is not None:
+            if unquoted.endswith("."):
+                return None  # the stop may belong to an address: open "example.com."
+            rest = unquoted
+        has_kind = bool(re.search(r"\s(app|application|folder)$", rest, flags=re.I))
         name = re.sub(r"^(the|my)\s+", "", rest, flags=re.I).strip()
         name = re.sub(r"\s(app|application)$", "", name, flags=re.I).strip()
         name = re.sub(r"\sfolder$", "", name, flags=re.I).strip()
@@ -403,6 +475,7 @@ def match(
             or not _OPEN_NAME.match(name)
             or _ARTICLE.match(name)
             or _TASKY.search(name)
+            or (not has_kind and name.lower() not in _UI_TARGET_APPS and _UI_TARGET.search(name))
             or name.lower() in {"tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}
         ):
             return None
@@ -414,10 +487,14 @@ def match(
         notches = DEFAULT_NOTCHES
         if m.group(2):
             notches = int(m.group(2))
+            if m.group(3):  # "scroll down 2 lines": lines, not notches
+                if not 1 <= notches <= MAX_NOTCHES * 3:
+                    return None
+                return Intent("scroll", dy=sign * notches * LINE_PX)
             if not 1 <= notches <= MAX_NOTCHES:
                 return None
-        elif m.group(3):
-            word = m.group(3)
+        elif m.group(4):
+            word = m.group(4)
             notches = 8 if "lot" in word else DEFAULT_NOTCHES if word == "more" else 1
         return Intent("scroll", dy=sign * notches * NOTCH_PX)
 
@@ -509,6 +586,9 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
     if k == "repeat":
         return [f"scroll {x} {y} {_scaled(intent.dx, intent.scale)} {_scaled(intent.dy, intent.scale)}"]
     if k == "press":
+        # Joining ("cmd", "+") gives "cmd++"; a lone "+" needs its name.
+        if intent.keys == ("+",):
+            return ["press plus"]
         return ["press " + "+".join(command_key(key) for key in intent.keys)]
     if k == "type":
         return ["type " + quote(intent.text)]

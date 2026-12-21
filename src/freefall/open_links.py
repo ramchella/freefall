@@ -8,6 +8,8 @@ from urllib.parse import unquote, urlsplit
 from .tlds import TLDS
 
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+# A Windows drive path is a folder, not a URL scheme ("C:\Users" is not scheme "C").
+_DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
 # Never infer a web address from an absolute path or an application suffix.
 _DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", re.I | re.ASCII)
 REFUSED = "open_scheme_refused: use an HTTP or HTTPS link or a mailto draft"
@@ -23,9 +25,21 @@ def instant_link(name: str) -> str | None:
     """
     host = re.split(r"[/#?]", name, maxsplit=1)[0]
     domain, _, port = host.partition(":")
+    # "localhost:3000" is a local dev server, not the URL scheme "localhost".
+    # Loopback servers rarely have a certificate, so use http (public #1116).
+    if domain.lower() in {"localhost", "127.0.0.1"} and port.isdecimal():
+        return "http://" + name
     # Preserve bundle identifiers and common local names such as Notes.app.
+    # A dual identity (.app, .md are real TLDs too) is decided by a port: an
+    # explicit decimal port can only follow a network host, never a local name.
     local = domain.lower().startswith(("com.", "org.", "net.", "io.")) and domain.count(".") >= 2
-    local |= domain.lower().endswith((".app", ".exe", ".txt", ".md", ".pdf", ".docx", ".xlsx"))
+    local |= domain.lower().endswith((".app", ".exe", ".txt", ".md", ".pdf", ".docx", ".xlsx")) and not (
+        port and port.isdecimal()
+    )
+    # .zip and .mov are real TLDs, but "invoice.zip" or "clip.mov" after open
+    # is a file, never a website anyone can register. An explicit https:// link
+    # still opens.
+    local |= domain.lower().endswith((".zip", ".mov"))
     real = domain.rpartition(".")[2].lower() in TLDS
     if not local and real and _DOMAIN.fullmatch(domain) and (not port or port.isdecimal()):
         return "https://" + name
@@ -37,7 +51,7 @@ def instant_link(name: str) -> str | None:
 def link_error(name: str) -> str | None:
     """Plain app and folder names are resolved by the client as before."""
     name = name.strip()
-    if not SCHEME.match(name):
+    if _DRIVE_PATH.match(name) or not SCHEME.match(name):
         return None
     if name.partition(":")[0].lower() not in {"http", "https", "mailto"}:
         return REFUSED

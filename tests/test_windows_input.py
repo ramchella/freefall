@@ -92,13 +92,11 @@ def test_macos_key_descriptions_keep_quartz_codes_and_flags(monkeypatch):
 def test_normalize_absolute_handles_multi_monitor_and_clamps():
     from freefall.act.windows import normalize_absolute
 
-    assert normalize_absolute(0, 0, 0, 0, 1920, 1080) == (0, 0)
-    assert normalize_absolute(1919, 1079, 0, 0, 1920, 1080) == (65535, 65535)
-    assert normalize_absolute(0, 0, -1920, -200, 3200, 1280) == (
-        round(1920 * 65535 / 3199),
-        round(200 * 65535 / 1279),
-    )
-    assert normalize_absolute(-9999, 9999, 0, 0, 1920, 1080) == (0, 65535)
+    # The centre of each pixel, as the Rust client maps it (clients/windows/src/keys.rs).
+    assert normalize_absolute(0, 0, 0, 0, 1920, 1080) == (17, 30)
+    assert normalize_absolute(1919, 1079, 0, 0, 1920, 1080) == (65519, 65506)
+    assert normalize_absolute(0, 0, -1920, -200, 3200, 1280) == (39332, 10266)
+    assert normalize_absolute(-9999, 9999, 0, 0, 1920, 1080) == (17, 65506)
 
 
 def test_mouse_move_is_absolute_virtual_desk_and_tagged(backend):
@@ -112,8 +110,7 @@ def test_mouse_move_is_absolute_virtual_desk_and_tagged(backend):
     inp = sent[0][0]
     assert inp.type == W.INPUT_MOUSE
     assert inp.mi.dwFlags == (W.MOUSEEVENTF_MOVE | W.MOUSEEVENTF_ABSOLUTE | W.MOUSEEVENTF_VIRTUALDESK)
-    assert inp.mi.dx == round(959.5 * 65535 / 1919)
-    assert inp.mi.dy == round(539.5 * 65535 / 1079)
+    assert (inp.mi.dx, inp.mi.dy) == (32751, 32738)  # the centre of pixel (959, 539)
     assert inp.mi.dwExtraInfo == OUR_TAG
 
 
@@ -142,8 +139,8 @@ def test_scroll_directions_and_wheel_units(backend):
     assert inputs[0].mi.dwFlags & W.MOUSEEVENTF_MOVE
     wheels = [i for i in inputs if i.mi.dwFlags in {W.MOUSEEVENTF_WHEEL, W.MOUSEEVENTF_HWHEEL}]
     assert [i.mi.dwFlags for i in wheels] == [W.MOUSEEVENTF_WHEEL, W.MOUSEEVENTF_HWHEEL]
-    assert signed32(wheels[0].mi.mouseData) == -360  # 3 lines down
-    assert signed32(wheels[1].mi.mouseData) == 240  # 2 lines right
+    assert signed32(wheels[0].mi.mouseData) == -120  # 3 lines down: one notch
+    assert signed32(wheels[1].mi.mouseData) == 80  # 2 lines right
 
 
 def test_key_events_use_virtual_keys_scan_codes_and_tags(backend):

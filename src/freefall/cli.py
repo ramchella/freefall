@@ -1116,6 +1116,14 @@ def _close_request(tasks, request_id: int) -> None:
     and every later run tells its planner about each task that is not done."""
     if (record := tasks.get(request_id)) and record.status != "done":
         tasks.done(request_id)
+def watch_foreground(executor, platform: str | None = None) -> None:
+    """On Windows, a live type line stops when another window takes the
+    foreground between its chunks (Executor.foreground). The window is read
+    as the refocus reader reads it (act/focus.py WindowsFrontApp)."""
+    if (platform or sys.platform) == "win32":
+        from .act.focus import WindowsFrontApp
+
+        executor.foreground = WindowsFrontApp().front_pid
 
 
 async def _run_async(args, cfg: Config) -> int:
@@ -1175,8 +1183,14 @@ async def _run_async(args, cfg: Config) -> int:
         tele.close()
         return 2
     killswitch = KillSwitch()
-    exec_backend = make_input_backend(live)
+    try:
+        exec_backend = make_input_backend(live)
+    except RuntimeError as exc:
+        out(f"live input unavailable: {exc}")
+        tele.close()
+        return 2
     executor = Executor(exec_backend, clock, killswitch, live=live)
+    watch_foreground(executor)
     loop = asyncio.get_running_loop()
     call_soon = loop.call_soon_threadsafe
     stop = asyncio.Event()
@@ -1194,6 +1208,12 @@ async def _run_async(args, cfg: Config) -> int:
         # thread even if the model never sends another token.
         killswitch.trigger("screen capture failed")
         call_soon(executor.release_all)
+
+    if live and sys.platform == "win32":
+        from .capture.displays import list_displays
+
+        # Refuse a pointer line whose display moved since its frame.
+        executor.live_displays = list_displays
 
     ring = FrameRing(cfg.ring_size)
     capturer = Capturer(

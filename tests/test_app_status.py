@@ -203,3 +203,24 @@ def test_all_good_line():
     assert cli.all_good_line(False, True).startswith("All good. Try a safe dry run: freefall run")
     assert "freefall run" not in cli.all_good_line(True, False)
     assert cli.all_good_line(True, True).endswith(cli.CLI_TRY)
+
+
+def test_a_directory_is_not_a_status(tmp_path):
+    assert app_status.read_status(tmp_path) is None
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "mkfifo"), reason="POSIX named pipes")
+def test_a_named_pipe_status_does_not_block_doctor(tmp_path):
+    """upstream #2338: read_status opened a FIFO and waited for a writer forever."""
+    import os
+    import subprocess
+
+    path = tmp_path / "readiness.json"
+    os.mkfifo(path)
+    code = (
+        "import sys; from pathlib import Path; from freefall.app_status import read_status; "
+        "assert read_status(Path(sys.argv[1])) is None"
+    )
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    # Bounded so a regression fails instead of hanging the suite.
+    subprocess.run([sys.executable, "-c", code, str(path)], env=env, timeout=10, check=True)

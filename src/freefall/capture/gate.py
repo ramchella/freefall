@@ -7,6 +7,11 @@ import io
 from PIL import Image, ImageChops, ImageStat
 
 THUMB = (96, 60)
+# Tiles of the thumbnail (8x6 px each: about 160x108 pt of a 1920x1080
+# screen). A control-sized change (a button, a checkbox, a field) is averaged
+# away over the whole thumbnail but not within its tile (public #2298).
+TILES = (12, 10)
+TILE_THRESHOLD_SCALE = 2.0
 
 
 def fit_size(width: int, height: int, max_edge: int) -> tuple[int, int]:
@@ -44,23 +49,38 @@ def diff_score(a: Image.Image | None, b: Image.Image) -> float:
     return float(ImageStat.Stat(ImageChops.difference(a, b)).mean[0])
 
 
+def max_tile_diff(a: Image.Image | None, b: Image.Image) -> float:
+    """Largest mean absolute difference of one TILES tile of two gray
+    thumbnails, 0..255. None -> 255."""
+    if a is None:
+        return 255.0
+    tiles = ImageChops.difference(a, b).convert("F").resize(TILES, Image.Resampling.BOX)
+    return float(tiles.getextrema()[1])
+
+
 class ChangeGate:
-    """Keep a frame when it differs enough from the last kept frame, or when
-    `heartbeat_s` has passed so the model never works from a stale view."""
+    """Keep a frame when it differs enough from the last changed frame, over
+    the whole thumbnail or within one tile, or when `heartbeat_s` has passed
+    so the model never works from a stale view. A heartbeat keep does not
+    move the change baseline, so a slow change still adds up to a change."""
 
     def __init__(self, threshold: float = 1.5, heartbeat_s: float = 2.0):
         self.threshold = threshold
         self.heartbeat_s = heartbeat_s
         self.last_thumb: Image.Image | None = None
+        self.last_changed_thumb: Image.Image | None = None
         self.last_kept_t: float | None = None
 
     def check(self, img: Image.Image, t: float) -> tuple[bool, bool, float]:
         """Return (keep, changed, score)."""
         th = thumbnail(img)
-        score = diff_score(self.last_thumb, th)
-        changed = score >= self.threshold
+        baseline = self.last_changed_thumb
+        score = diff_score(baseline, th)
+        changed = score >= self.threshold or max_tile_diff(baseline, th) >= self.threshold * TILE_THRESHOLD_SCALE
         heartbeat = self.last_kept_t is None or (t - self.last_kept_t) >= self.heartbeat_s
         keep = changed or heartbeat
+        if changed:
+            self.last_changed_thumb = th
         if keep:
             self.last_thumb = th
             self.last_kept_t = t

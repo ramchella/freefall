@@ -30,6 +30,8 @@ be in it. They carry no coordinates: the client acts on the element itself. The 
 actually write: bullets, numbering, backticks, code fences, commas between
 numbers, `click(10, 20)`, `click 10 20 [left]` and smart quotes are accepted.
 Prose lines that do not start with a verb are ignored (kept in `LineParser.prose`).
+A reasoning model's inline thinking (`<think>` to `</think>`) is skipped whole:
+the lines written inside it never run.
 """
 
 from __future__ import annotations
@@ -313,6 +315,17 @@ def _trailing_after_quote(text: str) -> bool:
     return False
 
 
+def _text_after_quote(text: str) -> bool:
+    """True when `text` opens a quote, closes it, then goes on: `"hello" press
+    enter`. Typing that line as written would type the quotes and the next
+    command; a quote that only closes at the end (`'it's fine'`) is one text."""
+    s = text.strip()
+    return bool(s) and s[0] in "\"'" and not _unterminated_quote(s) and s[-1] != s[0]
+
+
+EXTRA_QUOTED = "text after the closing quote: send one command per line"
+
+
 def _clean(line: str) -> str:
     s = line.translate(_SMART).strip()
     s = _PREFIX.sub("", s, count=1)
@@ -323,6 +336,64 @@ def _clean(line: str) -> str:
     if _OPTION_LINE.match(s) and _BRACKETED_OPTION.search(s):
         s = " ".join(_BRACKETED_OPTION.sub(r" \1 ", s).split())
     return s
+
+
+def _strip_notes(text: str) -> str:
+    """Remove balanced [bracket] and (parenthesis) notes, respecting nested
+    brackets and quotes (an element name may itself contain parentheses)."""
+    out: list[str] = []
+    stack: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in text:
+        if quote is not None:
+            if not stack:
+                out.append(ch)
+            if quote == '"' and escaped:
+                escaped = False
+            elif quote == '"' and ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if stack:
+            if ch in "\"'":
+                quote = ch
+            elif ch in "([":
+                stack.append(ch)
+            elif ch == ")" and stack[-1] == "(":
+                stack.pop()
+            elif ch == "]" and stack[-1] == "[":
+                stack.pop()
+            continue
+        if ch in "\"'":
+            quote = ch
+            out.append(ch)
+        elif ch in "([":
+            stack.append(ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _trailing_command(tokens: list[str]) -> bool:
+    """True when tokens after a verb's own arguments include another command
+    word ("scroll 10 20 0 -5 click 30 40"), so the line is rejected instead of
+    silently dropping the tail. Balanced bracket/parenthesis notes the brain
+    appends ("[release where pressed]", "(button \"Delete selected\")") are
+    not commands and keep parsing.
+    """
+    if not tokens:
+        return False
+    text = _strip_notes(" ".join(tokens))
+    for word in text.split():
+        m = re.match(r"([A-Za-z_]+)\b", word)
+        if m is None:
+            continue
+        leading = m.group(1).lower()
+        if VERB_ALIASES.get(leading, leading) in VERBS:
+            return True
+    return False
 
 
 def _nums(tokens: list[str], n: int) -> list[int] | None:
@@ -387,6 +458,12 @@ def _element_line(verb: str, verb_raw: str, verb_word: str, rest: str, raw: str,
             tail = tail[1:].strip()
         if not (len(tail) >= 2 and tail[0] in "\"'" and tail[-1] == tail[0]):
             return bad('type #N needs quoted text: type #N "text"')
+        # An odd run of backslashes makes the last quote part of the text.
+        if tail[-2] == "\\":
+            end = len(tail) - 1
+            backslashes = end - len(tail[:end].rstrip("\\"))
+            if backslashes % 2:
+                return bad("unterminated quoted string")
         text = _unquote(tail)
         if not text:
             return bad("type needs text")
@@ -482,8 +559,11 @@ def parse_line(
             rest = rest[1:].strip()
         if _unterminated_quote(rest):
             return bad("unterminated quoted string")
-        if verb == "open" and _trailing_after_quote(rest):
-            return bad("open takes one quoted name and nothing after it: send one command per line")
+        if verb == "open":
+            if _trailing_after_quote(rest):
+                return bad("open takes one quoted name and nothing after it: send one command per line")
+        elif _text_after_quote(rest):
+            return bad(EXTRA_QUOTED)
         text = _unquote(rest)
         if verb in {"type"} and not text:
             return bad("type needs text")
@@ -506,6 +586,8 @@ def parse_line(
             return bad(f"{verb} needs X Y") if tokens and re.match(_NUM, tokens[0]) else None
         if not in_bounds(*xy):
             return bad(f"point {xy[0]},{xy[1]} outside screenshot")
+        if _trailing_command(tokens[2:]):
+            return bad(f"{verb} takes X Y and nothing after it: send one command per line")
         return Command(verb, {"x": xy[0], "y": xy[1]}, raw, index)
 
     if verb == "click":
@@ -534,6 +616,8 @@ def parse_line(
             return bad("drag needs X1 Y1 X2 Y2")
         if not (in_bounds(v[0], v[1]) and in_bounds(v[2], v[3])):
             return bad("drag point outside screenshot")
+        if _trailing_command(tokens[4:]):
+            return bad("drag takes X1 Y1 X2 Y2 and nothing after it: send one command per line")
         return Command("drag", {"x1": v[0], "y1": v[1], "x2": v[2], "y2": v[3]}, raw, index)
 
     if verb == "scroll":
@@ -542,6 +626,8 @@ def parse_line(
             return bad("scroll needs X Y DX DY")
         if not in_bounds(v[0], v[1]):
             return bad("scroll point outside screenshot")
+        if _trailing_command(tokens[4:]):
+            return bad("scroll takes X Y DX DY and nothing after it: send one command per line")
         return Command("scroll", {"x": v[0], "y": v[1], "dx": v[2], "dy": v[3]}, raw, index)
 
     if verb == "inspect":
@@ -550,6 +636,8 @@ def parse_line(
             return bad("inspect needs X Y W H")
         if v[2] <= 0 or v[3] <= 0:
             return bad("inspect needs positive W H")
+        if _trailing_command(tokens[4:]):
+            return bad("inspect takes X Y W H and nothing after it: send one command per line")
         return Command("inspect", {"x": v[0], "y": v[1], "w": v[2], "h": v[3]}, raw, index)
 
     if verb == "copy":
@@ -560,6 +648,8 @@ def parse_line(
             return bad(f"copy needs W and H of at least {MIN_COPY_PX}")
         if not in_bounds(v[0], v[1]):
             return bad("copy region starts outside screenshot")
+        if _trailing_command(tokens[4:]):
+            return bad("copy takes X Y W H and nothing after it: send one command per line")
         return Command("copy", {"x": v[0], "y": v[1], "w": v[2], "h": v[3]}, raw, index)
 
     if verb == "press":
@@ -568,6 +658,8 @@ def parse_line(
         # Check before removing spaces: "ctrl+f 4" must not become Ctrl+F4.
         if "+" in rest and any(re.search(r" [0-9]", part.strip()) for part in rest.split("+")):
             return bad("write function keys without spaces, for example F4")
+        if _trailing_command(tokens[1:]):
+            return bad("press takes one combo and nothing after it: send one command per line")
         combo = parse_combo(rest.replace(" ", "")) if "+" in rest else parse_combo(tokens[0])
         if combo is None:
             return bad(f"unknown key in {rest!r}")
@@ -582,12 +674,18 @@ def parse_line(
             button = tokens[1].lower() if len(tokens) > 1 else "left"
             if button not in {"left", "right", "middle"}:
                 return bad(f"unknown mouse button {tokens[1]!r}")
+            if _trailing_command(tokens[2:]):
+                return bad(f"{verb} mouse takes a button and nothing after it: send one command per line")
             return Command(verb, {"key": "mouse", "button": button, "modifier": False}, raw, index)
         key = normalize_key(tokens[0])
         if key is None:
             if verb == "release" and tokens[0].lower() == "all":
+                if _trailing_command(tokens[1:]):
+                    return bad("release all takes nothing after it: send one command per line")
                 return Command("release", {"key": "all"}, raw, index)
             return bad(f"unknown key {tokens[0]!r}")
+        if _trailing_command(tokens[1:]):
+            return bad(f"{verb} takes one key and nothing after it: send one command per line")
         return Command(verb, {"key": key, "modifier": key in MODIFIERS}, raw, index)
 
     if verb == "wait":
@@ -596,6 +694,8 @@ def parse_line(
             return bad("wait needs MS")
         if not 0 <= v[0] <= MAX_WAIT_MS:
             return bad(f"wait must be 0-{MAX_WAIT_MS} ms")
+        if _trailing_command(tokens[1:]):
+            return bad("wait takes MS and nothing after it: send one command per line")
         return Command("wait", {"ms": v[0]}, raw, index)
 
     if verb == "task":
@@ -604,6 +704,8 @@ def parse_line(
         if sub == "add":
             if _unterminated_quote(tail):
                 return bad("unterminated quoted string")
+            if _text_after_quote(tail):
+                return bad(EXTRA_QUOTED)
             text = _unquote(tail)
             if not text:
                 return bad("task add needs text")
@@ -691,6 +793,25 @@ def grid_to_frame(cmd: Command, width: int, height: int) -> Parsed:
     return out
 
 
+# A reasoning model's thinking, when the reply text carries it between
+# THINK_OPEN and THINK_CLOSE instead of a separate reasoning field: a model
+# that writes both tags itself (Qwen3 in thinking mode) on a server that does
+# not split the thinking out (vLLM started without a reasoning parser, LM
+# Studio when reasoning is not separated), or a host that returns the whole
+# output. There the model talks to itself: it drafts lines for later turns,
+# writes lines it then decides against, and writes done before anything is
+# done. None of that is its reply.
+# Not covered: a chat template that puts THINK_OPEN in the prompt (DeepSeek
+# R1, QwQ-32B). Such a reply starts inside the thinking and carries only
+# THINK_CLOSE; its lines have run by the time that tag arrives, so it is read
+# as before.
+THINK_OPEN, THINK_CLOSE = "<think>", "</think>"
+THINK_UNCLOSED = (
+    "the reply ended inside this thinking block, so nothing after it ran. Keep the thinking short, "
+    f"close it with {THINK_CLOSE}, then write the command lines"
+)
+
+
 @dataclass
 class LineParser:
     """Feed streamed text; get complete, validated commands back immediately.
@@ -704,6 +825,7 @@ class LineParser:
     buffer: str = ""
     count: int = 0
     in_fence: bool = False
+    thinking: bool = field(default=False, init=False)  # inside a thinking block (THINK_OPEN): not the reply
     prose: list[str] = field(default_factory=list)
     space: str = PIXELS
     elements: Any = None  # the element table shown to the model this turn
@@ -726,9 +848,25 @@ class LineParser:
 
     def flush(self) -> list[Parsed]:
         line, self.buffer = self.buffer, ""
-        return self._line(line) if line.strip() else []
+        out = self._line(line) if line.strip() else []
+        if self.thinking:
+            # The reply ended inside its thinking (cut off at the output
+            # limit, or never closed). Nothing of the block ran; the model is
+            # told why, like for any other line it cannot use.
+            self.thinking = False
+            out.append(Rejected(raw=THINK_OPEN, reason=THINK_UNCLOSED, index=self.count))
+            self.count += 1
+        return out
 
     def _line(self, line: str) -> list[Parsed]:
+        while self.thinking or line.lstrip().startswith(THINK_OPEN):
+            # Thinking is skipped whole: not run, not rejected, not prose.
+            # Text after the closing tag on the same line is read as a line.
+            end = line.find(THINK_CLOSE)
+            self.thinking = end < 0
+            if self.thinking:
+                return []
+            line = line[end + len(THINK_CLOSE) :]
         stripped = line.strip()
         if stripped.startswith("```"):
             self.in_fence = not self.in_fence

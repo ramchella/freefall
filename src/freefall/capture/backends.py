@@ -11,15 +11,13 @@ from __future__ import annotations
 import sys
 import threading
 import time
+from typing import Callable
 
 from PIL import Image
 
 from ..types import DisplayGeometry
+from .errors import CaptureError
 from .gate import downscale, fit_size
-
-
-class CaptureError(RuntimeError):
-    pass
 
 
 def _cgimage_to_pil(cgimage) -> Image.Image:
@@ -29,8 +27,9 @@ def _cgimage_to_pil(cgimage) -> Image.Image:
     h = Q.CGImageGetHeight(cgimage)
     bpr = Q.CGImageGetBytesPerRow(cgimage)
     data = Q.CGDataProviderCopyData(Q.CGImageGetDataProvider(cgimage))
-    img = Image.frombuffer("RGBA", (w, h), bytes(data), "raw", "BGRA", bpr, 1)
-    return img.convert("RGB")
+    # PyObjC exposes the provider data as a buffer. Skip alpha while decoding
+    # into an owned RGB image, keeping Quartz's row stride for padded frames.
+    return Image.frombytes("RGB", (w, h), data, "raw", "BGRX", bpr, 1)
 
 
 def _wait(fn, timeout: float = 5.0):
@@ -52,8 +51,13 @@ class SCKBackend:
     name = "screencapturekit"
 
     def __init__(self, exclude_bundle_ids: list[str] | None = None, shows_cursor: bool = True):
-        import ScreenCaptureKit  # noqa: F401  (import check)
+        import ScreenCaptureKit as SCK
 
+        # The module exists on macOS 12 and 13 but SCScreenshotManager does
+        # not: without this check every grab fails with an AttributeError
+        # instead of `auto` falling back at selection time.
+        if not hasattr(SCK, "SCScreenshotManager"):
+            raise CaptureError("ScreenCaptureKit has no SCScreenshotManager here (macOS 14 or newer is needed)")
         self.exclude = set(exclude_bundle_ids or [])
         self.shows_cursor = shows_cursor
         self._filter = None
@@ -113,14 +117,42 @@ class SCKBackend:
 class MSSBackend:
     name = "mss"
 
-    def __init__(self) -> None:
+    def __init__(self, live_displays: Callable[[], list[DisplayGeometry]] | None = None) -> None:
         import mss
 
         # mss objects are thread-affine on Windows (capture runs on the
         # Capturer thread), so create one per grab instead of sharing it.
         self._mss = mss.MSS
+        # Windows: the current monitor list, checked before every grab.
+        self._live_displays = live_displays
+
+    def _check_in_place(self, display: DisplayGeometry) -> None:
+        """Refuse a display that moved, changed size or was disconnected.
+
+        Frames and clicks both use the geometry picked when capture started.
+        Once the monitor is unplugged, moved or set to another resolution,
+        that rectangle shows another monitor's pixels or none, and Windows
+        puts a click outside every monitor on the nearest one. The error
+        stops capture: the CLI then stops input and lets go of held keys. A
+        failed or empty enumeration decides nothing; the next grab checks
+        again.
+        """
+        if self._live_displays is None:
+            return
+        try:
+            live = self._live_displays()
+        except (OSError, CaptureError):
+            return
+        rect = (display.x, display.y, display.width_pt, display.height_pt)
+        if live and not any(
+            d.display_id == display.display_id and (d.x, d.y, d.width_pt, d.height_pt) == rect for d in live
+        ):
+            raise CaptureError(
+                f"display {display.display_id} moved, changed size or was disconnected; start again to capture it"
+            )
 
     def grab(self, display: DisplayGeometry, max_edge: int) -> Image.Image:
+        self._check_in_place(display)
         region = {
             "left": int(display.x),
             "top": int(display.y),
@@ -147,12 +179,24 @@ def make_backend(prefer: str = "auto", exclude_bundle_ids: list[str] | None = No
             raise CaptureError("sck is macOS-only; use --capture-backend mss on Windows")
         if prefer == "auto":
             prefer = "mss"
+        if prefer == "mss":
+            from .displays import list_displays
+
+            return MSSBackend(live_displays=list_displays)
     if prefer in ("auto", "sck", "screencapturekit"):
         try:
             return SCKBackend(exclude_bundle_ids)
         except Exception as exc:  # pyobjc missing or macOS < 14
             errors.append(f"sck: {exc}")
     if prefer in ("auto", "mss"):
+        if exclude_bundle_ids:
+            # mss grabs the whole display: falling back to it, or using it on
+            # request, would send the excluded apps' pixels to the model.
+            detail = f" ({'; '.join(errors)})" if errors else ""
+            raise CaptureError(
+                "--exclude-app needs ScreenCaptureKit on macOS 14 or newer; mss captures the whole display "
+                f"and cannot exclude {', '.join(sorted(set(exclude_bundle_ids)))}{detail}"
+            )
         try:
             return MSSBackend()
         except Exception as exc:

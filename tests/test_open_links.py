@@ -31,6 +31,9 @@ def _mac_brain(monkeypatch):
         ("open https://example.org/a!", "https://example.org/a!"),
         ("open HTTPS://example.org", "HTTPS://example.org"),
         ("open example.org:8443/path", "https://example.org:8443/path"),
+        ("open localhost:3000", "http://localhost:3000"),
+        ("open LOCALHOST:8080/admin?tab=1", "http://LOCALHOST:8080/admin?tab=1"),
+        ("open 127.0.0.1:5173", "http://127.0.0.1:5173"),
         (
             "open mailto:me@example.org?subject=Hi%20there&body=Hello",
             "mailto:me@example.org?subject=Hi%20there&body=Hello",
@@ -43,6 +46,22 @@ def test_instant_link_is_one_gated_command(request_text, address):
     command = parse_line(lines[0])
     assert isinstance(command, Command) and command.args["text"] == address
     assert SafetyGate(platform="macos").needs_risk_check(command)
+
+
+@pytest.mark.parametrize(
+    "request_text, address",
+    [
+        ("open example.app:8443/docs", "https://example.app:8443/docs"),
+        ("open docs.md:8080/guide", "https://docs.md:8080/guide"),
+    ],
+)
+def test_an_explicit_port_makes_a_dual_tld_name_a_web_address(request_text, address):
+    # .app and .md are real TLDs as well as local file endings; a port after
+    # the host says network address, not a file or an app.
+    lines = instant.plan(instant.match(request_text), 640, 400)
+    assert lines == ["open " + quote(address)]
+    command = parse_line(lines[0])
+    assert isinstance(command, Command) and command.args["text"] == address
 
 
 @pytest.mark.parametrize("address", ["file:///tmp/test", "ftp://example.org", "custom:abc", "data:text/plain,hello"])
@@ -72,7 +91,14 @@ def test_malformed_link_is_rejected(address):
     assert isinstance(parse_line("open " + quote(address)), Rejected)
 
 
+@pytest.mark.parametrize("address", ["localhost:0", "localhost:99999", "127.0.0.1:70000/x"])
+def test_a_loopback_address_with_a_bad_port_is_still_rejected(address):
+    with pytest.raises(instant.InstantError, match="open_invalid_url"):
+        instant.plan(instant.match("open " + address), 640, 400)
+
+
 def test_app_folder_and_longer_tasks_keep_their_meaning():
+    assert instant.match("open localhost").text == "localhost"  # no port: an app or folder name, as before
     for name in ["Safari.app", "com.apple.Safari", "README.md", "Downloads", "~/example.com", "/tmp/example.org"]:
         assert instant.match("open " + name).text == name
     assert instant.match("open example.com and find the docs") is None
@@ -139,3 +165,23 @@ def test_wire_opens_without_planner_and_refuses_unknown_scheme():
             await asyncio.wait_for(session.job, 2)
 
     asyncio.run(asyncio.wait_for(run(), 6))
+
+
+def test_a_file_name_with_a_tld_extension_is_never_a_website():
+    # upstream #1816: .zip and .mov are real TLDs, so "open invoice.zip" became
+    # https://invoice.zip, a site anyone can register.
+    for name in ["invoice.zip", "Invoice.ZIP", "clip.mov", "photos.2024.zip"]:
+        assert instant.match(f"open {name}").text == name
+        assert instant.match(f"open {name}.").text == name
+        quoted = instant.match(f'open "{name}"')
+        assert quoted is None or not quoted.text.startswith("https://")
+    assert instant.match("open https://example.zip").text == "https://example.zip"
+    assert instant.match("open claude.ai").text == "https://claude.ai"
+
+
+@pytest.mark.parametrize("folder", [r"C:\Users\me", "D:/data", r"c:\temp"])
+def test_windows_drive_path_is_a_folder_not_an_unknown_scheme(folder):
+    # Upstream #921: "C:" is a drive letter, not the URL scheme "c".
+    command = parse_line("open " + quote(folder))
+    assert isinstance(command, Command) and command.args["text"] == folder
+    assert instant.plan(instant.match("open " + folder), 640, 400) == ["open " + quote(folder)]

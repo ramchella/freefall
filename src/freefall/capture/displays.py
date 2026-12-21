@@ -5,10 +5,18 @@ from __future__ import annotations
 import sys
 
 from ..types import DisplayGeometry
+from .errors import CaptureError
 
 
 def _quartz():
-    import Quartz  # noqa: N813
+    if sys.platform != "darwin":
+        raise CaptureError(
+            f"display enumeration is macOS (Quartz) and Windows (Win32) only; there is none on {sys.platform}"
+        )
+    try:
+        import Quartz  # noqa: N813
+    except ImportError as exc:
+        raise CaptureError("Quartz (pyobjc-framework-Quartz) is not installed, so displays cannot be listed") from exc
 
     return Quartz
 
@@ -17,7 +25,7 @@ def _list_displays_quartz() -> list[DisplayGeometry]:
     Q = _quartz()
     err, ids, count = Q.CGGetActiveDisplayList(16, None, None)
     if err:
-        return []
+        raise CaptureError(f"could not list the displays: CGGetActiveDisplayList returned {err}")
     main = Q.CGMainDisplayID()
     out = []
     for did in list(ids)[:count]:
@@ -64,7 +72,9 @@ def cursor_position() -> tuple[float, float]:
 
 
 def display_at(x: float, y: float, displays: list[DisplayGeometry] | None = None) -> DisplayGeometry | None:
-    for d in displays or list_displays():
+    # An explicit empty list is a real snapshot ("no displays right now"), not a
+    # missing argument — [] must not trigger a fresh enumeration mid-hotplug.
+    for d in displays if displays is not None else list_displays():
         if d.x <= x < d.x + d.width_pt and d.y <= y < d.y + d.height_pt:
             return d
     return None
@@ -74,12 +84,16 @@ def pick_display(index: int = 0) -> DisplayGeometry:
     """index 0 = display under the cursor; 1..N = sorted list (main first)."""
     displays = list_displays()
     if not displays:
-        raise RuntimeError("no active display: the screen is asleep or locked, wake it and retry")
+        raise CaptureError("no active display: the screen is asleep or locked, wake it and retry")
     if not 0 <= index <= len(displays):
         # A monitor that went away (undocking) or a negative number must not
         # redirect capture, and the actions planned from it, to another screen.
+        known = ", ".join(
+            f"{n} = {d.width_pt:.0f}x{d.height_pt:.0f}{' (main)' if d.is_main else ''}"
+            for n, d in enumerate(displays, 1)
+        )
         raise ValueError(
-            f"--display {index} is unavailable: {len(displays)} display(s) are active. "
+            f"--display {index} is unavailable: {len(displays)} display(s) are active ({known}). "
             "Use --display 0 for the display under the cursor, or 1.."
             f"{len(displays)} (main display first, as freefall doctor lists them)."
         )

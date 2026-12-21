@@ -11,11 +11,13 @@ from typing import Callable
 from ..clock import SessionClock
 from ..commands import ELEMENT_VERBS, Command
 from ..safety.killswitch import KillSwitch
-from ..types import Frame
+from ..types import DisplayGeometry, Frame
 from .events import HeldState, OSEvent, plan_events, release_all
 from .mapping import Mapping
 
 INPUT_VERBS = {"move", "click", "double", "drag", "scroll", "type", "press", "hold", "release", "wait"}
+POINTER_EVENTS = {"mouse_move", "mouse_drag", "mouse_down", "mouse_up", "scroll"}
+FOREGROUND_CHANGED = "typing stopped: another window took the foreground"
 
 
 def type_refusal(n: int, limit: int) -> str | None:
@@ -51,11 +53,21 @@ class Executor:
         self.killswitch = killswitch or KillSwitch()
         self.live = live
         self.user_event_count: Callable[[], int] | None = None
+        # The foreground window's id (the CLI sets it on Windows): a live type
+        # line stops before a chunk that would go to another window.
+        self.foreground: Callable[[], int | None] | None = None
         self.held = HeldState()
         # Where the last posted pointer event went, and where the held mouse
         # button went down: release_all lets go there.
         self.pointer: tuple[float, float] | None = None
         self.pressed_at: tuple[float, float] | None = None
+        # Windows live runs: the current monitor list. A frame's points are only
+        # good while its display is still where the frame saw it.
+        self.live_displays: Callable[[], list[DisplayGeometry]] | None = None
+        self._display: DisplayGeometry | None = None
+        self.pressed_on: DisplayGeometry | None = None
+        # Why the last release_all could not let go of some input (empty: it
+        # let go of everything). What failed stays held, so the next one retries.
         self.release_errors: list[str] = []
 
     async def execute(self, cmd: Command, frame: Frame | None) -> ExecResult:
@@ -89,6 +101,16 @@ class Executor:
         except Exception as exc:
             res.error = str(exc)
             return res
+        self._display = frame.display if frame is not None else None
+        points = any(ev.kind in POINTER_EVENTS and ev.x is not None for ev in res.events)
+        if points and self.display_moved(self._display):
+            res.events = []
+            res.error = (
+                f"display {self._display.display_id} moved, changed size or was disconnected since this frame; "
+                "nothing was sent"
+            )
+            self.release_all()
+            return res
         try:
             await self._post_events(res)
         except BaseException:
@@ -104,6 +126,9 @@ class Executor:
         prev: OSEvent | None = None
         count = self.user_event_count if self.live and res.command.verb == "type" else None
         before = count() if count is not None else 0
+        front = self.foreground if self.live and res.command.verb == "type" else None
+        baseline: int | None = None  # read just before the first chunk
+        posted_chunks = 0
         posted = 0
         for index, ev in enumerate(res.events, 1):
             if self.killswitch.stopped:
@@ -125,6 +150,16 @@ class Executor:
             if self.killswitch.stopped:
                 res.error = "stopped by kill switch"
                 break
+            if front is not None and ev.kind == "unicode":
+                # Checked between chunks only: a change during one chunk
+                # still delivers the rest of that chunk.
+                now = front()
+                if posted_chunks == 0:
+                    baseline = now
+                elif now != baseline:
+                    res.error = FOREGROUND_CHANGED
+                    break
+                posted_chunks += 1
             self.backend.post(ev)
             posted = index
             if self.live and ev.kind == "unicode":
@@ -145,9 +180,11 @@ class Executor:
                 self.held.button = ev.button
                 # `hold mouse` goes down where the last move left the pointer.
                 self.pressed_at = (ev.x, ev.y) if ev.x is not None and ev.y is not None else self.pointer
+                self.pressed_on = self._display
             elif ev.kind == "mouse_up":
                 self.held.button = None
                 self.pressed_at = None
+                self.pressed_on = None
             if ev.x is not None and ev.y is not None:
                 self.pointer = (ev.x, ev.y)
             prev = ev
@@ -161,13 +198,16 @@ class Executor:
         dragged back to where it went down and let go there, since a button
         fires where it is released. Posts even after the kill switch: it only
         lets go. A `release all` line from the planner is planned like any
-        line and lets go where the pointer is.
-
-        Only events that post without error are returned and cleared from
-        `self.held`; failures are recorded in `self.release_errors` while
-        still attempting the remaining held inputs."""
+        line and lets go where the pointer is. A key or button whose release
+        fails stays held (and is named in `release_errors`), so the next call
+        tries it again; only the events that posted are returned."""
         self.release_errors = []
         back = self.pressed_at if self.held.button else None
+        if back is not None and self.display_moved(self.pressed_on):
+            back = None  # that point is now on another screen or none: let go in place
+        if not self.held.button:
+            self.pressed_at = None
+            self.pressed_on = None
         evs = release_all(deepcopy(self.held))
         if back is not None:
             x, y = back
@@ -187,6 +227,22 @@ class Executor:
             elif ev.kind == "mouse_up":
                 self.held.button = None
                 self.pressed_at = None
+                self.pressed_on = None
             elif ev.kind == "key_up" and ev.key in self.held.keys:
                 self.held.keys.remove(ev.key)
         return posted
+
+    def display_moved(self, display: DisplayGeometry | None) -> bool:
+        """True unless the live monitor list still has `display` with the same id,
+        place and size: it was unplugged, moved, made primary, or set to a new
+        resolution or rotation. A list that cannot be read or comes back empty
+        cannot confirm it either, so it counts as moved. Without a list (other
+        platforms, dry-run) nothing is checked."""
+        if self.live_displays is None or display is None:
+            return False
+        try:
+            live = self.live_displays()
+        except Exception:
+            return True
+        rect = (display.x, display.y, display.width_pt, display.height_pt)
+        return not any(d.display_id == display.display_id and (d.x, d.y, d.width_pt, d.height_pt) == rect for d in live)
