@@ -75,7 +75,15 @@ def pick_display(index: int = 0) -> DisplayGeometry:
     displays = list_displays()
     if not displays:
         raise RuntimeError("no active display: the screen is asleep or locked, wake it and retry")
+    if not 0 <= index <= len(displays):
+        # A monitor that went away (undocking) or a negative number must not
+        # redirect capture, and the actions planned from it, to another screen.
+        raise ValueError(
+            f"--display {index} is unavailable: {len(displays)} display(s) are active. "
+            "Use --display 0 for the display under the cursor, or 1.."
+            f"{len(displays)} (main display first, as freefall doctor lists them)."
+        )
     if index > 0:
-        return displays[min(index, len(displays)) - 1]
+        return displays[index - 1]
     x, y = cursor_position()
     return display_at(x, y, displays) or displays[0]
