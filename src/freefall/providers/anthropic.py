@@ -81,6 +81,7 @@ class AnthropicProvider:
                 self.timing.input_tokens = usage.get("input_tokens")
             elif kind == "message_delta":
                 self.timing.output_tokens = ev.get("usage", {}).get("output_tokens")
+                self.timing.finish_reason = (ev.get("delta") or {}).get("stop_reason") or self.timing.finish_reason
                 if (ev.get("delta") or {}).get("stop_reason") == "max_tokens":
                     self.timing.truncated = True
             elif kind == "error":

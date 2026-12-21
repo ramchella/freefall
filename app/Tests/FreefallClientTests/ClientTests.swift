@@ -449,12 +449,124 @@ import Testing
 
     /// One CGWindowListCopyWindowInfo row.
     func row(_ pid: Int32, layer: Int, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat,
-             alpha: Double = 1, number: Int = 0, name: String? = nil) -> [String: Any] {
+             alpha: Double = 1, number: Int = 0, name: String? = nil, title: String? = nil) -> [String: Any] {
         var r: [String: Any] = [kCGWindowOwnerPID as String: NSNumber(value: pid), kCGWindowLayer as String: NSNumber(value: layer),
          kCGWindowAlpha as String: NSNumber(value: alpha), kCGWindowNumber as String: NSNumber(value: number),
          kCGWindowBounds as String: ["X": x, "Y": y, "Width": w, "Height": h] as [String: CGFloat]]
         if let name { r[kCGWindowOwnerName as String] = name }
+        if let title { r[kCGWindowName as String] = title }
         return r
+    }
+
+    /// The window list at a Drive scroll point on macOS 26.6 (Private capture
+    /// of Chrome for Testing, front to back): the cursor, Freefall's two
+    /// click-through overlays, the Dock's full-display window, the target.
+    func liveDriveRows(over: [[String: Any]] = []) -> [[String: Any]] {
+        [row(88, layer: 2147483630, 883, 514, 28, 40, name: "Window Server", title: "Cursor"),
+         row(700, layer: 1000, 0, 0, 1920, 1080, number: 11, name: "Freefall Development"),
+         row(700, layer: 999, 0, 0, 1920, 1080, number: 12, name: "Freefall Development")] + over
+            + [row(600, layer: 20, 0, 0, 1920, 1080, number: 30, name: "Dock", title: "Dock"),
+               row(500, layer: 0, 80, 60, 1100, 860, number: 40, name: "Google Chrome for Testing", title: "Freefall Scroll Test")]
+    }
+
+    /// Sanity run on the final build: Drive moved the real pointer over the pill,
+    /// the overlay panel turned mouse events on (not click-through), and the whole
+    /// screen-sized panel blocked every point ("Blocked by another app"). An overlay
+    /// panel only ever blocks where its pill (`ownTakingClicks`) is.
+    @Test func anOverlayPanelOverThePillBlocksOnlyThePill() {
+        let display = [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+        let pill = CGRect(x: 860, y: 480, width: 120, height: 30)
+        let stack = Executor.clickStack(liveDriveRows(), target: 500, own: 700, ownClickThrough: [12],  // 11 is over the pill
+                                        ownTakingClicks: [pill], displays: display, ownOverlays: [11, 12])
+        func at(_ x: Double, _ y: Double) -> StackedWindow? {
+            CaptureSource.offTarget([OSEvent(.scroll, x: x, y: y, dy: -9)], stack: stack, pointer: (0, 0), hitTest: { _, _ in 500 })?.blocker
+        }
+        #expect(at(300, 300) == nil)  // anywhere else on the target goes through
+        #expect(at(900, 490)?.owner == "Freefall")  // the pill itself takes the click
+        // Without the overlay mark, the same panel blocked everything.
+        let old = Executor.clickStack(liveDriveRows(), target: 500, own: 700, ownClickThrough: [12], ownTakingClicks: [pill], displays: display)
+        #expect(CaptureSource.offTarget([OSEvent(.scroll, x: 300, y: 300, dy: -9)], stack: old, pointer: (0, 0), hitTest: { _, _ in 500 }) != nil)
+    }
+
+    /// Where a real click lands: the cursor never blocks, the Dock's
+    /// full-display window passes only where an Accessibility hit test
+    /// reaches the target, and real app windows over the target still block.
+    @Test func clickStackLetsClicksThroughTheCursorAndDockOverlay() {
+        let display = [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+        func at(_ x: Double, _ y: Double, over: [[String: Any]] = [], hit: Int32?, displays: [CGRect]? = nil,
+                labels: [Int: String] = [:]) -> (point: (x: Double, y: Double), blocker: StackedWindow?)? {
+            let stack = Executor.clickStack(liveDriveRows(over: over), target: 500, own: 700, ownClickThrough: [11, 12],
+                                            ownTakingClicks: [], ownLabels: labels, displays: displays ?? display)
+            return CaptureSource.offTarget([OSEvent(.scroll, x: x, y: y, dy: -9)], stack: stack, pointer: (0, 0), hitTest: { _, _ in hit })
+        }
+        let stack = Executor.clickStack(liveDriveRows(), target: 500, own: 700, ownClickThrough: [11, 12], ownTakingClicks: [],
+                                        displays: display)
+        #expect(stack.map(\.owner) == ["Dock", "Google Chrome for Testing"])  // no cursor, no click-through overlay
+        #expect(stack[0].clearIfHitPID == 500 && stack[1].clearIfHitPID == nil)
+
+        #expect(at(890, 520, hit: 500) == nil)  // under the cursor, the overlays and the Dock's window
+        // The hit test lands in the Dock bar, another app, or fails: refused.
+        #expect(at(890, 520, hit: 600)?.blocker?.owner == "Dock")
+        #expect(at(890, 520, hit: 601)?.blocker?.owner == "Dock")
+        #expect(at(890, 520, hit: nil)?.blocker?.owner == "Dock")
+        // Off the target with the hit test passing: still not on the target.
+        #expect(at(1500, 520, hit: 500) != nil)
+        // Not a full-display window (unknown displays, or the Dock bar's own window): blocks as before.
+        #expect(at(890, 520, hit: 500, displays: [])?.blocker?.owner == "Dock")
+        #expect(at(890, 520, over: [row(600, layer: 20, 0, 500, 1920, 80, name: "Dock")], hit: 500)?.blocker?.owner == "Dock")
+        // Real app windows above the target still block, whatever the hit test says.
+        let slack = row(601, layer: 3, 850, 500, 100, 80, name: "Slack")
+        #expect(at(890, 520, over: [slack], hit: 500)?.blocker?.owner == "Slack")
+        #expect(at(890, 520, over: [row(601, layer: 0, 0, 0, 1920, 1080, name: "Slack")], hit: 500)?.blocker?.owner == "Slack")
+        let below = [row(88, layer: 2147483630, 883, 514, 28, 40, name: "Window Server", title: "Cursor"),
+                     row(600, layer: 20, 0, 0, 1920, 1080, name: "Dock"), slack,
+                     row(500, layer: 0, 80, 60, 1100, 860, name: "Google Chrome for Testing")]
+        let s2 = Executor.clickStack(below, target: 500, own: 700, ownClickThrough: [], ownTakingClicks: [], displays: display)
+        #expect(CaptureSource.offTarget([OSEvent(.mouseDown, x: 890, y: 520)], stack: s2, pointer: (0, 0),
+                                        hitTest: { _, _ in 500 })?.blocker?.owner == "Slack")
+        // The hit test failing over another app's window names that window, not the Dock.
+        #expect(CaptureSource.offTarget([OSEvent(.mouseDown, x: 890, y: 520)], stack: s2, pointer: (0, 0),
+                                        hitTest: { _, _ in 601 })?.blocker?.owner == "Slack")
+        // The menu bar (Window Server, not full display) still blocks.
+        #expect(at(890, 10, over: [row(88, layer: 24, 0, 0, 1920, 24, name: "Window Server")], hit: 500)?.blocker?.owner == "Window Server")
+        // Freefall's command box (takes clicks) over the target: named as Freefall's.
+        let box = row(700, layer: 3, 800, 450, 300, 200, number: 13, name: "Freefall Development", title: "Freefall")
+        let boxed = at(890, 520, over: [box], hit: 500, labels: [13: "command box"])
+        #expect(boxed?.blocker?.ownLabel == "command box")
+        let msg = Executor.offTarget(app: "Google Chrome for Testing", blocker: boxed?.blocker)
+        #expect(msg.error == "off_target_window: Freefall's command box is covering the target")
+        #expect(msg.localNote == "Freefall's command box is covering the target")
+        #expect(at(890, 520, over: [box], hit: 500)?.blocker?.ownLabel == "window")
+    }
+
+    /// End to end in Drive: the spoken "Scroll down" scroll posts; a click
+    /// or scroll under Freefall's command box is refused naming it.
+    @Test func driveScrollsUnderTheCursorAndDockOverlay() throws {
+        let poster = RecordingPoster()
+        let ex = Executor(mode: .drive, targetApp: "Google Chrome for Testing", poster: poster)
+        var over: [[String: Any]] = []
+        let rows = liveDriveRows
+        ex.windowStack = {
+            Executor.clickStack(rows(over), target: 500, own: 700, ownClickThrough: [11, 12], ownTakingClicks: [],
+                                ownLabels: [13: "command box"], displays: [CGRect(x: 0, y: 0, width: 1920, height: 1080)])
+        }
+        ex.hitTestPID = { x, y in x >= 80 && x < 1180 && y >= 60 && y < 920 ? 500 : 600 }
+        let m = Mapping(shotW: 1920, shotH: 1080, display: DisplayGeometry(id: 1, x: 0, y: 0, widthPt: 1920, heightPt: 1080, scale: 1))
+
+        let scroll = ex.execute(.scroll(x: 890, y: 520, dx: 0, dy: 360), mapping: m)
+        #expect(scroll.ok && scroll.via == "hid-events" && scroll.error == nil)
+        #expect(poster.log.map(\.0.kind) == [.mouseMove, .scroll] && poster.log.last?.0 == scroll.planned.last)
+        #expect(ex.execute(.click(x: 890, y: 520, button: .left, count: 1), mapping: m).ok)
+
+        over = [row(700, layer: 3, 800, 450, 300, 200, number: 13, name: "Freefall Development", title: "Freefall")]
+        poster.clear()
+        let click = ex.execute(.click(x: 890, y: 520, button: .left, count: 1), mapping: m)
+        #expect(!click.ok && click.error == "off_target_window: Freefall's command box is covering the target")
+        #expect(click.localNote == "Freefall's command box is covering the target" && poster.log.isEmpty)
+        // A scroll there is refused the same way: never moved to another point,
+        // which could scroll a different pane than the one the model aimed at.
+        let blocked = ex.execute(.scroll(x: 890, y: 520, dx: 0, dy: 360), mapping: m)
+        #expect(!blocked.ok && blocked.error == "off_target_window: Freefall's command box is covering the target" && poster.log.isEmpty)
     }
 
     /// Every layer counts: a floating panel, banner, Dock or menu from
@@ -925,13 +1037,13 @@ import Testing
         #expect(ClientSession.confirmWait(requested: 60, limit: 10) == 10)
         #expect(ClientSession.confirmWait(requested: 5, limit: 10) == 5)
         #expect(ClientSession.confirmWait(requested: .nan, limit: 3) == 3)
-        #expect(ClientSession.confirmWait(requested: 60, limit: 0) == 10)
+        #expect(ClientSession.confirmWait(requested: 60, limit: 0) == 30)
         var cfg = SessionConfig()
         cfg.confirmCountdown = 3
         #expect(ClientSession(config: cfg).confirmCountdown == 3)
     }
 
-    @Test func leavingTheWaitingStateAnswersNoOnce() {
+    @Test func endingAConfirmationAnswersNoOnce() {
         let m = BuddyModel()
         var t = 100.0
         m.clock = { t }
@@ -939,8 +1051,11 @@ import Testing
         var answers: [(String, Bool)] = []
         m.onConfirm = { id, ok in answers.append((id, ok)) }
         m.requestConfirm(id: "c1", summary: "Press Send", countdown: 10)
-        m.showError("Brain disconnected")
-        #expect(m.confirm == nil)
+        m.showError("Brain disconnected")  // waits behind the pill (ConfirmHandsFreeTests)
+        #expect(m.confirm != nil && answers.isEmpty)
+        m.endConfirm("session_closed", notice: false)
+        m.endConfirm("session_closed", notice: false)
+        #expect(m.confirm == nil && m.state == .error)
         #expect(answers.count == 1 && answers[0].0 == "c1" && answers[0].1 == false)
         // A user answer is sent once, not followed by a second "no".
         m.requestConfirm(id: "c2", summary: "Press Send", countdown: 10)

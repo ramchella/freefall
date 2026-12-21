@@ -30,11 +30,15 @@ import Testing
         "CommandResult": { _ = try JSONDecoder().decode(CommandResult.self, from: $0) },
         "InputNack": { _ = try JSONDecoder().decode(InputNack.self, from: $0) },
         "ConfirmReply": { _ = try JSONDecoder().decode(ConfirmReply.self, from: $0) },
+        "ConfirmAnnounced": { _ = try JSONDecoder().decode(ConfirmAnnounced.self, from: $0) },
+        "InputAudioEnd": { _ = try JSONDecoder().decode(InputAudioEnd.self, from: $0) },
         "DrawEvent": { _ = try JSONDecoder().decode(DrawEvent.self, from: $0) },
         "InputTextAppend": { _ = try JSONDecoder().decode(InputTextAppend.self, from: $0) },
         "ClientState": { _ = try JSONDecoder().decode(ClientState.self, from: $0) },
         "FrameMeta": { _ = try JSONDecoder().decode(FrameMeta.self, from: $0) },
         "LiveStart": { _ = try JSONDecoder().decode(LiveStart.self, from: $0) },
+        "HandsFreeSet": { _ = try JSONDecoder().decode(HandsFreeSet.self, from: $0) },
+        "HandsFreeState": { _ = try JSONDecoder().decode(HandsFreeState.self, from: $0) },
         "AXElementInfo": { _ = try JSONDecoder().decode(AXElementInfo.self, from: $0) },
         "AXResult": { _ = try JSONDecoder().decode(AXResult.self, from: $0) },
         "AXElements": { _ = try JSONDecoder().decode(AXElements.self, from: $0) },
@@ -44,6 +48,7 @@ import Testing
         "WireCommand": { _ = try JSONDecoder().decode(WireCommand.self, from: $0) },
         "SafetyEvent": { _ = try JSONDecoder().decode(SafetyEvent.self, from: $0) },
         "ConfirmRequest": { _ = try JSONDecoder().decode(ConfirmRequest.self, from: $0) },
+        "ConfirmResolved": { _ = try JSONDecoder().decode(ConfirmResolved.self, from: $0) },
         "InkDraw": { _ = try JSONDecoder().decode(InkDraw.self, from: $0) },
         "SayEvent": { _ = try JSONDecoder().decode(SayEvent.self, from: $0) },
         "TaskUpdated": { _ = try JSONDecoder().decode(TaskUpdated.self, from: $0) },
@@ -98,5 +103,11 @@ import Testing
         #expect(try keys(el).isSubset(of: known("AXElement")))
         #expect(try keys(CommandResult(cmdID: "c", ok: true, at: 1, error: "x", observed: [:])).isSubset(of: known("CommandResult")))
         #expect(try keys(InputNack(scope: .escape, cmdIDs: [], released: [])).isSubset(of: known("InputNack")))
+        #expect(try keys(HandsFreeSet(on: true)) == known("HandsFreeSet"))
+        var speaking = state
+        speaking.speaking = true
+        #expect(try keys(speaking).isSubset(of: known("ClientState")))
+        #expect(try keys(ConfirmAnnounced(confirmID: "c", remainingS: 3)) == known("ConfirmAnnounced"))
+        #expect(try keys(InputAudioEnd(pointer: .init(x: 1, y: 2), talkMs: 400)) == known("InputAudioEnd"))
     }
 }

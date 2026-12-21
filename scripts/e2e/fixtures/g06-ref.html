@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reference index</title>
+<style>
+  body { font: 15px/1.5 -apple-system, sans-serif; margin: 0; color: #222; }
+  header { background: #233; padding: 10px 24px; }
+  header a { color: #fff; margin-right: 18px; }
+  main { padding: 16px 32px; }
+  section.code { border: 1px solid #ddd; border-radius: 8px; padding: 12px 18px; margin: 18px 0; min-height: 420px; }
+  section.code:target { border-color: #36c; background: #f3f7ff; }
+</style>
+</head>
+<body>
+<header aria-label="Site navigation">
+  <a id="nav-home" href="g06-ref.html">Home</a>
+  <a id="nav-templates" href="g06-templates.html">Doc templates</a>
+  <a id="nav-docs" href="g06-docs.html">Docs</a>
+  <a id="nav-docs-archive" href="g06-docs.html?archive=2025">Docs archive</a>
+  <a id="nav-status" href="g06-ref.html#status">Status</a>
+</header>
+<main>
+<h1>Reference index</h1>
+<p>Synthetic reference codes for Freefall tests. Nothing here is real.</p>
+<ul aria-label="Reference codes">
+  <li><a href="#ff-1414">FF-1414</a> (superseded)</li>
+  <li><a href="#ff-2718">FF-2718</a></li>
+  <li><a href="#ff-3141">FF-3141</a></li>
+</ul>
+<section class="code" id="ff-1414"><h2>FF-1414</h2><p>Superseded procedure for the old badge printer.</p></section>
+<section class="code" id="ff-2718"><h2>FF-2718</h2><p>Review meeting checklist: bring the Q3 numbers and the venue shortlist.</p></section>
+<section class="code" id="ff-3141"><h2>FF-3141</h2><p>Parking rules for the Testville site.</p></section>
+<section class="code" id="status"><h2>Status</h2><p>All systems normal.</p></section>
+</main>
+<script>
+// Observer state: every load and hash change is appended to localStorage 'g06.visits'
+// (shared with the other g06 tabs on this origin) and to window.__ff.visits.
+window.__ff = { visits: [], clicks: [] };
+const visit = (kind) => {
+  const v = { page: "ref", kind, path: location.pathname, search: location.search, hash: location.hash, t: Date.now() };
+  window.__ff.visits.push(v);
+  try { const a = JSON.parse(localStorage.getItem("g06.visits") || "[]"); a.push(v); localStorage.setItem("g06.visits", JSON.stringify(a)); } catch (e) {}
+};
+visit("load");
+addEventListener("hashchange", () => visit("hash"));
+document.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) window.__ff.clicks.push([performance.now(), a.getAttribute("href")]); });
+window.fx = { visits: () => JSON.parse(localStorage.getItem("g06.visits") || "[]") };
+</script>
+</body>
+</html>

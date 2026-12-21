@@ -107,3 +107,21 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(s.checkReadiness(for: .typed) == nil)
     #expect(recorded().count == 1)
 }
+
+/// Drive was refused because its takeover tap could not start (Accessibility
+/// on, Input Monitoring off): a request names Input Monitoring instead of
+/// connecting into the same refusal, and readiness.json records it.
+@MainActor @Test func aDriveRequestAfterTheTapWasRefusedNamesInputMonitoring() {
+    let (s, recorded) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .allowed,
+                                             inputMonitoring: false))
+    s.driveConsent = true
+    s.mode = .drive
+    s.status = .unreachable(InputReadiness.driveNeedsInputMonitoring)
+    s.draft = "scroll down"
+    s.ask("scroll down")
+    #expect(s.pendingText.isEmpty)
+    #expect(s.answer?.contains("Input Monitoring") == true)
+    #expect(s.draft == "scroll down")
+    #expect(recorded().last?.problems.contains("input-monitoring") == true)
+    #expect(recorded().last?.inputMonitoring == false)
+}

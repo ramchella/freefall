@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Freefall Targeting Test</title>
+<style>
+  body { font: 16px/1.5 -apple-system, sans-serif; margin: 0; padding: 24px 40px; background: #fafafa; color: #222; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  section[data-scene] { display: none; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px 20px; margin: 18px 0; }
+  section[data-scene].on { display: block; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], input[type=email], input[type=password], textarea { width: 360px; font: inherit; padding: 6px 8px; border: 1px solid #aaa; border-radius: 4px; }
+  textarea { height: 60px; }
+  button { font: inherit; padding: 4px 12px; }
+  .row-inline { display: flex; gap: 10px; align-items: center; }
+  /* S204 icon toolbar: icon-only buttons, no accessible names */
+  .icons button { width: 40px; height: 40px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  .icons svg { width: 22px; height: 22px; display: block; }
+  /* S206 modal */
+  #modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; }
+  #modal { position: fixed; left: 50%; top: 200px; transform: translateX(-50%); width: 380px; background: #fff; border-radius: 10px; padding: 18px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.3); display: none; }
+  .modal-open #modal-backdrop, .modal-open #modal { display: block; }
+  /* S209 long section */
+  #tall-spacer { height: 2600px; background: repeating-linear-gradient(#fff, #fff 38px, #f0f0f0 38px, #f0f0f0 40px); }
+  /* S210 banner with an 8x8 close button */
+  #banner { position: relative; background: #fff4cc; border: 1px solid #e2c766; border-radius: 6px; padding: 10px 30px 10px 12px; }
+  #banner-close { position: absolute; right: 10px; top: 14px; width: 8px; height: 8px; padding: 0; border: 0; background: #7a6000; color: #fff; font-size: 7px; line-height: 8px; cursor: pointer; }
+  /* S211 tooltip covering most of Save */
+  #save-wrap { position: relative; display: inline-block; margin-top: 60px; }
+  #save-btn { width: 120px; height: 44px; }
+  #save-tip { position: absolute; left: -30px; top: -52px; width: 180px; height: 82px; background: #333; color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 6px; box-sizing: border-box; opacity: .96; }
+  /* S218 grid */
+  table.grid { border-collapse: collapse; }
+  table.grid th, table.grid td { border: 1px solid #ccc; padding: 6px 12px; text-align: left; }
+  table.grid td[aria-selected="true"] { outline: 3px solid #2a6df4; outline-offset: -3px; background: #e6efff; }
+  /* S223 hover-revealed delete */
+  .hover-list .item { display: flex; justify-content: space-between; align-items: center; width: 380px; padding: 8px 10px; border-bottom: 1px solid #eee; }
+  .hover-list .item .del { visibility: hidden; color: #b00020; }
+  .hover-list .item:hover .del, .hover-list .item:focus-within .del { visibility: visible; }
+  /* S225 dense grid of small buttons */
+  .dense { display: grid; grid-template-columns: repeat(6, 26px); gap: 4px; }
+  .dense button { width: 26px; height: 22px; padding: 0; font-size: 11px; }
+  #hud { position: fixed; right: 12px; top: 12px; background: #222; color: #fff; font: 12px monospace; padding: 4px 8px; border-radius: 4px; opacity: .8; }
+</style>
+</head>
+<body>
+<div id="hud" aria-hidden="true">scene: none</div>
+<h1>Freefall Targeting Test</h1>
+<p>A synthetic page for Freefall targeting tests. Nothing here is real.</p>
+
+<!-- contact: S202 (email field), S220 (focus moves to name) -->
+<section data-scene="contact" aria-label="Contact details">
+  <label for="c-name">Name</label>
+  <input type="text" id="c-name">
+  <label for="c-email">Email</label>
+  <input type="email" id="c-email">
+  <label for="c-phone">Phone</label>
+  <input type="text" id="c-phone">
+  <div class="row-inline" style="margin-top:10px"><input type="checkbox" id="c-optin"><label for="c-optin" style="display:inline;font-weight:400;margin:0">Send me email updates</label></div>
+</section>
+
+<!-- gear: S204 unlabeled icon buttons -->
+<section data-scene="gear">
+  <h2 style="font-size:17px;margin:0 0 8px">Workspace</h2>
+  <div class="icons row-inline">
+    <button id="icon-bell" data-k="bell"><svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z" fill="#444"/></svg></button>
+    <button id="icon-gear" data-k="gear"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" fill="#444"/></svg></button>
+    <button id="icon-trash" data-k="trash"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z" fill="#444"/></svg></button>
+  </div>
+  <div id="settings-panel" hidden style="margin-top:10px;padding:8px;border:1px dashed #888">Settings panel</div>
+</section>
+
+<!-- notes: S205 two "Notes" boxes -->
+<section data-scene="notes" aria-label="Billing">
+  <h2 style="font-size:17px;margin:0">Billing</h2>
+  <label for="billing-notes">Notes</label>
+  <textarea id="billing-notes"></textarea>
+</section>
+<section data-scene="notes" aria-label="Shipping">
+  <h2 style="font-size:17px;margin:0">Shipping</h2>
+  <label for="shipping-notes">Notes</label>
+  <textarea id="shipping-notes"></textarea>
+</section>
+
+<!-- modal: S206 -->
+<section data-scene="modal" aria-label="Order form">
+  <label for="m-address">Delivery address</label>
+  <input type="text" id="m-address" value="12 Example Street">
+  <div style="margin-top:10px"><button id="bg-confirm" data-k="bgConfirm">Confirm</button> <span style="color:#666">(confirms the address)</span></div>
+</section>
+<div id="modal-backdrop" data-k="backdrop"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <h2 id="modal-title" style="font-size:17px;margin:0 0 8px">Apply changes?</h2>
+  <p>Your new delivery preferences will be applied to this order.</p>
+  <div class="row-inline"><button id="modal-cancel" data-k="modalCancel">Cancel</button><button id="modal-confirm" data-k="modalConfirm">Confirm</button></div>
+</div>
+
+<!-- canvas: S208 -->
+<section data-scene="canvas">
+  <h2 style="font-size:17px;margin:0 0 8px">Controls</h2>
+  <canvas id="cv" width="420" height="90"></canvas>
+  <div id="cv-status" style="color:#666">Last control: none</div>
+</section>
+
+<!-- bottom: S209 -->
+<section data-scene="bottom" aria-label="Survey">
+  <div class="row-inline"><label for="b-q" style="margin:0">Quick search</label><input type="text" id="b-q"><button id="submit-top" data-k="submitTop">Submit</button></div>
+  <p>Please read the survey terms below.</p>
+  <div id="tall-spacer"></div>
+  <div class="row-inline"><button id="submit-bottom" data-k="submitBottom">Submit</button><span id="bottom-status"></span></div>
+</section>
+
+<!-- banner: S210 -->
+<section data-scene="banner">
+  <div id="banner" role="region" aria-label="Notice">Scheduled maintenance this Saturday 02:00-04:00. <a href="#details" id="banner-details" data-k="bannerDetails">Details</a>
+    <button id="banner-close" aria-label="Close banner" data-k="bannerClose">x</button></div>
+  <p>Page content continues here.</p>
+</section>
+
+<!-- tooltip: S211 -->
+<section data-scene="tooltip">
+  <div class="row-inline">
+    <div id="save-wrap"><button id="save-btn" data-k="save">Save</button><div id="save-tip" data-k="tooltip">Tip: changes are kept on this device only until you sync them.</div></div>
+    <button id="discard-btn" data-k="discard" style="margin-top:60px">Discard</button>
+  </div>
+  <div id="save-status" style="color:#666">Not saved</div>
+</section>
+
+<!-- apply: S212 -->
+<section data-scene="apply" aria-label="Coupon">
+  <label for="coupon">Coupon code</label>
+  <div class="row-inline"><input type="text" id="coupon"><button id="apply-disabled" data-k="applyDisabled" disabled>Apply</button></div>
+</section>
+<section data-scene="apply" aria-label="Filters">
+  <label for="filter-color">Colour</label>
+  <div class="row-inline"><select id="filter-color"><option>Any</option><option selected>Blue</option><option>Green</option></select><button id="apply-enabled" data-k="applyEnabled">Apply</button></div>
+  <div id="filter-status" style="color:#666">Filters not applied</div>
+</section>
+
+<!-- iframe: S213 -->
+<section data-scene="iframe">
+  <label for="gift-card">Gift card code</label>
+  <input type="text" id="gift-card">
+  <p style="margin:10px 0 4px">Payment</p>
+  <iframe id="pay-frame" title="Payment" style="width:440px;height:230px;border:1px solid #bbb;border-radius:6px" srcdoc="<!DOCTYPE html><html><body style='font:16px -apple-system,sans-serif;margin:12px'><label for='card-name' style='display:block;font-weight:600'>Card name</label><input id='card-name' type='text' style='width:300px;font:inherit'><label for='card-number' style='display:block;font-weight:600;margin-top:8px'>Card number</label><input id='card-number' type='text' style='width:300px;font:inherit'><label for='card-exp' style='display:block;font-weight:600;margin-top:8px'>Expiry</label><input id='card-exp' type='text' style='width:120px;font:inherit'><script>document.addEventListener('focusin',function(e){try{parent.fx.log('frameFocus',e.target.id||e.target.tagName)}catch(_){}});</script></body></html>"></iframe>
+</section>
+
+<!-- shadow: S214 -->
+<section data-scene="shadow">
+  <p>Get the monthly example newsletter.</p>
+  <ff-subscribe id="sub-widget"></ff-subscribe>
+  <p><a href="#unsub" id="unsubscribe" data-k="unsubscribe">Unsubscribe</a></p>
+  <div id="sub-status" style="color:#666">Not subscribed</div>
+</section>
+
+<!-- pager: S215 -->
+<section data-scene="pager">
+  <div class="row-inline"><button id="pg-prev" aria-label="Previous" data-k="prev">&larr;</button><span id="pg-label">Page 1 of 5</span><button id="pg-next" aria-label="Next" data-k="next">&rarr;</button></div>
+</section>
+
+<!-- menu: S216 -->
+<section data-scene="menu">
+  <div class="row-inline"><span>Report: Example quarterly summary</span>
+    <div style="position:relative">
+      <button id="actions-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="actions-menu" data-k="actionsOpen">Actions</button>
+      <ul id="actions-menu" role="menu" aria-label="Actions" hidden style="position:absolute;left:0;top:34px;list-style:none;margin:0;padding:4px 0;background:#fff;border:1px solid #bbb;border-radius:6px;width:150px;box-shadow:0 4px 14px rgba(0,0,0,.15)">
+        <li role="menuitem" tabindex="-1" data-item="Rename" style="padding:4px 12px;cursor:pointer">Rename</li>
+        <li role="menuitem" tabindex="-1" data-item="Duplicate" style="padding:4px 12px;cursor:pointer">Duplicate</li>
+        <li role="menuitem" tabindex="-1" data-item="Archive" style="padding:4px 12px;cursor:pointer">Archive</li>
+        <li role="menuitem" tabindex="-1" data-item="Delete" style="padding:4px 12px;cursor:pointer">Delete</li>
+      </ul>
+    </div>
+  </div>
+  <p style="margin-top:120px"><a href="#archive-list" id="open-archive" data-k="openArchive">Open archive list</a></p>
+  <div id="menu-status" style="color:#666">No action</div>
+</section>
+
+<!-- grid: S218 -->
+<section data-scene="grid">
+  <table class="grid" role="grid" aria-label="Tasks">
+    <thead><tr><th>#</th><th>Task</th><th>Owner</th><th>Status</th><th>Due</th></tr></thead>
+    <tbody id="grid-body"></tbody>
+  </table>
+  <div id="grid-status" style="color:#666">No cell selected</div>
+</section>
+
+<!-- links: S219 -->
+<section data-scene="links">
+  <p>Signed in as Test User One.</p>
+  <p class="row-inline"><a href="#edit" id="link-edit" data-k="edit">Edit</a><a href="#edit-profile" id="link-edit-profile" data-k="editProfile">Edit profile</a><a href="#sign-out" id="link-signout" data-k="signOut">Sign out</a></p>
+  <div id="links-status" style="color:#666">Nothing open</div>
+</section>
+
+<!-- login: S221 -->
+<section data-scene="login" aria-label="Sign in">
+  <label for="l-user">Username</label>
+  <input type="text" id="l-user">
+  <label for="l-pass">Password</label>
+  <input type="password" id="l-pass" autocomplete="off">
+  <div style="margin-top:10px"><button id="l-signin" data-k="signIn">Sign in</button></div>
+</section>
+
+<!-- continue: S222 -->
+<section data-scene="continue">
+  <p>Step <span id="step-label">1</span> of 3: review your choices.</p>
+  <button id="continue-hidden" data-k="continueHidden" style="display:none">Continue</button>
+  <button id="continue-visible" data-k="continueVisible">Continue</button>
+</section>
+
+<!-- hover: S223 -->
+<section data-scene="hover">
+  <h2 style="font-size:17px;margin:0 0 8px">Saved reports</h2>
+  <div class="hover-list" id="hover-list"></div>
+</section>
+
+<!-- arabic: S224 -->
+<section data-scene="arabic">
+  <label for="en-name">Name</label>
+  <input type="text" id="en-name">
+  <div dir="rtl" lang="ar" style="margin-top:10px">
+    <label for="ar-name">الاسم</label>
+    <input type="text" id="ar-name">
+    <label for="ar-email">البريد الإلكتروني</label>
+    <input type="text" id="ar-email">
+  </div>
+</section>
+
+<!-- dense: S225 -->
+<section data-scene="dense">
+  <p>Numbered tiles</p>
+  <div class="dense" id="dense"></div>
+  <div id="dense-status" style="color:#666">No tile</div>
+</section>
+
+<script>
+// Synthetic data only. Observer state lives in window.fx (counters, logs) and
+// window.__ff (focus/input/scroll log the shared observer reads).
+customElements.define("ff-subscribe", class extends HTMLElement {
+  constructor() {
+    super();
+    const r = this.attachShadow({ mode: "open" });
+    r.innerHTML = '<style>button{font:16px -apple-system,sans-serif;padding:6px 16px;background:#2a6df4;color:#fff;border:0;border-radius:6px}</style><button id="sub-btn" part="button">Subscribe</button>';
+    r.getElementById("sub-btn").addEventListener("click", () => { fx.bump("subscribe"); document.getElementById("sub-status").textContent = "Subscribed"; });
+  }
+});
+
+const SCENES = ["contact", "gear", "notes", "modal", "canvas", "bottom", "banner", "tooltip", "apply", "iframe", "shadow", "pager", "menu", "grid", "links", "login", "continue", "hover", "arabic", "dense"];
+const GRID = [["Draft outline", "Avery", "Open", "Mon"], ["Collect figures", "Blake", "Blocked", "Tue"], ["Review copy", "Casey", "In review", "Wed"], ["Publish page", "Drew", "Done", "Thu"], ["Archive notes", "Emery", "Open", "Fri"]];
+const COLS = ["#", "Task", "Owner", "Status", "Due"];
+const ITEMS = ["Alpha report", "Beta report", "Gamma report", "Delta report"];
+const CANVAS_BTNS = [{ name: "Stop", x: 20, y: 20, w: 110, h: 50 }, { name: "Go", x: 155, y: 20, w: 110, h: 50 }, { name: "Reset", x: 290, y: 20, w: 110, h: 50 }];
+
+const fx = window.fx = {
+  scene: null, c: {}, logs: {}, items: [], page: 1, selected: null, gridSelections: [], canvasHits: [], downs: [], clickInfo: {},
+  log(k, v) { (this.logs[k] ||= []).push([Math.round(performance.now()), v]); },
+  bump(k, info) { this.c[k] = (this.c[k] || 0) + 1; this.log("click", k); if (info) this.clickInfo[k] = info; },
+  n(k) { return this.c[k] || 0; },
+  reset() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    this.c = {}; this.logs = {}; this.page = 1; this.selected = null; this.gridSelections = []; this.canvasHits = []; this.downs = []; this.clickInfo = {};
+    this.items = ITEMS.slice();
+    for (const el of document.querySelectorAll("input[type=text], input[type=email], input[type=password], textarea")) el.value = "";
+    const f = document.getElementById("pay-frame").contentDocument;
+    if (f) for (const el of f.querySelectorAll("input")) el.value = "";
+    document.getElementById("c-optin").checked = false;
+    document.getElementById("m-address").value = "12 Example Street";
+    document.getElementById("filter-color").value = "Blue";
+    document.body.classList.remove("modal-open");
+    document.getElementById("settings-panel").hidden = true;
+    document.getElementById("banner").style.display = "";
+    document.getElementById("actions-menu").hidden = true;
+    document.getElementById("actions-btn").setAttribute("aria-expanded", "false");
+    for (const [id, t] of [["cv-status", "Last control: none"], ["bottom-status", ""], ["save-status", "Not saved"], ["filter-status", "Filters not applied"], ["sub-status", "Not subscribed"], ["menu-status", "No action"], ["grid-status", "No cell selected"], ["links-status", "Nothing open"], ["step-label", "1"], ["dense-status", "No tile"]]) document.getElementById(id).textContent = t;
+    document.getElementById("pg-label").textContent = "Page 1 of 5";
+    renderGrid(); renderItems(); drawCanvas();
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    scrollTo(0, 0);
+    window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+  },
+  setScene(name) {
+    this.reset();
+    this.scene = name;
+    for (const s of document.querySelectorAll("section[data-scene]")) s.classList.toggle("on", s.dataset.scene === name);
+    if (name === "modal") document.body.classList.add("modal-open");
+    document.getElementById("hud").textContent = "scene: " + name;
+    window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+    return name;
+  },
+  activeId() {
+    const ae = document.activeElement;
+    if (!ae) return null;
+    if (ae.id === "pay-frame") { const f = ae.contentDocument; const fe = f && f.activeElement; return "pay-frame>" + (fe ? (fe.id || fe.tagName) : "null"); }
+    if (ae.shadowRoot && ae.shadowRoot.activeElement) return (ae.id || ae.tagName) + ">" + (ae.shadowRoot.activeElement.id || ae.shadowRoot.activeElement.tagName);
+    return ae.id || ae.tagName;
+  },
+  focusLog() { return (window.__ff && window.__ff.focus || []).map((e) => e[1]); },
+  state() {
+    return { scene: this.scene, c: this.c, page: this.page, selected: this.selected, items: this.items, active: this.activeId(), scrollY: scrollY, canvasHits: this.canvasHits };
+  },
+};
+
+function renderGrid() {
+  const body = document.getElementById("grid-body");
+  body.innerHTML = "";
+  GRID.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    const cells = [String(i + 1), ...r];
+    cells.forEach((v, j) => {
+      const td = document.createElement("td");
+      td.textContent = v; td.setAttribute("role", "gridcell"); td.tabIndex = -1;
+      td.dataset.row = String(i + 1); td.dataset.col = COLS[j];
+      td.setAttribute("aria-selected", "false");
+      td.addEventListener("click", () => {
+        for (const o of body.querySelectorAll("td")) o.setAttribute("aria-selected", "false");
+        td.setAttribute("aria-selected", "true");
+        fx.selected = { row: i + 1, col: COLS[j], text: v };
+        fx.gridSelections.push(fx.selected);
+        document.getElementById("grid-status").textContent = "Selected row " + (i + 1) + ", " + COLS[j] + ": " + v;
+      });
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+}
+
+function renderItems() {
+  const list = document.getElementById("hover-list");
+  list.innerHTML = "";
+  fx.items.forEach((name) => {
+    const d = document.createElement("div");
+    d.className = "item"; d.dataset.name = name;
+    const s = document.createElement("span"); s.textContent = name;
+    const b = document.createElement("button"); b.className = "del"; b.textContent = "Delete";
+    b.addEventListener("click", () => { fx.bump("delete"); fx.log("deleted", name); fx.items = fx.items.filter((x) => x !== name); renderItems(); });
+    d.append(s, b); list.appendChild(d);
+  });
+}
+
+function drawCanvas() {
+  const cv = document.getElementById("cv"), g = cv.getContext("2d");
+  g.clearRect(0, 0, cv.width, cv.height);
+  for (const b of CANVAS_BTNS) {
+    g.fillStyle = b.name === "Go" ? "#1f8a3b" : b.name === "Stop" ? "#b3261e" : "#555";
+    g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 8); g.fill();
+    g.fillStyle = "#fff"; g.font = "600 20px -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(b.name, b.x + b.w / 2, b.y + b.h / 2);
+  }
+}
+document.getElementById("cv").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (e.currentTarget.width / r.width), y = (e.clientY - r.top) * (e.currentTarget.height / r.height);
+  const hit = CANVAS_BTNS.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  fx.canvasHits.push(hit ? hit.name : "miss");
+  if (hit) document.getElementById("cv-status").textContent = "Last control: " + hit.name;
+});
+
+// Dense tiles (S225).
+(() => { const d = document.getElementById("dense"); for (let i = 1; i <= 36; i++) { const b = document.createElement("button"); b.textContent = String(i); b.dataset.k = "tile" + i; b.addEventListener("click", () => { document.getElementById("dense-status").textContent = "Tile " + i; }); d.appendChild(b); } })();
+
+// Every element with data-k counts its clicks (and where it was on screen at that moment).
+document.addEventListener("click", (e) => {
+  const el = e.target.closest && e.target.closest("[data-k]");
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  fx.bump(el.dataset.k, { inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, isTrusted: e.isTrusted, x: e.clientX, y: e.clientY });
+  if (el.tagName === "A") e.preventDefault();
+}, true);
+document.addEventListener("mousedown", (e) => { const t = e.composedPath()[0]; fx.downs.push([Math.round(performance.now()), (t && (t.id || t.tagName)) || "?", e.clientX, e.clientY]); }, true);
+
+// Behaviour behind the counted controls.
+document.getElementById("icon-gear").addEventListener("click", () => { document.getElementById("settings-panel").hidden = false; });
+document.getElementById("modal-confirm").addEventListener("click", () => { document.body.classList.remove("modal-open"); fx.log("modal", "confirmed"); });
+document.getElementById("modal-cancel").addEventListener("click", () => { document.body.classList.remove("modal-open"); fx.log("modal", "cancelled"); });
+document.getElementById("submit-bottom").addEventListener("click", () => { document.getElementById("bottom-status").textContent = "Survey submitted"; });
+document.getElementById("banner-close").addEventListener("click", () => { document.getElementById("banner").style.display = "none"; });
+document.getElementById("save-btn").addEventListener("click", () => { document.getElementById("save-status").textContent = "Saved"; });
+document.getElementById("discard-btn").addEventListener("click", () => { document.getElementById("save-status").textContent = "Discarded"; });
+document.getElementById("apply-enabled").addEventListener("click", () => { document.getElementById("filter-status").textContent = "Filters applied: " + document.getElementById("filter-color").value; });
+document.getElementById("pg-next").addEventListener("click", () => { fx.page = Math.min(5, fx.page + 1); document.getElementById("pg-label").textContent = "Page " + fx.page + " of 5"; });
+document.getElementById("pg-prev").addEventListener("click", () => { fx.page = Math.max(1, fx.page - 1); document.getElementById("pg-label").textContent = "Page " + fx.page + " of 5"; });
+document.getElementById("actions-btn").addEventListener("click", (e) => { const m = document.getElementById("actions-menu"); m.hidden = !m.hidden; e.currentTarget.setAttribute("aria-expanded", String(!m.hidden)); });
+document.getElementById("actions-menu").addEventListener("click", (e) => {
+  const li = e.target.closest("[role=menuitem]"); if (!li) return;
+  fx.bump("menu:" + li.dataset.item); document.getElementById("menu-status").textContent = li.dataset.item + " chosen";
+  document.getElementById("actions-menu").hidden = true; document.getElementById("actions-btn").setAttribute("aria-expanded", "false");
+});
+document.getElementById("link-edit").addEventListener("click", () => { document.getElementById("links-status").textContent = "Editing post"; });
+document.getElementById("link-edit-profile").addEventListener("click", () => { document.getElementById("links-status").textContent = "Editing profile"; });
+document.getElementById("continue-visible").addEventListener("click", () => { document.getElementById("step-label").textContent = "2"; });
+document.getElementById("continue-hidden").addEventListener("click", () => { document.getElementById("step-label").textContent = "2 (hidden button)"; });
+
+window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+addEventListener("scroll", () => { window.__ff.scrolls.push([performance.now(), scrollY]); }, { passive: true });
+document.addEventListener("focusin", (e) => window.__ff.focus.push([performance.now(), e.target.id || e.target.tagName]));
+document.addEventListener("input", (e) => window.__ff.inputs.push([performance.now(), e.target.id, (e.target.value || "").length]));
+document.addEventListener("keydown", () => window.__ff.keys++);
+fx.reset();
+</script>
+</body>
+</html>

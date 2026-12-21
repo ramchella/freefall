@@ -41,6 +41,9 @@ def _doctor(monkeypatch, capsys, tmp_path, provider: str, handler) -> str:
     toml.write_text(f'provider = "{provider}"\ndecider = "local"\n')
     real = cli._local_servers
     monkeypatch.setattr(cli, "_local_servers", lambda cfg: real(cfg, transport=httpx.MockTransport(handler)))
+    # The Ollama context check reads /api/ps over the same mocked transport: never the developer's own Ollama.
+    real_ctx = cli.ollama_context_check
+    monkeypatch.setattr(cli, "ollama_context_check", lambda cfg, transport=None: real_ctx(cfg, transport=httpx.MockTransport(handler)))
     monkeypatch.setattr(cli, "_perm_checks", lambda: ALL_OK)
     monkeypatch.setattr(cli, "app_selection", lambda: (None, None))
     monkeypatch.setattr(cli, "_port_open", lambda host, port: True)

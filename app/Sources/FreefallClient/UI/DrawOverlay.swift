@@ -225,7 +225,10 @@ final class DrawPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     override var ignoresMouseEvents: Bool {
-        didSet { OwnWindows.set(windowNumber, ignoresMouseEvents: ignoresMouseEvents) }
+        didSet {
+            OwnWindows.markOverlay(windowNumber)
+            OwnWindows.set(windowNumber, ignoresMouseEvents: ignoresMouseEvents)
+        }
     }
 
     override func sendEvent(_ event: NSEvent) {

@@ -26,6 +26,9 @@ pub mod ev {
     pub const TASK_DISMISS: &str = "task.dismiss";
     pub const TASK_FINISH: &str = "task.finish";
     pub const CONFIRM_REPLY: &str = "confirm.reply";
+    /// The app said a waiting confirmation out loud (voice approvals). This
+    /// client shows no pill and speaks none, so it never sends it.
+    pub const CONFIRM_ANNOUNCED: &str = "confirm.announced";
     pub const CLIENT_STATE: &str = "client.state";
     pub const FRAME_META: &str = "media.frame.meta";
     pub const LIVE_START: &str = "live.start";
@@ -39,6 +42,8 @@ pub mod ev {
     /// TODO(draw): drawing feedback (docs/draw.md); sent only by clients with
     /// the `draw` capability, which this client does not have yet.
     pub const DRAW_EVENT: &str = "draw.event";
+    /// macOS app only so far: hands-free listening on this Mac.
+    pub const HANDSFREE_SET: &str = "handsfree.set";
     // brain -> client
     pub const SESSION_CREATED: &str = "session.created";
     pub const LABEL_UPDATED: &str = "computer.label.updated";
@@ -46,6 +51,9 @@ pub mod ev {
     pub const SAFETY_STARTED: &str = "computer.safety.started";
     pub const SAFETY_FINISHED: &str = "computer.safety.finished";
     pub const CONFIRM_REQUEST: &str = "confirm.request";
+    /// The brain answered a waiting confirmation itself (the user said yes
+    /// or no). This client shows no pill, so it only ignores it.
+    pub const CONFIRM_RESOLVED: &str = "confirm.resolved";
     pub const INK_DRAW: &str = "ink.draw";
     pub const SAY: &str = "say";
     pub const TASK_UPDATED: &str = "task.updated";
@@ -56,9 +64,10 @@ pub mod ev {
     pub const LIVE_DIAGNOSTIC: &str = "live.diagnostic";
     pub const LIVE_ACTIVITY: &str = "live.activity";
     pub const AX_QUERY: &str = "ax.query";
+    pub const HANDSFREE_STATE: &str = "handsfree.state";
 }
 
-pub const CLIENT_TO_BRAIN: [&str; 19] = [
+pub const CLIENT_TO_BRAIN: [&str; 20] = [
     ev::SESSION_CREATE,
     ev::INPUT_TEXT_APPEND,
     ev::INPUT_AUDIO_END,
@@ -68,6 +77,7 @@ pub const CLIENT_TO_BRAIN: [&str; 19] = [
     ev::TASK_DISMISS,
     ev::TASK_FINISH,
     ev::CONFIRM_REPLY,
+    ev::CONFIRM_ANNOUNCED,
     ev::CLIENT_STATE,
     ev::FRAME_META,
     ev::LIVE_START,
@@ -78,14 +88,16 @@ pub const CLIENT_TO_BRAIN: [&str; 19] = [
     ev::ROUTINES_SET,
     ev::ANSWER_INSERT,
     ev::DRAW_EVENT,
+    ev::HANDSFREE_SET,
 ];
-pub const BRAIN_TO_CLIENT: [&str; 16] = [
+pub const BRAIN_TO_CLIENT: [&str; 17] = [
     ev::SESSION_CREATED,
     ev::LABEL_UPDATED,
     ev::COMMANDS,
     ev::SAFETY_STARTED,
     ev::SAFETY_FINISHED,
     ev::CONFIRM_REQUEST,
+    ev::CONFIRM_RESOLVED,
     ev::INK_DRAW,
     ev::SAY,
     ev::TASK_UPDATED,
@@ -96,6 +108,7 @@ pub const BRAIN_TO_CLIENT: [&str; 16] = [
     ev::LIVE_DIAGNOSTIC,
     ev::LIVE_ACTIVITY,
     ev::AX_QUERY,
+    ev::HANDSFREE_STATE,
 ];
 
 /// Capabilities this skeleton implements. `live` and `voice.out` come later.

@@ -117,6 +117,17 @@ public struct ElementTableStore<Ref> {
 
     public var latest: String? { order.last }
 
+    /// The same table with fresh element handles: the app re-created its
+    /// elements with the same contents (a web page re-rendering identical
+    /// markup). The id stays valid for the brain; the handles point at the
+    /// live elements again instead of destroyed ones ("element gone").
+    public mutating func refresh(_ id: String, with entries: [ElementEntry<Ref>]) {
+        guard tables[id] != nil else { return }
+        var byN: [Int: ElementEntry<Ref>] = [:]
+        for e in entries { if let n = e.info.n { byN[n] = e } }
+        tables[id] = byN
+    }
+
     public func lookup(table: String, n: Int) -> ElementEntry<Ref>? { tables[table]?[n] }
 
     public mutating func removeAll() {

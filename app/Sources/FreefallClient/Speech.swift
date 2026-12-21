@@ -1,7 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Spoken replies: every `say` line is spoken as it arrives.
+/// Spoken replies: every `say` line is spoken as it arrives, and every answer
+/// card once it is shown (as plain words; once if the model also said it).
 ///
 /// The default engine is the on-device voice (AVSpeechSynthesizer): no key,
 /// no network. The optional cloud voice uses the OpenAI key the app already
@@ -14,6 +15,8 @@ public protocol SpeechEngine: AnyObject {
     func speak(_ text: String)
     /// Stop now and drop everything queued.
     func stop()
+    /// A line is playing or queued (hands-free hears nothing then).
+    var isSpeaking: Bool { get }
 }
 
 /// What the user picked in Settings > Voice.
@@ -61,6 +64,11 @@ public enum Speech {
 public final class SystemSpeech: SpeechEngine {
     public let name = "system"
     let synth = AVSpeechSynthesizer()
+    /// Diagnostics: start, how far each utterance got, finish or cancel.
+    public var onTrace: ((String, [String: String]) -> Void)? {
+        didSet { synth.delegate = onTrace == nil ? nil : tracker; tracker.onTrace = onTrace }
+    }
+    let tracker = SpeechTracker()
     let voice: AVSpeechSynthesisVoice?
     let rate: Float
 
@@ -88,11 +96,44 @@ public final class SystemSpeech: SpeechEngine {
 
     public func stop() { synth.stopSpeaking(at: .immediate) }
 
+    public var isSpeaking: Bool { synth.isSpeaking }
+
     /// Installed voices for the Settings picker: (identifier, "Name (language)").
     public static var voices: [(id: String, name: String)] {
         AVSpeechSynthesisVoice.speechVoices()
             .sorted { ($0.language, $0.name) < ($1.language, $1.name) }
             .map { ($0.identifier, "\($0.name) (\($0.language))") }
+    }
+}
+
+/// AVSpeechSynthesizer delegate that records how much of each line was
+/// actually spoken: the end of the last range the synthesizer announced
+/// before it finished or was cancelled.
+final class SpeechTracker: NSObject, AVSpeechSynthesizerDelegate {
+    var onTrace: ((String, [String: String]) -> Void)?
+    private var started: [ObjectIdentifier: Double] = [:]
+    private var spokenTo: [ObjectIdentifier: Int] = [:]
+    private func fields(_ u: AVSpeechUtterance, _ now: Double) -> [String: String] {
+        let id = ObjectIdentifier(u)
+        let total = (u.speechString as NSString).length
+        var f = ["chars": String(total), "spoken_to": String(spokenTo[id] ?? 0), "last_mono": String(format: "%.3f", now)]
+        if let st = started[id] { f["ms"] = String(Int((now - st) * 1000)) }
+        return f
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
+        started[ObjectIdentifier(u)] = ProcessInfo.processInfo.systemUptime
+        onTrace?("speech.system.start", ["chars": String((u.speechString as NSString).length)])
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance u: AVSpeechUtterance) {
+        spokenTo[ObjectIdentifier(u)] = r.location + r.length
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        onTrace?("speech.system.finished", fields(u, ProcessInfo.processInfo.systemUptime))
+        started[ObjectIdentifier(u)] = nil; spokenTo[ObjectIdentifier(u)] = nil
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
+        onTrace?("speech.system.cancelled", fields(u, ProcessInfo.processInfo.systemUptime))
+        started[ObjectIdentifier(u)] = nil; spokenTo[ObjectIdentifier(u)] = nil
     }
 }
 
@@ -104,7 +145,9 @@ public protocol PCMSink: AnyObject {
     func flush()
 }
 
-extension VoicePlayer: PCMSink {}
+extension VoicePlayer: PCMSink {
+    public func flush() { flush(reason: "cloud_voice") }
+}
 
 public final class OpenAISpeech: SpeechEngine {
     public let name = "openai"
@@ -185,6 +228,11 @@ public final class OpenAISpeech: SpeechEngine {
         return queue.removeFirst()
     }
 
+    public var isSpeaking: Bool {
+        let pending = lock.withLock { worker != nil }
+        return pending || (sink as? VoicePlayer)?.isPlaying == true || fallback?.isSpeaking == true
+    }
+
     func current(_ gen: Int) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -253,4 +301,46 @@ public final class OpenAISpeech: SpeechEngine {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
+}
+
+// MARK: - Approvals said out loud
+
+/// Says a waiting approval out loud (voice approvals), with the on-device
+/// voice whatever Settings > Voice says: before a spoken "yes" can count, the
+/// user must have heard from Freefall itself, not from a model, exactly which
+/// line it approves.
+public protocol AnnouncementVoice: AnyObject {
+    /// Queue `text`; `done(true)` once it was spoken to the end,
+    /// `done(false)` when it was stopped first. Called on the main queue.
+    func announce(_ text: String, done: @escaping (Bool) -> Void)
+    /// Stop now and drop everything queued (each queued line gets done(false)).
+    func stop()
+}
+
+public final class SystemAnnouncer: NSObject, AnnouncementVoice, AVSpeechSynthesizerDelegate {
+    let synth = AVSpeechSynthesizer()
+    let line: SystemSpeech
+    private var waiting: [ObjectIdentifier: (Bool) -> Void] = [:]
+
+    public init(voice: String? = nil, rate: Double = 0.5) {
+        line = SystemSpeech(voice: voice, rate: rate)
+        super.init()
+        synth.delegate = self
+    }
+
+    public func announce(_ text: String, done: @escaping (Bool) -> Void) {
+        guard let u = line.utterance(text) else { done(false); return }
+        waiting[ObjectIdentifier(u)] = done
+        synth.speak(u)
+    }
+
+    public func stop() { synth.stopSpeaking(at: .immediate) }
+
+    private func finish(_ u: AVSpeechUtterance, _ spoken: Bool) {
+        let id = ObjectIdentifier(u)
+        DispatchQueue.main.async { [weak self] in self?.waiting.removeValue(forKey: id)?(spoken) }
+    }
+
+    public func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finish(u, true) }
+    public func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { finish(u, false) }
 }

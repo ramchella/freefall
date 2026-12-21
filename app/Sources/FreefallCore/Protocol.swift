@@ -12,6 +12,8 @@ public enum EventType {
     public static let taskDismiss = "task.dismiss"
     public static let taskFinish = "task.finish"
     public static let confirmReply = "confirm.reply"
+    /// The app finished saying a waiting confirmation out loud (voice approvals).
+    public static let confirmAnnounced = "confirm.announced"
     public static let clientState = "client.state"
     public static let mediaFrameMeta = "media.frame.meta"
     public static let liveStart = "live.start"
@@ -25,18 +27,23 @@ public enum EventType {
     public static let answerInsert = "answer.insert"
     /// The user cleared, dismissed or paused drawings, or one moved (docs/draw.md).
     public static let drawEvent = "draw.event"
+    /// Hands-free listening on this Mac on or off (only when session.created says handsfree).
+    public static let handsFreeSet = "handsfree.set"
     // brain -> client
     public static let liveState = "live.state"
     public static let liveTranscript = "live.transcript"
     public static let liveDiagnostic = "live.diagnostic"
     public static let liveActivity = "live.activity"
     public static let axQuery = "ax.query"
+    public static let handsFreeState = "handsfree.state"
     public static let sessionCreated = "session.created"
     public static let labelUpdated = "computer.label.updated"
     public static let commands = "computer.commands"
     public static let safetyStarted = "computer.safety.started"
     public static let safetyFinished = "computer.safety.finished"
     public static let confirmRequest = "confirm.request"
+    /// The brain answered a waiting confirmation itself (the user said yes or no).
+    public static let confirmResolved = "confirm.resolved"
     public static let inkDraw = "ink.draw"
     public static let say = "say"
     public static let taskUpdated = "task.updated"
@@ -220,6 +227,24 @@ public struct LiveStart: Codable, Equatable, Sendable {
     public init(provider: String? = nil, speak: Bool? = nil) {
         self.provider = provider
         self.speak = speak
+    }
+}
+
+/// Hands-free listening on this Mac: the mic stays open and the brain cuts
+/// it into utterances, each handled like a push to talk.
+public struct HandsFreeSet: Codable, Equatable, Sendable {
+    public var on: Bool
+    public init(on: Bool) { self.on = on }
+}
+
+/// The brain's answer to `handsfree.set` (and hands-free ended by Live).
+/// `error`: why it did not turn on, in words for the user.
+public struct HandsFreeState: Codable, Equatable, Sendable {
+    public var on: Bool
+    public var error: String?
+    public init(on: Bool, error: String? = nil) {
+        self.on = on
+        self.error = error
     }
 }
 
@@ -419,6 +444,29 @@ public struct ConfirmReply: Codable, Equatable, Sendable {
     }
 }
 
+/// The app finished saying confirmation `confirm_id` out loud with its own
+/// voice; only a spoken yes that began after this can approve it.
+/// `remaining_s`: seconds left on the pill's own countdown.
+public struct ConfirmAnnounced: Codable, Equatable, Sendable {
+    public var confirm_id: String
+    public var remaining_s: Double?
+    public init(confirmID: String, remainingS: Double?) {
+        self.confirm_id = confirmID
+        self.remaining_s = remainingS
+    }
+}
+
+/// Push to talk released: the pointer then (a spoken click lands there) and
+/// how long the talk keys were held (when a spoken answer began).
+public struct InputAudioEnd: Codable, Equatable, Sendable {
+    public var pointer: ClientState.Point?
+    public var talk_ms: Double?
+    public init(pointer: ClientState.Point?, talkMs: Double?) {
+        self.pointer = pointer
+        self.talk_ms = talkMs
+    }
+}
+
 public struct ClientState: Codable, Equatable, Sendable {
     public struct Point: Codable, Equatable, Sendable {
         public var x: Double
@@ -444,6 +492,9 @@ public struct ClientState: Codable, Equatable, Sendable {
     /// While the app holds every frame (a password field it cannot hide,
     /// or no Accessibility access): the reason, and since when (session clock).
     public var voice_diagnostics: Bool? = nil
+    /// Freefall's own voice is playing; sent only with hands-free on (the
+    /// brain ignores the open mic then, and for 400 ms after).
+    public var speaking: Bool? = nil
     public var frames_held: String? = nil
     public var frames_held_since: Double? = nil
     public init(held: [String], frontmostApp: String?, pointerX: Double, pointerY: Double, axFocus: (role: String, title: String)? = nil,
@@ -491,6 +542,8 @@ public struct FrameMeta: Codable, Equatable, Sendable {
 
 public struct SessionCreated: Codable, Equatable, Sendable {
     public var routines: Bool? = nil
+    /// The brain accepts handsfree.set. Absent from older brains: hands-free is hidden.
+    public var handsfree: Bool? = nil
     public var foreground_elements: Bool? = nil
     public var session: String
     public var brain: String?
@@ -596,6 +649,19 @@ public struct SafetyEvent: Codable, Equatable, Sendable {
     /// A second `computer.safety.finished` for a line that showed a target
     /// but was not sent after all (stale target, repeat guard, declined).
     public var withdrawn: Bool?
+}
+
+/// The user answered the confirmation `confirm_id` by voice (`source`
+/// "voice"); the brain already has the answer, so no confirm.reply is sent.
+public struct ConfirmResolved: Codable, Equatable, Sendable {
+    public var confirm_id: String
+    public var approved: Bool
+    public var source: String
+    public init(confirmID: String, approved: Bool, source: String = "voice") {
+        self.confirm_id = confirmID
+        self.approved = approved
+        self.source = source
+    }
 }
 
 public struct ConfirmRequest: Codable, Equatable, Sendable {

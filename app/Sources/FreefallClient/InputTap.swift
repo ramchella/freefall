@@ -12,6 +12,18 @@ public final class UserInputTap {
     public var onEscape: (() -> Void)?
     /// Whether the session is planning or running a command the user can interrupt.
     public var agentBusy: () -> Bool = { false }
+    /// The user's Esc while a confirmation pill is up: answers it no and
+    /// returns true. That Esc is the answer, not the first half of Esc twice,
+    /// so declining one question and then the next never stops the task.
+    public var answerEscape: (() -> Bool)?
+    /// A key-down the tap saw: when, and whether Freefall posted it.
+    public struct KeySeen: Equatable, Sendable {
+        public var time: Double
+        public var ours: Bool
+    }
+    /// The newest Return (or keypad Enter) key-down, with any modifiers: the
+    /// Control-Return hotkey checks it was not one Freefall posted.
+    public private(set) var lastReturn: KeySeen?
     public private(set) var arbiter = InputArbiter()
     public private(set) var error: String?
     let clock: SessionClock
@@ -64,7 +76,18 @@ public final class UserInputTap {
     /// Feed one event through the arbiter (also used by tests).
     @discardableResult
     public func handle(_ input: ObservedInput) -> InputArbiter.Decision {
-        if input.kind == .keyDown, input.keyCode == 53, !input.isOurs { onEscape?() }
+        if input.kind == .keyDown, input.keyCode == 36 || input.keyCode == 76 {
+            lastReturn = KeySeen(time: input.time, ours: input.isOurs)
+        }
+        if input.kind == .keyDown, input.keyCode == 53, !input.isOurs {
+            onEscape?()
+            // The second Esc of a pair always stops everything, even with a (new) pill
+            // up: the stop declines the pill too. Only a first Esc answers a pill.
+            if !arbiter.killSwitch.completesPair(at: input.time), answerEscape?() == true {
+                arbiter.noteAnswerKey(at: input.time)
+                return .ignore
+            }
+        }
         let d = arbiter.observe(input, agentBusy: agentBusy())
         if d != .ignore { onDecision?(d, input) }
         return d

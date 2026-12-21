@@ -26,7 +26,10 @@ final class OverlayPanel: NSPanel {
     }
     /// Drive mode lets clicks through this window only while it ignores mouse events.
     override var ignoresMouseEvents: Bool {
-        didSet { OwnWindows.set(windowNumber, ignoresMouseEvents: ignoresMouseEvents) }
+        didSet {
+            OwnWindows.markOverlay(windowNumber)
+            OwnWindows.set(windowNumber, ignoresMouseEvents: ignoresMouseEvents)
+        }
     }
     override var canBecomeKey: Bool { true }  // Esc on the confirmation pill
     override var canBecomeMain: Bool { false }
@@ -267,6 +270,8 @@ public final class OverlayController {
 
     /// Window numbers to exclude from capture by id (belt and braces).
     public var windowNumbers: [Int] { panels.map(\.windowNumber) }
+    /// At least one overlay panel is on screen (diagnostics: could the user see a prompt?).
+    public var isShowing: Bool { panels.contains { $0.isVisible && $0.occlusionState.contains(.visible) } }
 
     func rebuild() {
         for p in panels {
@@ -294,7 +299,8 @@ public final class OverlayController {
         // The pill takes clicks once the pointer reaches it, so drive mode
         // treats it as a window on top even while the panel lets clicks through.
         OwnWindows.setTakingClicks(pill.map { [$0] } ?? [])
-        let overPill = pill?.contains(pointer) ?? false
+        // While Freefall moves the pointer itself (Drive), the pill never takes clicks.
+        let overPill = !OwnWindows.agentPointer() && (pill?.contains(pointer) ?? false)
         for p in panels where p.ignoresMouseEvents == overPill {
             p.ignoresMouseEvents = !overPill
         }

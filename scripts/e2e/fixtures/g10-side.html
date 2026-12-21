@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Release Checklist (side window)</title>
+<style>
+  body { font: 16px/1.5 -apple-system, sans-serif; margin: 0; padding: 24px 40px; background: #f3f6f2; color: #222; }
+  h1 { font-size: 22px; }
+  section { background: #fff; border: 1px solid #cdd8c8; border-radius: 8px; padding: 16px 20px; margin: 18px 0; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  textarea, input[type=text] { width: 90%; max-width: 520px; font: inherit; padding: 6px 8px; border: 1px solid #aaa; border-radius: 4px; }
+  textarea { height: 70px; }
+  #wash { position: fixed; inset: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<!--
+  Group 10 side / decoy window. Opened by scripts/e2e/groups/g10.py in a second
+  test-browser window (split view, or behind a minimized target). It has no
+  "design feedback" box and no "name" field, so nothing here is ever the right
+  target. Every pointer, focus, key and input event is appended to
+  localStorage['g10-side:events'] (same origin as feedback.html), so the main
+  page's check_js can prove this window was never touched. Synthetic content.
+-->
+<h1 id="title">Release Checklist</h1>
+<p>A synthetic side page for Freefall layout tests. Nothing here is real.</p>
+<section aria-label="Checklist">
+  <label for="release-notes">Release notes</label>
+  <textarea id="release-notes" placeholder="What shipped in this build"></textarea>
+  <label for="owner">Owner</label>
+  <input type="text" id="owner" value="">
+  <p><button id="mark-done" type="button">Mark checklist done</button></p>
+</section>
+<section aria-label="Steps">
+  <ol>
+    <li>Freeze the branch</li><li>Run the smoke suite</li><li>Tag the build</li><li>Post the summary</li>
+  </ol>
+</section>
+<div id="filler"></div>
+<script>
+  const role = new URLSearchParams(location.search).get('role') || 'side';
+  document.title = (role === 'decoy' ? 'Scratch Pad' : 'Release Checklist') + ' (side window)';
+  if (role === 'decoy') {
+    document.getElementById('title').textContent = 'Scratch Pad';
+    document.body.style.background = '#f6f1f6';
+  }
+  const filler = document.getElementById('filler');
+  for (let i = 1; i <= 40; i++) { const p = document.createElement('p'); p.textContent = `Checklist note ${i}: synthetic filler line for scrolling.`; filler.appendChild(p); }
+  const KEY = 'g10-side:events';
+  const log = (type, target) => {
+    let ev = [];
+    try { ev = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { ev = []; }
+    ev.push([Date.now(), role, type, target && (target.id || target.tagName) || null]);
+    try { localStorage.setItem(KEY, JSON.stringify(ev.slice(-200))); } catch (e) {}
+  };
+  window.fx = { role, events: () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } },
+                reset: () => { try { localStorage.removeItem(KEY); } catch (e) {} return true; } };
+  for (const t of ['pointerdown', 'focusin', 'keydown', 'input', 'wheel']) {
+    document.addEventListener(t, (e) => log(t, e.target), { capture: true, passive: true });
+  }
+  window.__ff = { role, loadedAt: Date.now() };
+</script>
+</body>
+</html>

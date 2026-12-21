@@ -101,6 +101,12 @@ public struct AXNode: CustomStringConvertible {
         AXUIElementPerformAction(element, action as CFString) == .success
     }
 
+    /// The raw result of an action: `.cannotComplete` means the app did not
+    /// answer in time, so the action may still have run.
+    public func performResult(_ action: String) -> AXError {
+        AXUIElementPerformAction(element, action as CFString)
+    }
+
     @discardableResult
     public func set(_ name: String, _ value: CFTypeRef) -> Bool {
         AXUIElementSetAttributeValue(element, name as CFString, value) == .success

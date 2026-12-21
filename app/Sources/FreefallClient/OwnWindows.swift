@@ -28,10 +28,55 @@ public enum OwnWindows {
         takingClicks[source] = rects
     }
 
-    public static func snapshot() -> (clickThrough: Set<Int>, takingClicks: [CGRect]) {
+    /// What our window `number` that takes clicks is ("command box"), for the
+    /// error when it covers the target; nil forgets it (on close).
+    public static func setLabel(_ number: Int, _ label: String?) {
+        guard number > 0 else { return }
         lock.lock()
         defer { lock.unlock() }
-        return (clickThrough, takingClicks.keys.sorted().flatMap { takingClicks[$0] ?? [] })
+        labels[number] = label
+    }
+    private static var labels: [Int: String] = [:]
+
+    public static func snapshot() -> (clickThrough: Set<Int>, takingClicks: [CGRect], labels: [Int: String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        // While Freefall drives the pointer the pill is click-through: it never blocks.
+        let busy = ProcessInfo.processInfo.systemUptime < agentPointerUntil
+        let sources = takingClicks.keys.sorted().filter { !(busy && $0 == "pill") }
+        return (clickThrough, sources.flatMap { takingClicks[$0] ?? [] }, labels)
+    }
+
+    /// Full-screen overlay panels (the companion layer, the drawing layer). They
+    /// turn mouse events on while the pointer is over the pill or a drawing; the
+    /// click check then counts only those parts (`setTakingClicks`), never the
+    /// whole screen-sized panel. Drive moves the real pointer, so it often passes
+    /// over the pill: the panel then blocked every point ("Blocked by another app").
+    private static var overlays: Set<Int> = []
+    /// Freefall itself is moving the pointer and clicking (Drive): the overlay
+    /// stays click-through so its pill never takes that click, and the click
+    /// check does not count the pill. Set by the executor around its events.
+    private static var agentPointerUntil: Double = 0
+    public static func setAgentPointer(_ on: Bool, now: Double = ProcessInfo.processInfo.systemUptime) {
+        lock.lock()
+        defer { lock.unlock() }
+        agentPointerUntil = on ? now + 5 : now + 0.15  // a short tail after the last event
+    }
+    public static func agentPointer(now: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return now < agentPointerUntil
+    }
+    public static func markOverlay(_ number: Int) {
+        guard number > 0 else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        overlays.insert(number)
+    }
+    public static var overlayNumbers: Set<Int> {
+        lock.lock()
+        defer { lock.unlock() }
+        return overlays
     }
 
     /// The drawing layer's windows and whether frames may show them

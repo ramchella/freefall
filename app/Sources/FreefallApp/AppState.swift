@@ -83,6 +83,23 @@ enum TaskBook {
         }
     }
 
+    /// Records history left unfinished (the app or the brain quit mid-task):
+    /// they can never finish, so at load they become stopped, ending at their
+    /// last finished step (or when they started). Before this a killed run
+    /// stayed "active" and the popover showed it under Now with a clock that
+    /// kept counting for hours (final sanity run: 269:33).
+    static func closingInterrupted(_ tasks: [TaskRecord]) -> [TaskRecord] {
+        tasks.map { t in
+            guard t.state == "active" || t.state == "queued" else { return t }
+            var t = t
+            t.state = "stopped"
+            t.ended = t.ended ?? t.started.addingTimeInterval(t.steps.map { $0.totalMs }.reduce(0, +) / 1000)
+            t.notes.append(TaskBook.interruptedNote)
+            return t
+        }
+    }
+    static let interruptedNote = "Interrupted: Freefall quit before this finished."
+
     /// The active task of this session (never a stale record from history).
     static func activeIndex(session: String?, in tasks: [TaskRecord]) -> Int? {
         let prefix = run(session: session, task: "")
@@ -175,7 +192,7 @@ final class AppState: ObservableObject {
     @Published var driveConsent: Bool { didSet { defaults.set(driveConsent, forKey: "driveConsent"); if !driveConsent && mode == .drive { mode = .background } } }
     @Published var countdown: Int {
         didSet {
-            let clamped = min(10, max(1, countdown))
+            let clamped = min(Self.countdownRange.upperBound, max(Self.countdownRange.lowerBound, countdown))
             if clamped != countdown {
                 countdown = clamped
                 return
@@ -344,6 +361,12 @@ final class AppState: ObservableObject {
     @Published var listening = false
     @Published var live = false
     @Published var liveDetail: String?
+    /// Hands-free (Settings > Voice, popover): the user's choice, off by default.
+    @Published var handsFree = false { didSet { defaults.set(handsFree, forKey: HandsFree.defaultsKey) } }
+    /// The microphone is open for hands-free (the brain said handsfree.state on).
+    @Published var handsFreeMic = false
+    /// The connected brain understands hands-free (session.created); nil before one says.
+    @Published var brainHandsFree: Bool?
     /// The model that transcribes on this Mac (LocalSpeechModel id); "" = in the cloud.
     @Published var speechModel: String {
         didSet {
@@ -499,8 +522,10 @@ final class AppState: ObservableObject {
             d.set(true, forKey: "providerPickedForMe")
         }
         driveConsent = d.bool(forKey: "driveConsent")
-        let storedCountdown = d.object(forKey: "countdown") as? Int ?? 10
-        countdown = min(10, max(1, storedCountdown))
+        // A new install waits 30 s (time to answer by voice or key, hands
+        // free); a saved choice is kept.
+        let storedCountdown = d.object(forKey: "countdown") as? Int ?? Int(SessionConfig.defaultConfirmCountdown)
+        countdown = min(Self.countdownRange.upperBound, max(Self.countdownRange.lowerBound, storedCountdown))
         showBuddy = d.object(forKey: "showBuddy") as? Bool ?? true
         followCursor = d.object(forKey: "followCursor") as? Bool ?? true
         speed = d.object(forKey: "speed") as? Double ?? 0.5
@@ -518,13 +543,14 @@ final class AppState: ObservableObject {
         updateDaily = d.bool(forKey: "updateDailyCheck")  // off unless turned on
         voiceLocal = d.bool(forKey: "voiceLocal")
         voiceLanguage = d.string(forKey: "voiceLanguage") ?? ""
+        handsFree = d.bool(forKey: HandsFree.defaultsKey)  // off unless turned on
         // Answers are written on screen; speaking them is opt-in (off until turned on).
         voiceOn = d.object(forKey: "voiceOn") as? Bool ?? false
         voiceEngine = SpeechSettings.Engine(rawValue: d.string(forKey: "voiceEngine") ?? "") ?? .system  // cloud is opt-in
         voiceName = d.string(forKey: "voiceName") ?? ""
         voiceRate = d.object(forKey: "voiceRate") as? Double ?? 0.5
         pointerTolerance = PointerTolerance(rawValue: d.string(forKey: "pointerTolerance") ?? "") ?? .standard
-        tasks = HistoryStore.load()
+        tasks = TaskBook.closingInterrupted(HistoryStore.load())
         // Before the set existed a plain flag was stored. An old `true`
         // counts as accepted for the current recipients (Live off): turning
         // Live on, or a new company, asks again.
@@ -635,7 +661,7 @@ final class AppState: ObservableObject {
     var sharedApp: String? { privateApp.isEmpty ? nil : privateApp }
 
     var menuBarActivity: MenuBarActivity {
-        MenuBarActivity(label: status == .connected ? label : .idle, microphoneOpen: listening || live)
+        MenuBarActivity(label: status == .connected ? label : .idle, microphoneOpen: listening || live || handsFreeMic)
     }
 
     /// The streaming indicator line, while connected.
@@ -709,15 +735,18 @@ final class AppState: ObservableObject {
         let permissions = currentPermissions()
         recordStatus(permissions)
         guard !quietSessions else { return nil }
-        return InputReadiness.blocking(permissions, for: input)
+        return InputReadiness.blocking(permissions, for: input, drive: effectiveMode == .drive)
     }
 
     /// The grants macOS reports, plus whether this session's capture just
     /// delivered a real frame: the Screen Recording preflight can say no
-    /// while capture works, and a frame is the better evidence.
+    /// while capture works, and a frame is the better evidence. Likewise a
+    /// Drive session refused for its takeover tap shows Accessibility alone
+    /// did not do.
     func currentPermissions(now: Date = Date()) -> InputReadiness.Permissions {
         var p = readPermissions()
         p.screenFramesSeen = InputReadiness.framesSeen(lastFrame: session?.lastScreenFrameAt, now: now)
+        p.takeoverTapFailed = status == .unreachable(InputReadiness.driveNeedsInputMonitoring)
         return p
     }
 
@@ -727,7 +756,8 @@ final class AppState: ObservableObject {
         let key = account.map { keyIsSaved($0) ? "saved" : "missing" } ?? "not-needed"
         recordReadiness(InputReadiness.Status(checkedAt: Date(), appPath: Bundle.main.bundlePath,
                                               permissions: permissions ?? currentPermissions(), provider: provider,
-                                              modelKey: key, talkShortcutProblem: shortcutNote))
+                                              modelKey: key, talkShortcutProblem: shortcutNote,
+                                              drive: effectiveMode == .drive))
     }
 
     /// Plain-words check before a real run: does the picked provider have a key?
@@ -737,7 +767,7 @@ final class AppState: ObservableObject {
         return "\(p.name) needs a key. Paste it in Settings > Models."
     }
 
-    var current: TaskRecord? { tasks.first { $0.state == "active" } }
+    var current: TaskRecord? { TaskBook.activeIndex(session: brainSession, in: tasks).map { tasks[$0] } }
     var recent: [TaskRecord] { Array(tasks.filter { $0.state != "active" }.prefix(3)) }
 
     // MARK: - Session
@@ -926,6 +956,8 @@ final class AppState: ObservableObject {
         cfg.targetApp = captureMode == .app ? sharedApp : nil  // Private mode: input and capture stay in that app
         cfg.confirmations = true
         cfg.confirmCountdown = Double(countdown)
+        // Each approval is said out loud, so a spoken yes can answer it.
+        cfg.voiceApprovals = !quietSessions
         cfg.captureEnabled = disclosureAccepted
         cfg.pointerTolerance = pointerTolerance
         cfg.capture.includeOwnWindows = letModelSeeFreefall
@@ -953,6 +985,8 @@ final class AppState: ObservableObject {
     /// so tests can drive a session that never connects anywhere.
     func wire(_ s: ClientSession) {
         s.voiceDiagnostics = voiceLogging
+        s.events.trace = { [weak self] stage, fields in self?.voiceTrace.record(stage, fields) }
+        s.traceOverlayText = logRecognizedSpeech
         s.events.liveDiagnostic = { [weak self] event in
             var fields: [String: String] = [:]
             fields["tool"] = event.tool
@@ -997,8 +1031,13 @@ final class AppState: ObservableObject {
             self.voiceTrace.record("connected", ["session": created.session, "mode": self.effectiveMode.rawValue,
                                                  "capture": self.captureMode.rawValue, "private_app": self.sharedApp ?? "",
                                                  "planner": created.provider ?? "unknown"])
+            // A record still unfinished belongs to an earlier session (the
+            // brain restarted mid-task): it can never finish now.
+            if self.brainSession != created.session { self.tasks = TaskBook.closingInterrupted(self.tasks) }
             self.brainSession = created.session
+            self.voiceTrace.session = created.session
             self.brainReportsVoiceLocal = created.voice_local
+            self.brainHandsFree = created.handsfree == true
             self.brainReportsDecider = created.decider
             // An older brain reports its planner and checker but not `stt`:
             // its speech-to-text is named as unknown unless the voice stays here.
@@ -1035,6 +1074,7 @@ final class AppState: ObservableObject {
             } else if self.live {
                 self.endLive(notify: false)
             }
+            self.requestHandsFree()  // asks the brain; the mic opens on its yes
         }
         s.events.disconnected = { [weak self, weak s] why in
             // A session we closed on purpose (reconnect, demo) reports late; ignore it.
@@ -1043,10 +1083,16 @@ final class AppState: ObservableObject {
             // a session refused before it opened (Drive without Input
             // Monitoring) would only fail again.
             let lost = self.status == .connected || self.reconnectAttempt > 0
-            self.voiceTrace.record("disconnected")
+            self.voiceTrace.record("disconnected", ["why": String(why.prefix(80))])
+            // A missing permission (Drive without Input Monitoring) is named
+            // in the popover with a button to its switch, not only "Not reachable".
+            if let problem = InputReadiness.problem(disconnectedBecause: why) { self.brainNote = problem.full }
             self.status = .unreachable(why)
+            // readiness.json (freefall doctor) must say so too, not only the popover (review).
+            if why == InputReadiness.driveNeedsInputMonitoring { self.recordStatus() }
             self.failPending(why)
             if self.live { self.endLive(notify: false) }
+            self.closeHandsFreeMic()  // reopened when a brain says yes again
             if lost { self.recover(after: why) }
         }
         s.events.liveState = { [weak self, weak s] l in
@@ -1060,6 +1106,20 @@ final class AppState: ObservableObject {
             if !l.on && self.live { self.endLive(notify: false) }
             if let error = l.error { self.notify(.error(code: "live", message: error), state: .error) }
         }
+        s.events.handsFreeState = { [weak self, weak s] h in
+            guard let self, let s, self.session === s else { return }
+            self.voiceTrace.record("handsfree_state", ["on": String(h.on), "refused": String(h.error != nil)])
+            if h.on, self.handsFree, !self.live {
+                self.openHandsFreeMic()
+            } else {
+                self.closeHandsFreeMic()
+                if let error = h.error {
+                    // Refused (speech-to-text is not on this Mac): off until turned on again.
+                    self.handsFree = false
+                    self.notify(CompanionNotice(short: "Hands-free is off", full: error), state: .error)
+                }
+            }
+        }
         s.events.say = { [weak self] text in
             self?.demoSaid = text
             self?.showAnswer(text)
@@ -1070,7 +1130,7 @@ final class AppState: ObservableObject {
         }
         // The companion shows the brain's resting Listening only while the
         // mic is open; the stall stop (`checkMicrophoneAudio`) closes it too.
-        s.microphoneOpen = { [weak self] in self.map { $0.listening || $0.live } ?? false }
+        s.microphoneOpen = { [weak self] in self.map { $0.listening || $0.live || $0.handsFreeMic } ?? false }
         s.events.task = { [weak self] t in self?.taskUpdated(t) }
         s.events.commandDone = { [weak self] c, out in
             if c.line.hasPrefix("type ") { self?.insertFinished(ok: out.ok, dryRun: c.mode == InputMode.dryRun.rawValue) }
@@ -1260,6 +1320,10 @@ final class AppState: ObservableObject {
         connect()
     }
 
+    /// Settings > Safety > Countdown, seconds. The brain waits 60 s at most.
+    /// Below the brain's own 60 s confirm timeout, so the pill never outlives the question.
+    static let countdownRange = 1...55
+
     func stop() {
         voiceTrace.record("stop_requested")
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
@@ -1272,6 +1336,7 @@ final class AppState: ObservableObject {
             listening = false
         }
         session?.userStop()
+        overlay.model.endConfirm("ended_stop", notice: false)  // also with no session
         overlay.model.setMicLevel(0)
         overlay.model.set(state: .paused, text: "Stopped")
         cancelFirstLook("Stopped before it finished.")
@@ -1288,11 +1353,13 @@ final class AppState: ObservableObject {
 
     /// Starts the watchdog for one capture run and wires the mic callbacks to
     /// that run's generation, so a late callback from an earlier run is ignored.
-    private func beginAudioCapture(requiresLive: Bool) {
-        (mic as? MicStreamer)?.echoCancellationRequested = requiresLive && liveVoice
+    private func beginAudioCapture(requiresLive: Bool, handsFree: Bool = false) {
+        // The open mic hears the speakers: voice processing (echo
+        // cancellation) as in Live when Freefall may talk.
+        (mic as? MicStreamer)?.echoCancellationRequested = (requiresLive && liveVoice) || (handsFree && voiceOn)
         voiceTrace.resetLevels()
         voiceTrace.record("microphone_requested", ["input": chosenMicrophone.map { String($0) } ?? "system_default",
-                                                    "mode": requiresLive ? "live" : "push_to_talk"])
+                                                    "mode": requiresLive ? "live" : handsFree ? "hands_free" : "push_to_talk"])
         audioWarningShowing = false
         audioWatchLock.lock()
         audioGeneration &+= 1
@@ -1313,6 +1380,7 @@ final class AppState: ObservableObject {
             self.audioWatchLock.unlock()
             guard current == gen else { return }
             if requiresLive && !self.live { return }
+            if handsFree && !self.handsFreeMic { return }
             self.audioSeq &+= 1
             self.session?.sendAudio(c, seq: self.audioSeq)
             self.noteAudio(gen, at: self.audioClock())
@@ -1357,7 +1425,7 @@ final class AppState: ObservableObject {
     private func clearAudioWarning() {
         guard audioWarningShowing else { return }
         audioWarningShowing = false
-        if listening || live, pillShowsMicState {
+        if listening || live || handsFreeMic, pillShowsMicState {
             overlay.model.set(state: .listening)
         }
     }
@@ -1366,6 +1434,7 @@ final class AppState: ObservableObject {
     /// 2 s, then 10 s more): the capture is stopped, with a clear message.
     static let micStopAfter: TimeInterval = MicrophoneAudioWatch.defaultTimeout + 10
     static let liveMicStopped = "Microphone stopped: Live is off"
+    static let handsFreeMicStopped = "Microphone stopped: hands-free off"
     static let talkMicStopped = "Microphone stopped: no sound"
 
     /// Called while capture is active: warns once no PCM arrived for the
@@ -1374,7 +1443,7 @@ final class AppState: ObservableObject {
     /// without PCM stops: Live ends, push to talk stops listening. Quiet
     /// audio still delivers PCM, so it stays healthy.
     func checkMicrophoneAudio() {
-        guard listening || live else { return }
+        guard listening || live || handsFreeMic else { return }
         let now = audioClock()
         audioWatchLock.lock()
         let stalled = audioWatch.check(now: now)
@@ -1384,6 +1453,9 @@ final class AppState: ObservableObject {
             if live {
                 endLive(notify: true)
                 overlay.model.showError(Self.liveMicStopped)
+            } else if handsFreeMic {
+                setHandsFree(false)
+                overlay.model.showError(Self.handsFreeMicStopped)
             } else {
                 stopListening()
                 overlay.model.showError(Self.talkMicStopped)
@@ -1424,6 +1496,7 @@ final class AppState: ObservableObject {
             return
         }
         if listening { stopListening() }
+        if handsFree { setHandsFree(false) }  // one open mic: Live's
         mic.deviceID = chosenMicrophone
         beginAudioCapture(requiresLive: true)
         do { try mic.start() } catch {
@@ -1451,10 +1524,77 @@ final class AppState: ObservableObject {
         overlay.model.set(state: .idle)
     }
 
-    /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
+    // MARK: - Hands-free
+
+    /// Hands-free on: the brain is asked first (it refuses unless speech
+    /// to text stays on this Mac) and the microphone opens on its yes
+    /// (handsfree.state), so no audio goes anywhere before. Off closes the
+    /// microphone first, then tells the brain.
+    func setHandsFree(_ on: Bool) {
+        voiceTrace.record("handsfree_requested", ["on": String(on)])
+        guard on else {
+            handsFree = false
+            closeHandsFreeMic()
+            session?.setHandsFree(false)
+            return
+        }
+        guard disclosureAccepted else { needsDisclosure = true; showDisclosure(); return }
+        if let problem = checkReadiness(for: .spoken) {
+            notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
+            return
+        }
+        if live { setLive(false) }
+        if listening { stopListening() }
+        handsFree = true
+        if session == nil || status != .connected { if status != .connecting { connect() }; return }  // asked once connected
+        requestHandsFree()
+    }
+
+    /// Asks the connected brain to listen hands-free, when the user wants it.
+    func requestHandsFree() {
+        guard handsFree, !live, let session, status == .connected else { return }
+        guard brainHandsFree == true else {
+            closeHandsFreeMic()
+            overlay.model.showError("This brain has no hands-free")
+            return
+        }
+        session.setHandsFree(true)
+    }
+
+    func openHandsFreeMic() {
+        guard !handsFreeMic, !live else { return }
+        if listening { stopListening() }
+        mic.deviceID = chosenMicrophone
+        handsFreeMic = true  // before start: the first chunk is already hands-free's
+        beginAudioCapture(requiresLive: false, handsFree: true)
+        do { try mic.start() } catch {
+            handsFreeMic = false
+            endAudioCapture()
+            setHandsFree(false)
+            overlay.model.showError("Microphone unavailable")
+            return
+        }
+        if let stream = mic as? MicStreamer {
+            voiceTrace.record("microphone_processing", ["echo_cancellation": String(stream.echoCancellationActive)])
+        }
+        if pillShowsMicState { overlay.model.set(state: .listening) }
+    }
+
+    func closeHandsFreeMic() {
+        guard handsFreeMic else { return }
+        handsFreeMic = false
+        mic.stop()
+        endAudioCapture()
+        overlay.model.setMicLevel(0)
+        if pillShowsMicState { overlay.model.set(state: .idle) }
+    }
+
+    /// Push to talk: hold ⌃Space. In Live mode, and with hands-free on, the
+    /// mic is already open: the shortcut only silences Freefall, so the
+    /// user is heard at once.
     func startListening() {
-        session?.stopSpeaking()  // the talk shortcut silences Freefall at once
-        guard !listening, !live else { return }
+        session?.stopSpeaking(reason: "talk_shortcut")  // the talk shortcut silences Freefall at once
+        guard !listening, !live, !handsFreeMic else { return }
         guard disclosureAccepted else { needsDisclosure = true; showDisclosure(); return }
         // A denied microphone records silence: say so instead of showing Listening.
         if let problem = checkReadiness(for: .spoken) {
@@ -1469,7 +1609,13 @@ final class AppState: ObservableObject {
         do {
             try mic.start()
             listening = true
-            overlay.model.set(state: .listening)
+            // While an approval waits, the pill stays up: a spoken "yes" or
+            // "no" answers it (leaving the waiting state would decline it).
+            if overlay.model.confirm != nil {
+                overlay.model.set(state: .waiting, text: "Listening: yes or no?")
+            } else {
+                overlay.model.set(state: .listening)
+            }
         } catch {
             endAudioCapture()
             overlay.model.showError("Microphone unavailable")
@@ -1482,7 +1628,11 @@ final class AppState: ObservableObject {
         endAudioCapture()
         listening = false
         session?.endAudio()
-        overlay.model.set(state: .thinking)
+        if overlay.model.confirm != nil {
+            overlay.model.set(state: .waiting, text: "Waiting for you")
+        } else {
+            overlay.model.set(state: .thinking)
+        }
     }
 
     // MARK: - Companion: microphone, answer, memory
@@ -1706,7 +1856,8 @@ final class PermissionsModel: ObservableObject {
         default: .notAsked
         }
         return InputReadiness.Permissions(screenRecording: CGPreflightScreenCaptureAccess(),
-                                          accessibility: AXIsProcessTrusted(), microphone: mic)
+                                          accessibility: AXIsProcessTrusted(), microphone: mic,
+                                          inputMonitoring: CGPreflightListenEventAccess())
     }
     /// Accessibility, Screen Recording and Microphone are all allowed (no prompt).
     static var allGranted: Bool {
@@ -1727,6 +1878,8 @@ final class PermissionsModel: ObservableObject {
             if !AXIsProcessTrusted() {
                 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             }
+        case InputReadiness.inputMonitoringPane:
+            if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
         default: break
         }
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(u) }

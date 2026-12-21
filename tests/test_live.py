@@ -1250,7 +1250,7 @@ def live_confirm_session(monkeypatch):
     from freefall.safety.gate import SafetyGate, Verdict
     from freefall.server import dispatch
 
-    async def risky(self, cmd, frame=None, context="", under="", targets=(), held=(), app=None):
+    async def risky(self, cmd, frame=None, context="", under="", targets=(), held=(), app=None, focus=None):
         return Verdict("confirm", "risk 0.90 >= 0.6", 0.9)
 
     monkeypatch.setattr(SafetyGate, "assess", risky)
@@ -1717,3 +1717,81 @@ def test_live_start_error_hides_proxy_passwords_with_slash_or_at(monkeypatch, ca
     for text in (shown, log):
         assert "InvalidProxy" in text and "127.0.0.1:9" in text
         assert "Pr0xy" not in text and "S3cret" not in text, text
+
+
+def test_live_never_presses_again_after_an_unconfirmed_press():
+    """Pre-build review: a press the app did not confirm in time may already have
+    run; a retry of it for the same spoken request is refused, not pressed again."""
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        agent.single_request = "press return"
+        seen = []
+
+        async def live_act(lines):
+            seen.append(lines[0])
+            return [f"{lines[0]} (error: press_unconfirmed: the app did not answer in time)"]
+
+        s.live_act = live_act
+        first = await agent.tool_act(["press return"])
+        again = await agent.tool_act(["press return"])
+        return first, again, seen
+
+    first, again, seen = asyncio.run(run())
+    assert not first["ok"] and "do not press it again" in first.get("note", "")
+    assert seen == ["press return"], seen  # never sent twice
+    assert again["ok"] and "already ran" in again.get("note", "")
+
+
+def test_a_provider_cancel_never_withdraws_a_waiting_approval():
+    """Final sanity run: the user starting to answer made the provider cancel the
+    pending call, which withdrew the approval and the model asked again."""
+    from freefall.live.base import LiveEvent
+
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        waiting = asyncio.Event()
+
+        async def act(**_):
+            waiting.set()
+            await asyncio.sleep(10)
+            return {"ok": True}
+
+        agent.tool_act = act
+        s.confirming = object()  # an approval is waiting on the user
+        await agent._on_event(LiveEvent("tool_call", name="act", args={"lines": ["press return"]}, call_id="c1"))
+        await asyncio.wait_for(waiting.wait(), 2)
+        await agent._on_event(LiveEvent("tool_cancel", args={"ids": ["c1"]}))
+        await asyncio.sleep(0.05)
+        task = agent._tool_tasks.get("c1")
+        alive = task is not None and not task.done()
+        if task:
+            task.cancel()
+        return alive
+
+    assert asyncio.run(run())
+
+
+def test_live_never_types_the_same_text_twice_for_one_spoken_request():
+    """Final sanity run: two tool calls in one speech turn typed the sentence twice."""
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        seen = []
+
+        async def live_act(lines):
+            seen.append(lines[0])
+            return [f"{lines[0]} (ok)"]
+
+        s.live_act = live_act
+        first = await agent.tool_act(['type "The blue layout is easier to read."'])
+        again = await agent.tool_act(['type "The  blue layout is easier to read."'])
+        agent.speech_turn += 1  # a new spoken request may type it again
+        later = await agent.tool_act(['type "The blue layout is easier to read."'])
+        return first, again, later, seen
+
+    first, again, later, seen = asyncio.run(run())
+    assert first["ok"] and again["ok"] and later["ok"]
+    assert "already typed" in again.get("note", "")
+    assert seen == ['type "The blue layout is easier to read."'] * 2, seen

@@ -96,3 +96,22 @@ private func step(_ id: String, _ line: String) -> Step {
     #expect(!tasks.contains { $0.id == "stale" })
     #expect(tasks.contains { $0.title == "B" && $0.state == "active" })
 }
+
+@Test func anUnfinishedRecordFromAQuitAppIsClosedNotShownAsRunning() {
+    // Final sanity run: a run killed mid-task stayed "active" in history.json and
+    // the popover showed it under Now with a clock at 269:33.
+    let start = Date(timeIntervalSince1970: 1000)
+    var killed = TaskRecord(id: "a", run: "s_old/3", title: "Click the design feedback box.", state: "active",
+                            started: start, mode: "drive")
+    var s = Step(id: "c_1", line: "press #16", text: "Pressed", status: .done)
+    s.send = 2000
+    killed.steps = [s]
+    let done = TaskRecord(id: "b", run: "s_old/2", title: "Scroll", state: "done", started: start,
+                          ended: start.addingTimeInterval(1), mode: "drive")
+    let closed = TaskBook.closingInterrupted([killed, done])
+    #expect(closed[0].state == "stopped")
+    #expect(closed[0].ended == start.addingTimeInterval(2))
+    #expect(closed[0].notes == [TaskBook.interruptedNote])
+    #expect(closed[1] == done)
+    #expect(TaskBook.activeIndex(session: "s_new", in: [killed]) == nil)
+}

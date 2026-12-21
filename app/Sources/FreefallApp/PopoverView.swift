@@ -84,6 +84,7 @@ struct PopoverView: View {
         switch state.status {
         case .off: return ("Not connected", P.ink3)
         case .connecting: return ("Connecting", P.hold)
+        case .unreachable(InputReadiness.driveNeedsInputMonitoring): return ("Needs Input Monitoring", P.cutaway)
         case .unreachable: return ("Not reachable", P.cutaway)
         case .connected:
             if state.live && state.liveDetail == "Starting" { return ("Connecting Live", P.hold) }
@@ -104,7 +105,16 @@ struct PopoverView: View {
             Text(note).font(T.callout).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             Spacer(minLength: 0)
-            if failed { Button("Retry") { state.connect() }.buttonStyle(LinkButton()) }
+            if failed {
+                VStack(alignment: .trailing, spacing: 4) {
+                    if state.status == .unreachable(InputReadiness.driveNeedsInputMonitoring) {
+                        Button("Open Input Monitoring") { PermissionsModel.open(InputReadiness.inputMonitoringPane) }
+                            .buttonStyle(LinkButton())
+                            .help("System Settings > Privacy & Security > Input Monitoring")
+                    }
+                    Button("Retry") { state.connect() }.buttonStyle(LinkButton())
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -245,9 +255,29 @@ struct PopoverView: View {
         }
     }
 
+    /// Hands-free: talk without the talk keys, transcribed on this Mac.
+    /// Hidden with a brain that does not understand it.
+    var handsFreeToggle: some View {
+        HStack(spacing: 8) {
+            Circle().fill(state.handsFreeMic ? P.canopy : P.ink3).frame(width: 6, height: 6)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Hands-free").font(T.label).foregroundStyle(P.ink)
+                Text(HandsFree.detail(on: state.handsFree, active: state.handsFreeMic))
+                    .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(get: { state.handsFree }, set: { state.setHandsFree($0) }))
+                .toggleStyle(.switch).controlSize(.small).labelsHidden()
+                .accessibilityLabel("Hands-free listening")
+        }
+    }
+
     var mode: some View {
         VStack(alignment: .leading, spacing: 7) {
             liveToggle.padding(.bottom, 3)
+            if HandsFree.shown(brainSupports: state.brainHandsFree, on: state.handsFree) {
+                handsFreeToggle.padding(.bottom, 3)
+            }
             Text(BrainLaunch.provider(named: state.provider).scripted && state.mode != .guide
                  ? "The Demo model always runs as a dry run (or Guide): it plans and clicks nothing."
                  : state.mode.title + " · " + state.mode.note).font(T.callout).foregroundStyle(P.ink2)

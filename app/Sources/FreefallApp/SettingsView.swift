@@ -133,10 +133,10 @@ struct SettingsView: View {
     var safetySection: some View {
         Section(header: FormHeader("Safety")) {
             Text("Freefall asks before sending, deleting, paying or entering a password. Choose Cancel to stop the action.")
-            Stepper(value: $state.countdown, in: 1...10) {
+            Stepper(value: $state.countdown, in: AppState.countdownRange) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }
-                    Text("Choose Approve before the timer ends to continue.").font(T.callout).foregroundStyle(P.ink2)
+                    Text("Choose Approve, or press Control-Return, before the timer ends to continue. Esc cancels.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             LabeledContent("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
@@ -282,6 +282,10 @@ struct SettingsView: View {
                 if let note = ControlPermission.note() {
                     Text(note).font(T.callout).foregroundStyle(P.ink2)
                 }
+                // Drive's takeover tap (Esc twice, your hand on the mouse).
+                permissionRow("Input Monitoring (Drive)", granted.takeoverTapWorks) {
+                    PermissionsModel.open(InputReadiness.inputMonitoringPane)
+                }
                 if let stale = InputReadiness.staleGrantNote(granted) {
                     Text(stale).font(T.callout).foregroundStyle(P.ink2)
                 }
@@ -337,7 +341,7 @@ struct SettingsView: View {
                         state.companion.stop = s
                     }
                 }
-                LabeledContent("Confirm / cancel") { HStack { Keycap(text: "Return"); Keycap(text: "Esc") } }
+                LabeledContent("Approve / cancel") { HStack { Keycap(text: "Control-Return"); Keycap(text: "Esc") } }
                 if let note = state.shortcutNote { Text(note).font(T.callout).foregroundStyle(P.cutaway) }
                 Text("Esc twice always stops everything and cannot be changed. Shortcuts macOS already uses (Spotlight, screenshots, app switching and others) are refused.")
                     .font(T.callout).foregroundStyle(P.ink2)
@@ -372,8 +376,16 @@ struct SettingsView: View {
                     }
                 }
                 LabeledContent("Format") { Text("24 kHz mono, 40 ms chunks").font(T.mono).foregroundStyle(P.ink2) }
-                Text("The microphone opens while you hold the talk keys, and stays open while Live is on. A chosen microphone that is unplugged falls back to the system default.")
+                Text("The microphone opens while you hold the talk keys, and stays open while Live or Hands-free is on. A chosen microphone that is unplugged falls back to the system default.")
                     .font(T.callout).foregroundStyle(P.ink2)
+                Toggle(isOn: Binding(get: { state.handsFree }, set: { state.setHandsFree($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hands-free (on this Mac)")
+                        Text("Off by default. The microphone stays open and each thing you say runs like a push to talk, without the talk keys. Say \u{201C}stop\u{201D} to stop. It works only with a speech model on this Mac (Speech recognition, below), so nothing you say goes to a cloud. Freefall does not listen while it speaks.")
+                            .font(T.callout).foregroundStyle(P.ink2)
+                    }
+                }
+                .disabled(!HandsFree.shown(brainSupports: state.brainHandsFree, on: state.handsFree))
             }
             Section(header: FormHeader("Speech to text")) {
                 Toggle(isOn: Binding(get: { state.voiceLocal }, set: { on in state.setVoiceLocal(on) })) {

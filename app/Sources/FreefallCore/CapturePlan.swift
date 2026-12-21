@@ -126,8 +126,11 @@ public enum CaptureSource: String, Equatable, Sendable {
 
     /// Same, plus the window that would take the event instead: another
     /// app's window on top, or nil for a point no window covers (a gap, the
-    /// padding, the desktop).
-    public static func offTarget(_ planned: [OSEvent], stack: [StackedWindow], pointer: (x: Double, y: Double))
+    /// padding, the desktop). `hitTest` (an Accessibility hit test: the pid
+    /// a real click at a point reaches) decides the system overlays in the
+    /// stack (`clearIfHitPID`); without it they block like any window.
+    public static func offTarget(_ planned: [OSEvent], stack: [StackedWindow], pointer: (x: Double, y: Double),
+                                 hitTest: ((Double, Double) -> Int32?)? = nil)
         -> (point: (x: Double, y: Double), blocker: StackedWindow?)?
     {
         for e in planned {
@@ -138,10 +141,33 @@ public enum CaptureSource: String, Equatable, Sendable {
             default:
                 continue
             }
-            let top = stack.first(where: { $0.contains(p.x, p.y) })
-            if top?.isTarget != true { return (p, top) }
+            let at = landing(p, stack: stack, hitTest: hitTest)
+            if !at.clear { return (p, at.blocker) }
         }
         return nil
+    }
+
+    /// Whether an event at `p` lands on the target, else what takes it
+    /// (nil: no window there). A system overlay over the whole
+    /// display (the Dock's) is passed only when the hit test at `p` lands in
+    /// the target; the windows below it are then checked as usual, so a real
+    /// app window over the target still blocks.
+    static func landing(_ p: (x: Double, y: Double), stack: [StackedWindow],
+                        hitTest: ((Double, Double) -> Int32?)?) -> (clear: Bool, blocker: StackedWindow?)
+    {
+        var hit: Int32?, tested = false
+        var overlay: StackedWindow?  // an overlay the hit test did not pass
+        for w in stack where w.contains(p.x, p.y) {
+            if let pid = w.clearIfHitPID {
+                if !tested { hit = hitTest?(p.x, p.y); tested = true }
+                if hit == pid { continue }
+                overlay = overlay ?? w
+                continue
+            }
+            if w.isTarget { return (overlay == nil, overlay) }
+            return (false, w)
+        }
+        return (false, nil)
     }
 }
 
@@ -151,13 +177,23 @@ public struct StackedWindow: Equatable, Sendable {
     public var x, y, w, h: Double
     public var isTarget: Bool
     public var owner: String?
-    public init(x: Double, y: Double, w: Double, h: Double, isTarget: Bool, owner: String? = nil) {
+    /// Freefall's own window that takes clicks: what it is ("command box",
+    /// "window"); nil for every other window.
+    public var ownLabel: String?
+    /// A system process's window over a whole display (the Dock's): it takes
+    /// clicks only where it draws, so it blocks unless an Accessibility hit
+    /// test at the point lands in this pid (the target's).
+    public var clearIfHitPID: Int32?
+    public init(x: Double, y: Double, w: Double, h: Double, isTarget: Bool, owner: String? = nil,
+                ownLabel: String? = nil, clearIfHitPID: Int32? = nil) {
         self.x = x
         self.y = y
         self.w = w
         self.h = h
         self.isTarget = isTarget
         self.owner = owner
+        self.ownLabel = ownLabel
+        self.clearIfHitPID = clearIfHitPID
     }
 
     public func contains(_ px: Double, _ py: Double) -> Bool { px >= x && px < x + w && py >= y && py < y + h }

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Docs</title>
+<style>body { font: 15px/1.5 -apple-system, sans-serif; margin: 24px 32px; color: #222; }</style></head>
+<body>
+<p><a href="g06-ref.html">Back to the reference index</a></p>
+<h1>Docs</h1>
+<p>Synthetic documentation page for Freefall tests. Nothing here is real.</p>
+<script>
+window.__ff = { visits: [] };
+const v = { page: "docs", kind: "load", path: location.pathname, search: location.search, hash: location.hash, t: Date.now() };
+window.__ff.visits.push(v);
+try { const a = JSON.parse(localStorage.getItem("g06.visits") || "[]"); a.push(v); localStorage.setItem("g06.visits", JSON.stringify(a)); } catch (e) {}
+</script>
+</body>
+</html>

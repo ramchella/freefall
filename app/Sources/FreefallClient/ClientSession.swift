@@ -20,8 +20,16 @@ public struct SessionConfig {
     public var confirmations = true
     /// How long the confirmation pill waits before answering no. The brain's
     /// countdown is a backstop (it keeps the request open longer); Settings
-    /// picks this shorter one. 10 matches the old hard cap.
-    public var confirmCountdown: Double = 10
+    /// picks this shorter one (`defaultConfirmCountdown` for a new install).
+    public var confirmCountdown: Double = SessionConfig.defaultConfirmCountdown
+    /// Long enough to answer by voice or key without a hand on the mouse.
+    public static let defaultConfirmCountdown: Double = 30
+    /// Voice approvals: each approval the pill shows is also said out loud
+    /// with the on-device voice ("Freefall needs your OK: <the line>. Say yes
+    /// or no."), and only then can a spoken yes approve it (the brain checks
+    /// that the speech began after `confirm.announced`). Off by default; the
+    /// app turns it on (tests and freefall-client speak nothing).
+    public var voiceApprovals = false
     public var capture = CaptureOptions()
     /// Private mode with a target app: frames, element tables, AX answers and
     /// the reported frontmost app stay limited to that app.
@@ -108,9 +116,15 @@ public struct SessionEvents {
     public var liveDiagnostic: (LiveDiagnostic) -> Void = { _ in }
     public var liveTranscript: (LiveTranscript) -> Void = { _ in }
     public var liveActivity: (LiveActivity) -> Void = { _ in }
+    /// The brain's answer to handsfree.set (or hands-free ended by Live).
+    public var handsFreeState: (HandsFreeState) -> Void = { _ in }
     public var axQuery: (AXQuery, Int, Double) -> Void = { _, _, _ in }  // (query, elements, ms)
     /// A point or ink line was shown on the overlay.
     public var guide: (GuideMark) -> Void = { _ in }
+    /// Opt-in diagnostics (Settings > Voice > Log voice diagnostics): one
+    /// stage name and redacted fields, written by the app's VoiceTrace with a
+    /// monotonic timestamp. Never carries typed text, audio or screen content.
+    public var trace: (String, [String: String]) -> Void = { _, _ in }
     public init() {}
 }
 
@@ -123,7 +137,7 @@ public final class ClientSession {
     public var confirmCountdown: Double
     /// Live voice playback, copied from `config` so turning spoken replies off
     /// in Settings silences the session that is already open.
-    public var speakLive: Bool { didSet { if oldValue, !speakLive { voice.flush() } } }
+    public var speakLive: Bool { didSet { if oldValue, !speakLive { voice.flush(reason: "spoken_replies_off") } } }
     public var events = SessionEvents()
     public let clock = SessionClock()
     public let executor: Executor
@@ -154,6 +168,11 @@ public final class ClientSession {
     }
     private var _generation = UUID()
     private let generationLock = NSLock()
+    /// Monotonic time each command arrived, for queue delay (diagnostics only).
+    var receivedAt: [String: Double] = [:]
+    var startedAt: [String: Double] = [:]
+    static func verb(_ line: String) -> String { String(line.prefix(while: { !$0.isWhitespace }).prefix(24)) }
+    static func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
     func backend(for command: WireCommand) -> Executor? {
         guard !stopped else { return nil }
@@ -176,6 +195,9 @@ public final class ClientSession {
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
     lazy var voice = VoicePlayer()
+    /// Overlay text in the trace (synthetic test sessions only; see AppState.logRecognizedSpeech).
+    public var traceOverlayText = false
+    var voiceDropped = 0
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read
@@ -197,8 +219,19 @@ public final class ClientSession {
     /// session.created.
     var mayTalk: Bool { brainVerified || config.ownerToken == nil }
 
-    /// Speaks `say` lines; nil = silent. Replaceable (tests use a fake).
-    public var speaker: SpeechEngine?
+    /// Speaks `say` lines and shown answer cards; nil = silent. Replaceable (tests use a fake).
+    public var speaker: SpeechEngine? { didSet { refreshSpeakingSource() } }
+    /// Says waiting approvals out loud (voice approvals). Made on first use;
+    /// replaceable (tests use a fake).
+    public var announcer: AnnouncementVoice?
+    /// The approval being said out loud and how many of its lines are still
+    /// to finish; Live voice from the brain is dropped meanwhile.
+    var announcing: (id: String, lines: Int)?
+    /// Approvals this client closed itself, and whether it approved them
+    /// (a brain's later spoken answer for one is a conflict: `confirmResolved`).
+    var closedConfirms: [String: Bool] = [:]
+    /// When the talk keys went down (systemUptime), for input.audio.end's talk_ms.
+    var talkStart: Double?
 
     /// For a drawing at a point: the window under it (the drawing follows it)
     /// and the password fields of the app to check (frames only). Tests
@@ -242,22 +275,118 @@ public final class ClientSession {
         if let s = config.speech { setSpeech(s, key: config.speechKey) }
     }
 
+    // MARK: - Hands-free
+
+    /// Hands-free listening on this Mac: on, the open microphone's audio goes
+    /// to the brain only while Freefall is not speaking (and EchoGate.tail
+    /// after). The microphone's thread reads it, the main thread sets it.
+    final class HandsFreeAudio: @unchecked Sendable {
+        private let lock = NSLock()
+        private var on = false
+        private var gate = EchoGate()
+        private var speakingNow: () -> Bool = { false }
+
+        func set(on value: Bool) { lock.withLock { on = value; gate = EchoGate() } }
+        func set(speaking source: @escaping () -> Bool) { lock.withLock { speakingNow = source } }
+        var isOn: Bool { lock.withLock { on } }
+        var speaking: Bool { lock.withLock { on && speakingNow() } }
+        /// (send the chunk, speaking changed). Always send while off.
+        func admit(now: TimeInterval) -> (send: Bool, changed: Bool) {
+            lock.withLock { on ? gate.admit(speaking: speakingNow(), now: now) : (true, false) }
+        }
+    }
+
+    let handsFreeAudio = HandsFreeAudio()
+    /// The connected brain understands handsfree.set (session.created); nil before it says.
+    public private(set) var brainHandsFree: Bool?
+    public var handsFreeOn: Bool { handsFreeAudio.isOn }
+
+    /// Turn hands-free on or off on the brain. The app opens or closes the microphone.
+    public func setHandsFree(_ on: Bool) {
+        // An older brain would refuse an event it does not know.
+        guard brainHandsFree == true else { handsFreeAudio.set(on: false); return }
+        // A push to talk recording kept for the on-device fallback must never be
+        // replayed as a hands-free request later (review): drop it either way.
+        talk.begin(keeping: false)
+        _ = talk.take()
+        handsFreeAudio.set(on: on)
+        refreshSpeakingSource()
+        events.trace("handsfree.requested", ["on": String(on)])
+        send(EventType.handsFreeSet, HandsFreeSet(on: on))
+        publishState(force: true, pollFocus: false)
+    }
+
+    /// What says Freefall's voice is playing: the speaker of the moment
+    /// (spoken replies, answer cards). Live, with its own voice, is never on
+    /// together with hands-free.
+    func refreshSpeakingSource() {
+        let engine = speaker
+        handsFreeAudio.set(speaking: { [weak engine] in engine?.isSpeaking == true })
+    }
+
     /// Swap the voice (Settings > Voice changed): stops the old one first.
     public func setSpeech(_ settings: SpeechSettings?, key: () -> String?) {
+        if speaker != nil { events.trace("speech.stop_requested", ["reason": "settings_changed", "engine": speaker?.name ?? "none"]) }
         speaker?.stop()
         speaker = settings.flatMap { Speech.make($0, openAIKey: key) }
+        if let sys = speaker as? SystemSpeech { sys.onTrace = { [weak self] n, f in DispatchQueue.main.async { self?.events.trace(n, f) } } }
+        if let cloud = speaker as? OpenAISpeech, let sys = cloud.fallback as? SystemSpeech {
+            sys.onTrace = { [weak self] n, f in DispatchQueue.main.async { self?.events.trace(n, f) } }
+        }
         if let cloud = speaker as? OpenAISpeech {
             cloud.onError = { [weak self] m in DispatchQueue.main.async { self?.events.log(m) } }
         }
     }
 
     /// Silence now (talk shortcut, Esc). Queued lines are dropped too.
-    public func stopSpeaking() { speaker?.stop() }
+    public func stopSpeaking(reason: String = "unspecified") {
+        events.trace("speech.stop_requested", ["reason": reason, "engine": speaker?.name ?? "none"])
+        speaker?.stop()
+    }
+
+    /// The user's Esc (the input tap, any app in front) while a confirmation
+    /// is up: it answers no, and it is not the first half of Esc twice
+    /// (`UserInputTap.answerEscape`), so declining one question and then
+    /// the next never stops the task. Returns whether a pill was answered.
+    func escapeAnswersPill() -> Bool {
+        guard let m = overlay?.model, m.confirm != nil else { return false }
+        m.answerConfirm(false, source: .key)
+        return true
+    }
+
+    /// Control-Return (the global hotkey, registered only while a pill is
+    /// up) approves it: the same 0.5 s settle as a click, and never from
+    /// input Freefall posted (`keyApprovalInjected`).
+    /// `pressedAt`: BuddyModel.now when the hotkey went down (the settle counts from it).
+    public func approvePillFromHotkey(pressedAt: Double? = nil) {
+        guard let m = overlay?.model, m.confirm != nil else { return }
+        let why = Self.keyApprovalInjected(lastReturn: tap?.lastReturn, now: clock.now(),
+                                           posting: InjectedInput.shared.posting)
+        m.answerConfirm(true, source: .key, injected: why, at: pressedAt)
+    }
+
+    /// Why a Control-Return hotkey press is not the user's, or nil: the
+    /// executor was posting input, or the newest Return the input tap saw
+    /// (any modifiers) was one Freefall posted, in the last second.
+    static func keyApprovalInjected(lastReturn: UserInputTap.KeySeen?, now: Double, posting: Bool) -> String? {
+        if posting { return "Freefall was posting input" }
+        if let r = lastReturn, r.ours, now - r.time < 1 { return "the Return was posted by Freefall" }
+        return nil
+    }
+
+    /// A confirmation that ended without the user's answer: said aloud when
+    /// spoken replies are on (Live speaks for itself), and logged.
+    func notApproved(_ line: String) {
+        var spoken: Set<String> = []
+        _ = speak(line, remember: &spoken)
+        events.log(line)
+    }
 
     /// One Esc: stop talking and wipe the drawings (the brain hears it).
     /// Esc twice still stops everything.
     func escapePressed() {
-        stopSpeaking()
+        stopSpeaking(reason: "escape")
+        stopAnnouncing(reason: "escape")
         overlay?.model.clearInk()
         overlay?.drawing.store.clear(byUser: true)
     }
@@ -283,7 +412,25 @@ public final class ClientSession {
         connection.onOpen = { [weak self] in self?.opened() }
         connection.onEvent = { [weak self] in self?.handle($0) }
         connection.onMedia = { [weak self] m in
-            guard let self, self.mayTalk, m.kind == .voice, self.speakLive, !self.stopped else { return }
+            guard let self, self.mayTalk, m.kind == .voice else { return }
+            if self.announcing != nil {
+                // Freefall is saying an approval out loud: the model's voice
+                // waits (dropped), so the line is heard alone.
+                self.voiceDropped += m.payload.count
+                if self.voiceDropped == m.payload.count { self.events.trace("speech.live_chunk_dropped", ["why": "confirm_announcement"]) }
+                return
+            }
+            guard self.speakLive, !self.stopped else {
+                self.voiceDropped += m.payload.count
+                if self.voiceDropped == m.payload.count {
+                    self.events.trace("speech.live_chunk_dropped", ["why": self.stopped ? "stopped" : "spoken_replies_off"])
+                }
+                return
+            }
+            self.voiceDropped = 0
+            if self.voice.onTrace == nil {
+                self.voice.onTrace = { [weak self] n, f in DispatchQueue.main.async { self?.events.trace(n, f) } }
+            }
             self.voice.play(m.payload)
         }
         connection.onClose = { [weak self] why in
@@ -301,9 +448,11 @@ public final class ClientSession {
             t.onEscape = { [weak self] in
                 DispatchQueue.main.async { self?.escapePressed() }
             }
+            // The tap runs on the main run loop: the pill is answered at once.
+            t.answerEscape = { [weak self] in self?.escapeAnswersPill() ?? false }
             if !t.start() {
                 if config.mode == .drive {
-                    events.disconnected("Drive requires Input Monitoring")
+                    events.disconnected(InputReadiness.driveNeedsInputMonitoring)
                     return
                 }
                 events.log("input tap unavailable; user takeover detection is off")
@@ -314,11 +463,21 @@ public final class ClientSession {
         }
         connection.connect()
         overlay?.model.onStop = { [weak self] in self?.requestStop() }
-        overlay?.model.onLog = { [weak self] line in self?.events.log(line) }
-        overlay?.model.onConfirmDecision = { [weak self] id, decision in self?.events.confirmDecision(id, decision) }
-        overlay?.model.onConfirm = { [weak self] id, ok in
-            self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
+        // Diagnostics: everything the pill and bubble show near the pointer
+        // (labels, "did not run" lines, approvals, auto-declines, local notes).
+        // Text only when the session logs synthetic text; otherwise its length.
+        overlay?.model.onShown = { [weak self] kind, text in
+            guard let self else { return }
+            var f = ["kind": kind, "chars": String(text.count)]
+            if self.traceOverlayText { f["text"] = String(text.prefix(200)) }
+            self.events.trace("overlay.shown", f)
         }
+        overlay?.model.onLog = { [weak self] line in
+            self?.events.log(line)
+            self?.events.trace("overlay.log", ["line": String(line.prefix(160))])
+        }
+        wireConfirmations()
+        overlay?.model.onNotApproved = { [weak self] line in self?.notApproved(line) }
         overlay?.drawing.store.onEvent = { [weak self] e in
             guard let self, !self.stopped else { return }
             self.send(EventType.drawEvent, e)
@@ -327,6 +486,8 @@ public final class ClientSession {
     }
 
     public func close() {
+        // The brain will not hear an answer any more: the question goes too.
+        overlay?.model.endConfirm("session_closed", notice: false)
         stopped = true
         connection.onEvent = nil
         connection.onOpen = nil
@@ -512,6 +673,8 @@ public final class ClientSession {
 
     public func resumeInput() {
         stopped = false
+        spokenSays = []
+        spokenAnswers = []
         tap?.resetKillSwitch()
     }
 
@@ -524,6 +687,12 @@ public final class ClientSession {
 
     public func sendAudio(_ chunk: Data, seq: UInt32) {
         guard mayTalk else { return }
+        let echo = handsFreeAudio.admit(now: ProcessInfo.processInfo.systemUptime)
+        if echo.changed {
+            // Tell the brain at once: it drops what it was hearing.
+            DispatchQueue.main.async { [weak self] in self?.publishState(force: true, pollFocus: false) }
+        }
+        guard echo.send else { return }  // Freefall's own voice: never sent with the open mic
         talk.keep(chunk)
         connection.send(media: MediaFrame(kind: .pcm16, ts: clock.now(), seq: seq, payload: chunk))
     }
@@ -593,6 +762,7 @@ public final class ClientSession {
     /// Push to talk pressed (not Live, which streams continuously).
     public func beginTalk() {
         talk.begin(keeping: config.onDeviceSpeech != nil)
+        talkStart = ProcessInfo.processInfo.systemUptime
     }
 
     /// Push to talk released. Carries the pointer at that moment, so a spoken
@@ -600,8 +770,15 @@ public final class ClientSession {
     /// carries none: the pointer is then on the popover, not on the app.
     public func endAudio() {
         talk.end()
+        spokenSays = []
+        spokenAnswers = []
         let p = Displays.pointer
-        send(EventType.inputAudioEnd, ["pointer": ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())])
+        // How long the talk keys were held: the brain takes a spoken answer
+        // to have begun no later than that.
+        let held = talkStart.map { max(0, (ProcessInfo.processInfo.systemUptime - $0) * 1000).rounded() }
+        talkStart = nil
+        send(EventType.inputAudioEnd, InputAudioEnd(pointer: ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded()),
+                                                    talkMs: held))
     }
 
     public func taskAction(_ type: String, id: String) { send(type, ["task_id": id]) }
@@ -654,7 +831,7 @@ public final class ClientSession {
 
     public func stopLive() {
         send(EventType.liveStop, [String: String]())
-        voice.flush()
+        voice.flush(reason: "live_stopped_by_client")
     }
 
     func answerAX(_ q: AXQuery) {
@@ -783,13 +960,23 @@ public final class ClientSession {
     func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool) {
         guard connection.isOpen else { return }
         let size = [mapping.shotW, mapping.shotH]
-        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries),
-           !foregroundElementTables || zip(last.entries, entries).allSatisfy({ CFEqual($0.ref.element, $1.ref.element) }) {
-            send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
-            return
+        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries) {
+            let sameHandles = zip(last.entries, entries).allSatisfy({ CFEqual($0.ref.element, $1.ref.element) })
+            if !foregroundElementTables || sameHandles {
+                if !sameHandles {
+                    // Same contents, new elements (the page re-rendered): keep the id the
+                    // brain holds, but act on the live elements, never the destroyed ones.
+                    tables.refresh(last.id, with: entries)
+                    lastTable = (last.id, entries, size)
+                    events.trace("client.table.refreshed", ["table": last.id, "rows": String(entries.count)])
+                }
+                send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
+                return
+            }
         }
         let id = tables.add(entries)
         lastTable = (id, entries, size)
+        events.trace("client.table.sent", ["table": id, "rows": String(entries.count), "frame_seq": String(seq)])
         send(EventType.axElements, AXElements(table: id, frameSeq: seq, frame: size, elements: entries.map(\.info),
                                               truncated: truncated ? true : nil))
     }
@@ -916,6 +1103,7 @@ public final class ClientSession {
                                    hasTarget: config.isPrivate, targetPID: targetPID),
             frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil))
         s.voice_diagnostics = voiceDiagnostics ? true : nil
+        s.speaking = handsFreeAudio.isOn ? handsFreeAudio.speaking : nil
         s.frames_held = framesHeld?.why.rawValue
         s.frames_held_since = framesHeld?.since
         // Only on change, and the pointer only coarsely, to keep traffic low.
@@ -942,6 +1130,7 @@ public final class ClientSession {
             guard !brainVerified else { return }  // one per session
             if let c = try? env.payload(SessionCreated.self), created(c) {
                 sessionID = c.session
+                brainHandsFree = c.handsfree == true
                 seenCmds.reset()  // a new session numbers its commands from 1 again
                 events.connected(c)
             }
@@ -954,18 +1143,37 @@ public final class ClientSession {
                     takeoverPending = false
                     halt(nack: nil)
                 }
+                // Paused is a stop (spoken, a supersede, a takeover): the stopped task's
+                // spoken answer must not talk over what comes next (pre-build review).
+                if l.label == "Paused" { stopSpeaking(reason: "paused") }
+                // "Paused" is the brain's stop (Stop, a request that
+                // supersedes, a Live decline): it no longer waits on a
+                // question still up. Other labels wait behind the pill.
+                if l.label == "Paused" { overlay?.model.endConfirm("withdrawn_paused", notice: true) }
                 overlay?.model.setLabel(Self.shownLabel(l.label, microphoneOpen: microphoneCapturing), detail: l.detail)
                 events.label(l)
             }
         case EventType.commands:
-            guard !takeoverPending else { return }  // old commands may still be in flight
+            guard !takeoverPending else {  // old commands may still be in flight
+                events.trace("client.cmd.refused", ["why": "takeover_pending"])
+                return
+            }
             if let c = try? env.payload(CommandsEvent.self) {
                 // A command delivered again never runs twice; the brain
                 // already has (or will get) the first run's result.
                 let fresh = c.cmds.filter { cmd in
                     if seenCmds.take(cmd.cmd_id) { return true }
                     events.log("cmd \(cmd.cmd_id): delivered again, not run")
+                    events.trace("client.cmd.duplicate_dropped", ["act": cmd.cmd_id])
                     return false
+                }
+                let now = Self.uptime()
+                for cmd in fresh {
+                    receivedAt[cmd.cmd_id] = now
+                    events.trace("client.cmd.received", ["act": cmd.cmd_id, "verb": Self.verb(cmd.line),
+                                                         "queue_depth": String(queue.count + (inFlight == nil ? 0 : 1)),
+                                                         "frame_seq": cmd.frame_seq.map { String($0) } ?? "",
+                                                         "element": cmd.element.map { "\($0.table)#\($0.n)" } ?? ""])
                 }
                 queue += fresh.map { var w = $0; if w.frame_seq == nil { w.frame_seq = c.frame_seq }; return w }
                 pump()
@@ -977,11 +1185,16 @@ public final class ClientSession {
                 // Blocked, or allowed and then not sent after all (stale target,
                 // repeat guard): no click comes, so the Drop goes back now.
                 if s.outcome == "block" || s.withdrawn == true { overlay?.model.cancelPreview() }
+                if s.withdrawn == true, let m = overlay?.model, let c = m.confirm, c.cmdID == s.cmd_id {
+                    m.endConfirm("withdrawn", notice: true)  // the brain stopped waiting on it
+                }
                 if s.outcome == "block" { overlay?.model.showError(s.reason ?? "Blocked for safety") }  // showError fits it in 40
             }
         case EventType.confirmRequest:
             guard !takeoverPending else { return }
             if let r = try? env.payload(ConfirmRequest.self) { confirm(r) }
+        case EventType.confirmResolved:
+            if let r = try? env.payload(ConfirmResolved.self) { confirmResolved(r) }
         case EventType.inkDraw:
             if let i = try? env.payload(InkDraw.self) { ink(i) }
         case EventType.say:
@@ -996,10 +1209,16 @@ public final class ClientSession {
         case EventType.liveState:
             if let l = try? env.payload(LiveState.self) {
                 live = l.on ? l : nil
-                if !l.on { voice.flush() }
+                if !l.on { voice.flush(reason: "live_state_off") }
                 overlay?.model.set(state: l.on && config.sendsMicrophone ? .listening : .idle)
                 if let e = l.error { overlay?.model.showError(e) }
                 events.liveState(l)
+            }
+        case EventType.handsFreeState:
+            if let h = try? env.payload(HandsFreeState.self) {
+                if !h.on { handsFreeAudio.set(on: false) }
+                events.trace("handsfree.state", ["on": String(h.on), "refused": String(h.error != nil)])
+                events.handsFreeState(h)
             }
         case EventType.liveDiagnostic:
             if voiceDiagnostics, let d = try? env.payload(LiveDiagnostic.self) { events.liveDiagnostic(d) }
@@ -1010,7 +1229,7 @@ public final class ClientSession {
             }
         case EventType.liveActivity:
             if let a = try? env.payload(LiveActivity.self) {
-                if a.interrupted == true { voice.flush() }
+                if a.interrupted == true { voice.flush(reason: "provider_interrupted") }
                 if a.who == "user", a.active, !busy, overlay?.model.confirm == nil { overlay?.model.set(state: .listening) }
                 events.liveActivity(a)
             }
@@ -1027,6 +1246,19 @@ public final class ClientSession {
                     }
                 }
                 if e.code == "insert" || e.code == "bad_event" { insertPending = false }  // that Insert will not come down
+                if let c = overlay?.model.confirm, Self.keepsApproval(e.code) {
+                    // A push to talk problem while an approval waits ("Not
+                    // counted", "No speech heard"): the bubble says it and the
+                    // pill stays for the answer. Showing it as an error
+                    // would leave the waiting state, which declines.
+                    overlay?.model.say(CompanionNotice.error(code: e.code, message: e.message).short)
+                    // A spoken yes that did not count: said out loud too,
+                    // then confirm.announced again (the brain counts no yes
+                    // said over this line either).
+                    if e.code == "voice_answer" { announce(id: c.id, e.message) }
+                    events.error(e)
+                    return
+                }
                 // A plain line that fits; the app puts the whole reason in the answer card.
                 overlay?.model.showError(CompanionNotice.error(code: e.code, message: e.message).short)
                 events.error(e)
@@ -1055,22 +1287,137 @@ public final class ClientSession {
         return CGPoint(x: g.x, y: g.y)
     }
 
+    /// Errors that leave a waiting approval pill up: push to talk problems,
+    /// which are no answer to it.
+    static func keepsApproval(_ code: String) -> Bool {
+        ["audio", "audio_empty", "audio_busy", "voice_answer"].contains(code)
+    }
+
     /// The pill waits the shorter of the brain's countdown and Settings.
-    /// A missing or nonsense value falls back to the 10 s cap.
+    /// A missing or nonsense value falls back to the default cap.
     static func confirmWait(requested: Double, limit: Double) -> Double {
-        let cap = limit.isFinite && limit > 0 ? limit : 10
+        let cap = limit.isFinite && limit > 0 ? limit : SessionConfig.defaultConfirmCountdown
         let asked = requested.isFinite && requested > 0 ? requested : cap
         return min(asked, cap)
     }
 
     func confirm(_ r: ConfirmRequest) {
+        events.trace("client.approval.received", ["confirm": String(r.confirm_id.prefix(12)),
+                                                  "overlay": String(overlay != nil),
+                                                  "overlay_visible": String(overlay?.isShowing ?? false)])
         if let o = overlay {
             o.model.requestConfirm(id: r.confirm_id, summary: r.summary,
-                                   countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown))
+                                   countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown),
+                                   cmdID: r.cmd_id)
+            announce(id: r.confirm_id, Self.announcement(r.summary))
         } else {
             events.log("Confirmation denied because no confirmation panel is available")
             send(EventType.confirmReply, ConfirmReply(confirmID: r.confirm_id, approved: false))
         }
+    }
+
+    // MARK: - Approvals said out loud
+
+    /// What Freefall says for a waiting approval: a fixed template around the
+    /// brain's own summary of the line (the gate's line and its target),
+    /// never anything a model wrote. A very long line is cut; the pill shows
+    /// all of it.
+    static func announcement(_ summary: String) -> String {
+        var line = summary.split(whereSeparator: \.isNewline).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if line.count > 300 { line = String(line.prefix(300)) + "…, and more on the screen" }
+        return "Freefall needs your OK: \(line). Say yes or no."
+    }
+
+    /// Say `text` for approval `id` (voice approvals on, its pill showing).
+    /// The pill's countdown and Live's voice wait while it plays; once every
+    /// line said for it finished, the brain hears confirm.announced. Stopped
+    /// (Esc, the pill closed): nothing is sent.
+    func announce(id: String, _ text: String) {
+        guard config.voiceApprovals, !stopped, let m = overlay?.model, m.confirm?.id == id else { return }
+        let voice: AnnouncementVoice
+        if let a = announcer {
+            voice = a
+        } else {
+            let s = config.speech
+            voice = SystemAnnouncer(voice: s?.engine == .system ? s?.voice : nil, rate: s?.rate ?? 0.5)
+            announcer = voice
+        }
+        if announcing?.id != id {
+            if let other = announcing?.id { m.holdConfirm(id: other, false) }
+            // The line is heard alone: Live's voice and say lines stop.
+            self.voice.flush(reason: "confirm_announcement")
+            stopSpeaking(reason: "confirm_announcement")
+            announcing = (id, 0)
+        }
+        announcing?.lines += 1
+        m.holdConfirm(id: id, true)
+        events.trace("client.approval.announce", ["confirm": String(id.prefix(12)), "chars": String(text.count)])
+        voice.announce(text) { [weak self] spoken in self?.announced(id: id, spoken: spoken) }
+    }
+
+    func announced(id: String, spoken: Bool) {
+        guard var a = announcing, a.id == id else { return }
+        a.lines -= 1
+        if spoken, a.lines > 0 { announcing = a; return }
+        announcing = nil
+        voiceDropped = 0
+        guard let m = overlay?.model, m.confirm?.id == id else { return }  // closed meanwhile: nothing to answer
+        m.holdConfirm(id: id, false)
+        guard spoken, let c = m.confirm else {
+            events.trace("client.approval.announce_stopped", ["confirm": String(id.prefix(12))])
+            return
+        }
+        let left = c.remaining(at: m.clock())
+        events.trace("client.approval.announced", ["confirm": String(id.prefix(12)), "remaining_s": String(format: "%.1f", left)])
+        send(EventType.confirmAnnounced, ConfirmAnnounced(confirmID: id, remainingS: (left * 10).rounded(.down) / 10))
+    }
+
+    /// The pill's answers go to the brain (confirm.reply), and its closing
+    /// stops the line being said.
+    func wireConfirmations() {
+        overlay?.model.onConfirmDecision = { [weak self] id, decision in
+            guard let self else { return }
+            self.confirmClosed(id: id, approved: decision.hasPrefix("approved"))
+            self.events.confirmDecision(id, decision)
+        }
+        overlay?.model.onConfirm = { [weak self] id, ok in
+            self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
+        }
+    }
+
+    /// Stop saying an approval out loud (Esc, the pill closed).
+    func stopAnnouncing(reason: String) {
+        guard let a = announcing else { return }
+        events.trace("client.approval.announce_stop", ["confirm": String(a.id.prefix(12)), "reason": reason])
+        announcing = nil
+        voiceDropped = 0
+        overlay?.model.holdConfirm(id: a.id, false)
+        announcer?.stop()
+    }
+
+    /// The pill closed (answered, declined, timed out, left Waiting).
+    func confirmClosed(id: String, approved: Bool) {
+        if announcing?.id == id { stopAnnouncing(reason: "closed") }
+        closedConfirms[id] = approved
+        if closedConfirms.count > 32, let old = closedConfirms.keys.first(where: { $0 != id }) { closedConfirms[old] = nil }
+    }
+
+    /// The brain answered an approval by voice. The pill closes; when this
+    /// client had already declined it (a click on Cancel, its countdown) the
+    /// two answers crossed: the decline stands, so everything stops.
+    func confirmResolved(_ r: ConfirmResolved) {
+        events.trace("client.approval.resolved", ["confirm": String(r.confirm_id.prefix(12)),
+                                                  "approved": String(r.approved), "source": r.source])
+        if r.approved, overlay?.model.confirm?.id != r.confirm_id, closedConfirms[r.confirm_id] == false {
+            events.trace("client.approval.conflict", ["confirm": String(r.confirm_id.prefix(12))])
+            events.log("approval \(r.confirm_id.prefix(12)) declined here but approved by voice on the brain: stopping")
+            userStop()
+            overlay?.model.say("Stopped: that approval had closed.")
+            return
+        }
+        overlay?.model.resolveConfirm(id: r.confirm_id, approved: r.approved,
+                                      source: BuddyModel.ConfirmSource(rawValue: r.source) ?? .voice)
     }
 
     func ink(_ i: InkDraw) {
@@ -1088,8 +1435,49 @@ public final class ClientSession {
     /// A `say` line: the bubble, and the voice unless Live is talking itself.
     func say(_ text: String) {
         overlay?.model.say(text)
-        if live == nil, !stopped { speaker?.speak(text) }
+        events.trace("speech.say", ["chars": String(text.count), "engine": speaker?.name ?? "none",
+                                    "spoken": String(live == nil && !stopped && speaker != nil),
+                                    "why_not": live != nil ? "live_voice" : stopped ? "stopped" : speaker == nil ? "spoken_replies_off" : ""])
+        if !Self.covered(Self.spokenKey(text), by: spokenAnswers) { speak(text, remember: &spokenSays) }
         events.say(text)
+    }
+
+    /// Say lines and answer cards the voice spoke for this request (as
+    /// `spokenKey`), so a reply the model sent both ways is heard once.
+    /// Cleared when the user asks again.
+    var spokenSays: Set<String> = []
+    var spokenAnswers: Set<String> = []
+
+    /// A shown answer card, spoken like a `say` line (unless a say line
+    /// already spoke it). The card stays; Esc, the talk shortcut and Stop
+    /// silence it as they do a say line.
+    func speakAnswer(_ markdown: String) {
+        let text = AnswerBlock.speakable(markdown)
+        guard !Self.covered(Self.spokenKey(text), by: spokenSays) else { return }
+        if speak(text, remember: &spokenAnswers) { events.log("spoke the answer card (\(text.count) chars)") }
+    }
+
+    /// The voice, unless Live is talking itself or the user stopped.
+    @discardableResult
+    func speak(_ text: String, remember: inout Set<String>) -> Bool {
+        guard live == nil, !stopped, let speaker else { return false }
+        speaker.speak(text)
+        remember.insert(Self.spokenKey(text))
+        return true
+    }
+
+    /// Words only, lowercased: "The **Search** box." and "the search box" match.
+    static func spokenKey(_ text: String) -> String {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+    }
+
+    /// Whether `key` was already spoken whole, within one of `keys`. A short
+    /// line (under four words, "Done.") counts only as an exact repeat, so it
+    /// is never silenced because the same word appeared inside a longer card.
+    static func covered(_ key: String, by keys: Set<String>) -> Bool {
+        guard !key.isEmpty else { return false }
+        if key.split(separator: " ").count < 4 { return keys.contains(key) }
+        return keys.contains { " \($0) ".contains(" \(key) ") }
     }
 
     /// Where ink may land: the target app's windows (the process the capture
@@ -1241,6 +1629,7 @@ public final class ClientSession {
                 self.events.guide(GuideMark(kind: spec.shape.rawValue,
                                             point: spec.shape == .arrow || spec.shape == .line ? place.points.last : place.anchor,
                                             rect: place.rect, label: spec.text))
+                if spec.shape == .answer, let text = spec.text { self.speakAnswer(text) }
                 done(ExecOutcome(ok: true, via: "overlay", postedAt: self.clock.now(), cursor: place.anchor))
             }
         }
@@ -1254,6 +1643,10 @@ public final class ClientSession {
         let cmd = queue.removeFirst()
         inFlight = cmd
         busy = true
+        let started = Self.uptime()
+        startedAt[cmd.cmd_id] = started
+        events.trace("client.cmd.start", ["act": cmd.cmd_id, "verb": Self.verb(cmd.line),
+                                          "queue_ms": receivedAt[cmd.cmd_id].map { String(Int((started - $0) * 1000)) } ?? ""])
         // An Insert's `type` line, checked before any backend is picked.
         if insertPending, case .type? = CommandParser.parse(cmd.line)?.command {
             insertPending = false
@@ -1336,6 +1729,9 @@ public final class ClientSession {
     /// re-read and act on the executor's queue (never on the main thread).
     func runElement(_ cmd: WireCommand, _ command: Command, backend: Executor, ticket: UUID) {
         guard let ref = cmd.element, ref.n == command.element, let entry = tables.lookup(table: ref.table, n: ref.n) else {
+            events.trace("client.cmd.stale_reason", ["act": cmd.cmd_id, "why": cmd.element == nil ? "no element ref"
+                : tables.lookup(table: cmd.element!.table, n: cmd.element!.n) == nil ? "table \(cmd.element!.table) or #\(cmd.element!.n) not held (latest \(tables.latest ?? "none"))"
+                : "element number mismatch"])
             // An unknown or dropped table: the brain replans on a newer one.
             finish(cmd, ExecOutcome(ok: false, error: "stale_target", via: "none"))
             return
@@ -1371,17 +1767,35 @@ public final class ClientSession {
     }
 
     func finish(_ cmd: WireCommand, _ out: ExecOutcome) {
-        guard inFlight?.cmd_id == cmd.cmd_id else { return }  // NACKed meanwhile
+        guard inFlight?.cmd_id == cmd.cmd_id else {  // NACKed meanwhile
+            events.trace("client.cmd.result_discarded", ["act": cmd.cmd_id, "ok": String(out.ok), "why": "halted_before_finish"])
+            return
+        }
+        var fields = ["act": cmd.cmd_id, "verb": Self.verb(cmd.line), "ok": String(out.ok), "via": out.via]
+        if let e = out.error { fields["error"] = String(e.prefix(while: { $0.isLetter || $0 == "_" }).prefix(40)) }
+        let end = Self.uptime()
+        if let st = startedAt.removeValue(forKey: cmd.cmd_id) { fields["exec_ms"] = String(Int((end - st) * 1000)) }
+        if let rc = receivedAt.removeValue(forKey: cmd.cmd_id) { fields["total_ms"] = String(Int((end - rc) * 1000)) }
+        if case .object(let o) = out.observedJSON {
+            for (k, v) in o where k.hasPrefix("scroll") || k.hasPrefix("focus") || k.hasPrefix("verified") || k == "detail" {
+                if case .string(let sv) = v { fields["obs_" + k] = String(sv.prefix(60)) }
+                else if case .number(let nv) = v { fields["obs_" + k] = String(nv) }
+                else if case .bool(let bv) = v { fields["obs_" + k] = String(bv) }
+            }
+        }
+        events.trace("client.cmd.finish", fields)
         inFlight = nil
         busy = !queue.isEmpty
         lastRanCmd = cmd.cmd_id
         send(EventType.commandResults, CommandResults(results: [commandResult(cmd, out)]))
         // The local note may name another app: log and show it, never send it.
         // While the model may see Freefall the pill can land in a frame, so
-        // it then shows the error without the name.
+        // it then shows the error without the name (unless the error the
+        // brain gets already says it, as for Freefall's own command box).
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
-            if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+            let sent = out.error?.hasSuffix(note) == true
+            if let o = overlay { o.model.showError(o.visibleToCapture && !sent ? "Blocked by another app" : note) }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {
@@ -1411,14 +1825,19 @@ public final class ClientSession {
 
     /// Cancel pending work, release held input, tell the brain.
     func halt(nack scope: NackScope?) {
+        // Stop, Esc twice or the user taking over ends a question still up
+        // (a "no"); the brain's own labels (scope nil) do not.
+        if let scope { overlay?.model.endConfirm("ended_\(scope.rawValue)", notice: false) }
         let interruptPlan = scope == .userInput && config.interruptsOnInput && planning && !takeoverPending
         planning = false
         overlay?.model.cancelPreview()  // nothing previewed runs after a stop
         let ids = ([inFlight] + queue.map { Optional($0) }).compactMap { $0?.cmd_id }
+        events.trace("client.halt", ["scope": scope?.rawValue ?? "label_paused_or_listening", "in_flight": inFlight?.cmd_id ?? "",
+                                     "queued": String(queue.count), "cancelled": ids.joined(separator: ",")])
         queue.removeAll()
         insertPending = false
         if scope == .escape {
-            voice.flush()
+            voice.flush(reason: "escape_stop")
             escapePressed()
         }
         inFlight = nil

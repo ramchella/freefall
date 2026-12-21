@@ -230,10 +230,12 @@ public struct ConfirmPill: View {
             Button("Cancel", action: onCancel)
                 .buttonStyle(PillTextButton(color: Theme.Palette.ink, filled: true))
                 .keyboardShortcut(.cancelAction)
+                .help("Cancel (Esc, from any app)")
             // No Return shortcut: a Return still on its way from the agent's
             // own typed line must never approve. Esc still cancels.
             Button("Approve") { onApprove(Self.buttonSource()) }
                 .buttonStyle(PillTextButton(color: Theme.Palette.canopy, filled: false))
+                .help("Approve (Control-Return, from any app)")
         }
         .padding(.leading, 6)
         .padding(.trailing, 6)

@@ -41,12 +41,20 @@ final class VoiceTrace {
         resetLevels()
     }
 
+    /// The brain session this trace belongs to (set on connect), so client
+    /// and brain traces join on `sid`.
+    var session: String?
+
     func record(_ event: String, _ fields: [String: String] = [:]) {
         if enabled { append(event, fields) }
     }
 
     private func append(_ event: String, _ fields: [String: String]) {
         let date = Date()
+        // Monotonic seconds (mach uptime): the same clock as the brain's
+        // time.monotonic and the e2e observer, so traces line up exactly.
+        let mono = String(format: "%.4f", ProcessInfo.processInfo.systemUptime)
+        let sid = session
         let file = url
         writer.async {
             let fm = FileManager.default
@@ -60,6 +68,8 @@ final class VoiceTrace {
                 formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
                 line["time"] = formatter.string(from: date)
                 line["event"] = event
+                line["m"] = mono
+                if let sid, line["sid"] == nil { line["sid"] = sid }
                 var data = try JSONEncoder().encode(line)
                 data.append(0x0a)
                 let handle = try FileHandle(forWritingTo: file)
