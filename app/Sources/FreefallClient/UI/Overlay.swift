@@ -299,7 +299,8 @@ public final class OverlayController {
         // The pill takes clicks once the pointer reaches it, so drive mode
         // treats it as a window on top even while the panel lets clicks through.
         OwnWindows.setTakingClicks(pill.map { [$0] } ?? [])
-        let overPill = pill?.contains(pointer) ?? false
+        // While Freefall moves the pointer itself (Drive), the pill never takes clicks.
+        let overPill = !OwnWindows.agentPointer() && (pill?.contains(pointer) ?? false)
         for p in panels where p.ignoresMouseEvents == overPill {
             p.ignoresMouseEvents = !overPill
         }

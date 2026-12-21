@@ -1771,3 +1771,27 @@ def test_a_provider_cancel_never_withdraws_a_waiting_approval():
         return alive
 
     assert asyncio.run(run())
+
+
+def test_live_never_types_the_same_text_twice_for_one_spoken_request():
+    """Final sanity run: two tool calls in one speech turn typed the sentence twice."""
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        seen = []
+
+        async def live_act(lines):
+            seen.append(lines[0])
+            return [f"{lines[0]} (ok)"]
+
+        s.live_act = live_act
+        first = await agent.tool_act(['type "The blue layout is easier to read."'])
+        again = await agent.tool_act(['type "The  blue layout is easier to read."'])
+        agent.speech_turn += 1  # a new spoken request may type it again
+        later = await agent.tool_act(['type "The blue layout is easier to read."'])
+        return first, again, later, seen
+
+    first, again, later, seen = asyncio.run(run())
+    assert first["ok"] and again["ok"] and later["ok"]
+    assert "already typed" in again.get("note", "")
+    assert seen == ['type "The blue layout is easier to read."'] * 2, seen

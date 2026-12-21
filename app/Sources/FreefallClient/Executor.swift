@@ -350,12 +350,18 @@ public final class Executor {
             return ExecOutcome(ok: true, via: cmd.isMutating || cursor != nil ? "dry-run" : "noop", postedAt: clock.now(),
                                planned: planned, cursor: cursor)
         case .drive:
+            // Ends the pointer-busy window (a short tail) however this case returns.
+            defer { if OwnWindows.agentPointer() { OwnWindows.setAgentPointer(false) } }
             let planned = planned, cursor = cursor
             let observed: [String: String] = [:]
             // A release without a point (`release_mouse`) always goes through.
             if targetApp != nil, restrictClicksToTarget, planned.contains(where: { $0.kind == .mouseDown || $0.kind == .scroll || ($0.kind == .mouseUp && $0.x != nil) }) {
                 // HID events land on the frontmost window under the point:
-                // refuse any where that is not the target app's.
+                // refuse any where that is not the target app's. Freefall's own
+                // pill turns click-through first (it sits by the parked companion,
+                // often over the next target), and gets a frame to do so.
+                OwnWindows.setAgentPointer(true)
+                usleep(40_000)
                 guard let stack = windowStack() else {
                     return ExecOutcome(ok: false, error: "no_target_app", via: "none", planned: planned, cursor: cursor)
                 }
