@@ -18,6 +18,7 @@ from ..clock import ActionTiming
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
 from ..elements import _clean_text
 from ..platforms import resolve_platform
+from ..redact import redact
 from ..act.keys import normalize_key
 from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside, presses_focus
 from ..tasks.routines import Recording
@@ -402,6 +403,30 @@ def _cmd_serial(cmd_id) -> int:
     return 0
 
 
+def refusal_reason(cmd, timing) -> str:
+    """Why a refused line stopped the run, for the overlay, the History note
+    and brain.log (public #928). The verb (and, for a key line, the key) names
+    the line without quoting what it would have typed; the gate's reason or the
+    client's error code says why. One fixed string here left all three saying
+    only that a command failed or was denied."""
+    name = cmd.verb
+    keys = cmd.args.get("keys") if cmd.verb == "press" else [cmd.args.get("key")]
+    if cmd.verb in ("press", "hold", "release") and isinstance(keys, list) and keys:
+        key = "+".join(k for k in keys if isinstance(k, str))
+        if key and len(key) <= 32 and all(c.isalnum() or c in "+_-" for c in key):
+            name = f"{name} {key}"
+    error = timing.extra.get("error")
+    if timing.extra.get("verdict") == "deny" or (isinstance(error, str) and error.startswith("denied")):
+        detail = timing.extra.get("verdict_reason")
+        if not isinstance(detail, str) or not detail.strip():
+            detail = error.split(":", 1)[1] if isinstance(error, str) and ":" in error else ""
+        detail = " ".join(redact(detail).split())[:200]
+        return f"{name} denied: {detail}" if detail else f"{name} denied"
+    code = error.split(":")[0].strip() if isinstance(error, str) else ""
+    code = " ".join(redact(code).split())[:80]
+    return f"{name} failed ({code})" if code else f"{name} failed"
+
+
 def recoverable(error, mode):
     """The planner hint for a client refusal it may recover from, else None."""
     if not isinstance(error, str) or mode not in ("background", "dry-run"):
@@ -570,14 +595,14 @@ class SessionBrain(Brain):
             self.interrupt("command rejected")
             if error == "stale_target":
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
-                    self.killswitch.trigger("no fresh frame")
+                    self.killswitch.trigger(f"{refusal_reason(cmd, timing)} and no fresh frame arrived")
             elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
                 # The client refused the line and posted nothing: tell the
                 # planner why and let it try another way on the next turn.
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
-                self.killswitch.trigger("command failed or denied")
+                self.killswitch.trigger(refusal_reason(cmd, timing))
         elif cmd.verb == "note":
             await s.publish_tasks()
         elif cmd.verb in MUTATING:
