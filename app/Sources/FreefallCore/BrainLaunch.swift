@@ -205,6 +205,14 @@ public enum BrainLaunch {
         return note
     }
 
+    /// Replaces `externalBrainNote` when the session to a brain the app did
+    /// not start failed before it opened (public #1647): nothing usable
+    /// answered there, possibly another program on the port.
+    public static func externalBrainFailedNote(brainURL: String, error: String) -> String {
+        "Could not connect to a Freefall brain at \(brainURL): \(error) "
+            + "Start the brain there, or change the brain address in Settings."
+    }
+
     /// Auth schemes beyond Bearer and Basic (src/freefall/redact.py
     /// `_AUTH_SCHEMES`): after `Authorization:` the token is the word after
     /// the scheme.

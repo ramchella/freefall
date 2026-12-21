@@ -1042,6 +1042,11 @@ final class AppState: ObservableObject {
             // a session refused before it opened (Drive without Input
             // Monitoring) would only fail again.
             let lost = self.status == .connected || self.reconnectAttempt > 0
+            // "Using the brain already running" is wrong once that brain
+            // (or another program on its port) refused the session.
+            if !lost && !self.brain.running && self.brainNote == self.externalBrainNote {
+                self.brainNote = BrainLaunch.externalBrainFailedNote(brainURL: self.brainURL, error: why)
+            }
             self.voiceTrace.record("disconnected")
             self.status = .unreachable(why)
             self.failPending(why)
