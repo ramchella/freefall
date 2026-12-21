@@ -1717,3 +1717,27 @@ def test_live_start_error_hides_proxy_passwords_with_slash_or_at(monkeypatch, ca
     for text in (shown, log):
         assert "InvalidProxy" in text and "127.0.0.1:9" in text
         assert "Pr0xy" not in text and "S3cret" not in text, text
+
+
+def test_live_never_presses_again_after_an_unconfirmed_press():
+    """Pre-build review: a press the app did not confirm in time may already have
+    run; a retry of it for the same spoken request is refused, not pressed again."""
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        agent.single_request = "press return"
+        seen = []
+
+        async def live_act(lines):
+            seen.append(lines[0])
+            return [f"{lines[0]} (error: press_unconfirmed: the app did not answer in time)"]
+
+        s.live_act = live_act
+        first = await agent.tool_act(["press return"])
+        again = await agent.tool_act(["press return"])
+        return first, again, seen
+
+    first, again, seen = asyncio.run(run())
+    assert not first["ok"] and "do not press it again" in first.get("note", "")
+    assert seen == ["press return"], seen  # never sent twice
+    assert again["ok"] and "already ran" in again.get("note", "")

@@ -88,6 +88,9 @@ def report(status: dict | None, app: Path | None, now: float | None = None) -> t
     lines.append(f"  {'Screen Recording':<17} {'ok' if status['screen_recording'] else 'MISSING'}")
     lines.append(f"  {'Accessibility':<17} {'ok' if status['accessibility'] else 'MISSING'}")
     lines.append(f"  {'Microphone':<17} {MIC_WORDS.get(status['microphone'], status['microphone'])}")
+    drive_tap = "input-monitoring" not in (status.get("problems") or [])
+    if "input_monitoring" in status:
+        lines.append(f"  {'Input Monitoring':<17} {'ok' if status['input_monitoring'] or drive_tap else 'MISSING (Drive)'}")
     talk = status.get("talk_shortcut_problem")
     lines.append(f"  {'Talk shortcut':<17} {'ok' if not talk else 'NOT WORKING: ' + str(talk)}")
 
@@ -108,6 +111,11 @@ def report(status: dict | None, app: Path | None, now: float | None = None) -> t
         fixes.append(
             f"Freefall.app cannot hear you: the microphone is off for Freefall. Open {SETTINGS} > Microphone and "
             "turn on Freefall, or type your request instead."
+        )
+    if not drive_tap:
+        fixes.append(
+            "Freefall.app cannot start Drive: Input Monitoring is off for Freefall, so it cannot stop the moment you "
+            f"take over or press Esc twice. Open {SETTINGS} > Input Monitoring, {tail}"
         )
     if talk:
         fixes.append(

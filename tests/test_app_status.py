@@ -70,6 +70,24 @@ def test_talk_shortcut_problem_is_a_fix():
     ]
 
 
+def test_drive_without_input_monitoring_is_a_fix():
+    """The app records Drive's missing Input Monitoring; doctor names it for Freefall."""
+    lines, fixes = app_status.report(
+        status(input_monitoring=False, problems=["input-monitoring"], provider="Local", model_key="not-needed"),
+        None,
+        now=NOW,
+    )
+    assert any(line.split() == ["Input", "Monitoring", "MISSING", "(Drive)"] for line in lines)
+    assert fixes == [
+        "Freefall.app cannot start Drive: Input Monitoring is off for Freefall, so it cannot stop the moment you "
+        "take over or press Esc twice. Open System Settings > Privacy & Security > Input Monitoring, "
+        "turn on Freefall (not this terminal), then quit and reopen Freefall."
+    ]
+    # Off, but not needed (another mode, or Accessibility starts the tap): no fix.
+    lines, fixes = app_status.report(status(input_monitoring=False), None, now=NOW)
+    assert fixes == [] and any(line.split() == ["Input", "Monitoring", "ok"] for line in lines)
+
+
 def test_mic_not_asked_is_not_a_problem():
     lines, fixes = app_status.report(status(microphone="not-asked"), None, now=NOW)
     assert fixes == []

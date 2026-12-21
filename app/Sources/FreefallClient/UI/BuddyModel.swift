@@ -133,10 +133,14 @@ public final class BuddyModel: ObservableObject {
         set(state: s, text: s == .working ? String((detail ?? label).prefix(28)) : (s == .idle ? "" : label))
     }
 
+    /// Diagnostics: what the pill and bubble show, as it is shown (kind, text).
+    public var onShown: ((String, String) -> Void)?
+
     public func set(state s: BuddyState, text: String? = nil) {
         let changed = s != state
         state = s
         labelText = text ?? s.word
+        if changed || s == .error { onShown?("pill." + s.rawValue, labelText) }
         if changed {
             lastStateChange = Self.now
             Announcer.shared.announce("Freefall is \(labelText.isEmpty ? "idle" : labelText)")
@@ -147,6 +151,7 @@ public final class BuddyModel: ObservableObject {
         if s != .waiting, let c = confirm {
             // Never drop a pending confirmation silently: the brain is blocked
             // on the reply. Leaving the waiting state answers no.
+            onShown?("confirm.auto_declined", "state changed to \(s.rawValue) while the approval was waiting")
             confirm = nil
             cancelPreview()  // the previewed line will not run
             onConfirmDecision?(c.id, "state_changed_\(s.rawValue)")
@@ -157,8 +162,11 @@ public final class BuddyModel: ObservableObject {
     /// A few plain words on the pill: 40 characters at most, never cut mid-word.
     public func showError(_ text: String) { set(state: .error, text: CompanionNotice.fit(text)) }
 
-    public func say(_ text: String) { bubble = Bubble(text: text, style: .say, start: Self.now) }
-    public func transcript(_ text: String) { bubble = Bubble(text: text, style: .transcript, start: Self.now) }
+    public func say(_ text: String) { bubble = Bubble(text: text, style: .say, start: Self.now); onShown?("bubble.say", text) }
+    public func transcript(_ text: String) {
+        bubble = Bubble(text: text, style: .transcript, start: Self.now)
+        onShown?("bubble.transcript", text)
+    }
 
     /// Who answered the confirmation pill; logged with every approval.
     public enum ConfirmSource: String, Sendable {
@@ -193,6 +201,7 @@ public final class BuddyModel: ObservableObject {
 
     public func requestConfirm(id: String, summary: String, countdown: Double) {
         confirm = Confirm(id: id, summary: summary, total: max(1, countdown), start: clock())
+        onShown?("confirm.shown", "\(summary) (\(Int(countdown)) s)")
         set(state: .waiting, text: "Waiting for you")
         Announcer.shared.announce("Approve \(summary)? Cancels in \(Int(countdown)) seconds.", high: true)
     }

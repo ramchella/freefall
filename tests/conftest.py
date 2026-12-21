@@ -8,6 +8,7 @@ and Linux: help wanted) on the public repo. Fix the cause, then delete the line.
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 
 import pytest
@@ -86,6 +87,23 @@ def _no_real_speech_models(tmp_path_factory: pytest.TempPathFactory, monkeypatch
     would answer where the test expects an error. Tests that need one set
     FREEFALL_MODELS_DIR themselves."""
     monkeypatch.setenv("FREEFALL_MODELS_DIR", str(tmp_path_factory.mktemp("speech-models")))
+
+
+@pytest.fixture(autouse=True)
+def _no_real_flight_recorder(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """The flight recorder (freefall/diag.py) writes JSONL to
+    ~/Library/Logs/Freefall/trace once it is on, and several session tests
+    turn it on the way the app does (client.state voice_diagnostics: true).
+    Each test gets its own trace folder, never the real one, and never reads
+    this computer's ~/Library/Application Support/Freefall/diagnostics.json,
+    so a developer who turned diagnostics on does not change what tests see.
+    Tests that need another folder or settings file set their own; they win."""
+    monkeypatch.setenv("FREEFALL_DIAG_DIR", str(tmp_path_factory.mktemp("diag-trace")))
+    if importlib.util.find_spec("freefall.diag") is None:  # a tree without the recorder
+        return
+    from freefall import diag
+
+    monkeypatch.setattr(diag, "_SETTINGS", tmp_path_factory.mktemp("diag-settings") / "diagnostics.json")
 
 
 @pytest.fixture(autouse=True)

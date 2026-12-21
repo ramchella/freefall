@@ -709,15 +709,18 @@ final class AppState: ObservableObject {
         let permissions = currentPermissions()
         recordStatus(permissions)
         guard !quietSessions else { return nil }
-        return InputReadiness.blocking(permissions, for: input)
+        return InputReadiness.blocking(permissions, for: input, drive: effectiveMode == .drive)
     }
 
     /// The grants macOS reports, plus whether this session's capture just
     /// delivered a real frame: the Screen Recording preflight can say no
-    /// while capture works, and a frame is the better evidence.
+    /// while capture works, and a frame is the better evidence. Likewise a
+    /// Drive session refused for its takeover tap shows Accessibility alone
+    /// did not do.
     func currentPermissions(now: Date = Date()) -> InputReadiness.Permissions {
         var p = readPermissions()
         p.screenFramesSeen = InputReadiness.framesSeen(lastFrame: session?.lastScreenFrameAt, now: now)
+        p.takeoverTapFailed = status == .unreachable(InputReadiness.driveNeedsInputMonitoring)
         return p
     }
 
@@ -727,7 +730,8 @@ final class AppState: ObservableObject {
         let key = account.map { keyIsSaved($0) ? "saved" : "missing" } ?? "not-needed"
         recordReadiness(InputReadiness.Status(checkedAt: Date(), appPath: Bundle.main.bundlePath,
                                               permissions: permissions ?? currentPermissions(), provider: provider,
-                                              modelKey: key, talkShortcutProblem: shortcutNote))
+                                              modelKey: key, talkShortcutProblem: shortcutNote,
+                                              drive: effectiveMode == .drive))
     }
 
     /// Plain-words check before a real run: does the picked provider have a key?
@@ -954,6 +958,7 @@ final class AppState: ObservableObject {
     func wire(_ s: ClientSession) {
         s.voiceDiagnostics = voiceLogging
         s.events.trace = { [weak self] stage, fields in self?.voiceTrace.record(stage, fields) }
+        s.traceOverlayText = logRecognizedSpeech
         s.events.liveDiagnostic = { [weak self] event in
             var fields: [String: String] = [:]
             fields["tool"] = event.tool
@@ -1045,8 +1050,13 @@ final class AppState: ObservableObject {
             // a session refused before it opened (Drive without Input
             // Monitoring) would only fail again.
             let lost = self.status == .connected || self.reconnectAttempt > 0
-            self.voiceTrace.record("disconnected")
+            self.voiceTrace.record("disconnected", ["why": String(why.prefix(80))])
+            // A missing permission (Drive without Input Monitoring) is named
+            // in the popover with a button to its switch, not only "Not reachable".
+            if let problem = InputReadiness.problem(disconnectedBecause: why) { self.brainNote = problem.full }
             self.status = .unreachable(why)
+            // readiness.json (freefall doctor) must say so too, not only the popover (review).
+            if why == InputReadiness.driveNeedsInputMonitoring { self.recordStatus() }
             self.failPending(why)
             if self.live { self.endLive(notify: false) }
             if lost { self.recover(after: why) }
@@ -1708,7 +1718,8 @@ final class PermissionsModel: ObservableObject {
         default: .notAsked
         }
         return InputReadiness.Permissions(screenRecording: CGPreflightScreenCaptureAccess(),
-                                          accessibility: AXIsProcessTrusted(), microphone: mic)
+                                          accessibility: AXIsProcessTrusted(), microphone: mic,
+                                          inputMonitoring: CGPreflightListenEventAccess())
     }
     /// Accessibility, Screen Recording and Microphone are all allowed (no prompt).
     static var allGranted: Bool {
@@ -1729,6 +1740,8 @@ final class PermissionsModel: ObservableObject {
             if !AXIsProcessTrusted() {
                 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             }
+        case InputReadiness.inputMonitoringPane:
+            if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
         default: break
         }
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(u) }

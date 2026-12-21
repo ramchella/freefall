@@ -30,17 +30,31 @@ public enum InputReadiness {
         /// the capture stream within `framesSeenWindow`. ScreenCaptureKit
         /// delivers no frame without the grant, so this proves it works.
         public var screenFramesSeen: Bool
+        /// `CGPreflightListenEventAccess()`: Input Monitoring. Drive's
+        /// takeover tap (Esc twice, your hand on the mouse) needs it or
+        /// Accessibility; without either, Drive does not start.
+        public var inputMonitoring: Bool
+        /// The last Drive session could not start its takeover tap
+        /// (`driveNeedsInputMonitoring`): Accessibility alone did not do,
+        /// so Input Monitoring is what is missing.
+        public var takeoverTapFailed: Bool
 
         public init(screenRecording: Bool, accessibility: Bool, microphone: Microphone,
-                    screenFramesSeen: Bool = false) {
+                    screenFramesSeen: Bool = false, inputMonitoring: Bool = true, takeoverTapFailed: Bool = false) {
             self.screenRecording = screenRecording
             self.accessibility = accessibility
             self.microphone = microphone
             self.screenFramesSeen = screenFramesSeen
+            self.inputMonitoring = inputMonitoring
+            self.takeoverTapFailed = takeoverTapFailed
         }
 
         /// Screen Recording works: macOS says so, or a frame just proved it.
         public var screenRecordingWorks: Bool { screenRecording || screenFramesSeen }
+
+        /// Drive's takeover tap can start: Input Monitoring is on, or
+        /// Accessibility is and the tap did not just fail without it.
+        public var takeoverTapWorks: Bool { inputMonitoring || accessibility && !takeoverTapFailed }
     }
 
     /// How recent a captured frame must be to count as proof of the grant.
@@ -108,22 +122,46 @@ public enum InputReadiness {
         }
     }
 
+    /// The Privacy & Security pane for Input Monitoring
+    /// (`x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent`).
+    public static let inputMonitoringPane = "Privacy_ListenEvent"
+
+    /// Why a Drive session ends before it opens: its takeover tap could not
+    /// start (`ClientSession.start`). Also its `ConnectionStatus` reason.
+    public static let driveNeedsInputMonitoring = "Drive requires Input Monitoring"
+
+    public static func inputMonitoring() -> Problem {
+        Problem(id: "input-monitoring", short: "Allow Input Monitoring for Drive",
+                full: "Drive did not start: Freefall needs Input Monitoring to see your mouse and keyboard, so it can "
+                    + "stop the moment you take over or press Esc twice. Open \(settings) > Input Monitoring, turn on "
+                    + "Freefall (not your terminal), then try again. The other input modes work without it.")
+    }
+
+    /// The problem behind a session's disconnect reason, nil when the reason
+    /// is not a missing permission (a lost connection, a brain that failed).
+    public static func problem(disconnectedBecause why: String) -> Problem? {
+        why == driveNeedsInputMonitoring ? inputMonitoring() : nil
+    }
+
     /// Every problem for this input, most basic first. Screen Recording and
     /// Accessibility matter in every mode: without Accessibility, frames are
     /// held (password fields cannot be hidden), so the model sees nothing.
-    public static func problems(_ p: Permissions, for input: Input,
+    /// In Drive the takeover tap also needs Input Monitoring: with
+    /// Accessibility on and the tap refused, it is the one that stops Drive.
+    public static func problems(_ p: Permissions, for input: Input, drive: Bool = false,
                                 controlName: String = ControlPermission.name()) -> [Problem] {
         var out: [Problem] = []
         if input == .spoken, let mic = microphone(p.microphone) { out.append(mic) }
         if !p.screenRecordingWorks { out.append(screenRecording()) }
         if !p.accessibility { out.append(accessibility(controlName: controlName)) }
+        if drive && !p.takeoverTapWorks { out.append(inputMonitoring()) }
         return out
     }
 
     /// The problem that stops this request, nil when it can go.
-    public static func blocking(_ p: Permissions, for input: Input,
+    public static func blocking(_ p: Permissions, for input: Input, drive: Bool = false,
                                 controlName: String = ControlPermission.name()) -> Problem? {
-        problems(p, for: input, controlName: controlName).first
+        problems(p, for: input, drive: drive, controlName: controlName).first
     }
 
     // MARK: - Status file for `freefall-client doctor`
@@ -143,6 +181,8 @@ public enum InputReadiness {
         public var screenFramesSeen: Bool
         public var accessibility: Bool
         public var microphone: Microphone
+        /// What macOS's Input Monitoring preflight says (Drive's takeover tap).
+        public var inputMonitoring: Bool
         /// "saved", "missing" or "not-needed" for the selected model.
         public var modelKey: String
         public var provider: String
@@ -153,21 +193,24 @@ public enum InputReadiness {
         enum CodingKeys: String, CodingKey {
             case version, checkedAt = "checked_at", appPath = "app_path", screenRecording = "screen_recording"
             case screenFramesSeen = "screen_frames_seen", accessibility, microphone, modelKey = "model_key", provider
+            case inputMonitoring = "input_monitoring"
             case talkShortcutProblem = "talk_shortcut_problem", problems
         }
 
+        /// `drive`: the session runs in Drive, so its takeover tap counts.
         public init(checkedAt: Date, appPath: String, permissions p: Permissions, provider: String,
-                    modelKey: String, talkShortcutProblem: String?) {
+                    modelKey: String, talkShortcutProblem: String?, drive: Bool = false) {
             self.checkedAt = ISO8601DateFormatter().string(from: checkedAt)
             self.appPath = appPath
             screenRecording = p.screenRecording
             screenFramesSeen = p.screenFramesSeen
             accessibility = p.accessibility
             microphone = p.microphone
+            inputMonitoring = p.inputMonitoring
             self.provider = provider
             self.modelKey = modelKey
             self.talkShortcutProblem = talkShortcutProblem
-            var ids = InputReadiness.problems(p, for: .spoken).map(\.id)
+            var ids = InputReadiness.problems(p, for: .spoken, drive: drive).map(\.id)
             if modelKey == "missing" { ids.append("model-key") }
             if talkShortcutProblem != nil { ids.append("talk-shortcut") }
             problems = ids

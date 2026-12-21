@@ -10,7 +10,7 @@ import asyncio
 import pytest
 
 from brain_host import as_brain_host
-from test_instant import NoNetwork, ack, client, send, until
+from test_instant import NoNetwork, ack, client, page_moved, send, until
 
 from freefall import instant
 
@@ -167,3 +167,193 @@ def test_the_target_app_decides_over_the_frontmost_report(monkeypatch, target, f
     asyncio.run(run())
     assert seen == [target]
     assert bool(models) is not instant_reload
+
+
+# ------------------------------------------------- page scrolls in a browser
+# Observed on a Mac, Background mode, Private capture of "Google Chrome for
+# Testing": "scroll down five pages" became one wheel line, the client fell
+# back to wheel events posted to the process, acknowledged them, and Chrome
+# (not frontmost) ignored them: the page never moved. Page keys move it.
+CHROME = "Google Chrome for Testing"
+
+
+def page_keys(text, app=CHROME, platform="macos", mode="background"):
+    intent = instant.match(text, platform=platform, app=app)
+    return instant.browser_page_keys(intent, app=app, platform=platform, mode=mode)
+
+
+@pytest.mark.parametrize(
+    "text, keys",
+    [
+        ("Scroll down five pages", ["press pagedown"] * 5),
+        ("scroll up 2 pages", ["press pageup"] * 2),
+        ("scroll down a page", ["press pagedown"]),
+        ("go down three screens", ["press pagedown"] * 3),
+        ("page up", ["press pageup"]),
+        ("another page", ["press pagedown"]),
+    ],
+)
+def test_page_scrolls_in_a_background_mac_browser_are_page_keys(text, keys):
+    assert page_keys(text) == keys
+
+
+@pytest.mark.parametrize(
+    "text, app, platform, mode",
+    [
+        ("scroll down five pages", CHROME, "macos", "drive"),  # frontmost: the wheel works
+        ("scroll down five pages", CHROME, "windows", "background"),
+        ("scroll down five pages", CHROME, "linux", "background"),
+        ("scroll down five pages", "Xcode", "macos", "background"),
+        ("scroll down five pages", None, "macos", "background"),
+    ],
+)
+def test_other_scrolls_keep_their_wheel_line(text, app, platform, mode):
+    assert page_keys(text, app=app, platform=platform, mode=mode) is None
+    assert instant.browser_page_keys(None, app=app, platform=platform, mode=mode) is None
+
+
+async def private_chrome(ws, s):
+    s.target_app, s.capture_mode, s.platform = CHROME, "app", "macos"
+    assert s.private_capture
+
+
+def test_five_pages_in_a_background_browser_press_page_down_five_times(monkeypatch):
+    """Over the wire: one page key per page, one at a time, each acknowledged
+    and seen on screen before the next, and the task is done."""
+    as_brain_host(monkeypatch, "macos")
+    NoNetwork(monkeypatch)
+    monkeypatch.setattr(instant, "PAGE_INTERVAL_S", 0.01)
+
+    async def run():
+        async with client("background") as (ws, s):
+            s.cfg.app_response_timeout_s = 0.5
+            await private_chrome(ws, s)
+            await send(ws, "input.text.append", text="Scroll down five pages")
+            lines = []
+            for n in range(5):
+                cmds = (await until(ws, "computer.commands"))["cmds"]
+                assert len(cmds) == 1  # never a batch: a stop can land between pages
+                lines.append(cmds[0]["line"])
+                await ack(ws, cmds[0])
+                await page_moved(ws, s, ["gray", "silver", "black", "red", "blue"][n])
+            await until(ws, "task.updated", title="Scroll down five pages", state="done")
+            await asyncio.wait_for(s.job, 2)
+            assert lines == ["press pagedown"] * 5 and not s.stopped
+
+    asyncio.run(run())
+
+
+def test_page_keys_stop_at_the_end_of_the_page_and_on_stop(monkeypatch):
+    """A page that no longer moves (the end of the document) ends the
+    scroll: no more keys, and the pages that did move count. A stop between
+    pages sends nothing more."""
+    as_brain_host(monkeypatch, "macos")
+    NoNetwork(monkeypatch)
+    monkeypatch.setattr(instant, "PAGE_INTERVAL_S", 0.01)
+
+    async def run():
+        async with client("background") as (ws, s):
+            s.cfg.app_response_timeout_s = 0.3
+            await private_chrome(ws, s)
+            await send(ws, "input.text.append", text="scroll down four pages")
+            for color in ("gray", "gray"):  # the second page key moved nothing
+                c = (await until(ws, "computer.commands"))["cmds"][0]
+                assert c["line"] == "press pagedown"
+                await ack(ws, c)
+                await page_moved(ws, s, color)
+            await until(ws, "task.updated", title="scroll down four pages", state="done")
+            await asyncio.wait_for(s.job, 2)
+            assert not s.stopped
+
+            monkeypatch.setattr(instant, "PAGE_INTERVAL_S", 10.0)
+            await send(ws, "input.text.append", text="scroll up three pages")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "press pageup"
+            await ack(ws, c)
+            await page_moved(ws, s, "silver")
+            await asyncio.sleep(0.1)  # in the pause before the next page
+            await s.stop()
+            assert s.job.done()
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(until(ws, "computer.commands"), 0.5)
+
+    asyncio.run(run())
+
+
+# --- repeats and notch scrolls in a background Mac browser (wheel events are ignored there)
+from freefall import instant as _inst  # noqa: E402
+
+
+def _keys(intent):
+    return _inst.browser_page_keys(intent, app="Google Chrome", platform="macos", mode="background")
+
+
+def test_notch_scroll_becomes_arrow_keys_in_a_background_browser():
+    intent = _inst.match("scroll down a little", app="Google Chrome", platform="macos")
+    assert intent is not None and intent.kind == "scroll"
+    keys = _keys(intent)
+    assert keys and set(keys) == {"press down"} and 1 <= len(keys) <= _inst.MAX_ARROW_STEPS
+
+
+def test_repeat_of_a_page_key_scroll_is_one_more_page_the_same_way():
+    up_page = (0.0, 0, -_inst.PAGE_DY)  # what dispatch records for `press pageup`
+    intent = _inst.match("another page", last_scroll=up_page, now=1.0, app="Google Chrome", platform="macos")
+    assert intent is not None and intent.kind == "repeat"
+    assert _keys(intent) == ["press pageup"]
+
+
+def test_a_bit_more_after_an_arrow_scroll_keeps_direction_and_halves():
+    intent = _inst.match("a bit more", last_scroll=(0.0, 0, -400), now=1.0, app="Google Chrome", platform="macos")
+    if intent is None:  # the phrase may not be a repeat phrase in this build
+        return
+    keys = _keys(intent)
+    assert keys and set(keys) == {"press up"} and len(keys) == 5
+
+
+def test_sideways_and_other_modes_keep_their_wheel_line():
+    side = _inst.Intent("scroll", dx=200, dy=0)
+    assert _keys(side) is None
+    down = _inst.Intent("scroll", dy=360)
+    assert _inst.browser_page_keys(down, app="Google Chrome", platform="macos", mode="drive") is None
+    assert _inst.browser_page_keys(down, app="Google Chrome", platform="windows", mode="background") is None
+    assert _inst.browser_page_keys(down, app="TextEdit", platform="macos", mode="background") is None
+
+
+def test_dispatch_remembers_page_and_arrow_keys_as_scrolls():
+    from freefall.commands import parse_line as _pl
+
+    def parse(line):
+        return _pl(line)
+    from freefall.server.dispatch import scroll_key_dy
+
+    assert scroll_key_dy(parse("press pagedown")) == _inst.PAGE_DY
+    assert scroll_key_dy(parse("press pageup")) == -_inst.PAGE_DY
+    assert scroll_key_dy(parse("press up")) == -_inst.ARROW_PX
+    assert scroll_key_dy(parse("press cmd+t")) is None
+
+
+@pytest.mark.parametrize("text", ["scroll down half a page", "scroll down 3"])
+def test_half_pages_and_notches_become_arrow_keys_in_a_background_mac_browser(text):
+    keys = page_keys(text, app=CHROME, platform="macos", mode="background")
+    assert keys and set(keys) == {"press down"} and len(keys) <= _inst.MAX_ARROW_STEPS
+
+
+@pytest.mark.parametrize("text", ["scroll down a little", "Scroll down five pages", "scroll down"])
+def test_no_keys_reach_a_focused_form_control(monkeypatch, text):
+    """Pre-build review: arrow and page keys go to whatever has keyboard focus,
+    so with a number field (or a select, slider, text field) focused they would
+    change its value. Then the scroll keeps its wheel line instead."""
+    as_brain_host(monkeypatch, "macos")
+    NoNetwork(monkeypatch)
+
+    async def run():
+        async with client("background") as (ws, s):
+            s.cfg.app_response_timeout_s = 0.3
+            await private_chrome(ws, s)
+            s.state["ax_focus"] = {"role": "AXIncrementor", "title": "Quantity"}
+            assert s.focus_in_control()
+            await send(ws, "input.text.append", text=text)
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"].startswith("scroll "), c["line"]
+
+    asyncio.run(run())

@@ -14,9 +14,13 @@ free-text field is reduced to its length and a short hash, and key-like
 strings are masked, so the output can be shared. --keep-text keeps text that
 was already written in a synthetic-text test session.
 
-The summary at the end lists each turn: how it arrived, how it was routed,
-which actions were dispatched, acknowledged and how they ended, approvals,
-cancellations, stuck snapshots and speech scheduled versus played.
+The summary at the end lists each turn: how it arrived, what was heard,
+how it was routed or why it was refused, which actions were dispatched,
+acknowledged and how they ended, approvals, cancellations, stuck snapshots
+and speech scheduled versus played. Then each task: the turn that started it,
+its actions and model requests, and its terminal state (task.end: status,
+reason, who stopped it). Actions are listed under the turn of the task that
+owns them, never the newest turn.
 """
 
 from __future__ import annotations
@@ -32,7 +36,11 @@ from pathlib import Path
 HOME = Path.home()
 BRAIN_DIR = HOME / "Library/Logs/Freefall/trace"
 CLIENT_LOGS = [HOME / "Library/Logs/Freefall Development/voice.jsonl", HOME / "Library/Logs/Freefall/voice.jsonl"]
-TEXT_KEYS = {"text", "recognized", "summary", "line", "lines", "message", "rule", "target", "query", "prose", "error_text"}
+TEXT_KEYS = {
+    "text", "recognized", "summary", "line", "lines", "message", "rule", "target", "query", "prose", "error_text", "detail",
+}
+# Free text only on some stages (a cancel's reason is a fixed word; a task's is not).
+STAGE_TEXT_KEYS = {"task.end": {"reason"}}
 KEYISH = re.compile(r"(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|ya29\.[0-9A-Za-z_-]+|Bearer\s+\S+)")
 
 
@@ -47,8 +55,9 @@ def red(v):
 
 def scrub(rec: dict, keep_text: bool) -> dict:
     out = {}
+    text_keys = TEXT_KEYS | STAGE_TEXT_KEYS.get(rec.get("stage"), set())
     for k, v in rec.items():
-        if k in TEXT_KEYS and not keep_text:
+        if k in text_keys and not keep_text:
             out[k] = red(v) if not (isinstance(v, dict) and "h" in v) else v
         elif isinstance(v, str):
             out[k] = KEYISH.sub("[key]", v)
@@ -89,7 +98,10 @@ def client_records(rotated: bool = True):
 
 
 def merge(sid: str, brain_file: Path, keep_text: bool) -> list[dict]:
-    brain = [dict(r, source="brain") for r in read_jsonl(brain_file)]
+    # A brain record's own `source` (turn.start: typed, push_to_talk...;
+    # stt.final: early, full, on_device) moves to `from`.
+    brain = [dict({k: v for k, v in r.items() if k != "source"}, source="brain",
+                  **({"from": r["source"]} if "source" in r else {})) for r in read_jsonl(brain_file)]
     if not brain:
         return []
     lo, hi = brain[0]["m"] - 2, brain[-1]["m"] + 5
@@ -112,7 +124,9 @@ def merge(sid: str, brain_file: Path, keep_text: bool) -> list[dict]:
 
 def summary(rows: list[dict]) -> str:
     turns: dict[str, dict] = defaultdict(lambda: defaultdict(list))
+    tasks: dict = defaultdict(lambda: defaultdict(list))
     order = []
+    task_order = []
     act_turn = {}
     for r in rows:
         turn = r.get("turn")
@@ -124,8 +138,42 @@ def summary(rows: list[dict]) -> str:
             order.append(turn)
         t = turns[turn]
         st = r.get("stage", "")
+        task = r.get("task") if r.get("source") == "brain" and st != "task" and not st.startswith("client.") else None
+        if task is not None:
+            if task not in tasks:
+                task_order.append(task)
+            k = tasks[task]
+            k["turn"] = k.get("turn") or turn
+            if st == "task.start":
+                k["start"] = [r["t_ms"], r.get("kind"), turn]
+            elif st == "task.end":
+                k["end"] = (f"{r.get('status')} after {r.get('ms')} ms, turns={r.get('turns')} "
+                            f"commands={r.get('commands')}"
+                            + (f" stopped_by={r['stopped_by']}" if r.get("stopped_by") else "")
+                            + (f" reason={r['reason']}" if r.get("reason") else ""))
+            elif st == "action.dispatch":
+                k["actions"].append(f"{act}:{r.get('verb')}@{r['t_ms']}ms")
+            elif st == "action.ack":
+                k["actions"].append(f"{act}:{'ok' if r.get('ok') else 'FAIL'}")
+            elif st == "planner.provider_response":
+                k["model"].append(f"{r.get('outcome')} headers={r.get('headers_ms')} first={r.get('first_token_ms')} "
+                                  f"tokens={r.get('input_tokens')}/{r.get('output_tokens')} "
+                                  f"finish={r.get('finish_reason')}"
+                                  + (" (loopback: headers include prefill)" if r.get("loopback") else ""))
+            elif st == "cancel":
+                k["cancel"].append(f"{r.get('initiator')}/{r.get('reason')}")
         if st == "turn.start":
-            t["start"] = [r["t_ms"], r.get("source")]
+            t["start"] = [r["t_ms"], r.get("from", r.get("source"))]
+        elif st == "stt.final":
+            t["heard"].append(f"{r.get('from', r.get('source'))} {r.get('ms')}ms")
+        elif st == "task.start":
+            t["tasks"].append(f"task {r.get('task')} ({r.get('kind')})")
+        elif st == "task.end":
+            t["tasks"].append(f"task {r.get('task')} -> {r.get('status')}")
+        elif st == "turn.refused":
+            t["refused"].append(str(r.get("reason"))
+                                + (f" (task {r['running_task']} of {r.get('running_turn')} running)"
+                                   if r.get("running_task") is not None else ""))
         elif st == "route":
             t["route"].append(r.get("route") + (f":{r['intent']}" if r.get("intent") else ""))
         elif st == "action.dispatch":
@@ -153,9 +201,20 @@ def summary(rows: list[dict]) -> str:
         if t.get("start"):
             head += f" from {t['start'][1]} at {t['start'][0]} ms"
         lines.append(head)
-        for k in ("route", "dispatch", "ack", "approval", "live", "cancel", "stuck", "speech", "errors"):
+        for k in ("heard", "route", "refused", "tasks", "dispatch", "ack", "approval", "live", "cancel", "stuck",
+                  "speech", "errors"):
             if t.get(k):
                 lines.append(f"  {k}: " + "; ".join(map(str, t[k][:12])))
+    for task in task_order:
+        k = tasks[task]
+        head = f"task {task} of turn {k['start'][2] if k.get('start') else k.get('turn')}"
+        if k.get("start"):
+            head += f" ({k['start'][1]}) at {k['start'][0]} ms"
+        lines.append(head)
+        for key in ("actions", "model", "cancel"):
+            if k.get(key):
+                lines.append(f"  {key}: " + "; ".join(map(str, k[key][:12])))
+        lines.append("  end: " + (k.get("end") or "NO task.end (still running when the trace ended?)"))
     return "\n".join(lines)
 
 

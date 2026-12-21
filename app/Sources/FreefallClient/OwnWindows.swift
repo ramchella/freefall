@@ -28,10 +28,20 @@ public enum OwnWindows {
         takingClicks[source] = rects
     }
 
-    public static func snapshot() -> (clickThrough: Set<Int>, takingClicks: [CGRect]) {
+    /// What our window `number` that takes clicks is ("command box"), for the
+    /// error when it covers the target; nil forgets it (on close).
+    public static func setLabel(_ number: Int, _ label: String?) {
+        guard number > 0 else { return }
         lock.lock()
         defer { lock.unlock() }
-        return (clickThrough, takingClicks.keys.sorted().flatMap { takingClicks[$0] ?? [] })
+        labels[number] = label
+    }
+    private static var labels: [Int: String] = [:]
+
+    public static func snapshot() -> (clickThrough: Set<Int>, takingClicks: [CGRect], labels: [Int: String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (clickThrough, takingClicks.keys.sorted().flatMap { takingClicks[$0] ?? [] }, labels)
     }
 
     /// The drawing layer's windows and whether frames may show them

@@ -185,6 +185,8 @@ public final class ClientSession {
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
     lazy var voice = VoicePlayer()
+    /// Overlay text in the trace (synthetic test sessions only; see AppState.logRecognizedSpeech).
+    public var traceOverlayText = false
     var voiceDropped = 0
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
@@ -207,7 +209,7 @@ public final class ClientSession {
     /// session.created.
     var mayTalk: Bool { brainVerified || config.ownerToken == nil }
 
-    /// Speaks `say` lines; nil = silent. Replaceable (tests use a fake).
+    /// Speaks `say` lines and shown answer cards; nil = silent. Replaceable (tests use a fake).
     public var speaker: SpeechEngine?
 
     /// For a drawing at a point: the window under it (the drawing follows it)
@@ -332,7 +334,7 @@ public final class ClientSession {
             }
             if !t.start() {
                 if config.mode == .drive {
-                    events.disconnected("Drive requires Input Monitoring")
+                    events.disconnected(InputReadiness.driveNeedsInputMonitoring)
                     return
                 }
                 events.log("input tap unavailable; user takeover detection is off")
@@ -343,7 +345,19 @@ public final class ClientSession {
         }
         connection.connect()
         overlay?.model.onStop = { [weak self] in self?.requestStop() }
-        overlay?.model.onLog = { [weak self] line in self?.events.log(line) }
+        // Diagnostics: everything the pill and bubble show near the pointer
+        // (labels, "did not run" lines, approvals, auto-declines, local notes).
+        // Text only when the session logs synthetic text; otherwise its length.
+        overlay?.model.onShown = { [weak self] kind, text in
+            guard let self else { return }
+            var f = ["kind": kind, "chars": String(text.count)]
+            if self.traceOverlayText { f["text"] = String(text.prefix(200)) }
+            self.events.trace("overlay.shown", f)
+        }
+        overlay?.model.onLog = { [weak self] line in
+            self?.events.log(line)
+            self?.events.trace("overlay.log", ["line": String(line.prefix(160))])
+        }
         overlay?.model.onConfirmDecision = { [weak self] id, decision in self?.events.confirmDecision(id, decision) }
         overlay?.model.onConfirm = { [weak self] id, ok in
             self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
@@ -541,6 +555,8 @@ public final class ClientSession {
 
     public func resumeInput() {
         stopped = false
+        spokenSays = []
+        spokenAnswers = []
         tap?.resetKillSwitch()
     }
 
@@ -629,6 +645,8 @@ public final class ClientSession {
     /// carries none: the pointer is then on the popover, not on the app.
     public func endAudio() {
         talk.end()
+        spokenSays = []
+        spokenAnswers = []
         let p = Displays.pointer
         send(EventType.inputAudioEnd, ["pointer": ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())])
     }
@@ -983,6 +1001,9 @@ public final class ClientSession {
                     takeoverPending = false
                     halt(nack: nil)
                 }
+                // Paused is a stop (spoken, a supersede, a takeover): the stopped task's
+                // spoken answer must not talk over what comes next (pre-build review).
+                if l.label == "Paused" { stopSpeaking(reason: "paused") }
                 overlay?.model.setLabel(Self.shownLabel(l.label, microphoneOpen: microphoneCapturing), detail: l.detail)
                 events.label(l)
             }
@@ -1135,8 +1156,46 @@ public final class ClientSession {
         events.trace("speech.say", ["chars": String(text.count), "engine": speaker?.name ?? "none",
                                     "spoken": String(live == nil && !stopped && speaker != nil),
                                     "why_not": live != nil ? "live_voice" : stopped ? "stopped" : speaker == nil ? "spoken_replies_off" : ""])
-        if live == nil, !stopped { speaker?.speak(text) }
+        if !Self.covered(Self.spokenKey(text), by: spokenAnswers) { speak(text, remember: &spokenSays) }
         events.say(text)
+    }
+
+    /// Say lines and answer cards the voice spoke for this request (as
+    /// `spokenKey`), so a reply the model sent both ways is heard once.
+    /// Cleared when the user asks again.
+    var spokenSays: Set<String> = []
+    var spokenAnswers: Set<String> = []
+
+    /// A shown answer card, spoken like a `say` line (unless a say line
+    /// already spoke it). The card stays; Esc, the talk shortcut and Stop
+    /// silence it as they do a say line.
+    func speakAnswer(_ markdown: String) {
+        let text = AnswerBlock.speakable(markdown)
+        guard !Self.covered(Self.spokenKey(text), by: spokenSays) else { return }
+        if speak(text, remember: &spokenAnswers) { events.log("spoke the answer card (\(text.count) chars)") }
+    }
+
+    /// The voice, unless Live is talking itself or the user stopped.
+    @discardableResult
+    func speak(_ text: String, remember: inout Set<String>) -> Bool {
+        guard live == nil, !stopped, let speaker else { return false }
+        speaker.speak(text)
+        remember.insert(Self.spokenKey(text))
+        return true
+    }
+
+    /// Words only, lowercased: "The **Search** box." and "the search box" match.
+    static func spokenKey(_ text: String) -> String {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+    }
+
+    /// Whether `key` was already spoken whole, within one of `keys`. A short
+    /// line (under four words, "Done.") counts only as an exact repeat, so it
+    /// is never silenced because the same word appeared inside a longer card.
+    static func covered(_ key: String, by keys: Set<String>) -> Bool {
+        guard !key.isEmpty else { return false }
+        if key.split(separator: " ").count < 4 { return keys.contains(key) }
+        return keys.contains { " \($0) ".contains(" \(key) ") }
     }
 
     /// Where ink may land: the target app's windows (the process the capture
@@ -1288,6 +1347,7 @@ public final class ClientSession {
                 self.events.guide(GuideMark(kind: spec.shape.rawValue,
                                             point: spec.shape == .arrow || spec.shape == .line ? place.points.last : place.anchor,
                                             rect: place.rect, label: spec.text))
+                if spec.shape == .answer, let text = spec.text { self.speakAnswer(text) }
                 done(ExecOutcome(ok: true, via: "overlay", postedAt: self.clock.now(), cursor: place.anchor))
             }
         }
@@ -1445,10 +1505,12 @@ public final class ClientSession {
         send(EventType.commandResults, CommandResults(results: [commandResult(cmd, out)]))
         // The local note may name another app: log and show it, never send it.
         // While the model may see Freefall the pill can land in a frame, so
-        // it then shows the error without the name.
+        // it then shows the error without the name (unless the error the
+        // brain gets already says it, as for Freefall's own command box).
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
-            if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+            let sent = out.error?.hasSuffix(note) == true
+            if let o = overlay { o.model.showError(o.visibleToCapture && !sent ? "Blocked by another app" : note) }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {

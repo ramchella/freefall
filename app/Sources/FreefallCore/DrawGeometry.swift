@@ -544,4 +544,27 @@ public enum AnswerBlock: Equatable, Sendable {
 
     /// Plain text for the Copy button: the answer as written.
     public static func plain(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The answer as words for the voice (spoken replies): no Markdown
+    /// marks, code blocks and rules left out, and each heading, step,
+    /// bullet and paragraph its own sentence.
+    public static func speakable(_ text: String) -> String {
+        parse(text).compactMap { b -> String? in
+            var t: String
+            switch b {
+            case .heading(_, let s), .paragraph(let s), .bullet(let s): t = s
+            case .numbered(let n, let s): t = "\(n). \(s)"
+            case .code, .rule: return nil
+            }
+            for (pattern, with) in [(#"(\*\*|__|~~)(.+?)\1"#, "$2"),
+                                    (#"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])"#, "$1"),
+                                    (#"(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)"#, "$1"),
+                                    ("`", "")] {
+                t = t.replacingOccurrences(of: pattern, with: with, options: .regularExpression)
+            }
+            t = t.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            guard let last = t.last else { return nil }
+            return ".!?:;…".contains(last) ? t : t + "."
+        }.joined(separator: " ")
+    }
 }

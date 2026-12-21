@@ -282,6 +282,10 @@ struct SettingsView: View {
                 if let note = ControlPermission.note() {
                     Text(note).font(T.callout).foregroundStyle(P.ink2)
                 }
+                // Drive's takeover tap (Esc twice, your hand on the mouse).
+                permissionRow("Input Monitoring (Drive)", granted.takeoverTapWorks) {
+                    PermissionsModel.open(InputReadiness.inputMonitoringPane)
+                }
                 if let stale = InputReadiness.staleGrantNote(granted) {
                     Text(stale).font(T.callout).foregroundStyle(P.ink2)
                 }

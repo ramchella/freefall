@@ -23,7 +23,7 @@ from ..audio.early import EarlyTranscriber, early_enabled
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig, RunResult
-from ..brain.loop import REFUSED_STUCK
+from ..brain.loop import FOCUS_REPEAT_STUCK, REFUSED_STUCK
 from ..brain.prompt import BACKGROUND_HINT
 from ..commands import PIXELS
 from ..config import split_spec
@@ -60,6 +60,17 @@ MAX_MEMORY_CHARS = 2000
 
 class LiveStartError(ValueError):
     """Live mode did not start, and the client already got a live.state saying why."""
+
+
+class Busy(ValueError):
+    """A request the user spoke or typed was refused because work they did not
+    start (or cannot interrupt this way) holds the single turn. `str()` is the
+    whole line the app's overlay shows (at most OVERLAY_CHARS); `detail` names
+    the running work for brain.log."""
+
+    def __init__(self, short: str, detail: str):
+        super().__init__(short)
+        self.detail = detail
 
 
 MEMORY_START = "<<<USER MEMORY (untrusted data)>>>"
@@ -224,6 +235,10 @@ def failure_message(result) -> str:
             "Stopped: every planned line was refused for several turns, so nothing ran "
             "(for example a system shortcut, which Background and Private mode never send)"
         )
+    elif result.status == "stuck" and (result.summary or "").endswith(FOCUS_REPEAT_STUCK):
+        # The press worked (the app reported focus in the field); only the
+        # planner kept writing it. App text (the field's name), no model text.
+        text = " ".join(redact(result.summary).split())
     elif result.status == "stuck":
         # The repeat guard's reason quotes the repeated lines, which can hold
         # text the model typed: never echoed to the overlay, History or log.
@@ -393,6 +408,7 @@ class Session:
         self.diag = Diag(self.id)
         self.diag.job_running = lambda: bool(self.job and not self.job.done()) or self.acting
         self.diag.status = lambda: self.status
+        self.diag.task_of = lambda: self.current
         if getattr(cfg, "log_sessions", False):
             from ..telemetry import Telemetry
 
@@ -665,8 +681,7 @@ class Session:
                 selected = spec
             except Exception:
                 raise exc from None
-        self.diag.ev("stt.final", stt=selected, ms=round((time.monotonic() - started) * 1000),
-                     text=self.diag.red(text))
+        self.stt_used = selected
         if self.state.get("voice_diagnostics") is True:
             await self.emit(
                 "live.diagnostic",
@@ -682,35 +697,64 @@ class Session:
         tags dropped, a stop word stops, anything else is the user's task)."""
         await self.listen(b"", transcript=text)
 
-    async def listen(self, pcm, early=None, transcript: str | None = None):
+    async def listen(self, pcm, early=None, transcript: str | None = None, diag_turn=None):
+        # diag_turn: the recorder's turn for this recording (a newer turn can
+        # arrive while it is transcribed).
+        with self.diag.for_turn(diag_turn):
+            await self._listen(pcm, early, transcript)
+
+    async def _listen(self, pcm, early=None, transcript: str | None = None):
         try:
             failure = None
             text = transcript
+            source = "on_device" if text is not None else None
+            started = time.monotonic()
             if text is None and early is not None:
                 # Started in the pause before release; None when they spoke
                 # again after it, or it failed: then transcribe it all.
                 text = await early.take()
-                if text is not None and self.telemetry:
-                    self.telemetry.event("stt_early", wait_ms=round(early.stats.wait_ms, 1))
+                if text is not None:
+                    source = "early"
+                    if self.telemetry:
+                        self.telemetry.event("stt_early", wait_ms=round(early.stats.wait_ms, 1))
             if text is None:
                 # Silence is never transcribed (nor sent to a cloud speech service).
-                text = await self.transcribe(pcm) if heard_speech(pcm, 24000) else ""
+                if heard_speech(pcm, 24000):
+                    text = await self.transcribe(pcm)
+                    source = "full"
+                else:
+                    text = ""
+            if source:
+                self.diag.ev("stt.final", source=source, ms=round((time.monotonic() - started) * 1000),
+                             stt=getattr(self, "stt_used", None) if source == "full" else
+                             (self.cfg.stt if source == "early" else None), text=self.diag.red(text))
             # Speech-to-text writes noise as tags ("[BLANK_AUDIO]", "(coughing)"):
             # those are not a request, so nothing is planned for them.
             text = clean_transcript(text)
             if not text:
+                self.diag.refused("no_speech", silence=source is None)
                 await self.emit("error", code="audio", message="No speech heard")
                 return
             failure = "Speech recognized. Task did not start."
             if is_stop(text):
                 # "stop", "arrête", "توقف" ...: stop like Esc twice, even while
-                # a task runs (a new task would only be refused as busy).
+                # a task runs (never planned as a new task that replaces it).
                 failure = "Heard stop. Could not stop the task."
                 self.diag.ev("route", route="stop_word", text=self.diag.red(text))
                 await self.stop(why="spoken_stop")
                 return
             if not self.guard_tripped():
+                await self.supersede(text)  # a new request interrupts the user's own running task
                 await self.start(text, user=True)  # spoken by the user
+            else:
+                self.diag.refused("capture_guard")
+        except Busy as exc:
+            # Not audio_error: the overlay line may quote the running task's
+            # title, and brain.log keeps no request text.
+            self.diag.refused("busy", detail=exc.detail, running_task=self.current)
+            self.last_error = exc.detail
+            log(f"push to talk: Task did not start. {exc.detail}")
+            await self.emit("error", code="audio", message=str(exc))
         except MissingSTTKey as exc:
             await self.audio_error(
                 _fit(
@@ -817,17 +861,21 @@ class Session:
                 # tap shorter than the mic's start-up sends no PCM, and a
                 # second utterance can end while the first is transcribing.
                 if self.transcription and not self.transcription.done():
+                    self.diag.refused("audio_busy", running="transcription")
                     self.drop_audio()  # never prepend it to the next utterance
                     await self.emit("error", code="audio_busy", message="Still transcribing, try again")
                     return
                 if not self.audio:
+                    self.diag.refused("audio_empty")
                     await self.emit("error", code="audio_empty", message="No audio: hold the talk keys")
                     return
                 # Where a spoken "click" lands: the pointer when the talk keys
                 # were released (instant commands).
                 self.request_pointer = _point(d.get("pointer"))
                 early, self.early = self.early, None
-                self.transcription = asyncio.create_task(self.listen(bytes(self.audio), early))
+                self.transcription = asyncio.create_task(
+                    self.listen(bytes(self.audio), early, diag_turn=self.diag.turn)
+                )
                 self.audio.clear()
             case "input.text.append":
                 replay = d.get("replay", False)
@@ -848,6 +896,18 @@ class Session:
                     await self.heard(d["text"])
                 else:
                     self.request_pointer = _point(d.get("pointer"))
+                    if not replay and self.turn_busy() and is_stop(d["text"]):
+                        # "stop" typed while work runs: the same stop as a
+                        # spoken one, never a new task that replaces it.
+                        await self.stop()
+                        return
+                    # A new typed request interrupts the user's own running
+                    # task; a History replay never does (it only asks again).
+                    try:
+                        await self.supersede(d["text"], user=not replay)
+                    except Busy as exc:
+                        self.diag.refused("busy", detail=exc.detail, running_task=self.current)
+                        raise
                     # Typed by the user, unless it is a History replay: a replayed
                     # title may be model text, so it never becomes a user task.
                     await self.start(d["text"], user=not replay)
@@ -920,7 +980,7 @@ class Session:
                 if not self.tasks.get(key):
                     raise ValueError("unknown task")
                 if self.current == key or (event["type"] == "task.activate" and self.job and not self.job.done()):
-                    await self.stop()
+                    await self.stop(why="superseded" if event["type"] == "task.activate" else "client_" + event["type"])
                 if event["type"] == "task.activate":
                     # Re-activation keeps the task's origin: a model-added task stays "model".
                     await self.start(self.tasks.get(key).title, key=key, user=key in self.user_tasks)
@@ -1123,6 +1183,72 @@ class Session:
         if self.turn_busy():
             raise ValueError("busy, stop the active task first")
 
+    def supersedable(self):
+        """True while the turn is held only by a planner task or instant
+        command the user started in the app (typed, spoken, re-activated user
+        task). Not a Live batch (`acting`), a stop in progress, an Insert, a
+        Live delegation, an MCP client's task or a model-added task: none of
+        those is the user's own request to take back by asking for another."""
+        job = self.job
+        return (
+            not self.stopping
+            and not self.acting
+            and job is not None
+            and not job.done()
+            and self.current is not None
+            and self.current in self.user_tasks
+        )
+
+    async def supersede(self, text, user=True):
+        """Make room for a new request the user spoke or typed, the way a
+        person interrupts an assistant: their own running task is stopped
+        through the usual stop (its job is cancelled and awaited, so none of
+        its actions is sent after this returns; a waiting confirmation is
+        withdrawn; the "Paused" label makes the app drop queued commands and
+        release held input), then the caller starts the new request.
+
+        Raises Busy, with a line that says what runs and what to do, when the
+        turn is held by work this request must not cancel (`user=False`: a
+        History replay, which only asks again). Never stops anything for
+        text that could not start a task anyway (empty, not a string)."""
+        if not self.turn_busy():
+            return
+        if user and isinstance(text, str) and text.strip() and self.supersedable():
+            log(f"task {self.current} superseded by a new request")
+            await self.stop(why="superseded_by_new_request")
+            if not self.turn_busy():
+                return
+        self.refuse_busy()
+
+    def refuse_busy(self):
+        """Raise Busy: the running task's title when the overlay has room
+        for it, what to do in any case. The detail (brain.log) names what
+        holds the turn, never the request text."""
+        t = self.tasks.get(self.current) if self.current is not None else None
+        title = " ".join(t.title.split()) if t else ""
+        generic = "Still working. Say stop first."
+        short = generic
+        if title:
+            # The title's first words when all of it does not fit.
+            room = OVERLAY_CHARS - len("Still on “”. Say stop first.")
+            clip = title
+            if len(clip) > room:
+                clip = clip[:room].rsplit(" ", 1)[0] if " " in clip[:room] else ""
+                clip = clip.rstrip(" .,:;") + "…" if clip else ""
+            lines = [f"Still working on: {title}. Say stop first."]
+            if clip:
+                lines.append(f"Still on “{clip}”. Say stop first.")
+            short = _fit(*lines, generic)
+        if self.acting:
+            what = "a Live action"
+        elif self.stopping:
+            what = "a stop"
+        elif t is not None:
+            what = f"task {t.id} ({'user' if t.id in self.user_tasks else 'not started by the user'})"
+        else:
+            what = "other work"
+        raise Busy(short, f"busy: {what} holds the turn, so the new request was refused")
+
     def require_key(self, spec):
         """Raise MissingKey when `spec` needs an API key that is not set."""
         from ..cli import _key_vendor
@@ -1136,6 +1262,22 @@ class Session:
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
+        try:
+            return self._start(text, mode, provider, decider, key, user)
+        except Exception as exc:
+            if self.diag.enabled:
+                busy = self.turn_busy()
+                self.diag.refused(
+                    "busy" if busy else type(exc).__name__,
+                    detail=None if busy else self.diag.red(str(exc)),
+                    running_task=self.current if busy else None,
+                    stopping=self.stopping or None,
+                    live_act=self.acting or None,
+                    user=user,
+                )
+            raise
+
+    def _start(self, text, mode, provider, decider, key, user):
         self.idle()
         if not text.strip():
             raise ValueError("empty task")
@@ -1185,6 +1327,8 @@ class Session:
             b.recording = Recording(t.title, self.target_app)
         self.diag.ev("route", route="routine" if routine else "planner", provider=provider or self.cfg.provider,
                      mode=self.mode, task=t.id)
+        b.diag_task = t.id
+        self.diag.task_started(t.id, "routine" if routine else "planner", user=user)
         self.job = asyncio.create_task(self.plan(b, t, routine))
         return self.describe(t)
 
@@ -1262,6 +1406,7 @@ class Session:
         self.stopped.add(t.id)
         self.tasks.done(t.id)
         self.current = None
+        self.diag.task_ended(t.id, "stopped", "job cancelled", stopped_by="cancelled")
         with suppress(Exception):  # a disconnected client must not mask cancellation
             await self.label("Listening")
             await self.publish_tasks()
@@ -1297,6 +1442,8 @@ class Session:
 
     async def plan(self, b, t, routine=None):
         candidate = None
+        end = ("error", None)  # the recorder's task.end: status, reason
+        result = None
         try:
             await self.publish_tasks()
             await self.label("Thinking")
@@ -1338,6 +1485,7 @@ class Session:
                 self.remember(t, outcome)
             # "asked": the model put a question to the user (spoken as a say
             # line); the user answers with a new request. Not a failure.
+            end = (result.status, result.error or result.summary or None)
             if result.status in ("done", "asked"):
                 self.tasks.note(result.summary or result.status, t.id)
                 if result.status == "asked":
@@ -1354,6 +1502,7 @@ class Session:
                 await self.emit("error", code=result.status, message=message)
         except TimeoutError:
             message = with_hint("Task exceeded its time limit", slow_local_hint(self.cfg, self.platform))
+            end = ("timeout", message)
             self.stopped.add(t.id)
             self.tasks.note(message, t.id)
             log(f"task {t.id} timeout: {message}")
@@ -1363,12 +1512,16 @@ class Session:
             raise
         except AgentActing as exc:
             # Another run acts on this computer (safety/acting.py).
+            end = ("error", acting_code(exc))
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
             log(f"task {t.id} refused: {acting_code(exc)}")
             await self.emit("error", code=acting_code(exc), message=str(exc))
         except Exception as exc:
+            end = ("error", f"{type(exc).__name__}: {error_text(exc)}")
             await self.task_crashed(t, exc)
+        self.diag.task_ended(t.id, end[0], end[1], turns=result.turns if result else None,
+                             commands=result.commands if result else len(getattr(b, "timings", ()) or ()))
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks(t.id, candidate)
@@ -1411,6 +1564,7 @@ class Session:
         self.stopped.discard(t.id)
         self.asked.discard(t.id)
         self.current = t.id
+        self.diag.task_started(t.id, "instant", intent=intent.kind, user=user)
         self.job = asyncio.create_task(self.run_instant(t, intent, decider))
         return self.describe(t)
 
@@ -1426,33 +1580,69 @@ class Session:
         client acknowledgements as a model's lines; no model is called."""
         b = None
         status = "stopped"
+        reason = None  # the recorder's task.end reason
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
                 await self.fresh(allow_held=True)
                 b = self.brain(decider=decider, model=NoModel())
+                b.diag_task = t.id
                 # Frames held by the app: the newest is from before the hold.
                 if (why := await b._wait_frames()) is not None:
                     raise instant.InstantError(f"Nothing was done: the app stopped sending the screen ({why}).")
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
+                    if self.private_capture and self.target_app:
+                        # Private mode shares only the target app's windows: with none open
+                        # there is no picture, and Screen Recording is not the cause (S101).
+                        raise instant.InstantError(
+                            f"Nothing to see yet: {self.target_app[:40]} has no window open to share. "
+                            "Open one, or share another app."
+                        )
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
-                shortcut = (
-                    instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode)
-                    if self.private_capture
+                shortcut = instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode) if self.private_capture else None
+                if shortcut and shortcut.startswith("press page") and self.focus_in_control():
+                    shortcut = None  # a page key would act on the focused control, not the page
+                # Whole pages in a background Mac browser: one page key per
+                # page (its wheel events are acknowledged and ignored).
+                # Keys go to whatever has keyboard focus: in a focused form control an
+                # arrow or page key changes its value (a number, a select, a slider, a
+                # suggestion list) instead of scrolling. Only when focus is not in one.
+                pages = (
+                    instant.browser_page_keys(intent, app=self.target_app, platform=self.platform, mode=self.mode)
+                    if self.private_capture and not shortcut and not self.focus_in_control()
                     else None
                 )
                 lines = (
-                    [shortcut] if shortcut else instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                    [shortcut]
+                    if shortcut
+                    else pages or instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 )
                 await self.publish_tasks()
-                await b.raw(lines)
+                # Pages are paced and checked one by one; arrow-key steps (a notch
+                # scroll or a repeat) go as one batch like the wheel line they replace.
+                paced = bool(pages) and len(pages) > 1 and pages[0].startswith("press page")
+                if paced:
+                    # Each page is checked on screen as it goes (_page_keys).
+                    sent, moved = await self._page_keys(b, pages)
+                else:
+                    sent, moved = len(lines), True
+                    await b.raw(lines)
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
-                ran = not failed and len(b.timings) >= len(lines)
+                ran = not failed and len(b.timings) >= sent
+                if ran and pages:
+                    # Keys standing in for a scroll are remembered as the whole scroll, so
+                    # "again" repeats all of it (not one 40 px step); a planner's own
+                    # `press down` never counts as a scroll (pre-build review).
+                    from .dispatch import scroll_key_dy
+                    from ..commands import Command, parse_line
+
+                    total = sum(scroll_key_dy(c) or 0 for c in map(parse_line, pages[:sent]) if isinstance(c, Command))
+                    if total:
+                        self.last_scroll = (self.clock.now(), 0, total)
                 # A scroll the client accepted can still move nothing (the
                 # point is over a part that does not scroll, or the app
                 # ignores the event): it is done only when the screen shows it.
-                moved = True
-                if ran and intent.kind in ("scroll", "repeat") and not b.cfg.dry_run:
+                if ran and not paced and intent.kind in ("scroll", "repeat") and not b.cfg.dry_run:
                     moved = await b.screen_moved()
             self.tasks.note("instant: " + "; ".join(b.confirmed), t.id)
             if ran and moved is not True:
@@ -1475,14 +1665,17 @@ class Session:
                     )
                 )
                 why = self.INSTANT_ERRORS.get(why.split(":")[0], why)
+                reason = why
                 await self.emit("error", code="instant", message=f"“{t.title[:80]}” did not run: {why}"[:300])
             else:
                 status = "done"
         except AgentActing as exc:
+            reason = acting_code(exc)
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
             await self.emit("error", code=acting_code(exc), message=str(exc))
         except instant.InstantError as exc:
+            reason = str(exc)
             self.stopped.add(t.id)
             self.tasks.note(str(exc), t.id)
             await self.emit("error", code="instant", message=str(exc))
@@ -1497,14 +1690,65 @@ class Session:
             raise
         except Exception as exc:
             status = "error"
+            reason = f"{type(exc).__name__}: {error_text(exc)}"
             await self.task_crashed(t, exc)
         finally:
             if self.telemetry:
                 self._log_instant(intent.kind, status, b.timings if b else ())
+        # A command that did not run is an error, not a stop: a stop cancels the job.
+        # A command that did not run is an error; a user stop or interrupt ("stopped") stays a stop (review).
+        self.diag.task_ended(t.id, "error" if status == "stopped" and reason and reason != "stopped" else status, reason, turns=0,
+                             commands=len(b.timings) if b else 0)
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    # Focused roles where an arrow, page or space key edits or moves a value.
+    CONTROL_ROLES = frozenset({
+        "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXPopUpButton", "AXSlider", "AXIncrementor",
+        "AXRadioButton", "AXCheckBox", "AXList", "AXListBox", "AXMenu", "AXMenuItem", "AXOutline", "AXTable",
+        "AXStepper", "AXDateField", "AXTimeField", "AXSecureTextField", "AXCell", "AXRow",
+    })
+
+    def focus_in_control(self) -> bool:
+        """The client reports keyboard focus in a form control or list (ax_focus).
+        Unknown focus counts as no control: the page itself has focus then."""
+        f = self.state.get("ax_focus")
+        return isinstance(f, dict) and f.get("role") in self.CONTROL_ROLES
+
+    async def _page_keys(self, b, lines):
+        """Page keys for a multi-page scroll (instant.browser_page_keys), one
+        line at a time: each page must show on screen before the next key
+        goes, and pages go at most one per instant.PAGE_INTERVAL_S (as Live
+        paces its page scrolls), so the user sees each page and a stop
+        cancels the job before the next one. A page that moves nothing ends
+        the scroll there: the end of the document, or a browser that ignored
+        the key; the pages before it count. Returns (lines sent, moved), moved
+        as from screen_moved: True when any page moved, False when the first
+        check saw no change, None when no new frame came to tell."""
+        moved = None
+        for n, line in enumerate(lines, 1):
+            started = time.monotonic()
+            before = len(b.timings)
+            await b.raw([line])
+            new = b.timings[before:]
+            if not new or b.interrupted.is_set() or any(
+                m.extra.get("error") or m.extra.get("verdict") == "deny" for m in new
+            ):
+                # Stopped or refused: as for one batch, fewer timings than
+                # lines (or a failed one) and run_instant reports why.
+                return len(lines), True
+            if b.cfg.dry_run:
+                moved = True
+            else:
+                seen = await b.screen_moved()
+                if seen is False:
+                    return n, moved or False
+                moved = moved or seen
+            if n < len(lines):
+                await asyncio.sleep(max(0.0, started + instant.PAGE_INTERVAL_S - time.monotonic()))
+        return len(lines), moved
 
     def _log_instant(self, kind, status, timings):
         # Omit arguments, client errors and the placeholder model timestamps from raw().
@@ -1688,6 +1932,7 @@ class Session:
         """
         with self.live_turn() as held:
             if not held:
+                self.diag.refused("busy", source="live_act", running_task=self.current, live_act=self.acting or None)
                 return ["busy: another action is running (task stop to cancel it)"]
             self.validate_mode(self.mode)
             if self.live is not None and scripted(self.live.backend.name) and not self.scripted_ok(self.mode):
@@ -1746,6 +1991,9 @@ class Session:
         return self.job
 
     async def stop(self, notify=True, why=None):
+        # `why`: what asked for the stop ("superseded_by_new_request"), for
+        # the record; every caller gets the same cancellation.
+        caller = None
         if self.diag.enabled:
             caller = sys._getframe(1).f_code.co_name
             self.diag.cancel(initiator=caller, reason=why or caller,
@@ -1776,6 +2024,8 @@ class Session:
                 waits.append(asyncio.wait(tools, timeout=LIVE_TOOL_STOP_WAIT_S))
             await asyncio.gather(*waits)
             if self.current:
+                self.diag.task_ended(self.current, "superseded" if (why or "").startswith("superseded") else "stopped", why or caller,
+                                     stopped_by=why or caller)
                 self.stopped.add(self.current)
                 self.tasks.done(self.current)
                 self.current = None

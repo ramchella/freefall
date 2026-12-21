@@ -84,6 +84,7 @@ struct PopoverView: View {
         switch state.status {
         case .off: return ("Not connected", P.ink3)
         case .connecting: return ("Connecting", P.hold)
+        case .unreachable(InputReadiness.driveNeedsInputMonitoring): return ("Needs Input Monitoring", P.cutaway)
         case .unreachable: return ("Not reachable", P.cutaway)
         case .connected:
             if state.live && state.liveDetail == "Starting" { return ("Connecting Live", P.hold) }
@@ -104,7 +105,16 @@ struct PopoverView: View {
             Text(note).font(T.callout).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             Spacer(minLength: 0)
-            if failed { Button("Retry") { state.connect() }.buttonStyle(LinkButton()) }
+            if failed {
+                VStack(alignment: .trailing, spacing: 4) {
+                    if state.status == .unreachable(InputReadiness.driveNeedsInputMonitoring) {
+                        Button("Open Input Monitoring") { PermissionsModel.open(InputReadiness.inputMonitoringPane) }
+                            .buttonStyle(LinkButton())
+                            .help("System Settings > Privacy & Security > Input Monitoring")
+                    }
+                    Button("Retry") { state.connect() }.buttonStyle(LinkButton())
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }

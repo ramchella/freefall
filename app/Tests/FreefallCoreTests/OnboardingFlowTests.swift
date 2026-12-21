@@ -168,6 +168,26 @@ private func apply(_ f: inout OnboardingFlow, _ m: Move, _ facts: OnboardingFlow
     #expect(OnboardingFlow.resume(saved: "firstTry", consent).step == .agent)
 }
 
+/// A fresh install with nothing allowed resumed on Voice: the header showed
+/// a check on Permissions while that page said "0 of 3 allowed".
+@Test func theHeaderMarksPermissionsDoneOnlyWhenAllAreAllowed() {
+    let voice = OnboardingFlow.resume(saved: "voice", consent)
+    #expect(voice.step == .voice)
+    #expect(voice.mark(.agent, permissionsGranted: false) == .done)
+    #expect(voice.mark(.permissions, permissionsGranted: false) == .incomplete)
+    #expect(voice.mark(.voice, permissionsGranted: false) == .current)
+    #expect(voice.mark(.permissions, permissionsGranted: true) == .done)
+    // The practice page comes after every step; Permissions still says so.
+    let practice = OnboardingFlow.resume(saved: "practice", consent)
+    #expect(practice.mark(.permissions, permissionsGranted: false) == .incomplete)
+    #expect(practice.mark(.voice, permissionsGranted: false) == .done)
+    // Steps not reached yet are neither done nor incomplete.
+    let agent = OnboardingFlow()
+    #expect(agent.mark(.agent, permissionsGranted: false) == .current)
+    #expect(agent.mark(.permissions, permissionsGranted: false) == .upcoming)
+    #expect(OnboardingFlow(step: .permissions).mark(.permissions, permissionsGranted: false) == .current)
+}
+
 @Test func permissionsFoldAllowedAndOpenTheFirstMissing() {
     #expect(PermissionFocus.rows([false, false, false]) == [.current, .waiting, .waiting])
     #expect(PermissionFocus.rows([true, false, false]) == [.done, .current, .waiting])

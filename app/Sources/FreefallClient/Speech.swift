@@ -1,7 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Spoken replies: every `say` line is spoken as it arrives.
+/// Spoken replies: every `say` line is spoken as it arrives, and every answer
+/// card once it is shown (as plain words; once if the model also said it).
 ///
 /// The default engine is the on-device voice (AVSpeechSynthesizer): no key,
 /// no network. The optional cloud voice uses the OpenAI key the app already

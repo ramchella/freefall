@@ -28,7 +28,7 @@ from .. import draw
 from ..audio.utterance import is_stop
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
-from ..instant import browser_voice_key, is_browser, match as instant_match
+from ..instant import PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
 from ..platforms import resolve_platform
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
@@ -60,7 +60,6 @@ Tools:
 If a tool fails, fix it or tell the user in a few words. If the user corrects you, follow the correction. Spelled letters ("J E V") mean that exact word."""
 
 ACT_LINE_LIMIT = 12
-PAGE_INTERVAL_S = 1.0  # Leave time to see and interrupt consecutive Live page scrolls.
 OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 # Agent voice counts as still playing this long after its estimated end:
 # the client starts playing a little after the audio arrives here.
@@ -1023,9 +1022,14 @@ class LiveAgent:
                     else:
                         out = await self.s.live_act([resolved])
                     status = out[-1] if out else "no result"
+                    # A press the app did not confirm in time may already have run
+                    # (press_unconfirmed): for this request it counts as sent, so a
+                    # retry of the same line in this speech turn is refused, never
+                    # pressed again (pre-build review).
+                    unconfirmed = "press_unconfirmed" in status
                     if (
                         requested_turn == self.speech_turn
-                        and not act_failed(status)
+                        and (not act_failed(status) or unconfirmed)
                         and (
                             self.single_request == line
                             or (self.single_request == "click" and line.startswith("click @"))
@@ -1037,7 +1041,7 @@ class LiveAgent:
                         )
                     ):
                         self.single_dispatched = True
-                    if not act_failed(status) and not line.startswith("wait "):
+                    if (not act_failed(status) or unconfirmed) and not line.startswith("wait "):
                         self.last_click = (requested_turn, name.casefold()) if name else None
                     if page_scroll and not act_failed(status):
                         self.last_page_scroll = time.monotonic()
@@ -1047,6 +1051,9 @@ class LiveAgent:
                         if act_denied(status):
                             self.denials += 1
                         result = {"ok": False, "done": done, "error": status}
+                        if unconfirmed:
+                            result["note"] = ("The app did not confirm that press; it may already have happened. "
+                                              "Look at the screen before doing anything; do not press it again.")
                         if self.declined_turn is not None:
                             result["note"] = WAIT_FOR_USER
                         return result

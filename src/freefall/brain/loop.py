@@ -16,6 +16,7 @@ import time
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Callable, TextIO, Protocol
+from urllib.parse import urlsplit
 
 from ..console import pad, truncate
 from ..act.events import HeldState, OSEvent
@@ -36,14 +37,17 @@ from ..commands import (
     Rejected,
     coordinate_space,
     element_name,
+    element_names,
     element_describe,
     parse_line,
     quote,
 )
 from ..decide import base as dq
 from ..decide.base import Decider
+from ..elements import MAX_TEXT as MAX_VALUE_CHARS
 from ..open_links import SCHEME
 from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply, verify_visible
+from ..diag import error_category
 from ..redact import error_text
 from ..safety.gate import (
     AX_FOCUS_FAILED,
@@ -114,6 +118,91 @@ BACKGROUND_OPENED = (
 # submits the field's form or does nothing; it presses no button).
 # "field" and "combobox": the roles the Rust clients (Windows, Linux) report.
 TEXT_ROLES = {"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "field", "combobox"}
+
+
+# Roles whose press does nothing but put keyboard focus in the field (the
+# Mac client presses a text node with AXFocused, `ax-focus`): once the client
+# reports focus there, the same press again changes nothing. Not combobox: a
+# press there may open or close its list.
+FOCUS_FIELD_ROLES = TEXT_ROLES - {"AXComboBox", "combobox"}
+# Told on the turn after a press on a text field, once the client's focus
+# report names that field. Without it the planner saw only "press #16 (ok)":
+# a focused text area barely changes the screenshot, and the local planner
+# (qwen3-vl:4b) pressed the same field five turns running while the caret's
+# blinking kept resetting the repeat guard.
+FOCUS_VERIFIED = (
+    "{line} ran: the app reports keyboard focus is now in {what}. Pressing it again changes nothing and "
+    "will be skipped. If putting focus there was the task, write done; otherwise go on with the next step "
+    '(type #{n} "text" types into it).'
+)
+# Told after a turn whose only action was that press again, skipped.
+FOCUS_SKIPPED = (
+    "{line} already moved keyboard focus to {what}; it was not sent again. If putting focus there was the "
+    "whole task, write done; otherwise go on with the next step. Planning the same press again ends the task."
+)
+# The end of a run's summary when the planner kept writing that press (a
+# second turn of nothing else): the press worked, so the user is told so
+# instead of "the same actions kept repeating without progress".
+FOCUS_REPEAT_STUCK = "Stopped because the same click kept being planned."
+# Turns in a row of nothing but that skipped press before the run stops.
+FOCUS_REPEAT_TURNS = 2
+
+
+def _plain_name(v: object) -> str:
+    return " ".join(v.split()).casefold() if isinstance(v, str) else ""
+
+
+def focus_is(focus: dict | None, el: dict | None) -> bool:
+    """The client's focus report (`client_focus`: {role, title}) names this
+    text field: the same role, and a title that is one of the field's names.
+    An unnamed report proves nothing: never a match."""
+    if not isinstance(focus, dict) or not isinstance(el, dict) or el.get("role") not in FOCUS_FIELD_ROLES:
+        return False
+    title = _plain_name(focus.get("title"))
+    return focus.get("role") == el.get("role") and bool(title) and title in map(_plain_name, element_names(el))
+
+
+def same_field(a: dict | None, b: dict | None) -> bool:
+    """Two element-table entries for the same field: role, names and rect
+    (a table read for another frame may number it differently)."""
+    keys = ("role", "x", "y", "w", "h")
+    return (
+        isinstance(a, dict)
+        and isinstance(b, dict)
+        and all(a.get(k) == b.get(k) for k in keys)
+        and element_names(a) == element_names(b)
+    )
+
+
+# Typed-text guard: how far (frame pixels) a field may move or widen between
+# element tables and still be the field an earlier `type` went into. Height
+# is not compared: a text area grows with its text.
+SAME_PLACE_PX = 24
+# The user asked for the same text more than once ("type hello twice"): the
+# typed-text guard stays out of the way for that task.
+ASKS_REPEAT = re.compile(
+    r"\b(twice|thrice|again|repeat\w*"
+    r"|(\d+|two|three|four|five|six|seven|eight|nine|ten|several|multiple|many)\s+times)\b",
+    re.IGNORECASE,
+)
+TYPED_ALREADY = (
+    "Already typed {text} into {what}; the field now contains it. Do not type it again. If that was the "
+    "task, write done; otherwise go on with the next step."
+)
+
+
+def same_place(a: dict | None, b: dict | None) -> bool:
+    """Two element-table entries (from any two tables) for the same field:
+    the same role, title and label, and about the same place and width. Not
+    the table id or #N, which every new table may change."""
+    if not isinstance(a, dict) or not isinstance(b, dict) or a.get("role") != b.get("role"):
+        return False
+    if any(_plain_name(a.get(k)) != _plain_name(b.get(k)) for k in ("title", "label")):
+        return False
+    return all(
+        isinstance(a.get(k), int) and isinstance(b.get(k), int) and abs(a[k] - b[k]) <= SAME_PLACE_PX
+        for k in ("x", "y", "w")
+    )
 
 
 def moves_focus(cmd: Command) -> bool:
@@ -337,6 +426,39 @@ class RunResult:
     failed_model: str = ""
 
 
+def _loopback(provider) -> bool:
+    """A model server on this computer (Ollama, LM Studio): its response
+    headers come after model load and prompt prefill, not network time."""
+    url = getattr(provider, "base_url", None)
+    if not isinstance(url, str) or not url:
+        return False
+    host = urlsplit(url).hostname or ""
+    return host in ("localhost", "::1") or host.startswith("127.")
+
+
+def _stream_stats(provider, chars: int) -> dict:
+    """Times (ms from the request) to response headers, first token and end,
+    usage and finish reason of the provider's last stream. On a loopback
+    server `headers_ms` includes model load and prefill."""
+    pt = getattr(provider, "timing", None)
+    start = getattr(pt, "request_start", None)
+
+    def ms(at):
+        return round((at - start) * 1000) if isinstance(at, (int, float)) and start is not None else None
+
+    finish = getattr(pt, "finish_reason", None) or ("length" if getattr(pt, "truncated", False) else None)
+    return {
+        "headers_ms": ms(getattr(pt, "headers_at", None)),
+        "first_token_ms": ms(getattr(pt, "first_token_at", None)),
+        "done_ms": ms(getattr(pt, "done_at", None)),
+        "input_tokens": getattr(pt, "input_tokens", None),
+        "output_tokens": getattr(pt, "output_tokens", None),
+        "finish_reason": finish,
+        "reply_chars": chars,
+        "loopback": _loopback(provider) or None,
+    }
+
+
 class Printer:
     def __init__(self, clock: SessionClock, out: TextIO | None = None):
         self.clock = clock
@@ -524,6 +646,26 @@ class Brain:
         # right after an action: a video, a ticker, an animated ad.
         self._changing_areas: list[list[int]] = []
         self._repeat_blocked: list[str] = []  # display lines for the stuck result
+        # Focus-press guard: (line, element id, element) of the last `press #N`
+        # or `focus #N` on a text field that ran with no focus-moving line
+        # after it; once the client's focus report names that field at the
+        # start of the next turn, `_focus_held`. The same press again while the
+        # field still has focus is skipped (`_presses_held_focus`).
+        self._focus_pressed: tuple[str, int, dict] | None = None
+        self._focus_held: tuple[str, int, dict] | None = None
+        self._focus_skips = 0  # this turn's lines skipped because their field already had focus
+        self._focus_streak = 0  # turns in a row of nothing but such skipped lines
+        # Typed-text guard: (text, field) for each `type` or `type #N` that ran
+        # ok in this task (each task gets a new brain). The same text for the
+        # same field again is skipped while the newest table shows it there,
+        # and refused, ending the task, when the field's text cannot be read.
+        self._typed: list[tuple[str, dict]] = []
+        self._type_into: dict[int, dict | None] = {}  # plain `type` line -> the field planned to have focus
+        self._typed_skips: list[str] = []  # this turn's typing skipped as already there (summaries)
+        self._typed_refusal: str | None = None  # why a repeat was refused: the task ends after this turn
+        self._typed_streak = 0  # turns in a row of nothing but typing already there
+        self._readable_fields: list[dict] = []  # fields whose text a table showed in this task
+        self._focus_moves = 0  # focus-moving lines sent so far (Tab, clicks): a retype after one is another field
 
     # ------------------------------------------------------------------ utils
     def _log(self, type_: str, **fields) -> None:
@@ -916,6 +1058,8 @@ class Brain:
         v, a = cmd.verb, cmd.args
         held = frozenset(self._planned_held)
         app, focus_before = self._plan_app, self._focus
+        if v == "type":
+            self._type_into[id(cmd)] = focus_before  # where it types, for the typed-text guard
         out: list[dict | None] = []
         focus_key = (v == "press" and bool(set(a["keys"]) & FOCUS_KEYS)) or (v == "hold" and a.get("key") in FOCUS_KEYS)
         if v in ("click", "double") and "x" in a:
@@ -1335,7 +1479,27 @@ class Brain:
             return
         if "stroke_checked" not in timing.extra and self.skips_past_stroke_limit(cmd, timing, assessment):
             return
-        if cmd.verb in MUTATING and self._repeats(cmd):
+        if self._typed_refusal is not None and cmd.verb in MUTATING:
+            # A repeat of typed text was refused and the task is ending: the
+            # rest of the turn was planned as if that text went in.
+            self._not_run(cmd)
+            if assessment is not None:
+                assessment.cancel()
+            await self.gate.finalize(cmd, Verdict("deny", "the task is ending"))
+            timing.dispatched_t = self.clock.now()
+            timing.extra["verdict"] = "deny"
+            timing.extra["repeat_skipped"] = True
+            self.confirmed.append(f"{cmd.as_written} (skipped: the task is ending)")
+            self.print(f"  SKIPPED {cmd.raw}: the task is ending")
+            self._finish_timing(timing)
+            return
+        typed_into = self._typing_into(cmd)
+        repeated = cmd.verb in MUTATING and self._repeats(cmd)
+        focused = self._presses_held_focus(cmd)  # first: its own feedback and end (_after_repeat)
+        # The typed-text check comes before the generic repeat guard, so a stop says
+        # "already typed", not "no progress" (it never sends the line either way).
+        typed = None if focused else self._types_again(cmd, typed_into, frame)
+        if repeated or focused or typed:
             self._not_run(cmd)
             if assessment is not None:
                 assessment.cancel()
@@ -1345,9 +1509,39 @@ class Brain:
             timing.extra["verdict"] = "deny"
             timing.extra["repeat_skipped"] = True
             self._repeat_blocked.append("type [redacted]" if cmd.verb in ("type", "el_type") else cmd.as_written)
-            self.confirmed.append(f"{cmd.as_written} (skipped: the same action already ran in the last two turns)")
-            self.print(f"  SKIPPED {cmd.raw}: repeated")
-            self._log("repeat_skipped", line=cmd.raw)
+            if focused:
+                self._focus_skips += 1
+                what = element_describe(cmd.args["element"])
+                self.confirmed.append(
+                    f"{cmd.as_written} (skipped: {self._focus_held[0]} already moved keyboard focus to {what}; "
+                    "not sent again)"
+                )
+            elif typed:
+                text = quote(cmd.args["text"][:80])
+                what = element_describe(typed_into) if typed_into else "the field it went to"
+                if typed == "there":
+                    # The summary leaves the text out, as the stuck error does.
+                    self._typed_skips.append(f"the text is already in {what} (typed once, not typed again)")
+                    self.confirmed.append(
+                        f"{cmd.as_written} (skipped: already typed into {what}; the field now contains it)"
+                    )
+                    if (told := TYPED_ALREADY.format(text=text, what=what)) not in self.feedback:
+                        self.feedback.append(told)
+                else:
+                    self._typed_refusal = (
+                        f"did not type the same text into {what} again: it was already typed there in this task, "
+                        "and the field's text could not be read to check whether it is still there, so the task "
+                        "stopped rather than type it twice"
+                    )
+                    self.confirmed.append(
+                        f"{cmd.as_written} (refused: already typed once; the field could not be read)"
+                    )
+            else:
+                self.confirmed.append(f"{cmd.as_written} (skipped: the same action already ran in the last two turns)")
+            reason = "focus already there" if focused else f"typed already ({typed})" if typed else "repeated"
+            self.print(f"  SKIPPED {cmd.raw}: {reason}")
+            extra = {"reason": "focus_held"} if focused else {"reason": f"typed_{typed}"} if typed else {}
+            self._log("repeat_skipped", line=cmd.raw, **extra)
             self._finish_timing(timing)
             return
         self._showed = True
@@ -1475,9 +1669,16 @@ class Brain:
                     return
         timing.dispatched_t = res.posted_t if res.posted_t is not None else self.clock.now()
         if moves_focus(cmd):
+            self._focus_moves += 1
             self._note_focus_moved()
+            self._focus_pressed = self._focus_held = None
         if res.error is None:
             await self._retarget(cmd)
+            if cmd.verb in ("el_press", "el_focus") and cmd.args["element"].get("role") in FOCUS_FIELD_ROLES:
+                # Checked against the client's focus report next turn.
+                self._focus_pressed = (cmd.as_written, cmd.args["el"], cmd.args["element"])
+            if typed_into is not None and not self.cfg.dry_run:
+                self._typed.append((cmd.args["text"], typed_into, frame.seq, self._focus_moves))
         if mouse and res.error is None:
             self._held_at = hold_at if cmd.verb == "hold" else None
         elif cmd.verb == "release" and cmd.args.get("key") == "all" and res.error is None:
@@ -1733,6 +1934,7 @@ class Brain:
         # A new turn: lines that move focus have run, and client_focus() reads
         # their time against the client's reports instead.
         self._client_stale = False
+        self._verify_pressed_focus()  # before the feedback goes into this turn's context
         self._planned_held = set(self.gate.held)
         self._plan_app = await self.front_bundle()
         table = self.table
@@ -1850,6 +2052,16 @@ class Brain:
             ax_table=bool(table),
             ax_rows=len(getattr(table, "rows", []) or []) if table else 0,
             images=len(images) if images else 0,
+            # Request size: what the model reads before its first token.
+            text_chars=sum(len(m.content) for m in messages),
+            image_bytes=sum(len(f.jpeg) for f in images),
+            image_px=sum(f.width * f.height for f in images),
+            feedback_lines=len(parts["feedback"]),
+            confirmed_lines=len(self.confirmed),
+            transcript_lines=len(self.transcript),
+            hints=len(self.hints),
+            max_tokens=self.cfg.max_tokens,
+            loopback=_loopback(self.provider) or None,
         )
         stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
         line_start: float | None = None
@@ -1971,7 +2183,14 @@ class Brain:
                 self._model_failed = not failed
                 detail = error_text(exc, limit=500)
                 self.print(f"provider error: {detail[:300]}")
-                self._log("provider_error", error=detail)
+                self._log("provider_error", error=detail, error_category=error_category(exc))
+            self._log(
+                "provider_response",
+                turn=turn,
+                outcome="cancelled" if isinstance(exc, asyncio.CancelledError) else "error",
+                error_category=error_category(exc),
+                **_stream_stats(self.provider, len(guard.text)),
+            )
             children = [disp_task, *assessments, *watchers]
             for child in children:
                 child.cancel()
@@ -1991,6 +2210,12 @@ class Brain:
         ttft = None
         if pt is not None and pt.first_token_at is not None:
             ttft = (pt.first_token_at - pt.request_start) * 1000
+        self._log(
+            "provider_response",
+            turn=turn,
+            outcome="stopped" if stopped else "ok",
+            **_stream_stats(self.provider, len(guard.text)),
+        )
         self._log(
             "turn_done",
             turn=turn,
@@ -2031,6 +2256,93 @@ class Brain:
         self._turn_actions.append(cmd.as_written)
         return self._repeat_streak >= 1 and self._turn_actions == self._prev_actions[: i + 1]
 
+    def _verify_pressed_focus(self) -> None:
+        """At the start of a turn: did last turn's press on a text field put
+        keyboard focus there? Only the client's focus report says so (a
+        focused field barely changes the screenshot); when it names the field,
+        the planner is told, and the same press is skipped from now on."""
+        pressed, self._focus_pressed = self._focus_pressed, None
+        if pressed is None or not focus_is(self.client_focus(), pressed[2]):
+            return
+        self._focus_held = pressed
+        line, n, el = pressed
+        self.feedback.append(FOCUS_VERIFIED.format(line=line, what=element_describe(el), n=n))
+        self._log("focus_verified", line=line)
+
+    def _presses_held_focus(self, cmd: Command) -> bool:
+        """A press (or focus) on the text field an earlier turn's press already
+        put keyboard focus in, verified by the client's report then and still
+        named by it now. Pressing it again changes nothing: the Mac client
+        sets AXFocused, which is already true. Any line that may move focus
+        clears the guard, so `press tab` then this press runs again."""
+        held = self._focus_held
+        if held is None or cmd.verb not in ("el_press", "el_focus"):
+            return False
+        el = cmd.args.get("element")
+        return same_field(el, held[2]) and focus_is(self.client_focus(), el)
+
+    def _typing_into(self, cmd: Command) -> dict | None:
+        """The field a `type #N` or `type` line types into: its element, or
+        for plain typing the field the plan had focus in when the line was
+        planned (`_plan`; now, for a line dispatched without one). None when
+        not typing, or the field is unknown (no table, a pixel click on no
+        known field): the typed-text guard then leaves it alone."""
+        if cmd.verb == "el_type":
+            return cmd.args.get("element")
+        if cmd.verb != "type":
+            return None
+        el = self._type_into.pop(id(cmd), self._focus)
+        return el if isinstance(el, dict) and "x" in el else None
+
+    def _types_again(self, cmd: Command, into: dict | None, frame: Frame) -> str | None:
+        """Typed-text guard. The same text already typed ok into the same
+        field in this task (matched by role, name and place: each new table
+        may renumber it): "there" when the newest table shows the field's
+        text containing it (skip it), "unreadable" when that text cannot be
+        read (refuse it and end the task). None otherwise, also when the
+        field no longer holds the text (cleared or replaced: typing it again
+        is the task) and when the user asked for repeats ("type hello
+        twice"). A line typed twice was seen in Chrome: `type #16 "the blue
+        is easier to read"` on table e1, then the same on table e2 a turn
+        later, and the field read the text twice."""
+        if ASKS_REPEAT.search(getattr(self, "task", "") or ""):
+            return None
+        text = _plain_name(cmd.args.get("text"))
+        if into is None:
+            # Where a plain `type` lands is unknown (no focus known this turn). The same
+            # text already typed in this task is then refused, never sent blind: after a
+            # skip the plan's focus can be gone, and typing it "somewhere" doubled it.
+            same = [fm for t, _, _, fm in self._typed if _plain_name(t) == text]
+            # After a Tab or a click moved focus since that typing, it is another field
+            # (an email and its confirmation): typing it there is the task (review).
+            moved = bool(same) and max(same) < self._focus_moves
+            return "unreadable" if text and same and not moved else None
+        typed_at = [seq for t, el, seq, _ in self._typed if _plain_name(t) == text and same_place(el, into)]
+        if not text or not typed_at:
+            return None
+        newest = self.elements.for_frame(frame.width, frame.height) if self.elements else None
+        tables = [t for t in (newest, self.table) if t is not None]
+        found = next(((t, el) for t in tables for el in t.elements.values() if same_place(el, into)), None)
+        if found is None:
+            return "unreadable"  # the field is not in the newest table: its text cannot be checked
+        table, field = found
+        value = field.get("value")
+        if not isinstance(value, str) or not value.strip():
+            # parse_table drops empty values, so no value means an empty field. It is
+            # typed again only when that table was read after the typing (a cleared
+            # field, review); a table from before it can just lag (AX values do), and
+            # typing again there is exactly the duplicate this guard exists to stop.
+            # Some apps never expose a field's text: then "empty" proves nothing and the
+            # repeat is refused, unless this field showed text earlier in the task.
+            fresh = getattr(table, "frame_seq", -1) > max(typed_at)
+            readable = any(same_place(el, into) for el in self._readable_fields)
+            return None if fresh and readable else "unreadable"
+        self._readable_fields.append(field)
+        if text in _plain_name(value):
+            return "there"
+        # Cut at the table's cap: the text may be past what was read.
+        return "unreadable" if len(value) >= MAX_VALUE_CHARS else None
+
     def _after_repeat(self, changes0: int | None, result: RunResult) -> bool:
         """After a turn: update the repeat streak, warn on the first repeat.
         True when the turn only tried to repeat itself again (every action
@@ -2059,6 +2371,40 @@ class Brain:
         else:
             self._repeat_streak = 0
         self._prev_actions = list(acts)
+        if self._focus_skips == len(acts) and self._focus_held is not None:
+            # Nothing but the press that already put keyboard focus in the
+            # field, skipped (five turns of `press #16` on a focused text
+            # area while the user's next command was refused as busy). Not
+            # done by itself: the request may go on ("... and type looks
+            # good"), and only done and its check end a task as done. The
+            # planner is told once; doing it again ends the run, saying the
+            # click worked, where the repeat guard said "no progress".
+            line, _, el = self._focus_held
+            what = element_describe(el)
+            self._focus_streak += 1
+            if self._focus_streak >= FOCUS_REPEAT_TURNS:
+                result.status = "stuck"
+                result.summary = f"Clicked: {what} has keyboard focus. {FOCUS_REPEAT_STUCK}"
+                result.error = f"{line} already moved keyboard focus to {what}; planned {self._focus_streak} more times"
+                self._log("focus_repeat_stuck", line=line, turns=self._focus_streak)
+                return True
+            self.feedback.append(FOCUS_SKIPPED.format(line=line, what=what))
+            return False
+        self._focus_streak = 0
+        if self._typed_skips and len(self._typed_skips) == len(acts):
+            # Nothing but text the newest table already shows in its field: typing
+            # it again would put it there twice (seen in Chrome: "the blue is easier
+            # to readthe blue is easier to read"). Not done by fiat (review): the
+            # planner is told and goes on; planned again, the task ends truthfully.
+            self._typed_streak += 1
+            if self._typed_streak >= FOCUS_REPEAT_TURNS:
+                result.status = "stuck"
+                result.summary = "Typed: " + "; ".join(self._typed_skips) + ". Stopped because the same typing kept being planned."
+                result.error = "the same text was planned again for a field that already contains it"
+                self._log("typed_repeat_stuck", turns=self._typed_streak)
+                return True
+            return False
+        self._typed_streak = 0
         if len(self._repeat_blocked) == len(acts):
             result.status = "stuck"
             result.error = ("skipped a third attempt at the same actions: " + "; ".join(self._repeat_blocked))[:300]
@@ -2184,6 +2530,11 @@ class Brain:
                         "In web browsers or background mode, Return may not submit the form: "
                         "try clicking the Search or Submit button or focusing the field first."
                     )
+                elif cmd.verb == "el_press" and focus_is(self.client_focus(), cmd.args.get("element")):
+                    # A press on a text field whose focus the client now reports there:
+                    # it worked even though the screen barely changes (review: do not
+                    # tell the planner to try a different control next to "focus moved").
+                    pass
                 elif cmd.verb in ("click", "double", "el_press"):
                     no_change = True
                     self.feedback.append(
@@ -2433,7 +2784,8 @@ class Brain:
             self._turn_strokes = self._stroke_points = 0
             self._stroke_capped = False
             self._turn_verbs = set()
-            self._turn_actions, self._repeat_blocked = [], []
+            self._turn_actions, self._repeat_blocked, self._focus_skips = [], [], 0
+            self._typed_skips = []
             changes0 = getattr(self.ring, "changes", None)
             self._model_failed = False
             self._turn_commands = 0
@@ -2514,6 +2866,12 @@ class Brain:
             result.commands += n
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended
                 result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
+                break
+            if self._typed_refusal is not None:
+                # Typing text again that may already be in its field: stop
+                # rather than risk it going in twice.
+                result.status, result.error = "stuck", self._typed_refusal
+                self._log("typed_repeat_refused")
                 break
             if self.cfg.guide and self._showed and (self._done_summary is not None or not self._inspected):
                 # Answered (or nothing more to look at): the user acts next.

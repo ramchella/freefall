@@ -76,6 +76,15 @@ public enum OnboardingTab: Int, CaseIterable, Sendable {
     public var number: Int { rawValue + 1 }
 }
 
+/// How a step looks in the header. A step behind the page on screen is
+/// `done` only when its work is: Continue works on the permissions page
+/// without a grant (and a resumed first run walks past it), so a Permissions
+/// step left with something not allowed is `incomplete`, never a check mark
+/// next to a page that says "0 of 3 allowed".
+public enum OnboardingTabMark: Equatable, Sendable {
+    case current, done, incomplete, upcoming
+}
+
 public struct OnboardingFlow: Equatable, Sendable {
     /// What the app knows right now. Read fresh on every move.
     public struct Facts: Equatable, Sendable {
@@ -106,6 +115,17 @@ public struct OnboardingFlow: Equatable, Sendable {
     public var position: String {
         guard let tab = step.tab else { return "Practice, optional" }
         return "Step \(tab.number) of \(Self.tabCount)"
+    }
+
+    /// The header mark for `tab`. `permissionsGranted`: Accessibility,
+    /// Screen Recording and Microphone are all allowed now (the same count the
+    /// permissions page shows).
+    public func mark(_ tab: OnboardingTab, permissionsGranted: Bool) -> OnboardingTabMark {
+        if step.tab == tab { return .current }
+        let passed = step.tab.map { tab.rawValue < $0.rawValue } ?? true
+        guard passed else { return .upcoming }
+        if tab == .permissions && !permissionsGranted { return .incomplete }
+        return .done
     }
 
     public var canGoBack: Bool { step != .agent && !finished }

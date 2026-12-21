@@ -210,6 +210,14 @@ class WireGate(SafetyGate):
         return await super().finalize(cmd, v)
 
 
+def scroll_key_dy(cmd):
+    """The scroll a lone page/arrow key line stands for (instant.PAGE_DY / ARROW_PX), else None."""
+    from ..instant import ARROW_PX, PAGE_DY
+
+    keys = [str(k).lower() for k in (cmd.args.get("keys") or ())]
+    return {"pagedown": PAGE_DY, "pageup": -PAGE_DY, "down": ARROW_PX, "up": -ARROW_PX}.get(keys[0]) if len(keys) == 1 else None
+
+
 class DryRunOnly(ValueError):
     """A scripted (fake:) planner asked to act outside dry-run."""
 
@@ -379,6 +387,8 @@ class WireSink(Executor):
 OPEN_KINDS = frozenset({"app", "folder", "url", "draft"})
 
 RECOVERY_HINTS = {
+    "press_unconfirmed": "the app did not confirm that press in time, so it may already have happened. Look at the "
+    "new screenshot first and do not press it again unless the screen shows it did not happen.",
     "no_target_app": 'no app is receiving input yet. Write open "App name" for the app you need, or click '
     "inside one of its windows first; system-wide shortcuts such as Spotlight do not work here.",
     "open_not_found": "no app or folder has that name on this computer. Use the exact app name, or do the job "
@@ -423,6 +433,8 @@ class SessionBrain(Brain):
     recording: Recording | None = None
     _recoveries = 0
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
+    diag_task = None  # the session task this brain plans (None: a Live act or insert)
+    _DIAG_PLAIN = ("provider", "model", "finish_reason", "error_category", "outcome")
 
     def _log(self, type_, **fields):
         super()._log(type_, **fields)
@@ -430,9 +442,12 @@ class SessionBrain(Brain):
         if diag is not None and diag.enabled:
             # Planner events: text fields (model prose, typed lines, errors)
             # are reduced to length and hash unless the trace is synthetic.
-            diag.ev("planner." + type_, **{k: diag.red(v) if isinstance(v, str) and k not in
-                                           ("provider", "model") else (None if k == "prose" else v)
-                                           for k, v in fields.items()})
+            # The planner's turn number is not the recorder's turn id.
+            out = {k: diag.red(v) if isinstance(v, str) and k not in self._DIAG_PLAIN
+                   else (None if k == "prose" else v) for k, v in fields.items()}
+            if "turn" in out:
+                out["planner_turn"] = out.pop("turn")
+            diag.ev("planner." + type_, task=self.diag_task, **out)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
