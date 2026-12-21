@@ -26,7 +26,10 @@ final class OverlayPanel: NSPanel {
     }
     /// Drive mode lets clicks through this window only while it ignores mouse events.
     override var ignoresMouseEvents: Bool {
-        didSet { OwnWindows.set(windowNumber, ignoresMouseEvents: ignoresMouseEvents) }
+        didSet {
+            OwnWindows.markOverlay(windowNumber)
+            OwnWindows.set(windowNumber, ignoresMouseEvents: ignoresMouseEvents)
+        }
     }
     override var canBecomeKey: Bool { true }  // Esc on the confirmation pill
     override var canBecomeMain: Bool { false }

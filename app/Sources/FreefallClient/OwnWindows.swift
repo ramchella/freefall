@@ -44,6 +44,24 @@ public enum OwnWindows {
         return (clickThrough, takingClicks.keys.sorted().flatMap { takingClicks[$0] ?? [] }, labels)
     }
 
+    /// Full-screen overlay panels (the companion layer, the drawing layer). They
+    /// turn mouse events on while the pointer is over the pill or a drawing; the
+    /// click check then counts only those parts (`setTakingClicks`), never the
+    /// whole screen-sized panel. Drive moves the real pointer, so it often passes
+    /// over the pill: the panel then blocked every point ("Blocked by another app").
+    private static var overlays: Set<Int> = []
+    public static func markOverlay(_ number: Int) {
+        guard number > 0 else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        overlays.insert(number)
+    }
+    public static var overlayNumbers: Set<Int> {
+        lock.lock()
+        defer { lock.unlock() }
+        return overlays
+    }
+
     /// The drawing layer's windows and whether frames may show them
     /// (Settings > Drawings: "Let the model see its drawings"). Read by the
     /// capture filter.
