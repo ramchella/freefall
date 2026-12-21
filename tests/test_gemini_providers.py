@@ -1130,3 +1130,27 @@ def test_live_bad_error_or_audio_is_a_provider_error(msg):
                 pass
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        ["Ready.\nWhich report?"],
+        ["Ready.\nWhich re", "port?"],
+        ["Ready.\n", "Which report?"],
+        ["Rea", "dy.\r", "\n\nWhich re", "port?\n"],
+        ["Ready.\n  \nWhich report?\n\n"],
+    ],
+)
+def test_computer_use_speaks_complete_lines_across_parts(chunks):
+    # upstream #700: a part ending one line and starting the next was spoken
+    # as one wrong line and the rest as another.
+    events = [{"candidates": [{"content": {"parts": [{"text": t}]}}]} for t in chunks]
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
+
+    async def read():
+        provider = GeminiComputerUseProvider(api_key="k")
+        return [c async for c in provider.stream([Message("user", "hi")], images=[FRAME_1280])]
+
+    with mock_http(lambda _: httpx.Response(200, text=body)):
+        assert asyncio.run(read()) == ['say "Ready."\n', 'say "Which report?"\n']

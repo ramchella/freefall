@@ -579,11 +579,15 @@ class GeminiComputerUseProvider:
                             if isinstance(text, str) and text:
                                 text_buffer.append(text)
                                 if "\n" in text:
-                                    pending = flush_text_buffer()
-                                    if pending is not None:
-                                        self.timing.mark_token()
-                                        yielded = True
-                                        yield pending
+                                    # Speak each finished line; a part may also
+                                    # begin the next one, which waits for its end.
+                                    done, _, tail = "".join(text_buffer).rpartition("\n")
+                                    text_buffer[:] = [tail] if tail else []
+                                    for line in done.splitlines():
+                                        if line.strip():
+                                            self.timing.mark_token()
+                                            yielded = True
+                                            yield format_say(line) + "\n"
             except ProviderError as exc:
                 if not yielded and _drop_thinking_for_retry(payload, exc, max_tokens):
                     retried = True
