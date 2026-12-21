@@ -340,6 +340,7 @@ fn exe_stem(file: &str) -> &str {
 /// directory reported by Windows. Never resolve a path or fall back to a
 /// different copy if the requested executable is not running.
 pub fn exe_matches(image_path: &str, name: &str) -> bool {
+    let name = name.trim();
     let file = app_name(image_path);
     let want = app_name(name);
     let stem = exe_stem(want);
@@ -367,6 +368,7 @@ pub fn find_target(
     name: &str,
     image: &dyn Fn(u32) -> Option<String>,
 ) -> Result<TargetBinding, String> {
+    let name = name.trim();
     if let Some(refused) = refusal(name) {
         return Err(refused);
     }
@@ -447,6 +449,7 @@ pub fn find_target_in(
     image: &dyn Fn(u32) -> Option<String>,
     title: &dyn Fn(isize) -> String,
 ) -> Result<TargetBinding, String> {
+    let name = name.trim();
     if let Some(refused) = refusal(name) {
         return Err(refused);
     }
@@ -841,6 +844,23 @@ mod tests {
         );
         assert_eq!(first_window(&[0, 0, 9], 1), 9);
         assert_eq!(first_window(&[0, 0, 0], 1), 1, "the topmost window last");
+    }
+
+    #[test]
+    fn private_trims_whitespace_around_the_app_name() {
+        assert!(exe_matches(r"C:\Windows\System32\notepad.exe", "  Notepad  "));
+        assert!(!exe_matches(r"C:\x\notepad.exe", "   "));
+        let binding = TargetBinding { pid: 1, start_time: 5 };
+        let list = vec![(
+            1,
+            WindowInfo {
+                owner: binding,
+                rect: [0.0, 0.0, 1.0, 1.0],
+                on_screen: true,
+            },
+        )];
+        let image = |_| Some(r"C:\Windows\System32\notepad.exe".to_string());
+        assert_eq!(find_target(&list, "  notepad  ", &image).unwrap(), binding);
     }
 
     #[test]
