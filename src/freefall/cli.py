@@ -1108,7 +1108,7 @@ async def _run_async(args, cfg: Config) -> int:
     clock = SessionClock()
     out = Printer(clock)
     try:
-        tele = Telemetry(cfg.runs_dir, clock)
+        tele = Telemetry(cfg.runs_dir, clock, strict=True)
     except OSError as exc:
         # A runs dir that cannot be created is the user's to fix, not a crash.
         print(f"error: cannot write the run log in {cfg.runs_dir}: {exc.strerror or exc}", file=sys.stderr)

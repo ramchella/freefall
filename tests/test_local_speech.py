@@ -282,7 +282,7 @@ def test_serve_starts_before_the_speech_runtime_is_ready(monkeypatch, speech_pac
             if not works:
                 raise OSError("private library path")
 
-    async def serve(host, port, cfg):
+    async def serve(host, port, cfg, on_listening=None):
         started.set()
 
     local_speech.importlib.import_module = load

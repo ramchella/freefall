@@ -11,7 +11,7 @@ from freefall.config import ConfigError, load_config
     [
         ({"risk_threshold": 2}, "risk_threshold must be between 0 and 1"),
         ({"risk_threshold": -0.1}, "risk_threshold must be between 0 and 1"),
-        ({"risk_threshold": float("nan")}, "risk_threshold must be between 0 and 1"),
+        ({"risk_threshold": float("nan")}, "'risk_threshold' must be a finite number"),  # upstream #2141
         ({"risk_check": "sometimes"}, "risk_check must be mutating or off"),
     ],
 )

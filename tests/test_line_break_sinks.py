@@ -32,7 +32,7 @@ def shown(monkeypatch, cmd, verdict) -> str:
     """The prompt the terminal confirmation prints (answered no)."""
     prompts = []
 
-    def ask_line(prompt):
+    def ask_line(prompt, *_timeout):
         prompts.append(prompt)
         return "n"
 

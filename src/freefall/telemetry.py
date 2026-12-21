@@ -23,7 +23,17 @@ from .private_dirs import make_private_dirs
 
 
 class Telemetry:
-    def __init__(self, runs_dir: str | Path, clock: SessionClock, session_id: str | None = None, enabled: bool = True):
+    def __init__(
+        self,
+        runs_dir: str | Path,
+        clock: SessionClock,
+        session_id: str | None = None,
+        enabled: bool = True,
+        strict: bool = False,
+    ):
+        """strict: a folder or file that cannot be created raises OSError
+        (`freefall run`, where the user named the folder) instead of turning
+        the log off (an app session, which must start anyway)."""
         self.clock = clock
         self.session_id = session_id or time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.enabled = enabled
@@ -40,6 +50,8 @@ class Telemetry:
                 self._fh = os.fdopen(fd, "a", encoding="utf-8")
                 self.path = path
             except OSError:
+                if strict:
+                    raise
                 # A log that cannot be written must not end the session: the
                 # app starts the brain with cwd "/", where the default relative
                 # "runs" cannot be created, and every connection failed in Session().

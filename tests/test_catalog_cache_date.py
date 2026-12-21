@@ -47,7 +47,9 @@ def test_models_offline_with_an_unprintable_cache_date_reports_an_error(
     config.write_text("")
     args = ["models", "--provider", "openrouter", "--config", str(config)] + (["--json"] if as_json else [])
     assert main(args) == 1
-    assert "no cached copy" in capsys.readouterr().err
+    # --json answers a failure as JSON on stdout; otherwise it is an stderr line.
+    captured = capsys.readouterr()
+    assert "no cached copy" in (captured.out if as_json else captured.err)
 
 
 def test_a_good_cache_date_is_still_the_offline_fallback(tmp_path, monkeypatch):
