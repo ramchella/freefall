@@ -1,7 +1,9 @@
 """Freefall MCP tools. The app is the only live input backend."""
 
 import asyncio
+import functools
 import hmac
+import itertools
 import json
 import os
 import sys
@@ -15,12 +17,14 @@ from mcp.types import ImageContent, TextContent
 from starlette.responses import Response
 from pydantic import BaseModel, Field
 
-from ..config import load_config
-from ..server import Session, socket_path
+from ..config import ConfigError, load_config
+from ..server import Session, _task_id_start, socket_path
 
 TOKEN_ADVICE = "Set FREEFALL_MCP_TOKEN to a random token (32+ printable ASCII characters, no spaces)"
 
 Mode = Literal["dry-run", "background", "drive", "guide"]
+CONTROL_QUERY_TIMEOUT_S = 10.0
+CONTROL_QUERIES = {"observe", "tasks", "task_status"}
 
 
 class LocalHTTP(FastMCP):
@@ -58,6 +62,12 @@ class Decision(BaseModel):
 class Bridge:
     def __init__(self):
         self.local = None
+        # One task id counter for every local session of this bridge: the
+        # session is dropped whenever the app answers, and a new one counting
+        # from 1 would let an old id answer for a newer task. The block is per
+        # process, as the Hub's (public #1039, #1159), so a restarted MCP
+        # server does not reuse ids either.
+        self.task_ids = functools.partial(next, itertools.count(_task_id_start()))
 
     async def close(self):
         if self.local:
@@ -80,6 +90,11 @@ class Bridge:
         return reader, writer, token
 
     async def call(self, op, **args):
+        # A task this bridge's own session started is answered there, even once
+        # the app is reachable: ids are unique per process, so the app never
+        # knows it and would report it unknown (upstream #2630).
+        if op == "task_status" and self.local and self.local.tasks.get(args["id"]) is not None:
+            return await self.local.call(op, **args)
         path = socket_path(int(os.getenv("FREEFALL_PORT", "8765")))
         conn = None
         if sys.platform == "win32":
@@ -96,20 +111,33 @@ class Bridge:
             if token is not None:
                 request["token"] = token
             try:
-                writer.write(json.dumps(request).encode() + b"\n")
-                await writer.drain()
-                response = json.loads(await reader.readline())
+                async with asyncio.timeout(CONTROL_QUERY_TIMEOUT_S if op in CONTROL_QUERIES else None):
+                    writer.write(json.dumps(request).encode() + b"\n")
+                    await writer.drain()
+                    raw = await reader.readline()
+            except TimeoutError:
+                raise ValueError("Brain control query timed out") from None
             finally:
                 writer.close()
+            try:
+                response = json.loads(raw)  # b"" when the brain closed early
+            except ValueError:  # JSONDecodeError and UnicodeDecodeError
+                response = None
+            if not isinstance(response, dict):
+                raise ValueError("The brain's control channel closed or sent an unreadable reply")
             if token is not None and response.get("error") == "unauthorized":
                 response = {}  # endpoint file from an older run: use the local session
             if "error" in response:
                 raise ValueError(response["error"])
             if "value" in response:
-                await self.close()
+                # The app answers from now on, but a local dry run still
+                # running is left to finish: closing the session would cancel
+                # it and lose its outcome (upstream #2630).
+                if not (self.local and self.local.turn_busy()):
+                    await self.close()
                 return response["value"]
         if not self.local:
-            self.local = Session(load_config())
+            self.local = Session(load_config(), task_ids=self.task_ids)
         return await self.local.call(op, **args)
 
 
@@ -187,6 +215,9 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
             # Otherwise the empty line reaches the command parser and comes back
             # as "invalid command batch", which names neither the tool nor the argument.
             raise ValueError("point needs an instruction, e.g. 'Click the \"Apply\" button'")
+        if any(c in instruction for c in "\r\n\t"):
+            # A line break would split the command line and come back as "invalid command batch".
+            raise ValueError("point takes one line, one step, e.g. 'Click the \"Apply\" button'")
         quoted = instruction.replace("\\", "\\\\").replace('"', '\\"')
         return await bridge.call("act", lines=[f'point "{quoted}"'])
 

@@ -126,3 +126,12 @@ def test_doctor_lines_come_from_detect_only():
     assert lines[0] == "ChatGPT (codex): signed in; use provider chatgpt: (no API key)"
     assert lines[1] == "Claude (claude): not found"
     assert lines[2] == "Antigravity (agy): not found"
+
+
+def test_a_probe_that_raises_is_unknown_not_timed_out(monkeypatch):
+    # upstream #1370: an exception in a probe thread was reported as a timeout.
+    def boom(*a, **kw):
+        raise RuntimeError("no home")
+
+    monkeypatch.setattr(accounts, "check", boom)
+    assert accounts.detect(accounts.CLIS[:1]) == {accounts.CLIS[0].id: accounts.UNKNOWN}

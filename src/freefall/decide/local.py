@@ -206,12 +206,55 @@ _LOOKALIKES = str.maketrans(
 )
 
 
+# Han, Kana and Hangul letters are word characters (`\w`), so `\b` misses a
+# Latin or Cyrillic keyword written directly next to them without a space
+# ("确认Send", "PINを入力", "Key입력"). Separating script transitions with a
+# space lets `\b` match whole words while still rejecting longer words
+# ("确认Sender", "填写Spin", "中文Payload").
+_CJK = (
+    r"\u1100-\u11ff\u3005-\u3007\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff"
+    r"\u3130-\u318f\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff"
+    r"\ua960-\ua97f\uac00-\ud7af\ud7b0-\ud7ff\uf900-\ufaff"
+    r"\uff66-\uff9f\U00020000-\U000323af"
+)
+_CJK_BOUNDARY = re.compile(rf"(?<=[{_CJK}])(?=[^\W_{_CJK}])|(?<=[^\W_{_CJK}])(?=[{_CJK}])")
+
+
+def separate_cjk(text: str) -> str:
+    """Insert spaces between CJK/Kana/Hangul and other word characters so
+    regex `\\b` word boundaries match adjacent keywords."""
+    return _CJK_BOUNDARY.sub(" ", text)
+
+
 def normalize(text: str) -> str:
     """The text as a reader sees it: compatibility forms folded (fullwidth
     Ｓｅｎｄ, math 𝐒𝐞𝐧𝐝 and ligatures become Send; decomposed accents are
     composed), case folded (Paßwort becomes passwort) and invisible
     characters dropped."""
-    return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text)).casefold()
+    return _visible(text).casefold()
+
+
+def _visible(text: str) -> str:
+    """`normalize` without the case folding."""
+    folded = unicodedata.normalize("NFKC", text)
+    # Every format character (Cf) is invisible, not only the ones listed in
+    # _INVISIBLE: the TAG block alone (U+E0020 to U+E007F) is 96 of them, so
+    # a page labelling its button "De<U+E0041>lete" renders Delete and used
+    # to read as a name the risk check had never seen (upstream #629, #2237).
+    if any(unicodedata.category(c) == "Cf" for c in folded):
+        folded = "".join(c for c in folded if unicodedata.category(c) != "Cf")
+    return _INVISIBLE.sub("", folded)
+
+
+# A case change inside a name is a word break its spelling carries: sendButton
+# holds send and Button, APIKey holds API and Key (upstream #2252, #2276).
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def split_camel(text: str) -> str:
+    """`text` with a space at each case change inside a word, read after
+    compatibility folding and with invisible characters dropped."""
+    return _CAMEL.sub(" ", _visible(text))
 
 
 def strip_marks(text: str) -> str:
@@ -229,17 +272,29 @@ _MARKED_SAFE = re.compile(r"\bpagó\b")
 
 def readings(text: str) -> list[str]:
     """`text` the four ways `risky` reads it: normalized, without combining
-    marks, and both with Cyrillic and Greek lookalike letters taken as Latin."""
-    n = normalize(text)
-    s = strip_marks(n)
-    return [n, s, n.translate(_LOOKALIKES), s.translate(_LOOKALIKES)]
+    marks, and both with Cyrillic and Greek lookalike letters taken as Latin.
+
+    An underscore is read as a space for the reason `risky` gives: it is a
+    word character, so SENSITIVE_FIELD's \\b(pin|key|...)\\b never found
+    `ssh_key` or `my_pin`. CJK/Kana/Hangul next to Latin is split the same way
+    ("填写PIN", "输入Key"). A camelCase name is read both as written and
+    split at each case change, so apiKey is also read as "api key"; the
+    joined copy stays so PassWords still reads as passwords."""
+    out: list[str] = []
+    for form in (text, split_camel(text)):
+        n = separate_cjk(normalize(form).replace("_", " "))
+        s = separate_cjk(strip_marks(n))
+        for reading in (n, s, n.translate(_LOOKALIKES), s.translate(_LOOKALIKES)):
+            if reading not in out:
+                out.append(reading)
+    return out
 
 
 def _match(text: str) -> bool:
     return bool(RISKY.search(text) or RISKY_I18N.search(text) or RISKY_I18N_PLAIN.search(text))
 
 
-def risky(text: str) -> bool:
+def risky(text: str, *, name: bool = False) -> bool:
     """A risk word in `text`, after `normalize`, read four ways: as is,
     without combining marks (SUBMİT), and both with Cyrillic and Greek
     lookalike letters taken as the Latin ones they imitate. The marks are
@@ -248,16 +303,24 @@ def risky(text: str) -> bool:
 
     An underscore is read as a space: it is a word character, so the word
     boundary never found the word in an accessibility id such as
-    `send_button`, the only name an unlabelled icon button has."""
-    n = normalize(text).replace("_", " ")
-    for t in (n, strip_marks(_MARKED_SAFE.sub(" ", n))):
-        if _match(t) or _match(t.translate(_LOOKALIKES)):
-            return True
+    `send_button`, the only name an unlabelled icon button has. CJK/Kana/Hangul
+    transitions are separated the same way so `确认Send` matches `send`.
+
+    `name`: `text` is an element name, also read split at each case change
+    (sendButton as "send Button", deleteAll as "delete All"). Only for names:
+    in a task or typed text a brand such as PayPal would read as "pay"."""
+    for form in (text, split_camel(text)) if name else (text,):
+        n = separate_cjk(normalize(form).replace("_", " "))
+        for t in (n, separate_cjk(strip_marks(_MARKED_SAFE.sub(" ", n)))):
+            if _match(t) or _match(t.translate(_LOOKALIKES)):
+                return True
     return False
 
 
 def imperative(text: str) -> bool:
-    return bool(IMPERATIVE.search(text) or IMPERATIVE_I18N.search(text) or IMPERATIVE_I18N_PLAIN.search(text))
+    # NFC: a decomposed "Ö" (O + combining mark) would miss "Öffne".
+    t = separate_cjk(unicodedata.normalize("NFC", text))
+    return bool(IMPERATIVE.search(t) or IMPERATIVE_I18N.search(t) or IMPERATIVE_I18N_PLAIN.search(t))
 
 
 def risk_level(text: str, levels: int = 5) -> float:
@@ -265,7 +328,7 @@ def risk_level(text: str, levels: int = 5) -> float:
     top = levels - 1
     if risky(text):
         return float(top)
-    if MILD.search(text):
+    if MILD.search(separate_cjk(normalize(text))):
         return float(max(1, top // 2))
     return 0.0
 

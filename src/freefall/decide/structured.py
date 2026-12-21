@@ -4,7 +4,7 @@ import json
 from time import perf_counter
 
 from ..providers.base import Message, Provider
-from .base import Answer, Question
+from .base import Answer, MalformedDecision, Question
 
 
 def validate(questions):
@@ -78,9 +78,13 @@ def answers(questions, rows, backend, start):
         if probs is not None:
             if isinstance(probs, list):
                 try:
-                    probs = {str(p["value"]): p["probability"] for p in probs}
+                    pairs = [(str(p["value"]), p["probability"]) for p in probs]
                 except (KeyError, TypeError):
                     raise ValueError("Invalid probabilities") from None
+                probs = dict(pairs)
+                if len(probs) != len(pairs):
+                    # A repeated value would silently keep only its last probability.
+                    raise ValueError("Duplicate probabilities")
             if not isinstance(probs, dict):
                 raise ValueError("Invalid probabilities")
             if q.kind == "choice" and set(probs) != set(q.options):
@@ -131,7 +135,11 @@ class StructuredDecider:
         raw = "".join(chunks).strip()
         if raw.startswith("```") and raw.endswith("```"):
             raw = raw[3:-3].removeprefix("json").strip()
-        return answers(questions, _rows(raw), self.name, start)
+        try:
+            return answers(questions, _rows(raw), self.name, start)
+        except (ValueError, RecursionError):
+            # JSONDecodeError is a ValueError; so is every shape check.
+            raise MalformedDecision("Decision backend sent no usable answers") from None
 
 
 def create(spec_rest, config):

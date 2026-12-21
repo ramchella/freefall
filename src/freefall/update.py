@@ -104,9 +104,12 @@ class Feed:
         return f"{self.download_base}/{self.repo}/releases/download/{tag}/{name}"
 
     def check_url(self, url: str) -> None:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
-        netloc = host if parts.port is None else f"{host}:{parts.port}"
+        try:
+            parts = urlsplit(url)
+            host = (parts.hostname or "").lower()
+            netloc = host if parts.port is None else f"{host}:{parts.port}"
+        except ValueError:
+            raise UpdateError("Refused a download from a malformed address.") from None
         if parts.scheme != self.scheme or netloc not in self.allowed or parts.username or parts.password:
             raise UpdateError(
                 f"Refused a download from {parts.scheme}://{netloc or '?'}: updates come only from GitHub over HTTPS."
@@ -115,15 +118,19 @@ class Feed:
     @classmethod
     def loopback(cls, base: str, keys_file: Path | None = None, repo: str = FEED_REPO) -> "Feed":
         """A fake GitHub on this machine (tests). Refuses any other address."""
-        parts = urlsplit(base.rstrip("/"))
-        host = (parts.hostname or "").lower()
+        try:
+            parts = urlsplit(base.rstrip("/"))
+            host = (parts.hostname or "").lower()
+            port = parts.port
+        except ValueError:
+            raise UpdateError(f"{TEST_FEED_ENV} must be http://127.0.0.1:PORT, got {base!r}") from None
         try:
             loop = host == "localhost" or ipaddress.ip_address(host).is_loopback
         except ValueError:
             loop = False
-        if parts.scheme != "http" or not loop or parts.port is None:
+        if parts.scheme != "http" or not loop or port is None:
             raise UpdateError(f"{TEST_FEED_ENV} must be http://127.0.0.1:PORT, got {base!r}")
-        netloc = f"{host}:{parts.port}"
+        netloc = f"{host}:{port}"
         root = f"http://{netloc}"
         return cls(
             repo=repo,
@@ -267,7 +274,7 @@ def load_keys(path: Path | None = None) -> list[bytes]:
     for e in entries:
         raw = e.get("ed25519") if isinstance(e, dict) else None
         try:
-            key = base64.b64decode(raw or "", validate=True)
+            key = base64.b64decode(raw if isinstance(raw, str) else "", validate=True)
         except (binascii.Error, ValueError):
             key = b""
         if len(key) != 32:
@@ -318,7 +325,11 @@ class Manifest:
 
 
 def parse_manifest(raw: bytes) -> Manifest:
-    """Schema 1 exactly (shared with the release workflow). Anything else is refused."""
+    """Schema 1 exactly (shared with the release workflow). Anything else is
+    refused, except an asset for a platform this build does not know: a
+    newer release may add a platform, and refusing its manifest would stop
+    updates for every platform this build serves. That entry is skipped;
+    the signature covers the whole manifest all the same."""
     bad = "The update's manifest is not valid, so the update was refused"
     try:
         data = json.loads(raw.decode("utf-8"))
@@ -338,7 +349,9 @@ def parse_manifest(raw: bytes) -> Manifest:
         raise UpdateError(f"{bad} (assets).")
     assets = {}
     for plat, a in data["assets"].items():
-        if plat not in ASSET_KEYS or not isinstance(a, dict) or set(a) != ASSET_KEYS[plat]:
+        if plat not in ASSET_KEYS:
+            continue  # another build's platform: not this build's to read
+        if not isinstance(a, dict) or set(a) != ASSET_KEYS[plat]:
             raise UpdateError(f"{bad} (asset {plat!r}).")
         name, digest, size = a["name"], a["sha256"], a["size"]
         if not isinstance(name, str) or not ASSET_NAME.fullmatch(name) or ".." in name:
@@ -398,7 +411,8 @@ def pick_release(releases: list, current: tuple[int, int, int]) -> dict | None:
         v = tag_version(r.get("tag_name") if isinstance(r.get("tag_name"), str) else "")
         if v is None or v <= best_v:
             continue
-        names = {a.get("name") for a in r.get("assets") or [] if isinstance(a, dict)}
+        assets = r.get("assets")
+        names = {a.get("name") for a in assets if isinstance(a, dict) and isinstance(a.get("name"), str)} if isinstance(assets, list) else set()
         if MANIFEST_NAME in names and SIGNATURE_NAME in names:
             best, best_v = r, v
     return best
@@ -436,6 +450,9 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         releases = json.loads(raw)
     except ValueError:
         raise UpdateError("GitHub's answer was not readable. Try again later.") from None
+    if not isinstance(releases, list):
+        # An error object (e.g. a rate limit) is not "no releases": never say up to date.
+        raise UpdateError("GitHub's answer was not a list of releases. Try again later.")
     rel = pick_release(releases, current)
     if rel is None:
         return {"status": "up_to_date", "message": "Freefall is up to date."}
@@ -459,6 +476,10 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
 
 
 # ---------------------------------------------------------------- download
+def _save_words(out_dir: Path, exc: OSError) -> str:
+    return f"The update could not be saved in {out_dir} ({exc.strerror or exc})."
+
+
 def download(
     current_version: str,
     to_dir: str | Path,
@@ -481,9 +502,12 @@ def download(
         raise UpdateError(found["message"])
     a = found.asset
     out_dir = Path(to_dir)
-    out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     final = out_dir / a.name
-    fd, part = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=out_dir)
+    try:
+        out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd, part = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=out_dir)
+    except OSError as exc:
+        raise UpdateError(_save_words(out_dir, exc)) from None
     ok = False
     try:
         digest = hashlib.sha256()
@@ -518,6 +542,8 @@ def download(
             )
         os.replace(part, final)
         ok = True
+    except OSError as exc:  # writing or renaming the file (disk full, permissions)
+        raise UpdateError(_save_words(out_dir, exc)) from None
     finally:
         if fd >= 0:
             os.close(fd)

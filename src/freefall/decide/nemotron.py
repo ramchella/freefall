@@ -47,7 +47,8 @@ class NemotronDecider:
             "questions": systemone_questions(questions),
         }
         response = await client(self.base_url).post(f"{self.base_url}/systemone", json=body, timeout=10)
-        if response.status_code >= 400:
+        # The pooled client does not follow redirects: a 3xx body is not an answer.
+        if not 200 <= response.status_code < 300:
             raise MalformedDecision(f"Nemotron server answered HTTP {response.status_code}")
         try:
             return systemone_answers(questions, response.json(), self.name, start)

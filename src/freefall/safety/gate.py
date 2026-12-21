@@ -77,7 +77,7 @@ from ..commands import (
 )
 from ..decide import base as q
 from ..decide.base import Answer, Decider, MalformedDecision
-from ..decide.local import BACKS_OUT, LocalDecider, normalize, readings, risky
+from ..decide.local import BACKS_OUT, LocalDecider, normalize, readings, risky, separate_cjk
 from ..platforms import resolve_platform
 from ..types import Frame
 from .terminal import ask_line
@@ -1759,7 +1759,8 @@ def editor_text_area(el: dict, app: str | None) -> bool:
     app = (app or "").lower()
     if app not in EDITOR_APPS or str(el.get("role") or "") not in MULTILINE_ROLES:
         return False
-    around = [n.replace("_", " ") for n in element_surroundings(el)]  # "terminal_output" is a terminal
+    # "terminal_output" and "内置Terminal" both read as a terminal.
+    around = [separate_cjk(normalize(n).replace("_", " ")) for n in element_surroundings(el)]
     if any(CHAT_LIKE.search(n) or TERMINAL_LIKE.search(n) for n in around):
         return False
     if app in CODE_EDITOR_APPS:
@@ -2039,7 +2040,7 @@ def fast_name_ok(text: str) -> bool:
         scripts.add(script)
     if "LATIN" in scripts and "CYRILLIC" in scripts:
         return False
-    if risky(text):
+    if risky(text, name=True):
         return False
     return not any(SENSITIVE_FIELD.search(r) for r in readings(text))
 
@@ -2304,11 +2305,11 @@ class SafetyGate:
         help "Move to Trash", a Submit button); or a button in a dialog whose
         title or text is risky (OK under "Delete Report 12?"), unless the
         button backs out (Cancel, No)."""
-        if under and risky(under):
+        if under and risky(under, name=True):
             return f"target is {under}"
         for el in SafetyGate._elements(cmd, targets):
             names = element_names(el)
-            if any(risky(n) for n in names):
+            if any(risky(n, name=True) for n in names):
                 return f"target is {element_describe(el)}"
             dialog = element_dialog(el)
             if dialog and risky(dialog) and not BACKS_OUT.match(element_name(el)):
@@ -2486,7 +2487,11 @@ class SafetyGate:
                 # than read nothing as "no risk".
                 v = Verdict("confirm", f"no usable risk score: {backend}", None, ms, backend)
             elif score >= self.threshold:
-                v = Verdict("confirm", f"risk {score:.2f} >= {self.threshold}", score, ms, backend)
+                # The floor names what is asked about when it knows one
+                # (button "Send"): a direct pixel click then asks as
+                # `click X Y (button "Send")`, not a bare coordinate (#1573).
+                score_reason = f"risk {score:.2f} >= {self.threshold}"
+                v = Verdict("confirm", f"{floor}; {score_reason}" if floor else score_reason, score, ms, backend)
             elif floor:
                 # Floor: the decider's score varies from call to call. Live, the
                 # same press on button "Delete selected" scored 0.93, 0.70 and

@@ -182,10 +182,16 @@ def detect(
 ) -> dict[str, str]:
     """Every CLI at once; returns when all answered or ran out of time."""
     out: dict[str, str] = {}
-    threads = [
-        threading.Thread(target=lambda c=c: out.__setitem__(c.id, check(c, env, home, timeout)), daemon=True)
-        for c in clis
-    ]
+
+    def probe(c: AgentCLI) -> None:
+        # A probe that cannot run (e.g. Path.home() raising) is unknown, not a
+        # timeout, and must not print a thread traceback into doctor.
+        try:
+            out[c.id] = check(c, env, home, timeout)
+        except Exception:
+            out[c.id] = UNKNOWN
+
+    threads = [threading.Thread(target=probe, args=(c,), daemon=True) for c in clis]
     for t in threads:
         t.start()
     for t in threads:

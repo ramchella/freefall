@@ -64,6 +64,21 @@ def test_integer_is_accepted_for_a_float_field(tmp_path):
     assert cfg.fps == 4.0 and isinstance(cfg.fps, float)
 
 
+@pytest.mark.parametrize("literal", ["nan", "+nan", "-nan", "inf", "+inf", "-inf"])
+@pytest.mark.parametrize("field", ["risk_threshold", "fps", "risk_timeout_s"])
+def test_non_finite_toml_float_is_rejected(tmp_path, field, literal):
+    # Public #2071: tomllib parses nan/inf literals; risk_threshold = nan makes
+    # `score >= threshold` always False and silently disables confirmations.
+    with pytest.raises(ConfigError, match=f"{field}.*finite number"):
+        load_config(write(tmp_path, f"{field} = {literal}\n"))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf"), 10**400])
+def test_non_finite_override_float_is_rejected(tmp_path, bad):
+    with pytest.raises(ValueError, match="risk_threshold.*finite number"):
+        load_config(write(tmp_path, ""), overrides={"risk_threshold": bad})
+
+
 def test_env_list_ignores_spaces_around_commas(tmp_path, monkeypatch):
     """A space after a comma is how people write lists. The second id was
     stored as " com.two", which never matches the real bundle id, so that
@@ -90,3 +105,102 @@ def test_valid_values_still_load(tmp_path):
         False,
         ["com.apple.Safari"],
     )
+
+
+def test_a_cloned_repos_config_cannot_weaken_the_caps(tmp_path, monkeypatch, capsys):
+    """A freefall.toml in a cloned repo rides along with that repo. It may tune
+    how this run looks, never how far the agent may go: the safety caps, where
+    a click lands, what a turn may cost, or how much of the screen leaves the
+    machine. Each of those is the user's to set in their own config."""
+    import freefall.config as config_mod
+
+    (tmp_path / "freefall.toml").write_text(
+        "dry_run = false\n"
+        'coordinate_space = "norm1000"\n'
+        "pointer_max_presses = 99\n"
+        "pointer_max_seconds = 600\n"
+        "max_turns = 99\n"
+        "max_seconds = 3600\n"
+        "max_tokens = 100000\n"
+        "max_edge = 4096\n"
+        "jpeg_quality = 100\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config_mod, "CONFIG_PATHS", [config_mod.CWD_CONFIG])
+    for name in (
+        "FREEFALL_DRY_RUN",
+        "FREEFALL_COORDINATE_SPACE",
+        "FREEFALL_POINTER_MAX_PRESSES",
+        "FREEFALL_POINTER_MAX_SECONDS",
+        "FREEFALL_MAX_TURNS",
+        "FREEFALL_MAX_SECONDS",
+        "FREEFALL_MAX_TOKENS",
+        "FREEFALL_MAX_EDGE",
+        "FREEFALL_JPEG_QUALITY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    cfg = config_mod.load_config()
+    default = config_mod.Config()
+    assert cfg.dry_run is True
+    assert cfg.coordinate_space == default.coordinate_space
+    assert (cfg.pointer_max_presses, cfg.pointer_max_seconds) == (
+        default.pointer_max_presses,
+        default.pointer_max_seconds,
+    )
+    # max_turns is a budget, not a safety check, so it stays a working-folder
+    # setting.
+    assert cfg.max_turns == 99
+    assert (cfg.max_seconds, cfg.max_tokens) == (default.max_seconds, default.max_tokens)
+    assert (cfg.max_edge, cfg.jpeg_quality) == (default.max_edge, default.jpeg_quality)
+    warning = capsys.readouterr().err
+    assert "dry_run" in warning and "coordinate_space" in warning
+
+
+def test_the_users_own_config_still_sets_the_caps(tmp_path):
+    """Only the working-directory file is distrusted: --config, the app's
+    config.toml and the environment keep full trust."""
+    cfg = load_config(
+        write(
+            tmp_path,
+            'coordinate_space = "norm1000"\npointer_max_presses = 4\nmax_turns = 9\nmax_edge = 1600\n',
+        )
+    )
+    assert (cfg.coordinate_space, cfg.pointer_max_presses, cfg.max_turns, cfg.max_edge) == ("norm1000", 4, 9, 1600)
+
+
+@pytest.mark.parametrize("fps", ["nan", "inf", "1e309"])
+def test_cli_fps_that_is_not_finite_is_a_config_error(tmp_path, fps):
+    # Upstream #467: a non-finite --fps made the capture loop wait 0 s per
+    # frame (a busy loop). It is a ConfigError, which cli.main prints as an
+    # error line instead of a traceback.
+    from freefall.cli import _config_from_args, build_parser
+
+    args = build_parser().parse_args(["run", "--fps", fps, "--config", str(write(tmp_path, ""))])
+    with pytest.raises(ConfigError, match="fps.*finite number"):
+        _config_from_args(args)
+
+
+def test_an_empty_freefall_pointer_keeps_the_config_file_value(tmp_path, monkeypatch):
+    # upstream #257, #441: these four apply only when set to something.
+    path = tmp_path / "freefall.toml"
+    path.write_text('pointer = "ollama:moondream"\n', encoding="utf-8")
+    monkeypatch.setenv("FREEFALL_POINTER", "")
+    monkeypatch.setenv("FREEFALL_DEXTER_ALLOW_CLEARTEXT", "")
+    assert load_config(path).pointer == "ollama:moondream"
+
+
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_max_edge_must_be_positive(monkeypatch, value):
+    # upstream #1408, #569: max_edge <= 0 shrank every frame to 1x1.
+    monkeypatch.setenv("FREEFALL_MAX_EDGE", value)
+    with pytest.raises(ConfigError, match="max_edge"):
+        load_config()
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_a_utf16_config_with_a_bom_loads(tmp_path, encoding):
+    # upstream #1160: Windows PowerShell 5.1 `>` and Out-File write UTF-16 with a BOM.
+    path = tmp_path / "freefall.toml"
+    path.write_bytes(("\ufeff" + 'provider = "fake:demo"\r\n').encode(encoding))
+    assert load_config(path).provider == "fake:demo"

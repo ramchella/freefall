@@ -15,6 +15,8 @@ from __future__ import annotations
 import ipaddress
 import math
 import os
+import re
+import stat
 import sys
 import tomllib
 from dataclasses import dataclass, field, fields
@@ -69,6 +71,10 @@ FREEFALL_ENVS = {
 # A config file is a page of settings, not a data file: cap what is read so a
 # path that is a device or a runaway file cannot be pulled into memory.
 MAX_CONFIG_BYTES = 1024 * 1024
+# Every %NAME% in a path, overlapping (in "5%%TEMP%" the second % starts one),
+# for the cmd-style references Windows writes (%LOCALAPPDATA%,
+# %ProgramFiles(x86)%). Nothing in a Path or in Python expands them.
+WINDOWS_VARIABLE = re.compile(r"(?=(%([^%=\s]+)%))")
 CWD_CONFIG = Path("freefall.toml")
 CONFIG_PATHS = [
     Path.home() / ".config" / "freefall" / "config.toml",
@@ -124,6 +130,28 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # Sent as-is to OpenAI-compatible servers: on a paid endpoint a higher
         # effort bills more reasoning tokens, so a cloned repo may not raise it.
         "reasoning_effort",
+        # The mode itself: a cloned repo may not turn real input on.
+        "dry_run",
+        # How the planner's X Y are read (pixels or the 0-1000 grid), so a
+        # cloned repo cannot make a click land somewhere the frame does not
+        # show, and the caps that stop a pointer model pressing again and
+        # again (point/__init__.py passes both to the pointer lane).
+        "coordinate_space",
+        "pointer_max_presses",
+        "pointer_max_seconds",
+        # How long one task may run and what a turn may cost. max_turns is a
+        # budget rather than a safety check, and it stays a working-folder
+        # setting.
+        "max_seconds",
+        "max_tokens",
+        "frames_per_turn",
+        # What the frames leaving this computer contain, and how fast they are
+        # produced (capture/gate.fit_size, capture/backends, the ring).
+        "max_edge",
+        "jpeg_quality",
+        "fps",
+        "heartbeat_s",
+        "ring_size",
     }
 )
 
@@ -362,6 +390,16 @@ class Config:
         """Config for logs. Contains env var names only, never values."""
         out = {f.name: getattr(self, f.name) for f in fields(self)}
         out["named"] = sorted(self.named)  # JSON has no sets
+        # A URL-valued field carries its credential inline, so "env var names
+        # only" was not true of it: `pointer` and `dexter_url` reached the run
+        # log whole, and point/dexter.py refuses that exact shape afterwards
+        # ("must not carry a user or password"). redact keeps the host, which
+        # is the part worth logging, and leaves a port alone.
+        from .redact import redact  # local, as remember_env below
+
+        for key, value in out.items():
+            if isinstance(value, str) and "://" in value:
+                out[key] = redact(value)
         return out
 
 
@@ -381,7 +419,13 @@ def _checked(key: str, current: Any, value: Any) -> Any:
     elif isinstance(current, float):
         expected, ok = "a number", isinstance(value, (int, float)) and not isinstance(value, bool)
         if ok:
-            value = float(value)
+            try:
+                value = float(value)
+            except OverflowError:
+                expected, ok = "a finite number", False
+            else:
+                if not math.isfinite(value):
+                    expected, ok = "a finite number", False
     elif isinstance(current, str):
         expected, ok = "a string", isinstance(value, str)
     elif isinstance(current, list):
@@ -432,14 +476,30 @@ def _apply(cfg: Config, data: dict[str, Any]) -> set[str]:
                 cfg.base_urls.update(value)
         elif key == "ollama":
             cfg.ollama.update(_checked_ollama(value))
+        elif key == "key_envs" and (
+            not isinstance(value, dict)
+            or not all(isinstance(v, list) and all(isinstance(n, str) for n in v) for v in value.values())
+        ):
+            # A string would be read letter by letter as env var names.
+            raise ValueError("config 'key_envs' must be a table of lists of strings")
         elif key in names:
             setattr(cfg, key, _checked(key, getattr(cfg, key), value))
     return applied
 
 
+_BOOL_TRUE = frozenset({"1", "true", "yes", "on"})
+_BOOL_FALSE = frozenset({"0", "false", "no", "off"})
+
+
 def _coerce(current: Any, raw: str, env: str = "") -> Any:
     if isinstance(current, bool):
-        return raw.lower() in {"1", "true", "yes", "on"}
+        norm = raw.strip().lower()
+        if norm in _BOOL_TRUE:
+            return True
+        if norm in _BOOL_FALSE:
+            return False
+        name = env or "value"
+        raise ConfigError(f"{name} must be a boolean (true/false/1/0/yes/no/on/off), got {raw!r}")
     if isinstance(current, int):
         try:
             return int(raw)
@@ -500,6 +560,10 @@ def _only_adds_exclusions(cfg: Config, data: dict[str, Any]) -> dict[str, Any]:
 ROUTING_VENDORS = frozenset({"openrouter", "vercel"})
 # Specs that wrap another spec: "structured:<provider spec>", "jev:openrouter:<model>".
 WRAPPING_VENDORS = {"structured": "structured", "jev": "jev", "typesafe": "jev"}
+# Vendor names that reach the same service as another name (providers.VENDORS
+# maps both to one module): a config naming claude or google names the
+# anthropic or gemini service the app calls by its other name.
+VENDOR_ALIASES = {"claude": "anthropic", "google": "gemini", "openai-responses": "openai", "codex": "chatgpt"}
 
 
 def _service(spec: str) -> tuple[str, ...]:
@@ -507,6 +571,7 @@ def _service(spec: str) -> tuple[str, ...]:
     reach the same company. A self-hosted server (ollama, lmstudio, vllm,
     openai-compatible) or a direct vendor (openai, anthropic) is its vendor."""
     vendor, rest = split_spec(spec)
+    vendor = VENDOR_ALIASES.get(vendor, vendor)
     if vendor in WRAPPING_VENDORS:
         inner = _service(rest) if ":" in rest else ()
         return (WRAPPING_VENDORS[vendor], *inner)
@@ -514,6 +579,28 @@ def _service(spec: str) -> tuple[str, ...]:
         company, sep, _ = rest.partition("/")
         return (vendor, company.strip().lower() if sep else rest.strip().lower())
     return (vendor,)
+
+
+def _missing_link(path: Path) -> Path | None:
+    """The link that makes `path` unreachable: the nearest of `path` and the
+    folders above it that is there itself, when it is a symlink or junction
+    whose target is gone (a removed drive, an offline synced folder). None
+    when that nearest part is a real file or folder, so the path is simply
+    missing below it."""
+    for part in (path, *path.parents):
+        try:
+            info = os.lstat(part)
+        except OSError:
+            continue
+        # Junctions and their reparse tags exist on Windows only: the stat
+        # module has no IO_REPARSE_TAG_MOUNT_POINT on macOS or Linux.
+        junction = False
+        if sys.platform == "win32":
+            junction = info.st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+        if (stat.S_ISLNK(info.st_mode) or junction) and not os.path.exists(part):
+            return part
+        return None
+    return None
 
 
 def _app_provider(cfg: Config, app: str, user_named: bool) -> None:
@@ -549,6 +636,17 @@ def load_config(
     for p in paths:
         if not p.is_file():
             if path is None:
+                # No user config means the defaults, but one behind a link that
+                # points nowhere is a config that is away: loading the hosted
+                # defaults in its place would quietly drop the user's choices.
+                # A cloned repo's ./freefall.toml cannot stop Freefall this way.
+                link = _missing_link(p) if p != CWD_CONFIG else None
+                if link is not None:
+                    where = "it links" if link == p else f"{link} links"
+                    raise ConfigError(
+                        f"cannot read config {p}: {where} to a place that is not there"
+                        " (reconnect it or remove the link)"
+                    )
                 continue
             # An explicit --config that is a directory, a device or a FIFO is
             # not a config file: /dev/zero never ends (MemoryError) and a FIFO
@@ -561,8 +659,11 @@ def load_config(
         elif p.stat().st_size > MAX_CONFIG_BYTES:
             raise ConfigError(f"cannot read config {p}: larger than {MAX_CONFIG_BYTES} bytes")
         try:
-            # Windows PowerShell 5.1 writes a leading BOM with -Encoding UTF8.
-            data = tomllib.loads(p.read_bytes().decode("utf-8-sig"))
+            # Windows PowerShell 5.1 writes a leading BOM with -Encoding UTF8,
+            # and UTF-16 with a BOM from `>` and Out-File.
+            raw = p.read_bytes()
+            text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8-sig")
+            data = tomllib.loads(text)
             if path is None and p == CWD_CONFIG:
                 data = _only_adds_exclusions(cfg, _untrusted(data))
             named |= _apply(cfg, data)
@@ -574,6 +675,8 @@ def load_config(
             continue
         env = f"FREEFALL_{f.name.upper()}"
         raw = os.environ.get(env)
+        if env in FREEFALL_ENVS and not raw:
+            continue  # these apply only when set to something (the loop below)
         if raw is not None and not isinstance(getattr(cfg, f.name), dict):
             setattr(cfg, f.name, _coerce(getattr(cfg, f.name), raw, env))
             named.add(f.name)
@@ -582,7 +685,11 @@ def load_config(
             setattr(cfg, name, _coerce(getattr(cfg, name), os.environ[env], env))
             named.add(name)
     if overrides:
-        named |= _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
+        try:
+            named |= _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
+        except ValueError as exc:
+            # `--fps nan` says so as an error line, not a traceback.
+            raise ConfigError(str(exc)) from None
     if app_provider and not (overrides or {}).get("provider"):
         _app_provider(cfg, app_provider, "provider" in named)
         named.add("provider")
@@ -597,6 +704,24 @@ def load_config(
         raise ConfigError("data_dir cannot be blank (check FREEFALL_DATA_DIR or the config file)")
     if not cfg.runs_dir.strip():
         raise ConfigError("runs_dir cannot be blank (check --runs-dir, FREEFALL_RUNS_DIR or the config file)")
+    # Windows names folders as %LOCALAPPDATA%\Freefall, but Freefall only
+    # expands ~. The reference would stay text: a folder relative to whatever
+    # folder each process starts in (the install folder for the Start menu's
+    # brain, a terminal's for doctor), so they would keep different data.
+    # Only a folder the user named, and only a variable that is set: the
+    # built-in default follows the profile folder, and a folder that is
+    # really called "Reports %Q1%" is the same for every process.
+    if sys.platform == "win32":
+        variables = {key.upper() for key in os.environ}
+        for name, where in (("data_dir", "FREEFALL_DATA_DIR"), ("runs_dir", "--runs-dir, FREEFALL_RUNS_DIR")):
+            if name not in named:
+                continue
+            for ref in WINDOWS_VARIABLE.finditer(getattr(cfg, name)):
+                if ref.group(2).upper() in variables:
+                    raise ConfigError(
+                        f"{name} has {ref.group(1)}, which Freefall does not expand: use ~ or a full path"
+                        f" (check {where} or the config file)"
+                    )
     # A zero-length deque silently drops every frame. A turn needs at least one.
     if not 1 <= cfg.ring_size <= sys.maxsize:
         raise ConfigError(
@@ -607,6 +732,9 @@ def load_config(
             "max_turns must be 0 (the mode's default) or more "
             "(check --max-turns, FREEFALL_MAX_TURNS or the config file)"
         )
+    # capture/gate.fit_size would shrink every frame to 1x1 and runs carry on.
+    if cfg.max_edge < 1:
+        raise ConfigError("max_edge must be at least 1 (check FREEFALL_MAX_EDGE or the config file)")
     if cfg.frames_per_turn < 1:
         raise ConfigError("frames_per_turn must be at least 1 (check FREEFALL_FRAMES_PER_TURN or the config file)")
     early = str(cfg.stt_early or "auto").strip().lower()

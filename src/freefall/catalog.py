@@ -70,35 +70,58 @@ class Catalog:
 
 
 # ------------------------------------------------------------------ parsing
+# A row these reject is skipped. Anything the cache reader would refuse
+# (`_valid_cached_model`) must be refused here, or one row spoils the saved list.
+def _object(value: Any) -> dict[str, Any]:
+    value = value or {}
+    if not isinstance(value, dict):
+        raise ValueError("expected an object")
+    return value
+
+
+def _context(value: Any) -> int:
+    size = int(value or 0)
+    if size < 0:
+        raise ValueError("negative context length")
+    return size
+
+
+def _names(value: Any) -> list[Any]:
+    """A capability field as a list of names. Only a list can turn a
+    capability on: `"image" in {"image": False}` or `"tools" in "no-tools"`
+    would be true, and the wrong answer would be cached."""
+    return value if isinstance(value, list) else []
+
+
 def _openrouter(entry: dict[str, Any]) -> Model | None:
-    arch = entry.get("architecture") or {}
-    inputs = arch.get("input_modalities") or []
+    arch = _object(entry.get("architecture"))
+    inputs = _names(arch.get("input_modalities"))
     outputs = arch.get("output_modalities") or ["text"]
     if "text" not in outputs:
         return None
-    params = entry.get("supported_parameters") or []
+    params = _names(entry.get("supported_parameters"))
     return Model(
         id=str(entry["id"]),
         name=str(entry.get("name") or entry["id"]),
         vision="image" in inputs,
         tools="tools" in params,
-        context=int(entry.get("context_length") or 0),
+        context=_context(entry.get("context_length")),
     )
 
 
 def _vercel(entry: dict[str, Any]) -> Model | None:
     if entry.get("type", "language") != "language":
         return None
-    tags = entry.get("tags") or []
-    mods = entry.get("modalities") or {}
+    tags = _names(entry.get("tags"))
+    mods = _object(entry.get("modalities"))
     if "text" not in (mods.get("output") or ["text"]):
         return None
     return Model(
         id=str(entry["id"]),
         name=str(entry.get("name") or entry["id"]),
-        vision="vision" in tags or "image" in (mods.get("input") or []),
-        tools="tool-use" in tags or "tools" in (entry.get("supported_parameters") or []),
-        context=int(entry.get("context_window") or 0),
+        vision="vision" in tags or "image" in _names(mods.get("input")),
+        tools="tool-use" in tags or "tools" in _names(entry.get("supported_parameters")),
+        context=_context(entry.get("context_window")),
     )
 
 
@@ -110,15 +133,20 @@ def parse(vendor: str, body: Any) -> list[Model]:
     if not isinstance(data, list):
         raise CatalogError(f"{vendor} catalog: no model list in the answer")
     out = []
+    well_formed = 0
     for entry in data:
-        if not isinstance(entry, dict) or not entry.get("id"):
+        if not isinstance(entry, dict) or not str(entry.get("id") or "").strip():
             continue
         try:
             model = PARSERS[vendor](entry)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
+        well_formed += 1  # an unsupported model (None) is a valid row too
         if model:
             out.append(model)
+    if data and not well_formed:
+        # Not an empty catalog: a broken answer, which must not replace the saved one.
+        raise CatalogError(f"{vendor} catalog: every model entry is malformed")
     return sorted(out, key=lambda m: m.id)
 
 
@@ -151,15 +179,31 @@ def fetch(url: str, transport: httpx.BaseTransport | None = None) -> Any:
         trust_env=False,
         headers={"user-agent": USER_AGENT, "accept": "application/json"},
     ) as c:
-        resp = c.get(url)
-        if resp.status_code >= 400:
-            raise CatalogError(f"HTTP {resp.status_code} from {httpx.URL(url).host}")
-        if len(resp.content) > MAX_BYTES:
-            raise CatalogError(f"catalog from {httpx.URL(url).host} is larger than {MAX_BYTES // 2**20} MB")
-        try:
-            return resp.json()
-        except ValueError:
-            raise CatalogError(f"catalog from {httpx.URL(url).host} is not JSON") from None
+        with c.stream("GET", url) as resp:
+            if resp.status_code >= 400:
+                raise CatalogError(f"HTTP {resp.status_code} from {httpx.URL(url).host}")
+            # A declared length over the cap is refused before any of the body is
+            # read. The streaming cap below stays, because a header can be absent
+            # or can understate what the endpoint sends.
+            declared = resp.headers.get("content-length", "").strip()
+            if declared.isdigit() and int(declared) > MAX_BYTES:
+                raise CatalogError(f"catalog from {httpx.URL(url).host} is larger than {MAX_BYTES // 2**20} MB")
+            # Read with the cap in place: checking the size of a body that is
+            # already in memory means a broken or hostile endpoint can make the
+            # app hold any amount of it before the check runs.
+            body = bytearray()
+            for chunk in resp.iter_bytes():
+                # The room is checked before the chunk is taken, not after: the
+                # buffer then never holds more than the cap, where extending
+                # first would hold one whole chunk past it, and a single chunk
+                # is as large as the endpoint cares to send.
+                if len(body) + len(chunk) > MAX_BYTES:
+                    raise CatalogError(f"catalog from {httpx.URL(url).host} is larger than {MAX_BYTES // 2**20} MB")
+                body += chunk
+            try:
+                return json.loads(body)
+            except ValueError:
+                raise CatalogError(f"catalog from {httpx.URL(url).host} is not JSON") from None
 
 
 def cache_path(cfg: Config, vendor: str) -> Path:
@@ -186,8 +230,13 @@ def _read_cache(path: Path) -> tuple[float, list[Model]] | None:
         if not isinstance(data["models"], list) or not all(_valid_cached_model(row) for row in data["models"]):
             return None
         models = [Model(**{k: m[k] for k in ("id", "name", "vision", "tools", "context")}) for m in data["models"]]
-        return float(data["fetched_at"]), models
-    except (OSError, ValueError, KeyError, TypeError):
+        fetched_at = float(data["fetched_at"])
+        # float() accepts NaN, Infinity and a millisecond timestamp; each one
+        # would only fail later in `Catalog.date` (ValueError, OverflowError,
+        # or OSError on Windows), on the offline path that shows the cache.
+        datetime.fromtimestamp(fetched_at, timezone.utc)
+        return fetched_at, models
+    except (OSError, OverflowError, ValueError, KeyError, TypeError):
         return None
 
 
@@ -239,6 +288,11 @@ def load(
     else:
         try:
             models = parse(vendor, fetch(url, transport))
+            if not models:
+                # An answer with no models is a hiccup, not a catalog: saving it
+                # would hide every model from the picker for the next 24 hours,
+                # and a stale copy is a better answer than nothing.
+                raise CatalogError(f"the {vendor} catalog came back with no models")
         except (CatalogError, httpx.HTTPError) as exc:
             reason = str(exc) if isinstance(exc, CatalogError) else type(exc).__name__
             if not cached:

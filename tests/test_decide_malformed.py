@@ -57,6 +57,14 @@ def test_malformed_decider_reply_is_a_value_error(reply):
         [{"name": "done", "type": "predicate", "probabilities": "x"}],
         [{"name": "done", "type": "predicate", "probabilities": [{"value": "a"}]}],
         ["not a row"],
+        [
+            {
+                "name": "done",
+                "type": "predicate",
+                "probability": 0.5,
+                "probabilities": [{"value": "a", "probability": 0.1}, {"value": "a", "probability": 0.8}],
+            }
+        ],
     ],
 )
 def test_answers_rejects_malformed_rows_with_value_error(rows):

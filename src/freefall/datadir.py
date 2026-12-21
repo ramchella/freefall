@@ -16,7 +16,6 @@ import re
 import sqlite3
 import stat
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,8 +24,9 @@ from .app_notes import FILE_NAME as NOTES_FILE
 TASKS_FILE = "tasks.sqlite"
 CATALOG_DIR = "catalog"
 RUNS_DIR = "runs"
-# What telemetry names a session log: YYYYMMDD-HHMMSS-xxxxxx.jsonl.
-LOG_NAME = re.compile(r"\d{8}-\d{6}-[0-9a-f]{6}\.jsonl")
+# What telemetry names a session log: YYYYMMDD-HHMMSS-xxxxxx.jsonl for the
+# CLI, s_<32 hex>.jsonl for an app session (server/session.py).
+LOG_NAME = re.compile(r"(?:\d{8}-\d{6}-[0-9a-f]{6}|s_[0-9a-f]{32})\.jsonl")
 
 
 @dataclass(frozen=True)
@@ -64,11 +64,13 @@ def _tree_size(path: Path) -> int:
 
 
 def _privacy(folder: Path) -> tuple[str, str]:
-    """("private" | "shared" | "missing", one line of why)."""
+    """("private" | "shared" | "missing" | "unknown", one line of why)."""
     try:
         info = folder.stat()
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return "missing", "not created yet"
+    except OSError as exc:  # not necessarily missing: access refused, a drive not ready
+        return "unknown", f"cannot be read ({exc.strerror or type(exc).__name__})"
     if sys.platform == "win32":
         return "private", "your user profile's access rules apply"
     if info.st_uid != os.getuid():
@@ -80,19 +82,43 @@ def _privacy(folder: Path) -> tuple[str, str]:
 
 def _writable(folder: Path) -> str:
     """Say whether a file can actually be created, not whether the mode bits
-    look right: a read-only disk or a full one looks writable otherwise."""
-    if not folder.is_dir():
-        return "missing"
+    look right: a read-only disk or a full one looks writable otherwise.
+
+    Our own create, not tempfile.mkstemp: on Windows, mkstemp retries a
+    refused create while the folder exists, up to os.TMP_MAX (2**31 - 1)
+    times before Python 3.13.13 and 3.14.4, so a folder that refuses new
+    files kept doctor from ever reporting. Only a name already taken is
+    tried again; the name is as long as mkstemp's, so a long folder path
+    reads the same. A folder that cannot be looked at is not called
+    missing: Path.is_dir raises then on Python 3.11 and 3.12."""
     try:
-        fd, name = tempfile.mkstemp(dir=folder, prefix=".doctor-", suffix=".tmp")
-    except OSError as exc:
-        return f"not writable ({exc.strerror or type(exc).__name__})"
+        if not stat.S_ISDIR(folder.stat().st_mode):
+            return "missing"
+    except (FileNotFoundError, NotADirectoryError):
+        return "missing"
+    except OSError:
+        return "not checked"
+    for _ in range(10):
+        name = folder / f".doctor-{os.urandom(4).hex()}.tmp"
+        try:
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            continue
+        except OSError as exc:
+            return f"not writable ({exc.strerror or type(exc).__name__})"
+        break
+    else:
+        return "not writable (no free file name)"
     os.close(fd)
     try:
-        Path(name).unlink()
+        name.unlink()
     except OSError:
         pass
     return "writable"
+
+
+def _unreadable(exc: OSError) -> str:
+    return f"cannot be read ({exc.strerror or type(exc).__name__})"
 
 
 def _notes_problem(path: Path) -> str:
@@ -117,7 +143,9 @@ def _tasks_problem(path: Path) -> str:
     if not path.exists():
         return ""
     try:
-        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        # as_uri() percent-encodes the path: a raw "#", "?" or "%" in the
+        # folder name would open (and create) a different file read-write.
+        db = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error as exc:
         return f"cannot be opened ({exc})"
     try:
@@ -161,8 +189,12 @@ def stores(data_dir: str | Path) -> list[Store]:
         )
     runs = folder / RUNS_DIR
     if runs.is_dir():
-        logs = [p for p in runs.iterdir() if p.is_file() and LOG_NAME.fullmatch(p.name)]
-        out.append(Store(RUNS_DIR + "/", f"{len(logs)} timing log(s)", _tree_size(runs)))
+        try:
+            logs = [p for p in runs.iterdir() if p.is_file() and LOG_NAME.fullmatch(p.name)]
+        except OSError as exc:  # e.g. made under sudo: say so, not "0 timing logs"
+            out.append(Store(RUNS_DIR + "/", "timing logs", 0, _unreadable(exc)))
+        else:
+            out.append(Store(RUNS_DIR + "/", f"{len(logs)} timing log(s)", _tree_size(runs)))
     return out
 
 
@@ -171,7 +203,11 @@ def report(data_dir: str | Path) -> list[str]:
     folder = Path(data_dir).expanduser()
     privacy, why = _privacy(folder)
     lines = [f"\nData folder: {folder} ({privacy}, {_writable(folder)}; {why})"]
-    items = stores(folder)
+    try:
+        items = stores(folder)
+    except OSError as exc:  # the folder itself cannot be searched, e.g. made under sudo
+        lines.append(f"  its contents {_unreadable(exc)}")
+        return lines
     if not items:
         lines.append("  nothing stored yet")
         return lines
