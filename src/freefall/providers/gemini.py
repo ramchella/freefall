@@ -140,6 +140,11 @@ class GeminiProvider:
                             f"Gemini error: {status}" + (f": {detail}" if detail else ""),
                             status=stream_status(err.get("code")),
                         )
+                    feedback = ev.get("promptFeedback")
+                    block = feedback.get("blockReason") if isinstance(feedback, dict) else None
+                    if block and not ev.get("candidates"):
+                        # A blocked prompt comes back as HTTP 200 with no reply.
+                        raise ProviderError(f"Gemini blocked the request: {block}")
                     for cand in ev.get("candidates", []):
                         for part in cand.get("content", {}).get("parts", []):
                             text = part.get("text")

@@ -515,3 +515,11 @@ def test_openai_compatible_uses_unit_temperature_for_kimi_models():
     assert build_payload("kimi-k2.5", MSGS, (FRAME,), 256)["temperature"] == 1
     assert build_payload("moonshotai/kimi-k2.7-code-highspeed", MSGS, (FRAME,), 256)["temperature"] == 1
     assert build_payload("qwen/qwen3.5-9b", MSGS, (FRAME,), 256)["temperature"] == 0.2
+
+
+def test_gemini_blocked_prompt_names_the_block(mock, monkeypatch):
+    # upstream #232, #995, #2636: a blocked prompt came back as an empty turn.
+    mock(lambda r: sse([{"promptFeedback": {"blockReason": "SAFETY"}}]))
+    p = get_provider("gemini:gemini-3.1-flash-lite", cfg_with(monkeypatch, GEMINI_API_KEY="g"))
+    with pytest.raises(ProviderError, match="SAFETY"):
+        collect(p)
