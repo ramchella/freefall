@@ -1018,13 +1018,13 @@ import Testing
         #expect(ClientSession.confirmWait(requested: 60, limit: 10) == 10)
         #expect(ClientSession.confirmWait(requested: 5, limit: 10) == 5)
         #expect(ClientSession.confirmWait(requested: .nan, limit: 3) == 3)
-        #expect(ClientSession.confirmWait(requested: 60, limit: 0) == 10)
+        #expect(ClientSession.confirmWait(requested: 60, limit: 0) == 30)
         var cfg = SessionConfig()
         cfg.confirmCountdown = 3
         #expect(ClientSession(config: cfg).confirmCountdown == 3)
     }
 
-    @Test func leavingTheWaitingStateAnswersNoOnce() {
+    @Test func endingAConfirmationAnswersNoOnce() {
         let m = BuddyModel()
         var t = 100.0
         m.clock = { t }
@@ -1032,8 +1032,11 @@ import Testing
         var answers: [(String, Bool)] = []
         m.onConfirm = { id, ok in answers.append((id, ok)) }
         m.requestConfirm(id: "c1", summary: "Press Send", countdown: 10)
-        m.showError("Brain disconnected")
-        #expect(m.confirm == nil)
+        m.showError("Brain disconnected")  // waits behind the pill (ConfirmHandsFreeTests)
+        #expect(m.confirm != nil && answers.isEmpty)
+        m.endConfirm("session_closed", notice: false)
+        m.endConfirm("session_closed", notice: false)
+        #expect(m.confirm == nil && m.state == .error)
         #expect(answers.count == 1 && answers[0].0 == "c1" && answers[0].1 == false)
         // A user answer is sent once, not followed by a second "no".
         m.requestConfirm(id: "c2", summary: "Press Send", countdown: 10)

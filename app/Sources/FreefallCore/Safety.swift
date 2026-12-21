@@ -42,6 +42,9 @@ public struct KillSwitch: Sendable {
     }
 
     public mutating func trigger(_ why: String) { if reason == nil { reason = why } }
+    /// An Esc that answered something else (a confirmation pill): the next
+    /// Esc starts a new pair.
+    public mutating func forgetEscape() { lastEscape = nil }
     public mutating func reset() {
         reason = nil
         lastEscape = nil
@@ -153,6 +156,13 @@ public struct InputArbiter: Sendable {
     }
 
     public func idleFor(now: Double) -> Double { lastUserInput.map { now - $0 } ?? .infinity }
+
+    /// A key that answered a confirmation pill (Esc declining it): the user
+    /// was active, but it neither interrupts nor counts toward Esc twice.
+    public mutating func noteAnswerKey(at t: Double) {
+        lastUserInput = t
+        killSwitch.forgetEscape()
+    }
 }
 
 /// How much pointer motion counts as "you took control" (Settings > Safety).

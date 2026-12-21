@@ -175,7 +175,7 @@ final class AppState: ObservableObject {
     @Published var driveConsent: Bool { didSet { defaults.set(driveConsent, forKey: "driveConsent"); if !driveConsent && mode == .drive { mode = .background } } }
     @Published var countdown: Int {
         didSet {
-            let clamped = min(10, max(1, countdown))
+            let clamped = min(Self.countdownRange.upperBound, max(Self.countdownRange.lowerBound, countdown))
             if clamped != countdown {
                 countdown = clamped
                 return
@@ -499,8 +499,10 @@ final class AppState: ObservableObject {
             d.set(true, forKey: "providerPickedForMe")
         }
         driveConsent = d.bool(forKey: "driveConsent")
-        let storedCountdown = d.object(forKey: "countdown") as? Int ?? 10
-        countdown = min(10, max(1, storedCountdown))
+        // A new install waits 30 s (time to answer by voice or key, hands
+        // free); a saved choice is kept.
+        let storedCountdown = d.object(forKey: "countdown") as? Int ?? Int(SessionConfig.defaultConfirmCountdown)
+        countdown = min(Self.countdownRange.upperBound, max(Self.countdownRange.lowerBound, storedCountdown))
         showBuddy = d.object(forKey: "showBuddy") as? Bool ?? true
         followCursor = d.object(forKey: "followCursor") as? Bool ?? true
         speed = d.object(forKey: "speed") as? Double ?? 0.5
@@ -1272,6 +1274,9 @@ final class AppState: ObservableObject {
         connect()
     }
 
+    /// Settings > Safety > Countdown, seconds. The brain waits 60 s at most.
+    static let countdownRange = 1...60
+
     func stop() {
         voiceTrace.record("stop_requested")
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
@@ -1284,6 +1289,7 @@ final class AppState: ObservableObject {
             listening = false
         }
         session?.userStop()
+        overlay.model.endConfirm("ended_stop", notice: false)  // also with no session
         overlay.model.setMicLevel(0)
         overlay.model.set(state: .paused, text: "Stopped")
         cancelFirstLook("Stopped before it finished.")

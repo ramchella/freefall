@@ -26,6 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var hotkey: Hotkey?
     var stopHotkey: Hotkey?
     var openHotkey: Hotkey?
+    /// Control-Return approves the confirmation pill from any app, hands off
+    /// the mouse: registered only while a pill is up, so it never takes the
+    /// key from other apps otherwise (Esc declines through the input tap).
+    var approveHotkey: Hotkey?
+    private var approveWatch: AnyCancellable?
     /// The command box as a floating window, when the menu-bar icon cannot hold the popover.
     var commandPanel: NSPanel?
     private var indicatorObserver: AnyCancellable?
@@ -104,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         state.runOnboarding = { [weak self] in self?.rerunOnboarding() }
         state.shortcutsChanged = { [weak self] in self?.registerShortcuts() }
         registerShortcuts()
+        watchConfirmations()
         state.recordStatus()  // what `freefall-client doctor` reports for this app, not for a terminal
         // Look for a signed-in Codex CLI up front, so a user on the Demo model
         // or without a key is offered the ChatGPT plan without opening Settings.
@@ -279,6 +285,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func stopPanelWatch() {
         panelWatch.forEach(NotificationCenter.default.removeObserver)
         panelWatch = []
+    }
+
+    func watchConfirmations() {
+        approveWatch = state.overlay.model.$confirm.map { $0 != nil }.removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] up in self?.setApproveHotkey(up) }
+    }
+
+    func setApproveHotkey(_ up: Bool) {
+        guard up else { approveHotkey = nil; return }
+        guard approveHotkey == nil else { return }
+        let h = Hotkey(id: 4, keyCode: UInt32(kVK_Return), modifiers: UInt32(controlKey), down: { [weak self] in
+            // A moment later, so the input tap has seen the key too: a
+            // Control-Return Freefall posted itself never approves.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self?.state.session?.approvePillFromHotkey() }
+        }, up: {})
+        if h.registered {
+            approveHotkey = h
+        } else {
+            state.session?.events.log("Control-Return is taken by another app: approve with a click or by voice")
+        }
     }
 
     /// Talk (hold), open the command box, and the optional extra stop

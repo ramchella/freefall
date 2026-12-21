@@ -20,8 +20,10 @@ public struct SessionConfig {
     public var confirmations = true
     /// How long the confirmation pill waits before answering no. The brain's
     /// countdown is a backstop (it keeps the request open longer); Settings
-    /// picks this shorter one. 10 matches the old hard cap.
-    public var confirmCountdown: Double = 10
+    /// picks this shorter one (`defaultConfirmCountdown` for a new install).
+    public var confirmCountdown: Double = SessionConfig.defaultConfirmCountdown
+    /// Long enough to answer by voice or key without a hand on the mouse.
+    public static let defaultConfirmCountdown: Double = 30
     public var capture = CaptureOptions()
     /// Private mode with a target app: frames, element tables, AX answers and
     /// the reported frontmost app stay limited to that app.
@@ -274,6 +276,43 @@ public final class ClientSession {
         speaker?.stop()
     }
 
+    /// The user's Esc (the input tap, any app in front) while a confirmation
+    /// is up: it answers no, and it is not the first half of Esc twice
+    /// (`UserInputTap.answerEscape`), so declining one question and then
+    /// the next never stops the task. Returns whether a pill was answered.
+    func escapeAnswersPill() -> Bool {
+        guard let m = overlay?.model, m.confirm != nil else { return false }
+        m.answerConfirm(false, source: .key)
+        return true
+    }
+
+    /// Control-Return (the global hotkey, registered only while a pill is
+    /// up) approves it: the same 0.5 s settle as a click, and never from
+    /// input Freefall posted (`keyApprovalInjected`).
+    public func approvePillFromHotkey() {
+        guard let m = overlay?.model, m.confirm != nil else { return }
+        let why = Self.keyApprovalInjected(lastReturn: tap?.lastReturn, now: clock.now(),
+                                           posting: InjectedInput.shared.posting)
+        m.answerConfirm(true, source: .key, injected: why)
+    }
+
+    /// Why a Control-Return hotkey press is not the user's, or nil: the
+    /// executor was posting input, or the newest Return the input tap saw
+    /// (any modifiers) was one Freefall posted, in the last second.
+    static func keyApprovalInjected(lastReturn: UserInputTap.KeySeen?, now: Double, posting: Bool) -> String? {
+        if posting { return "Freefall was posting input" }
+        if let r = lastReturn, r.ours, now - r.time < 1 { return "the Return was posted by Freefall" }
+        return nil
+    }
+
+    /// A confirmation that ended without the user's answer: said aloud when
+    /// spoken replies are on (Live speaks for itself), and logged.
+    func notApproved(_ line: String) {
+        var spoken: Set<String> = []
+        _ = speak(line, remember: &spoken)
+        events.log(line)
+    }
+
     /// One Esc: stop talking and wipe the drawings (the brain hears it).
     /// Esc twice still stops everything.
     func escapePressed() {
@@ -332,6 +371,8 @@ public final class ClientSession {
             t.onEscape = { [weak self] in
                 DispatchQueue.main.async { self?.escapePressed() }
             }
+            // The tap runs on the main run loop: the pill is answered at once.
+            t.answerEscape = { [weak self] in self?.escapeAnswersPill() ?? false }
             if !t.start() {
                 if config.mode == .drive {
                     events.disconnected(InputReadiness.driveNeedsInputMonitoring)
@@ -359,6 +400,7 @@ public final class ClientSession {
             self?.events.trace("overlay.log", ["line": String(line.prefix(160))])
         }
         overlay?.model.onConfirmDecision = { [weak self] id, decision in self?.events.confirmDecision(id, decision) }
+        overlay?.model.onNotApproved = { [weak self] line in self?.notApproved(line) }
         overlay?.model.onConfirm = { [weak self] id, ok in
             self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
         }
@@ -370,6 +412,8 @@ public final class ClientSession {
     }
 
     public func close() {
+        // The brain will not hear an answer any more: the question goes too.
+        overlay?.model.endConfirm("session_closed", notice: false)
         stopped = true
         connection.onEvent = nil
         connection.onOpen = nil
@@ -1014,6 +1058,10 @@ public final class ClientSession {
                 // Paused is a stop (spoken, a supersede, a takeover): the stopped task's
                 // spoken answer must not talk over what comes next (pre-build review).
                 if l.label == "Paused" { stopSpeaking(reason: "paused") }
+                // "Paused" is the brain's stop (Stop, a request that
+                // supersedes, a Live decline): it no longer waits on a
+                // question still up. Other labels wait behind the pill.
+                if l.label == "Paused" { overlay?.model.endConfirm("withdrawn_paused", notice: true) }
                 overlay?.model.setLabel(Self.shownLabel(l.label, microphoneOpen: microphoneCapturing), detail: l.detail)
                 events.label(l)
             }
@@ -1049,6 +1097,9 @@ public final class ClientSession {
                 // Blocked, or allowed and then not sent after all (stale target,
                 // repeat guard): no click comes, so the Drop goes back now.
                 if s.outcome == "block" || s.withdrawn == true { overlay?.model.cancelPreview() }
+                if s.withdrawn == true, let m = overlay?.model, let c = m.confirm, c.cmdID == s.cmd_id {
+                    m.endConfirm("withdrawn", notice: true)  // the brain stopped waiting on it
+                }
                 if s.outcome == "block" { overlay?.model.showError(s.reason ?? "Blocked for safety") }  // showError fits it in 40
             }
         case EventType.confirmRequest:
@@ -1128,9 +1179,9 @@ public final class ClientSession {
     }
 
     /// The pill waits the shorter of the brain's countdown and Settings.
-    /// A missing or nonsense value falls back to the 10 s cap.
+    /// A missing or nonsense value falls back to the default cap.
     static func confirmWait(requested: Double, limit: Double) -> Double {
-        let cap = limit.isFinite && limit > 0 ? limit : 10
+        let cap = limit.isFinite && limit > 0 ? limit : SessionConfig.defaultConfirmCountdown
         let asked = requested.isFinite && requested > 0 ? requested : cap
         return min(asked, cap)
     }
@@ -1141,7 +1192,8 @@ public final class ClientSession {
                                                   "overlay_visible": String(overlay?.isShowing ?? false)])
         if let o = overlay {
             o.model.requestConfirm(id: r.confirm_id, summary: r.summary,
-                                   countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown))
+                                   countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown),
+                                   cmdID: r.cmd_id)
         } else {
             events.log("Confirmation denied because no confirmation panel is available")
             send(EventType.confirmReply, ConfirmReply(confirmID: r.confirm_id, approved: false))
@@ -1553,6 +1605,9 @@ public final class ClientSession {
 
     /// Cancel pending work, release held input, tell the brain.
     func halt(nack scope: NackScope?) {
+        // Stop, Esc twice or the user taking over ends a question still up
+        // (a "no"); the brain's own labels (scope nil) do not.
+        if let scope { overlay?.model.endConfirm("ended_\(scope.rawValue)", notice: false) }
         let interruptPlan = scope == .userInput && config.interruptsOnInput && planning && !takeoverPending
         planning = false
         overlay?.model.cancelPreview()  // nothing previewed runs after a stop

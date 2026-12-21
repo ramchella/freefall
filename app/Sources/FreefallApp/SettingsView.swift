@@ -133,10 +133,10 @@ struct SettingsView: View {
     var safetySection: some View {
         Section(header: FormHeader("Safety")) {
             Text("Freefall asks before sending, deleting, paying or entering a password. Choose Cancel to stop the action.")
-            Stepper(value: $state.countdown, in: 1...10) {
+            Stepper(value: $state.countdown, in: AppState.countdownRange) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }
-                    Text("Choose Approve before the timer ends to continue.").font(T.callout).foregroundStyle(P.ink2)
+                    Text("Choose Approve, or press Control-Return, before the timer ends to continue. Esc cancels.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             LabeledContent("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
@@ -341,7 +341,7 @@ struct SettingsView: View {
                         state.companion.stop = s
                     }
                 }
-                LabeledContent("Confirm / cancel") { HStack { Keycap(text: "Return"); Keycap(text: "Esc") } }
+                LabeledContent("Approve / cancel") { HStack { Keycap(text: "Control-Return"); Keycap(text: "Esc") } }
                 if let note = state.shortcutNote { Text(note).font(T.callout).foregroundStyle(P.cutaway) }
                 Text("Esc twice always stops everything and cannot be changed. Shortcuts macOS already uses (Spotlight, screenshots, app switching and others) are refused.")
                     .font(T.callout).foregroundStyle(P.ink2)
