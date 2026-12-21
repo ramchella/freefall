@@ -1395,7 +1395,18 @@ public final class ClientSession {
         // inspect posts no input, and the brain cuts its zoom from the turn's
         // own frame: a screen that changed since is not a reason to fail it
         // (public #938).
-        let readsItsFrame: Bool = { if case .inspect = command { return true } else { return false } }()
+        // Mid-stroke (hold mouse, move, move...) the stroke's own ink changes
+        // the screen under the next point: a move with the button down is not
+        // checked, or every freehand drawing stopped after its first points
+        // (upstream #1740). The move to the start point, before the press,
+        // still is, and so is every click.
+        let readsItsFrame: Bool = {
+            switch command {
+            case .inspect: return true
+            case .move: return backend.held.button != nil
+            default: return false
+            }
+        }()
         if !readsItsFrame, let pt = command.point, history.isStale(seq: cmd.frame_seq, now: clock.now(), point: pt) {
             finish(cmd, ExecOutcome(ok: false, error: "stale_target", via: "none"))
             return
