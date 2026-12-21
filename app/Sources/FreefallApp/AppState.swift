@@ -1484,10 +1484,22 @@ final class AppState: ObservableObject {
             notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
             return
         }
-        if session == nil || status != .connected { connect() }
-        session?.resumeInput()
+        // No session to take the audio yet: start (or keep) the connection
+        // and say so, instead of opening the mic into nothing. Calling
+        // connect() again while connecting restarted the attempt on every
+        // press (upstream #802).
+        guard let session, status == .connected else {
+            if status != .connecting { connect() }
+            if case .unreachable = status {
+                overlay.model.showError("Open Freefall to retry the connection.")
+            } else if status == .connecting {
+                overlay.model.showError("Connecting. Talk again when ready.")
+            }
+            return
+        }
+        session.resumeInput()
         mic.deviceID = chosenMicrophone
-        session?.beginTalk()
+        session.beginTalk()
         beginAudioCapture(requiresLive: false)
         do {
             try mic.start()
