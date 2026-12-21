@@ -675,3 +675,28 @@ def test_two_quoted_values_with_a_task_between_go_to_the_model(text):
 def test_one_quoted_value_with_inner_quotes_is_still_typed(text, typed):
     intent = instant.match(text)
     assert intent is not None and intent.kind == "type" and intent.text == typed
+
+
+@pytest.mark.parametrize("text", ["rıght click", "zoom ın", "scroll up fıve pages", "ſcroll down", "ſcroll up 2"])
+def test_unicode_command_lookalikes_fall_through(text):
+    # upstream #1675: re.I case folding read "rıght click" as a left click and "zoom ın" as zoom out.
+    assert instant.match(text, platform="macos") is None
+
+
+def test_repeat_lookalike_falls_through_after_a_scroll():
+    last = (100.0, 0, 360)
+    assert instant.match("again", last_scroll=last, now=101).kind == "repeat"
+    assert instant.match("agaın", last_scroll=last, now=101) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("RIGHT CLICK", instant.Intent("click", button="right")),
+        ("right\u00a0click", instant.Intent("click", button="right")),
+        ("Zoom In", instant.Intent("press", keys=("cmd", "="))),
+        ("Scroll Up Five Pages", instant.Intent("scroll", pages=-5.0)),
+    ],
+)
+def test_command_case_still_matches(text, expected):
+    assert instant.match(text, platform="macos") == expected
