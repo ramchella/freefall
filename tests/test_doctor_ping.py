@@ -84,3 +84,17 @@ def test_only_selected_adapter_replaces_its_default(monkeypatch):
     assert cli._ping_specs(cfg) == ["claude:chosen", cli.DEFAULT_PING_MODELS["gemini"]]
     monkeypatch.delenv("TEST_A")
     assert cli._ping_specs(cfg) == [cli.DEFAULT_PING_MODELS["gemini"]]
+
+
+def test_ping_failure_hides_a_proxy_password(monkeypatch):
+    # upstream #1340: a ping failure is scrubbed before doctor prints it.
+    import asyncio
+
+    class Boom:
+        async def stream(self, *_args, **_kwargs):
+            raise RuntimeError("via http://user:s3cret-pass@10.1.2.3:3128/v1")
+            yield ""
+
+    monkeypatch.setattr("freefall.providers.get_provider", lambda *_a, **_k: Boom())
+    ok, line = asyncio.run(cli._ping("gemini:x", Config()))
+    assert not ok and line.startswith("FAIL ") and "s3cret-pass" not in line
