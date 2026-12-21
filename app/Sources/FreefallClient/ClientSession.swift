@@ -288,6 +288,10 @@ public final class ClientSession {
     public func setHandsFree(_ on: Bool) {
         // An older brain would refuse an event it does not know.
         guard brainHandsFree == true else { handsFreeAudio.set(on: false); return }
+        // A push to talk recording kept for the on-device fallback must never be
+        // replayed as a hands-free request later (review): drop it either way.
+        talk.begin(keeping: false)
+        _ = talk.take()
         handsFreeAudio.set(on: on)
         refreshSpeakingSource()
         events.trace("handsfree.requested", ["on": String(on)])

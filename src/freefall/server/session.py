@@ -272,8 +272,8 @@ LIVE_TOOL_STOP_WAIT_S = 2.0
 
 # Longest push to talk transcribed (24 kHz PCM16 in the buffer); also DeepSeek's cap.
 MAX_TALK_S = 120
-# Hands-free utterances waiting while an earlier one is transcribed; more are dropped.
-HANDSFREE_QUEUE = 4
+# Hands-free keeps only the newest utterance waiting while one is transcribed.
+HANDSFREE_QUEUE = 1
 # After hands-free is turned off, audio this soon is the open mic's last chunks.
 HANDSFREE_STRAY_S = 0.5
 HANDSFREE_LOCAL_ONLY = (
@@ -905,9 +905,12 @@ class Session:
             return
         for seg in self.handsfree.feed(payload):
             end = self.now()
-            if len(self.handsfree_queue) >= HANDSFREE_QUEUE:
-                self.diag.refused("handsfree_queue_full")
-                continue
+            # Only the newest waiting utterance is kept (review): each new request would
+            # supersede the older ones anyway, and a "stop" said behind them must neither
+            # be the one dropped nor wait for them to run first.
+            while self.handsfree_queue:
+                _, _, _, dropped = self.handsfree_queue.popleft()
+                self.diag.refused("superseded_while_waiting", turn=dropped)
             turn = None
             if self.diag.enabled:
                 turn = self.diag.new_turn("hands_free", audio_ms=round(seg.total_s * 1000),

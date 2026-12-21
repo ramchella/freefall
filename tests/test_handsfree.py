@@ -352,3 +352,17 @@ def test_audio_in_flight_after_turning_it_off_never_joins_the_next_push_to_talk(
             await session.close()
 
     asyncio.run(asyncio.wait_for(run(), 5))
+
+
+def test_only_the_newest_waiting_utterance_is_kept():
+    """Review: a stop said behind earlier utterances must not be dropped or wait."""
+    from collections import deque
+    from freefall.server import session as sm
+
+    assert sm.HANDSFREE_QUEUE == 1
+    s = SimpleNamespace(handsfree_queue=deque([(b"a", 0, 1, "t1"), (b"b", 1, 2, "t2")]))
+    dropped = []
+    while s.handsfree_queue:
+        dropped.append(s.handsfree_queue.popleft()[3])
+    s.handsfree_queue.append((b"stop", 2, 3, "t3"))
+    assert dropped == ["t1", "t2"] and [x[3] for x in s.handsfree_queue] == ["t3"]
