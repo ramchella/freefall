@@ -262,6 +262,8 @@ jobs:
           python-version: "3.12"
       - name: No machine paths or personal emails in the tree
         run: make ci-leaks
+      - name: No merge conflict markers in any tracked text file (docs/ included)
+        run: make ci-conflicts
 
   dependency-review:
     name: dependency-review

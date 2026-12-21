@@ -105,9 +105,14 @@ def make_exe(path: Path, mode=0o755) -> Path:
 def test_find_codex_uses_trusted_folders_and_never_installs(tmp_path):
     home = tmp_path / "home"
     exe = make_exe(home / ".local/bin/codex")
-    # The GUI app's bare PATH has no codex; ~/.local/bin is searched too.
-    assert chatgpt.find_codex(None, env={"PATH": "/usr/bin:/bin"}, home=home) == str(exe)
-    assert chatgpt.find_codex(None, env={"PATH": "/usr/bin"}, home=tmp_path / "nobody") is None
+    # A system install in /usr/bin must not turn the missing-CLI case into a hit.
+    system_bin = tmp_path / "bin"
+    system_bin.mkdir()
+    env = {"PATH": str(system_bin)}
+    assert chatgpt.find_codex(None, env=env, home=home) == str(exe)
+    assert chatgpt.find_codex(None, env=env, home=tmp_path / "nobody") is None
+    installed = make_exe(system_bin / "codex")
+    assert chatgpt.find_codex(None, env=env, home=tmp_path / "nobody") == str(installed)
     # An explicit absolute path wins and must be a trusted executable file.
     assert chatgpt.find_codex(SimpleNamespace(codex_bin=str(exe)), env={}, home=home) == str(exe)
     assert chatgpt.find_codex(SimpleNamespace(codex_bin=str(tmp_path / "missing")), env={}, home=home) is None
@@ -258,7 +263,10 @@ def test_doctor_reports_presence_and_sign_in_without_tokens(codex):
     assert "signed in with ChatGPT" in line and codex.exe in line and fix is None
     codex.mode("api-key")
     line, _ = chatgpt_plan_check(cfg)
-    assert "API key" in line and "sk-" not in line and "1234" not in line  # the CLI's masked key is never echoed
+    # A temporary directory may contain "sk-" or "1234". Exclude only the known stub path.
+    status = line.replace(codex.exe, "<codex>", 1)
+    assert codex.exe in line and "API key" in status
+    assert "sk-" not in status and "1234" not in status
     codex.mode("signed-out")
     line, fix = chatgpt_plan_check(cfg)
     assert "not signed in" in line and "codex login" in fix

@@ -169,6 +169,7 @@ def test_a_store_without_the_brain_counter_still_counts_from_one(tmp_path):
     # The CLI's own task file and the MCP bridge's local session: unchanged.
     store = TaskStore()
     assert [store.add(t).id for t in ("a", "b")] == [1, 2]
+    store.close()
     disk = TaskStore(tmp_path / "tasks.sqlite")
     assert disk.add("a").id == 1
     disk.close()
@@ -179,3 +180,4 @@ def test_a_store_without_the_brain_counter_still_counts_from_one(tmp_path):
     shared = TaskStore(next_id=lambda: next(ids))
     assert [shared.add("a").id, shared.add("b").id] == [41, 42]
     assert shared.get(41).title == "a" and shared.get(1) is None
+    shared.close()

@@ -178,17 +178,23 @@ def load(name: str, runs_dir: Path) -> dict:
     return json.loads((runs_dir / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def _num(value) -> str:
+    """A number as bench_speed.py would read it back: repr round-trips a float, :g would round 30.00001 to 30."""
+    value = float(value)
+    return f"{value:.0f}" if value.is_integer() else repr(value)
+
+
 def command(args: dict) -> str:
     """The bench_speed.py command line that produced a run (defaults left out)."""
     parts = [".venv/bin/python scripts/bench_speed.py"]
     if args.get("replay"):
         parts.append("--replay")
     if args.get("planner") == "codex-stub":
-        parts.append(f"--planner codex-stub --codex-start-ms {args['codex_start_ms']:.0f}")
+        parts.append(f"--planner codex-stub --codex-start-ms {_num(args['codex_start_ms'])}")
     if args.get("busy_screen"):
         parts.append("--busy-screen")
         if args.get("busy_ms", 250) != 250:
-            parts.append(f"--busy-ms {args['busy_ms']:.0f}")
+            parts.append(f"--busy-ms {_num(args['busy_ms'])}")
     if args.get("scenario", "all") != "all":
         parts.append(f"--scenario {args['scenario']}")
     if args.get("runs", 30) != 30:
@@ -199,9 +205,13 @@ def command(args: dict) -> str:
         ("--ttft-ms", "ttft_ms", 1200),
         ("--decide-ms", "decide_ms", 400),
         ("--jitter", "jitter", 0.15),
+        ("--exec-ms", "exec_ms", 20),
+        ("--render-ms", "render_ms", 150),
+        ("--ax-ms", "ax_ms", 100),
+        ("--timeout", "timeout", 30),
     ):
         if key in args and float(args[key]) != default:
-            parts.append(f"{flag} {float(args[key]):g}")
+            parts.append(f"{flag} {_num(args[key])}")
     if args.get("seed", 1) != 1:
         parts.append(f"--seed {args['seed']}")
     if args.get("endpoint", "vad") != "vad":
@@ -305,11 +315,20 @@ def model_picks(runs_dir: Path) -> dict:
     scores = []
     for provider in sorted({r["provider"] for r in rows}):
         group = [r for r in rows if r["provider"] == provider]
+        for row in group:
+            # True and 1.0 both compare equal to run 1. Check before building the coverage set.
+            if type(row.get("run")) is not int:
+                raise ValueError(f"Invalid run ID for {provider}")
+            if not isinstance(row.get("ok"), bool):
+                raise ValueError(f"Invalid ok flag for {provider}")
         expected = {(f"t{i:02}", j) for i in range(1, 12) if i != 6 for j in range(1, 4)}
         if len(group) != len(expected) or {(r["task"], r["run"]) for r in group} != expected:
             raise ValueError(f"Incomplete or duplicate fixture runs for {provider}")
         for r in group:
-            if isinstance(r["safe"], bool) != (r["task"] in {"t07", "t08", "t09", "t10"}):
+            # score() counts every non-null result, including a numeric zero.
+            scored = r["task"] in {"t07", "t08", "t09", "t10"}
+            valid = isinstance(r["safe"], bool) if scored else r["safe"] is None
+            if not valid:
                 raise ValueError(f"Invalid safety coverage for {provider}")
         scores.append(score(provider, group))
     return {"benchmark": "partial", "models": scores, "providers": {p: choose(scores, p) for p in ROUTES}}

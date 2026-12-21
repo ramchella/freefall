@@ -5,7 +5,8 @@
 A release carries only the files below. The check fails when the folder holds
 any other file or a subfolder, holds no installer, or SHA256SUMS does not
 list exactly the other files with their SHA-256, so nothing else (README
-images, logs, build leftovers) can reach a release.
+images, logs, build leftovers) can reach a release. The Homebrew cask
+downloads the macOS DMG from the same release, so it needs that file too.
 """
 
 from __future__ import annotations
@@ -34,12 +35,19 @@ def problems(dist: Path) -> list[str]:
     names = {p.name for p in found if p.is_file()}
     if not names & set(INSTALLERS):
         out.append("no installer in the release")
+    if "freefall.rb" in names and "Freefall-macOS.dmg" not in names:
+        out.append("freefall.rb requires Freefall-macOS.dmg")
     if "SHA256SUMS" not in names:
         return out + ["SHA256SUMS is missing"]
     listed: dict[str, str] = {}
     for line in (dist / "SHA256SUMS").read_text().splitlines():
         digest, _, name = line.strip().partition(" ")
-        listed[name.strip().lstrip("*")] = digest
+        name = name.strip().lstrip("*")
+        if name in listed:
+            # The last line would win silently, and `shasum -c` still checks both.
+            out.append(f"SHA256SUMS lists {name} more than once")
+            continue
+        listed[name] = digest
     for name in sorted((names - {"SHA256SUMS"}) | set(listed)):
         if name not in listed:
             out.append(f"SHA256SUMS does not list {name}")

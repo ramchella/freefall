@@ -189,6 +189,18 @@ def install_paths(tables: dict[str, Table]) -> dict[str, str]:
     return found
 
 
+def _bin_on_path(value: str) -> bool:
+    # Match a whole PATH entry, not bin-old or bin\tools. The MSI property
+    # name is case-sensitive even though the Windows directory name is not.
+    root = "[INSTALLFOLDER]"
+    for entry in value.split(";"):
+        if entry.startswith('"') and entry.endswith('"'):
+            entry = entry[1:-1]
+        if entry.startswith(root) and entry[len(root) :].rstrip("\\/").lower() == "bin":
+            return True
+    return False
+
+
 def problems(tables: dict[str, Table]) -> list[str]:
     out = []
     paths = install_paths(tables)
@@ -213,10 +225,22 @@ def problems(tables: dict[str, Table]) -> list[str]:
             out.append("Shortcut table: no Start menu entry Freefall running freefall.cmd")
 
     if not any(
-        re.fullmatch(r"[=+!*-]*PATH", e.get("Name", ""), re.IGNORECASE) and "[INSTALLFOLDER]bin" in e.get("Value", "")
+        re.fullmatch(r"[=+!*-]*PATH", e.get("Name", ""), re.IGNORECASE) and _bin_on_path(e.get("Value", ""))
         for e in tables.get("Environment", [])
     ):
         out.append("Environment table: bin\\ is not added to PATH")
+
+    # A second row can overwrite PATH even when the launcher row above is correct.
+    # Freefall.wxs installs per machine and removes its addition on uninstall.
+    for row in tables.get("Environment", []):
+        match = re.fullmatch(r"([=+!*-]*)PATH", row.get("Name", ""), re.IGNORECASE)
+        if not match:
+            continue
+        parts = row.get("Value", "").split(";")
+        if sorted(match[1]) != sorted("=-*"):
+            out.append("Environment table: PATH must be set per machine and cleaned up on uninstall")
+        if len(parts) != 2 or parts.count("[~]") != 1 or not all(parts):
+            out.append("Environment table: extend PATH with [~];entry or entry;[~]")
 
     dialogs = {d["Dialog"] for d in tables.get("Dialog", [])}
     shown = {a["Action"] for a in tables.get("InstallUISequence", [])}

@@ -69,6 +69,30 @@ def test_a_run_file_change_shows_on_the_page(report, tmp_path):
     assert "1999-01-01" in page and "| search | " in page and "1234 / 1234" in page
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("ok", 0),
+        ("ok", 1),
+        ("ok", 2),
+        ("ok", "false"),
+        ("ok", None),
+        ("run", True),
+        ("run", 1.0),
+        ("run", []),
+    ],
+)
+def test_model_picks_rejects_mistyped_trial_fields(report, tmp_path, field, value):
+    rows = report.load("models/partial", report.RUNS)
+    row = next(r for r in rows if r["run"] == 1)
+    row[field] = value
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models/partial.json").write_text(json.dumps(rows), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=f"Invalid {field} "):
+        report.model_picks(tmp_path)
+
+
 def test_picks_match_fixture_and_provider_routes(report):
     data = json.loads(report.PICKS.read_text())
     assert data == report.model_picks(report.RUNS)
@@ -100,3 +124,34 @@ def test_check_rejects_drift_in_picks_alone(report, monkeypatch, tmp_path):
     assert report.main() == 1
     report.PICKS.write_text("{}")
     assert report.main() == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        dict(stt_ms=10, ttft_ms=50, decide_ms=15, jitter=0, exec_ms=0, render_ms=20.5, ax_ms=12, timeout=30.00001),
+        dict(stt_ms=300.00001, ttft_ms=1200.0001, decide_ms=400.00001, jitter=0.15000001),
+    ],
+)
+def test_the_rerun_command_keeps_non_default_timings(report, args):
+    """A rerun must reproduce the simulated timings exactly (upstream #856)."""
+    words = report.command(args).split()
+    for key, value in args.items():
+        flag = "--" + key.replace("_", "-")
+        assert words.count(flag) == 1, flag
+        assert float(words[words.index(flag) + 1]) == value
+
+
+@pytest.mark.parametrize(("start", "busy"), [("111.375", "98.75"), ("1500", "100")])
+def test_the_rerun_command_keeps_codex_and_busy_timings(report, start, busy):
+    args = dict(planner="codex-stub", codex_start_ms=float(start), busy_screen=True, busy_ms=float(busy))
+    words = report.command(args).split()
+    for flag, value in (("--codex-start-ms", start), ("--busy-ms", busy)):
+        assert words.count(flag) == 1
+        assert words[words.index(flag) + 1] == value
+
+
+def test_the_rerun_command_leaves_default_timings_out(report):
+    cmd = report.command(dict(stt_ms=300, ttft_ms=1200, decide_ms=400, jitter=0.15, exec_ms=20, render_ms=150,
+                              ax_ms=100, timeout=30))
+    assert "-ms" not in cmd and "--jitter" not in cmd and "--timeout" not in cmd

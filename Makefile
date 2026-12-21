@@ -85,6 +85,7 @@ clean:
 # These targets never write the installed app's brain path: `make venv` builds
 # .venv for tests only.
 CLIENTS := clients/Cargo.toml
+HOST_OS := $(shell uname -s)
 
 .PHONY: venv test-all test-brain test-protocol test-gate-parity test-lines-parity test-clients test-windows check-windows test-linux test-macos build-clients check-linux e2e-linux appimage-linux
 
@@ -104,14 +105,16 @@ venv:
 	@if [ ! -x $(PY) ]; then if command -v uv >/dev/null 2>&1; then uv venv --quiet --python ">=3.11" .venv; else python3 -m venv .venv; fi; fi
 	@if command -v uv >/dev/null 2>&1; then uv pip install --quiet --python $(PY) -e '.[dev]'; else $(PY) -m pip install --quiet --disable-pip-version-check -e '.[dev]'; fi
 
-test-all: test-brain test-macos test-clients
+test-all: test-brain $(if $(filter Darwin,$(HOST_OS)),test-macos) test-clients
 
 test-brain: venv
 	$(PY) -m pytest -p no:cacheprovider
 
 test-protocol: venv
 	$(PY) -m pytest -p no:cacheprovider tests/test_protocol_spec.py
+ifeq ($(HOST_OS),Darwin)
 	app/scripts/test.sh --filter ProtocolSpecTests
+endif
 	cargo test --locked --manifest-path $(CLIENTS) -p freefall-client-core --test spec
 	cargo test --locked --manifest-path $(CLIENTS) -p freefall-protocol --test spec
 
@@ -176,9 +179,17 @@ build-clients:
 TOOLS_BIN := .tools/bin
 TPY := .tools/venv/bin
 # The pinned toolchain's own folder first on PATH, so cargo, rustc, clippy and
-# rustfmt all come from it (a Homebrew Rust on PATH has no Windows std).
-TOOLCHAIN_BIN = $(dir $(shell rustup which --toolchain $(RUST_TOOLCHAIN) cargo))
-CARGO = PATH="$(TOOLCHAIN_BIN):$$PATH" cargo
+# rustfmt all come from it (a Homebrew Rust on PATH has no Windows std). The
+# folder is taken in the shell from a quoted variable, because make's dir()
+# splits its argument on whitespace: a toolchain under a path with a space in it
+# lost the first word of that path. ${t%cargo} drops the executable and keeps
+# every space. When rustup or the pinned toolchain is missing the variable is
+# empty, and an empty entry on PATH is the current folder: a file named cargo in
+# a checkout would run. So the prefix is only added when there is a path to add,
+# and CARGO stops with the install line instead of resolving something else.
+TOOLCHAIN_CARGO := $(shell rustup which --toolchain $(RUST_TOOLCHAIN) cargo 2>/dev/null)
+TOOLCHAIN_ENV = $(if $(TOOLCHAIN_CARGO),PATH="$$(t='$(TOOLCHAIN_CARGO)'; printf '%s' "$${t%cargo}"):$$PATH" ,)
+CARGO = $(if $(TOOLCHAIN_CARGO),$(TOOLCHAIN_ENV)cargo,$(error no pinned Rust toolchain: run rustup toolchain install $(RUST_TOOLCHAIN) --profile minimal --component clippy --component rustfmt --no-self-update))
 # Line coverage of the brain on macOS was 81.11% on 15 Dec 2026; the floor
 # sits one point under it. Raise it when coverage goes up, never lower it.
 # Linux and Windows skip the macOS-only modules, so they report coverage
@@ -222,8 +233,13 @@ ci-style: tools-python venv
 	$(TPY)/ruff format --check .
 	$(CARGO) fmt --manifest-path $(CLIENTS) --all --check
 
+# The count is report only, but a mypy that could not run (exit 2 or more, or
+# killed by a signal) fails: "0 error(s)" for a run that never happened is wrong.
 ci-types: tools-python venv
-	@n=$$($(TPY)/mypy --python-executable $(PY) 2>&1 | grep -c ': error:' || true); \
+	@out=$$($(TPY)/mypy --python-executable $(PY) 2>&1); rc=$$?; \
+		if [ $$rc -gt 1 ]; then printf '%s\n' "$$out" | tail -n 20; \
+			echo "mypy did not run (exit $$rc), so its error count means nothing"; exit 1; fi; \
+		n=$$(printf '%s\n' "$$out" | grep -c ': error:'); \
 		echo "mypy (report only, not a gate yet): $$n error(s) in src/"
 
 # The protocol schema is valid JSON Schema and every example in it validates,
@@ -269,15 +285,19 @@ ci-secrets: tools-gitleaks
 	$(TOOLS_BIN)/gitleaks detect --source . --no-banner --redact --exit-code 1
 
 # Known vulnerabilities: every exact Python pin (pyproject.toml, all platforms
-# and extras), the DMG's hashed brain lock, the CI tools' lock; then RustSec
-# advisories, licenses and sources (crates.io only) with cargo-deny.
+# and extras), the DMG's and the MSI's hashed brain locks, the CI tools' lock;
+# then RustSec advisories, licenses and sources (crates.io only) with cargo-deny.
+# A brain lock that is missing fails here instead of being skipped in silence.
+BRAIN_LOCKS := scripts/brain-lock.txt scripts/brain-lock-windows.txt
+
 ci-deps: tools-python tools-cargo-deny
-	$(TPY)/python scripts/ci/gate.py pins --out .scratch/ci/pins.txt
-	$(TPY)/pip-audit --strict --progress-spinner off --no-deps --disable-pip -r .scratch/ci/pins.txt
-	@if [ -f scripts/brain-lock.txt ]; then \
-		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/brain-lock.txt; fi
+	$(TPY)/python scripts/ci/gate.py pins --audit
+	@for lock in $(BRAIN_LOCKS); do \
+		[ -f "$$lock" ] || { echo "$$lock is missing: the audit would skip it"; exit 1; }; \
+		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r "$$lock" || exit 1; \
+	done
 	$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/ci/requirements-tools.txt
-	PATH="$(TOOLCHAIN_BIN):$$PATH" $(TOOLS_BIN)/cargo-deny --manifest-path $(CLIENTS) --locked check
+	$(TOOLCHAIN_ENV)$(TOOLS_BIN)/cargo-deny --manifest-path $(CLIENTS) --locked check
 
 # Workflows: actionlint, zizmor, and our policy (no pull_request_target,
 # actions pinned by commit, read-only token by default, a timeout on every

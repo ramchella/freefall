@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Small checks of the CI gate (make ci) that no off-the-shelf tool does. Stdlib only.
 
-    python3 scripts/ci/gate.py pins [--out FILE]   every Python dependency is pinned exactly;
-                                                   writes them (markers dropped) for pip-audit
-    python3 scripts/ci/gate.py leaks               no machine paths or personal emails in tracked text files
+    python3 scripts/ci/gate.py pins [--out FILE] [--audit]
+                                                   check exact pins, optionally list or audit all versions
+    python3 scripts/ci/gate.py leaks               no machine paths or personal emails in tracked text files,
+                                                   the website under docs/ included
     python3 scripts/ci/gate.py conflicts           no merge conflict markers in any tracked text file
     python3 scripts/ci/gate.py workflows           workflow policy: no pull_request_target, actions
                                                    pinned by commit, read-only token by default,
-                                                   a timeout on every job, no continue-on-error
+                                                   no job-level write-all, a timeout on every job,
+                                                   no continue-on-error
 
 Exit code 0 when the check passes, 1 with one line per problem otherwise.
 """
@@ -18,7 +20,10 @@ import argparse
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
+from collections.abc import Iterator
+from itertools import zip_longest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -28,7 +33,17 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?==([A-Za-z0-9.+!-]+)$")
 
 
-def pins(out: Path | None) -> list[str]:
+def audit_batches(lines: list[str]) -> Iterator[list[str]]:
+    """pip-audit rejects two versions of one distribution in a single input."""
+    by_name: dict[str, list[str]] = {}
+    for line in lines:
+        name = re.sub(r"[-_.]+", "-", line.split("==")[0]).lower()
+        by_name.setdefault(name, []).append(line)
+    for batch in zip_longest(*by_name.values()):
+        yield [line for line in batch if line is not None]
+
+
+def pins(out: Path | None, *, audit: bool = False) -> list[str]:
     """Every requirement in pyproject.toml (runtime, build and every extra) must be `name==version`."""
     data = tomllib.loads((ROOT / "pyproject.toml").read_text())
     reqs = list(data["project"].get("dependencies", []))
@@ -48,25 +63,70 @@ def pins(out: Path | None) -> list[str]:
     if out and not problems:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text("".join(line + "\n" for line in sorted(lines, key=str.lower)))
+    if audit and not problems:
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp) / "pins.txt"
+            cmd = [
+                sys.executable,
+                "-m",
+                "pip_audit",
+                "--strict",
+                "--progress-spinner",
+                "off",
+                "--no-deps",
+                "--disable-pip",
+            ]
+            for batch in audit_batches(lines):
+                req.write_text("\n".join(batch) + "\n", encoding="utf-8")
+                if subprocess.run([*cmd, "-r", str(req)]).returncode:
+                    problems.append("pip-audit failed for Python dependency pins")
+                    break
     return problems
 
 
 # ---------------------------------------------------------------- leaks
 # A home folder of a real machine, and an email that is not a placeholder or
 # a GitHub noreply address. The same rules the public tree is exported under.
+# Three things that look like a home folder are not one: a path inside a URL
+# (https://host/home/alice is a page, not a folder), the CI runners' own homes
+# (/Users/runner, /home/runner; runneradmin is exempt for the same reason), and
+# anything under Shared. A Windows path is one whatever the case of its drive
+# letter and whichever way its slashes lean.
 MACHINE_PATH = re.compile(
-    r"/Users/(?!Shared\b)[A-Za-z0-9._-]+|/home/[a-z][a-z0-9._-]+|[A-Z]:\\{1,2}Users\\{1,2}(?!runneradmin\b)\w+"
+    r"(?<![\w:])/(?:Users/(?!Shared\b|runner\b)[A-Za-z0-9._-]+|home/(?!runner\b)[a-z][a-z0-9._-]+)"
+    r"|(?<!\w)[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}(?!runneradmin\b)\w+"
 )
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z][\w.-]*")
-EMAIL_OK = re.compile(r"@(example\.(com|org|net)|users\.noreply\.github\.com)$")
-SKIP_DIRS = ("docs/",)  # the website: generated from a template the export already scanned
+# The addresses that are nobody's: the placeholders, GitHub's noreply ones, and
+# the shared SSH clone user (`git clone git@github.com:owner/repo.git`), which is
+# a user name the host hands to everyone, not a person to write to.
+EMAIL_OK = re.compile(r"@(example\.(com|org|net)|users\.noreply\.github\.com)$|^git@github\.com$")
+_EMAIL_LOCAL_CHAR = re.compile(r"[\w.+-]")
 
 
-def tracked_text_files(skip: tuple[str, ...] = SKIP_DIRS) -> list[Path]:
+def _iter_emails(line: str):
+    """Yield non-overlapping EMAIL matches in linear time on long lines."""
+    if "@" not in line:
+        return
+    cursor = 0
+    pos = 0
+    while (at := line.find("@", pos)) != -1:
+        start = at
+        while start > cursor and _EMAIL_LOCAL_CHAR.match(line[start - 1]):
+            start -= 1
+        if start < at and (m := EMAIL.match(line, start)):
+            yield m
+            cursor = pos = m.end()
+        else:
+            pos = at + 1
+
+
+def tracked_text_files() -> list[Path]:
+    """Every tracked file that is not a symlink. The website under docs/ is one of them."""
     res = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True)
     files = []
     for rel in res.stdout.decode().split("\0"):
-        if not rel or (skip and rel.startswith(skip)):
+        if not rel:
             continue
         p = ROOT / rel
         if p.is_file() and not p.is_symlink():
@@ -74,18 +134,38 @@ def tracked_text_files(skip: tuple[str, ...] = SKIP_DIRS) -> list[Path]:
     return files
 
 
+def file_kind(data: bytes) -> str:
+    """What the tree scans can do with a file: read it, or say why they cannot.
+
+    'binary' holds a NUL byte and is not text (images, archives, fixtures).
+    'unreadable' is text in an encoding these scans do not read: skipping it
+    silently left a machine path in a Latin-1 file invisible to the scan.
+    """
+    if b"\0" in data:
+        return "binary"
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return "unreadable"
+    return "text"
+
+
 def leaks() -> list[str]:
     problems = []
     for p in tracked_text_files():
-        try:
-            text = p.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            continue  # binary
+        data = p.read_bytes()
+        kind = file_kind(data)
         rel = p.relative_to(ROOT)
+        if kind == "binary":
+            continue
+        if kind == "unreadable":
+            problems.append(f"{rel}: not UTF-8 and not binary, so the leak scan cannot read it")
+            continue
+        text = data.decode("utf-8")
         for i, line in enumerate(text.splitlines(), start=1):
             if MACHINE_PATH.search(line):
                 problems.append(f"{rel}:{i}: machine path: {line.strip()[:160]}")
-            for m in EMAIL.finditer(line):
+            for m in _iter_emails(line):
                 if not EMAIL_OK.search(m.group(0)):
                     problems.append(f"{rel}:{i}: email: {line.strip()[:160]}")
     return problems
@@ -110,12 +190,16 @@ def conflict_problems(text: str, rel: str) -> list[str]:
 def conflicts() -> list[str]:
     """Every tracked text file, the website under docs/ included."""
     problems = []
-    for p in tracked_text_files(skip=()):
-        try:
-            text = p.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            continue  # binary
-        problems += conflict_problems(text, str(p.relative_to(ROOT)))
+    for p in tracked_text_files():
+        data = p.read_bytes()
+        kind = file_kind(data)
+        rel = str(p.relative_to(ROOT))
+        if kind == "binary":
+            continue
+        if kind == "unreadable":
+            problems.append(f"{rel}: not UTF-8 and not binary, so the conflict scan cannot read it")
+            continue
+        problems += conflict_problems(data.decode("utf-8"), rel)
     return problems
 
 
@@ -125,6 +209,16 @@ PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
 JOB_KEY = re.compile(r"^  ([A-Za-z_][\w-]*)\s*:(?:\s*(?:#.*)?)$")
 READ_ONLY = re.compile(r"^permissions:\s*(\{\s*\}|read-all)?\s*$")
+# A job may ask for the scopes it needs (the release job takes contents: write);
+# `write-all` hands every scope to the job, which is the opposite of the
+# read-only token the policy starts from. The top-level spelling is caught by
+# READ_ONLY; this one only looks at a job's own block, which is every indented
+# `permissions:` line outside a script (see BLOCK_SCALAR).
+JOB_WRITE_ALL = re.compile(r"^\s+permissions:\s*write-all\s*(?:#.*)?$")
+# `run: |` and the other block scalars: their lines are script, not YAML, so a
+# policy check must not read them. A workflow may quote the forbidden spelling
+# in a message it prints.
+BLOCK_SCALAR = re.compile(r"^(\s*)(?:-\s+)?[\w-]+:\s*[|>][-+0-9]*\s*(?:#.*)?$")
 
 
 def workflow_problems(path: Path) -> list[str]:
@@ -134,13 +228,23 @@ def workflow_problems(path: Path) -> list[str]:
     top_perms: list[str] | None = None
     jobs: dict[str, list[str]] = {}
     section, job = None, None
+    block: int | None = None  # indent of a `run: |` block being read
     for i, line in enumerate(lines, start=1):
+        if block is not None:
+            if not line.strip() or len(line) - len(line.lstrip()) > block:
+                continue  # a line of the script, not a workflow setting
+            block = None
         if line.strip().startswith("#") or not line.strip():
             continue
+        scalar = BLOCK_SCALAR.match(line)
+        if scalar:
+            block = len(scalar.group(1))
         if "pull_request_target" in line:
             problems.append(f"{rel}:{i}: pull_request_target is not allowed")
         if re.match(r"^\s*continue-on-error:", line):
             problems.append(f"{rel}:{i}: continue-on-error is not allowed (skip the one test instead)")
+        if JOB_WRITE_ALL.match(line):
+            problems.append(f"{rel}:{i}: permissions: write-all is not allowed in a job (name the scopes it needs)")
         m = USES.match(line)
         if m and not m.group(1).startswith("./") and not PINNED.match(m.group(1)):
             problems.append(f"{rel}:{i}: action not pinned by full commit SHA: {m.group(1)}")
@@ -187,12 +291,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pins")
     p.add_argument("--out", type=Path)
+    p.add_argument("--audit", action="store_true")
     sub.add_parser("leaks")
     sub.add_parser("conflicts")
     sub.add_parser("workflows")
     args = ap.parse_args(argv)
     if args.cmd == "pins":
-        problems = pins(args.out)
+        problems = pins(args.out, audit=args.audit)
     elif args.cmd == "leaks":
         problems = leaks()
     elif args.cmd == "conflicts":

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -64,11 +66,49 @@ def test_a_clean_workflow_passes(gate, tmp_path):
         (("  contents: read", "  contents: write"), "top-level permissions must be read-only"),
         (("permissions:\n  contents: read\n", ""), "no top-level permissions"),
         (("    timeout-minutes: 5\n", "    timeout-minutes: 5\n    continue-on-error: true\n"), "continue-on-error"),
+        (
+            ("    timeout-minutes: 5\n", "    timeout-minutes: 5\n    permissions: write-all\n"),
+            "permissions: write-all is not allowed in a job",
+        ),
     ],
 )
 def test_each_policy_rule_is_enforced(gate, tmp_path, change, expected):
     problems = problems_of(gate, tmp_path, GOOD.replace(*change))
     assert any(expected in p for p in problems), problems
+
+
+def test_a_job_may_name_the_scopes_it_needs(gate, tmp_path):
+    """Code scanning and the release ask for the write scopes they need at job
+    level; the blanket write-all is what the policy refuses."""
+    text = GOOD.replace(
+        "    timeout-minutes: 5\n",
+        "    timeout-minutes: 5\n    permissions:\n      contents: write\n      id-token: write\n",
+    )
+    assert problems_of(gate, tmp_path, text) == []
+
+
+def test_a_run_block_may_quote_the_forbidden_spelling(gate, tmp_path):
+    """A script that prints an example is not a workflow setting. The check reads
+    the YAML, not the inside of a `run: |` block, so a workflow that explains the
+    policy in a message it prints still passes."""
+    text = GOOD.replace(
+        "      - run: echo ok\n",
+        "      - run: |\n"
+        "          cat <<'YAML' > example.yml\n"
+        "          permissions: write-all\n"
+        "          continue-on-error: true\n"
+        "          YAML\n",
+    )
+    assert problems_of(gate, tmp_path, text) == []
+
+
+def test_the_same_words_outside_a_script_are_still_refused(gate, tmp_path):
+    """The control above only passes because the words are inside the script."""
+    text = GOOD.replace(
+        "    timeout-minutes: 5\n",
+        "    timeout-minutes: 5\n    permissions: write-all\n",
+    )
+    assert "permissions: write-all is not allowed in a job" in " ".join(problems_of(gate, tmp_path, text))
 
 
 def test_local_actions_need_no_pin(gate, tmp_path):
@@ -93,6 +133,23 @@ def test_every_python_dependency_is_pinned_exactly(gate, tmp_path):
     assert lines and all("==" in line and ";" not in line for line in lines)
 
 
+def test_audit_checks_each_platform_pin_separately_and_propagates_failure(gate, monkeypatch, tmp_path):
+    batches = []
+
+    def audit(cmd):
+        lines = Path(cmd[-1]).read_text().splitlines()
+        names = [line.split("==")[0] for line in lines]
+        assert len(names) == len(set(names))
+        batches.append(lines)
+        return subprocess.CompletedProcess(cmd, returncode=int(len(batches) == 2))
+
+    monkeypatch.setattr(gate.subprocess, "run", audit)
+    out = tmp_path / "pins.txt"
+    assert gate.main(["pins", "--audit", "--out", str(out)]) == 1
+    assert sorted(line for batch in batches for line in batch) == sorted(out.read_text().splitlines())
+    assert all(any(line.startswith("onnxruntime==") for line in batch) for batch in batches)
+
+
 def test_leak_patterns(gate):
     home = "/" + "Users/" + "someone/project"
     assert gate.MACHINE_PATH.search(home)
@@ -103,6 +160,27 @@ def test_leak_patterns(gate):
     for ok in ("a" + "@" + "example.com", "1+a" + "@" + "users.noreply.github.com"):
         assert gate.EMAIL_OK.search(gate.EMAIL.search(ok).group(0))
     assert not gate.EMAIL.search("cargo-deny" + "@" + "0.22.1")  # a version, not an address
+
+
+def test_iter_emails_matches_finditer_and_stays_linear(gate):
+    samples = [
+        "",
+        "no at sign here",
+        "@leading and trailing@",
+        "a" + "@" + "example.com " + "b" + "@" + "mail.test",
+        "a" + "@" + "b.co" + "!" + "c" + "@" + "d.org",
+        "a" + "@" + "b.co" + "@" + "d.org",
+        "x" * 200 + "@" + "not-a-domain " + "y" + "@" + "example.org",
+        "üser" + "@" + "mail.test",
+    ]
+    for s in samples:
+        expected = [(m.span(), m.group(0)) for m in gate.EMAIL.finditer(s)]
+        actual = [(m.span(), m.group(0)) for m in gate._iter_emails(s)]
+        assert actual == expected, s
+
+    # Long word run with @ and invalid domain must not backtrack quadratically.
+    long_line = "a" * 50_000 + "@invalid"
+    assert list(gate._iter_emails(long_line)) == []
 
 
 def test_conflict_markers_are_found(gate, tmp_path):
@@ -172,3 +250,109 @@ def test_a_job_key_written_plainly_still_needs_a_timeout(gate, tmp_path, key):
     text = GOOD.replace("  a:\n", key).replace("    timeout-minutes: 5\n", "")
     problems = problems_of(gate, tmp_path, text)
     assert any("job a has no timeout-minutes" in p for p in problems), problems
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "/" + "Users/" + "someone/project/x.py",
+        "cd /" + "home/alice/.ssh",
+        "file:///" + "home/alice/notes.md",
+        "C:\\" + "Users\\someone\\code",
+        "c:\\" + "Users\\someone\\code",  # Windows drive letters are case-insensitive
+        "D:\\" + "Users\\someone",
+        "C:/" + "Users/someone/code",
+    ],
+)
+def test_a_home_folder_is_found(gate, line):
+    assert gate.MACHINE_PATH.search(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "/" + "Users/Shared/x",  # a shared folder, not a person's
+        "/" + "Users/runner/work/freefall",  # the macOS CI runner's own home
+        "/" + "home/runner/work/freefall",  # the Linux CI runner's own home
+        "C:\\" + "Users\\runneradmin\\AppData",  # the Windows CI runner's own home
+        "https://docs.example.com/" + "home/alice/getting-started",  # a page, not a folder
+        "https://example.com/" + "Users/alice/profile",
+        "prefix/" + "home/alice",  # a relative path, not a home folder
+    ],
+)
+def test_what_looks_like_a_home_folder_but_is_not(gate, line):
+    assert not gate.MACHINE_PATH.search(line)
+
+
+def test_the_shared_ssh_clone_user_is_not_a_personal_email(gate):
+    """`git clone git@github.com:owner/repo.git` is in half the READMEs there are."""
+    line = "git clone git@github.com:owner/repo.git"
+    assert [m.group(0) for m in gate.EMAIL.finditer(line)] == ["git@github.com"]
+    assert gate.EMAIL_OK.search("git@github.com")
+    assert not gate.EMAIL_OK.search("someone" + "@" + "github.com")  # a person at that host still counts
+
+
+@pytest.mark.parametrize(
+    "line", ["C:/" + "Users/runneradmin/AppData", "c:/" + "Users/runneradmin", "C:\\" + "Users\\runneradmin"]
+)
+def test_the_windows_runner_home_is_not_a_home_folder(gate, line):
+    """The /Users/ half must not match inside C:/Users/runneradmin before the exclusion applies."""
+    assert not gate.MACHINE_PATH.search(line)
+
+
+# ---------------------------------------------------------------- tree scans
+# Both scans read every tracked text file, the website under docs/ included, and
+# they say so when a file cannot be read instead of skipping it in silence.
+GIT = shutil.which("git")
+needs_git = pytest.mark.skipif(GIT is None, reason="needs git")
+
+
+def tracked_repo(tmp_path, monkeypatch, gate, files):
+    """A throwaway repository with these files tracked, and gate.ROOT pointing at it."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name, data in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    subprocess.run([GIT, "init", "-q", str(repo)], check=True)
+    subprocess.run([GIT, "-C", str(repo), "add", "-A"], check=True)
+    monkeypatch.setattr(gate, "ROOT", repo)
+    return repo
+
+
+@needs_git
+def test_the_website_is_scanned_like_every_other_file(gate, tmp_path, monkeypatch):
+    """docs/ was skipped as generated; a personal path there was invisible to both scans."""
+    page = "docs/index.html"
+    home = "/" + "Users/" + "someone/project"
+    repo = tracked_repo(tmp_path, monkeypatch, gate, {page: f"<p>open {home}</p>\n".encode()})
+    # Both sides as posix paths: a Windows Path str() uses a backslash, and the
+    # diagnostic in the problem is built from a Path too.
+    assert page in [p.relative_to(repo).as_posix() for p in gate.tracked_text_files()]
+    problems = gate.leaks()
+    assert [Path(p.split(": ", 1)[0]).as_posix() for p in problems] == [f"{page}:1"]
+
+
+@needs_git
+def test_a_text_file_the_scan_cannot_read_is_reported(gate, tmp_path, monkeypatch):
+    """Latin-1 is text, and a machine path in it used to be skipped without a word."""
+    tracked_repo(tmp_path, monkeypatch, gate, {"notes.txt": b"caf\xe9\n"})
+    problems = gate.leaks()
+    assert len(problems) == 1 and "cannot read it" in problems[0]
+    conflicts = gate.conflicts()
+    assert len(conflicts) == 1 and "cannot read it" in conflicts[0]
+
+
+@needs_git
+def test_a_binary_file_is_still_skipped(gate, tmp_path, monkeypatch):
+    tracked_repo(tmp_path, monkeypatch, gate, {"logo.png": b"\x89PNG\x00\x01\x02"})
+    assert gate.leaks() == []
+    assert gate.conflicts() == []
+
+
+@needs_git
+def test_a_clean_tree_has_no_problems(gate, tmp_path, monkeypatch):
+    tracked_repo(tmp_path, monkeypatch, gate, {"README.md": b"nothing to see\n"})
+    assert gate.leaks() == []
+    assert gate.conflicts() == []

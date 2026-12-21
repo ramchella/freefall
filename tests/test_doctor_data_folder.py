@@ -32,7 +32,7 @@ def test_an_empty_folder_says_so(tmp_path):
 
 def test_every_store_is_listed_with_its_size(tmp_path):
     AppNotes.in_data_dir(tmp_path).add("Mail", "sign with Best, Sam")
-    Telemetry(str(tmp_path / "runs"), SessionClock())
+    Telemetry(str(tmp_path / "runs"), SessionClock()).close()
     (tmp_path / "catalog").mkdir()
     (tmp_path / "catalog" / "openrouter.json").write_text(json.dumps({"fetched_at": 1, "models": []}))
 
@@ -77,6 +77,10 @@ def test_a_folder_other_users_can_read_is_reported_as_shared(tmp_path):
 # On Windows chmod only sets a folder's read-only attribute, which Windows
 # ignores for folders: files can still be created there, so "writable" is right.
 @pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+@pytest.mark.skipif(
+    os.name != "nt" and os.geteuid() == 0,
+    reason="root writes through a 0500 folder, so the folder never looks read-only (Docker, some CI runners)",
+)
 def test_a_folder_that_cannot_be_written_is_reported(tmp_path):
     locked = tmp_path / "data"
     locked.mkdir()

@@ -88,6 +88,30 @@ def v020() -> dict:
     return t
 
 
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("=-*PATH", "[INSTALLFOLDER]bin"),
+        ("!-*PATH", "[~];[INSTALLFOLDER]bin"),
+        ("+-*PATH", "[INSTALLFOLDER]bin"),
+        ("=-PATH", "[~];[INSTALLFOLDER]bin"),
+        ("=*PATH", "[~];[INSTALLFOLDER]bin"),
+        ("=-*PATH", "[INSTALLFOLDER]bin;[~];extra"),
+    ],
+)
+def test_a_valid_path_row_cannot_hide_an_unsafe_one(name, value):
+    tables = good()
+    tables["Environment"].append({"Name": name, "Value": value})
+    assert any("PATH" in problem for problem in check_msi.problems(tables))
+
+
+def test_machine_path_can_be_prepended_with_prefixes_in_any_order():
+    tables = good()
+    tables["Environment"][0].update(Name="*-=Path", Value="[INSTALLFOLDER]bin;[~]")
+    tables["Environment"].append({"Name": "=-*OTHER", "Value": "unrelated"})
+    assert check_msi.problems(tables) == []
+
+
 def test_a_complete_package_passes():
     assert check_msi.problems(good()) == []
     paths = check_msi.install_paths(good())
@@ -129,6 +153,38 @@ def test_each_missing_piece_fails(change, needle):
     change(t)
     found = check_msi.problems(t)
     assert any(needle in p for p in found), found
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "[~];[INSTALLFOLDER]bin-old",
+        r"[~];[INSTALLFOLDER]bin\tools",
+        "prefix[INSTALLFOLDER]bin;[~]",
+        "[~];[installfolder]bin",  # MSI property names are case-sensitive.
+        "[~];[INSTALLFOLDER]bin-old;[INSTALLFOLDER]bin",  # Freefall adds one PATH entry, not two.
+    ],
+)
+def test_path_requires_the_bin_directory_as_a_whole_entry(value):
+    t = good()
+    t["Environment"][0]["Value"] = value
+    t["Environment"].append({"Name": "=-*OTHER", "Value": "[INSTALLFOLDER]bin"})
+    assert any("PATH" in problem for problem in check_msi.problems(t))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "[INSTALLFOLDER]bin;[~]",
+        "[~];[INSTALLFOLDER]BIN",
+        "[~];[INSTALLFOLDER]bin\\",
+        '[~];"[INSTALLFOLDER]bin"',
+    ],
+)
+def test_path_accepts_the_bin_directory_among_other_entries(value):
+    t = good()
+    t["Environment"][0]["Value"] = value
+    assert check_msi.problems(t) == []
 
 
 def test_a_shortcut_to_the_file_key_and_a_dot_folder_pass():
@@ -182,22 +238,25 @@ def test_the_client_must_not_need_the_visual_cpp_runtime():
         check_msi.pe_imports(b"#!/bin/sh\n")
 
 
-def test_the_command_line_exits_1_and_names_the_dll(tmp_path):
-    exe = tmp_path / "freefall-windows.exe"
+@pytest.mark.parametrize("filename", ["freefall-windows.exe", "客户端.exe"])
+def test_the_command_line_exits_1_and_names_the_dll(tmp_path, filename):
+    exe = tmp_path / filename
     exe.write_bytes(pe(["kernel32.dll", "VCRUNTIME140.dll"]))
     done = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "scripts/ci/check_msi.py"), "imports", str(exe)],
+        [sys.executable, "-I", "-X", "utf8", str(ROOT / "scripts/ci/check_msi.py"), "imports", str(exe)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
-    assert done.returncode == 1 and "VCRUNTIME140.dll" in done.stderr
+    assert done.returncode == 1 and "VCRUNTIME140.dll" in done.stderr and exe.name in done.stderr
     exe.write_bytes(pe(["kernel32.dll"]))
     done = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "scripts/ci/check_msi.py"), "imports", str(exe)],
+        [sys.executable, "-I", "-X", "utf8", str(ROOT / "scripts/ci/check_msi.py"), "imports", str(exe)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
-    assert done.returncode == 0, done.stderr
+    assert done.returncode == 0 and exe.name in done.stdout, done.stderr
 
 
 def test_msiinfo_export_is_read_by_column_name(monkeypatch):

@@ -45,6 +45,18 @@ def test_one_installer_is_enough(tmp_path):
     assert release_files.problems(make(tmp_path / "dist", ["Freefall-macOS.dmg"])) == []
 
 
+@pytest.mark.parametrize("installer", ["Freefall-windows-x64.msi", "Freefall-linux-x86_64.AppImage"])
+def test_a_partial_release_cannot_ship_a_cask_without_its_dmg(tmp_path, installer):
+    assert release_files.problems(make(tmp_path / "plain", [installer])) == []
+    dist = make(tmp_path / "dist", [installer, "freefall.rb"])
+    assert release_files.problems(dist) == ["freefall.rb requires Freefall-macOS.dmg"]
+    assert release_files.main(["x", str(dist)]) == 1
+
+
+def test_the_cask_can_ship_with_just_its_dmg(tmp_path):
+    assert release_files.problems(make(tmp_path / "dist", ["Freefall-macOS.dmg", "freefall.rb"])) == []
+
+
 @pytest.mark.parametrize(
     "extra", ["freefall-logo-light.png", "freefall-hook-talk-small.gif", "build.log", "Freefall.dmg"]
 )
@@ -82,6 +94,15 @@ def test_sha256sums_must_match_the_files_exactly(tmp_path):
     dist = make(tmp_path / "d", RELEASE)
     (dist / "SHA256SUMS").unlink()
     assert "SHA256SUMS is missing" in release_files.problems(dist)
+
+
+def test_a_file_listed_twice_fails(tmp_path):
+    # A stale line before the right one would otherwise hide: the last line wins,
+    # and `shasum -c` still fails for whoever checks the release.
+    dist = make(tmp_path / "dist", RELEASE)
+    sums = (dist / "SHA256SUMS").read_text()
+    (dist / "SHA256SUMS").write_text(f"{'0' * 64}  Freefall-macOS.dmg\n" + sums)
+    assert "SHA256SUMS lists Freefall-macOS.dmg more than once" in release_files.problems(dist)
 
 
 def test_binary_mode_lines_are_read(tmp_path):
