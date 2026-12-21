@@ -146,7 +146,11 @@ public final class Executor {
             let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue ?? 0
             if owner == own, ownClickThrough.contains(number) || ownOverlays.contains(number) { continue }
             let rect = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
-            let overlay = owner != pid && ownerName.map(systemOverlayOwners.contains) == true
+            // Another Freefall build's full-screen overlay (Freefall.app next to
+            // Freefall Development) never takes clicks either: like the Dock's,
+            // it passes where the hit test reaches the target (sanity run: it
+            // refused every Drive click and scroll). Its pill still blocks.
+            let overlay = owner != pid && ownerName.map { systemOverlayOwners.contains($0) || (owner != own && isFreefallBuild($0)) } == true
                 && displays.contains { !$0.isEmpty && rect.contains($0) }
             out.append(StackedWindow(x: Double(rect.minX), y: Double(rect.minY), w: Double(rect.width), h: Double(rect.height),
                                      isTarget: owner == pid && owner != own, owner: ownerName,
@@ -155,6 +159,11 @@ public final class Executor {
         }
         return out
     }
+    /// "Freefall", "Freefall Development": the app names Freefall's builds run under.
+    static func isFreefallBuild(_ ownerName: String) -> Bool {
+        ownerName == "Freefall" || ownerName.hasPrefix("Freefall ")
+    }
+
     /// The `off_target_window` error line for the brain, plus a note for the
     /// user only. Another app's name never goes to the brain or a model: the
     /// error says just "blocked by another app's window", and the owner's name

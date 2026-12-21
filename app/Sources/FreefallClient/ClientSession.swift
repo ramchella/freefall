@@ -461,8 +461,13 @@ public final class ClientSession {
             let t = UserInputTap(clock: clock)
             t.tolerance = config.takeoverTolerance
             t.agentBusy = { [weak self] in self?.acceptsTakeover ?? false }
-            t.onDecision = { [weak self] d, _ in
-                DispatchQueue.main.async { self?.userInput(d) }
+            t.onDecision = { [weak self] d, input in
+                DispatchQueue.main.async {
+                    // What took over, by kind only (never which key): a halt
+                    // with scope user-input said nothing about its cause.
+                    if d != .ignore { self?.events.trace("client.takeover", ["input": input.kind.rawValue, "decision": "\(d)"]) }
+                    self?.userInput(d)
+                }
             }
             t.onEscape = { [weak self] in
                 DispatchQueue.main.async { self?.escapePressed() }

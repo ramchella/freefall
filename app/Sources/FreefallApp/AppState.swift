@@ -885,6 +885,10 @@ final class AppState: ObservableObject {
                 self.status = .unreachable(why)
                 self.failPending(why)
                 self.endLiveWithoutSession()
+                // Often a passing clash (a test run's brain): retry on the
+                // reconnect schedule, so our brain starts once the port is
+                // free (sanity run: "Not reachable" until the user acted).
+                self.recover(after: why)
             case .alreadyRunning:
                 self.brainNote = nil
                 self.openSession(at: url)
