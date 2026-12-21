@@ -6,6 +6,8 @@ reference makes every later small step look small too, so slow motion never
 reaches the target.
 """
 
+import pytest
+
 from freefall.point.gestures import Gesture, Lane
 from freefall.point.wire import Rect
 
@@ -25,3 +27,14 @@ def test_jitter_around_the_last_sent_point_is_still_dropped():
     assert lane.lines(Gesture("move", 0.5033, 0.5)) == []  # 1 px
     assert lane.lines(Gesture("move", 0.5, 0.5)) == []  # back to the sent point
     assert lane.cursor == (150, 100)
+
+
+@pytest.mark.parametrize("kind", ["click", "double", "right", "scroll"])
+def test_a_move_back_after_a_press_or_scroll_is_sent(kind):
+    # Upstream #452, #1865, #2299: a click, double, right click or scroll puts
+    # the pointer at its point, so a move back is measured from there.
+    lane = Lane(Rect(0, 0, 300, 200))
+    assert lane.lines(Gesture("move", 0, 0.5)) == ["move 0 100"]
+    assert lane.lines(Gesture(kind, 0.5, 0.5, ticks=1))
+    assert lane.cursor == (150, 100)
+    assert lane.lines(Gesture("move", 0, 0.5)) == ["move 0 100"]

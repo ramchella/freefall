@@ -145,14 +145,17 @@ class Lane:
             out.append(f"click {x} {y} right")
         elif g.kind == "scroll":
             out.append(f"scroll {x} {y} 0 {-g.ticks * SCROLL_PX}")
-        elif g.kind == "move":
+        if g.kind == "move":
             last = self.cursor
             if last is None or abs(last[0] - x) + abs(last[1] - y) >= MOVE_MIN_PX:
                 out.append(f"move {x} {y}")
-                # Only a sent move changes where the pointer really is; a
-                # dropped step must stay measured from the last one sent.
+                # A dropped step must stay measured from the last point
+                # the pointer was sent to.
                 self.cursor = (x, y)
         else:
+            # A click, double, right click or scroll puts the pointer at its
+            # point too (the client moves it there first), so a move back
+            # after one is measured from there.
             self.cursor = (x, y)
         self.sent.extend(out)
         return out
