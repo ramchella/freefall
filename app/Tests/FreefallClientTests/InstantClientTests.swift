@@ -351,4 +351,63 @@ import Testing
         let key = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
         #expect(UserInputTap.observe(.keyDown, key, time: 1)?.x == nil)
     }
+
+    /// Upstream #812, #2121: /Applications/Safari.app is a relative link into
+    /// the Safari cryptex and the running Safari reports the link's target.
+    @Test func aRelativeLinkedAppBundleMatchesItsRunningCopy() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let apps = dir.appendingPathComponent("Applications"), real = dir.appendingPathComponent("System/Safari.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: apps, withIntermediateDirectories: true)
+        let link = apps.appendingPathComponent("Safari.app")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(Executor.sameBundle(link, real))
+        #expect(Executor.sameBundle(URL(fileURLWithPath: link.path + "/"), real))
+        #expect(!Executor.sameBundle(link, dir.appendingPathComponent("System/Other.app")))
+    }
+
+    @Test func theFollowUpKeyGoesToTheSameProcessWhateverTheListingOrder() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = dir.appendingPathComponent("System/Safari.app"), link = dir.appendingPathComponent("Safari.app")
+        let copy = dir.appendingPathComponent("Copy.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "System/Safari.app")
+        try FileManager.default.createSymbolicLink(atPath: copy.path, withDestinationPath: "System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let running: [(bundle: URL?, pid: pid_t)] = [(real, 1), (link, 2)]
+        for apps in [running, running.reversed()] {
+            #expect(Executor.pickPID(link.path, apps) == 2)
+            #expect(Executor.pickPID(real.path, apps) == 1)
+            #expect(Executor.pickPID(copy.path, apps) == nil)
+        }
+        let ambiguous: [(bundle: URL?, pid: pid_t)] = [(real, 1), (real, 3)]
+        #expect(Executor.pickPID(link.path, ambiguous) == nil)
+        let single: [[(bundle: URL?, pid: pid_t)]] = [[(real, 1)], [(nil, 9), (real, 1)], [(real, 1), (nil, 9)]]
+        for apps in single {
+            #expect(Executor.pickPID(link.path, apps) == 1)
+        }
+    }
+
+    /// Through `open`: the key after a Background open of a linked bundle
+    /// goes to the running copy instead of failing with no_target_app.
+    @Test func aKeyAfterOpeningALinkedAppGoesToItsProcess() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = dir.appendingPathComponent("System/Safari.app"), link = dir.appendingPathComponent("Safari.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let poster = RecordingPoster()
+        let e = Executor(mode: .background, poster: poster)
+        e.preferAX = false
+        e.launchWait = 0.1
+        e.resolveOpen = { _ in .app(path: link.path) }
+        e.performOpen = { _, _ in nil }
+        let apps: [(bundle: URL?, pid: pid_t)] = [(nil, 9), (real, 1)]
+        e.runningPID = { Executor.pickPID($0, apps) }
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        let key = e.execute(.press(keys: ["7"]), mapping: nil)
+        #expect(key.ok && key.via == "pid-events")
+        #expect(!poster.log.isEmpty && poster.log.allSatisfy { $0.1 == .process(1) })
+    }
 }
