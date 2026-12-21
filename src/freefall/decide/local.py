@@ -165,7 +165,14 @@ def normalize(text: str) -> str:
     Ｓｅｎｄ, math 𝐒𝐞𝐧𝐝 and ligatures become Send; decomposed accents are
     composed), case folded (Paßwort becomes passwort) and invisible
     characters dropped."""
-    return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text)).casefold()
+    folded = unicodedata.normalize("NFKC", text)
+    # Every format character (Cf) is invisible, not only the ones listed in
+    # _INVISIBLE: the TAG block alone (U+E0020 to U+E007F) is 96 of them, so
+    # a page labelling its button "De<U+E0041>lete" renders Delete and used
+    # to read as a name the risk check had never seen (upstream #629, #2237).
+    if any(unicodedata.category(c) == "Cf" for c in folded):
+        folded = "".join(c for c in folded if unicodedata.category(c) != "Cf")
+    return _INVISIBLE.sub("", folded).casefold()
 
 
 def strip_marks(text: str) -> str:
