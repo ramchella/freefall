@@ -44,6 +44,7 @@ from ..commands import (
 )
 from ..decide import base as dq
 from ..decide.base import Decider
+from ..elements import MAX_TEXT as MAX_VALUE_CHARS
 from ..open_links import SCHEME
 from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply, verify_visible
 from ..diag import error_category
@@ -170,6 +171,37 @@ def same_field(a: dict | None, b: dict | None) -> bool:
         and isinstance(b, dict)
         and all(a.get(k) == b.get(k) for k in keys)
         and element_names(a) == element_names(b)
+    )
+
+
+# Typed-text guard: how far (frame pixels) a field may move or widen between
+# element tables and still be the field an earlier `type` went into. Height
+# is not compared: a text area grows with its text.
+SAME_PLACE_PX = 24
+# The user asked for the same text more than once ("type hello twice"): the
+# typed-text guard stays out of the way for that task.
+ASKS_REPEAT = re.compile(
+    r"\b(twice|thrice|again|repeat\w*"
+    r"|(\d+|two|three|four|five|six|seven|eight|nine|ten|several|multiple|many)\s+times)\b",
+    re.IGNORECASE,
+)
+TYPED_ALREADY = (
+    "Already typed {text} into {what}; the field now contains it. Do not type it again. If that was the "
+    "task, write done; otherwise go on with the next step."
+)
+
+
+def same_place(a: dict | None, b: dict | None) -> bool:
+    """Two element-table entries (from any two tables) for the same field:
+    the same role, title and label, and about the same place and width. Not
+    the table id or #N, which every new table may change."""
+    if not isinstance(a, dict) or not isinstance(b, dict) or a.get("role") != b.get("role"):
+        return False
+    if any(_plain_name(a.get(k)) != _plain_name(b.get(k)) for k in ("title", "label")):
+        return False
+    return all(
+        isinstance(a.get(k), int) and isinstance(b.get(k), int) and abs(a[k] - b[k]) <= SAME_PLACE_PX
+        for k in ("x", "y", "w")
     )
 
 
@@ -623,6 +655,16 @@ class Brain:
         self._focus_held: tuple[str, int, dict] | None = None
         self._focus_skips = 0  # this turn's lines skipped because their field already had focus
         self._focus_streak = 0  # turns in a row of nothing but such skipped lines
+        # Typed-text guard: (text, field) for each `type` or `type #N` that ran
+        # ok in this task (each task gets a new brain). The same text for the
+        # same field again is skipped while the newest table shows it there,
+        # and refused, ending the task, when the field's text cannot be read.
+        self._typed: list[tuple[str, dict]] = []
+        self._type_into: dict[int, dict | None] = {}  # plain `type` line -> the field planned to have focus
+        self._typed_skips: list[str] = []  # this turn's typing skipped as already there (summaries)
+        self._typed_refusal: str | None = None  # why a repeat was refused: the task ends after this turn
+        self._typed_streak = 0  # turns in a row of nothing but typing already there
+        self._readable_fields: list[dict] = []  # fields whose text a table showed in this task
 
     # ------------------------------------------------------------------ utils
     def _log(self, type_: str, **fields) -> None:
@@ -1015,6 +1057,8 @@ class Brain:
         v, a = cmd.verb, cmd.args
         held = frozenset(self._planned_held)
         app, focus_before = self._plan_app, self._focus
+        if v == "type":
+            self._type_into[id(cmd)] = focus_before  # where it types, for the typed-text guard
         out: list[dict | None] = []
         focus_key = (v == "press" and bool(set(a["keys"]) & FOCUS_KEYS)) or (v == "hold" and a.get("key") in FOCUS_KEYS)
         if v in ("click", "double") and "x" in a:
@@ -1434,9 +1478,27 @@ class Brain:
             return
         if "stroke_checked" not in timing.extra and self.skips_past_stroke_limit(cmd, timing, assessment):
             return
+        if self._typed_refusal is not None and cmd.verb in MUTATING:
+            # A repeat of typed text was refused and the task is ending: the
+            # rest of the turn was planned as if that text went in.
+            self._not_run(cmd)
+            if assessment is not None:
+                assessment.cancel()
+            await self.gate.finalize(cmd, Verdict("deny", "the task is ending"))
+            timing.dispatched_t = self.clock.now()
+            timing.extra["verdict"] = "deny"
+            timing.extra["repeat_skipped"] = True
+            self.confirmed.append(f"{cmd.as_written} (skipped: the task is ending)")
+            self.print(f"  SKIPPED {cmd.raw}: the task is ending")
+            self._finish_timing(timing)
+            return
+        typed_into = self._typing_into(cmd)
         repeated = cmd.verb in MUTATING and self._repeats(cmd)
         focused = self._presses_held_focus(cmd)  # first: its own feedback and end (_after_repeat)
-        if repeated or focused:
+        # The typed-text check comes before the generic repeat guard, so a stop says
+        # "already typed", not "no progress" (it never sends the line either way).
+        typed = None if focused else self._types_again(cmd, typed_into, frame)
+        if repeated or focused or typed:
             self._not_run(cmd)
             if assessment is not None:
                 assessment.cancel()
@@ -1453,10 +1515,32 @@ class Brain:
                     f"{cmd.as_written} (skipped: {self._focus_held[0]} already moved keyboard focus to {what}; "
                     "not sent again)"
                 )
+            elif typed:
+                text = quote(cmd.args["text"][:80])
+                what = element_describe(typed_into) if typed_into else "the field it went to"
+                if typed == "there":
+                    # The summary leaves the text out, as the stuck error does.
+                    self._typed_skips.append(f"the text is already in {what} (typed once, not typed again)")
+                    self.confirmed.append(
+                        f"{cmd.as_written} (skipped: already typed into {what}; the field now contains it)"
+                    )
+                    if (told := TYPED_ALREADY.format(text=text, what=what)) not in self.feedback:
+                        self.feedback.append(told)
+                else:
+                    self._typed_refusal = (
+                        f"did not type the same text into {what} again: it was already typed there in this task, "
+                        "and the field's text could not be read to check whether it is still there, so the task "
+                        "stopped rather than type it twice"
+                    )
+                    self.confirmed.append(
+                        f"{cmd.as_written} (refused: already typed once; the field could not be read)"
+                    )
             else:
                 self.confirmed.append(f"{cmd.as_written} (skipped: the same action already ran in the last two turns)")
-            self.print(f"  SKIPPED {cmd.raw}: {'focus already there' if focused else 'repeated'}")
-            self._log("repeat_skipped", line=cmd.raw, **({"reason": "focus_held"} if focused else {}))
+            reason = "focus already there" if focused else f"typed already ({typed})" if typed else "repeated"
+            self.print(f"  SKIPPED {cmd.raw}: {reason}")
+            extra = {"reason": "focus_held"} if focused else {"reason": f"typed_{typed}"} if typed else {}
+            self._log("repeat_skipped", line=cmd.raw, **extra)
             self._finish_timing(timing)
             return
         self._showed = True
@@ -1591,6 +1675,8 @@ class Brain:
             if cmd.verb in ("el_press", "el_focus") and cmd.args["element"].get("role") in FOCUS_FIELD_ROLES:
                 # Checked against the client's focus report next turn.
                 self._focus_pressed = (cmd.as_written, cmd.args["el"], cmd.args["element"])
+            if typed_into is not None and not self.cfg.dry_run:
+                self._typed.append((cmd.args["text"], typed_into, frame.seq))
         if mouse and res.error is None:
             self._held_at = hold_at if cmd.verb == "hold" else None
         elif cmd.verb == "release" and cmd.args.get("key") == "all" and res.error is None:
@@ -2193,6 +2279,65 @@ class Brain:
         el = cmd.args.get("element")
         return same_field(el, held[2]) and focus_is(self.client_focus(), el)
 
+    def _typing_into(self, cmd: Command) -> dict | None:
+        """The field a `type #N` or `type` line types into: its element, or
+        for plain typing the field the plan had focus in when the line was
+        planned (`_plan`; now, for a line dispatched without one). None when
+        not typing, or the field is unknown (no table, a pixel click on no
+        known field): the typed-text guard then leaves it alone."""
+        if cmd.verb == "el_type":
+            return cmd.args.get("element")
+        if cmd.verb != "type":
+            return None
+        el = self._type_into.pop(id(cmd), self._focus)
+        return el if isinstance(el, dict) and "x" in el else None
+
+    def _types_again(self, cmd: Command, into: dict | None, frame: Frame) -> str | None:
+        """Typed-text guard. The same text already typed ok into the same
+        field in this task (matched by role, name and place: each new table
+        may renumber it): "there" when the newest table shows the field's
+        text containing it (skip it), "unreadable" when that text cannot be
+        read (refuse it and end the task). None otherwise, also when the
+        field no longer holds the text (cleared or replaced: typing it again
+        is the task) and when the user asked for repeats ("type hello
+        twice"). A line typed twice was seen in Chrome: `type #16 "the blue
+        is easier to read"` on table e1, then the same on table e2 a turn
+        later, and the field read the text twice."""
+        if ASKS_REPEAT.search(getattr(self, "task", "") or ""):
+            return None
+        text = _plain_name(cmd.args.get("text"))
+        if into is None:
+            # Where a plain `type` lands is unknown (no focus known this turn). The same
+            # text already typed in this task is then refused, never sent blind: after a
+            # skip the plan's focus can be gone, and typing it "somewhere" doubled it.
+            same = cmd.verb in ("type", "el_type") and any(_plain_name(t) == text for t, _, _ in self._typed)
+            return "unreadable" if text and same else None
+        typed_at = [seq for t, el, seq in self._typed if _plain_name(t) == text and same_place(el, into)]
+        if not text or not typed_at:
+            return None
+        newest = self.elements.for_frame(frame.width, frame.height) if self.elements else None
+        tables = [t for t in (newest, self.table) if t is not None]
+        found = next(((t, el) for t in tables for el in t.elements.values() if same_place(el, into)), None)
+        if found is None:
+            return "unreadable"  # the field is not in the newest table: its text cannot be checked
+        table, field = found
+        value = field.get("value")
+        if not isinstance(value, str) or not value.strip():
+            # parse_table drops empty values, so no value means an empty field. It is
+            # typed again only when that table was read after the typing (a cleared
+            # field, review); a table from before it can just lag (AX values do), and
+            # typing again there is exactly the duplicate this guard exists to stop.
+            # Some apps never expose a field's text: then "empty" proves nothing and the
+            # repeat is refused, unless this field showed text earlier in the task.
+            fresh = getattr(table, "frame_seq", -1) > max(typed_at)
+            readable = any(same_place(el, into) for el in self._readable_fields)
+            return None if fresh and readable else "unreadable"
+        self._readable_fields.append(field)
+        if text in _plain_name(value):
+            return "there"
+        # Cut at the table's cap: the text may be past what was read.
+        return "unreadable" if len(value) >= MAX_VALUE_CHARS else None
+
     def _after_repeat(self, changes0: int | None, result: RunResult) -> bool:
         """After a turn: update the repeat streak, warn on the first repeat.
         True when the turn only tried to repeat itself again (every action
@@ -2241,6 +2386,20 @@ class Brain:
             self.feedback.append(FOCUS_SKIPPED.format(line=line, what=what))
             return False
         self._focus_streak = 0
+        if self._typed_skips and len(self._typed_skips) == len(acts):
+            # Nothing but text the newest table already shows in its field: typing
+            # it again would put it there twice (seen in Chrome: "the blue is easier
+            # to readthe blue is easier to read"). Not done by fiat (review): the
+            # planner is told and goes on; planned again, the task ends truthfully.
+            self._typed_streak += 1
+            if self._typed_streak >= FOCUS_REPEAT_TURNS:
+                result.status = "stuck"
+                result.summary = "Typed: " + "; ".join(self._typed_skips) + ". Stopped because the same typing kept being planned."
+                result.error = "the same text was planned again for a field that already contains it"
+                self._log("typed_repeat_stuck", turns=self._typed_streak)
+                return True
+            return False
+        self._typed_streak = 0
         if len(self._repeat_blocked) == len(acts):
             result.status = "stuck"
             result.error = ("skipped a third attempt at the same actions: " + "; ".join(self._repeat_blocked))[:300]
@@ -2621,6 +2780,7 @@ class Brain:
             self._stroke_capped = False
             self._turn_verbs = set()
             self._turn_actions, self._repeat_blocked, self._focus_skips = [], [], 0
+            self._typed_skips = []
             changes0 = getattr(self.ring, "changes", None)
             self._model_failed = False
             self._turn_commands = 0
@@ -2701,6 +2861,12 @@ class Brain:
             result.commands += n
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended
                 result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
+                break
+            if self._typed_refusal is not None:
+                # Typing text again that may already be in its field: stop
+                # rather than risk it going in twice.
+                result.status, result.error = "stuck", self._typed_refusal
+                self._log("typed_repeat_refused")
                 break
             if self.cfg.guide and self._showed and (self._done_summary is not None or not self._inspected):
                 # Answered (or nothing more to look at): the user acts next.
