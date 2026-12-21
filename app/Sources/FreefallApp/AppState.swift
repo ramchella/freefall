@@ -755,7 +755,7 @@ final class AppState: ObservableObject {
 
     /// What to say when the app uses a brain it did not start.
     var externalBrainNote: String {
-        let account = BrainLaunch.provider(named: provider).keyAccount
+        let account = BrainLaunch.provider(named: provider).keychainAccount
         return BrainLaunch.externalBrainNote(brainURL: brainURL, provider: provider,
                                              keySaved: account.map { KeychainStore.has(account: $0) } ?? false)
     }
@@ -784,8 +784,7 @@ final class AppState: ObservableObject {
 
     /// Writes the status file `freefall-client doctor` reads (no keys, no text).
     func recordStatus(_ permissions: InputReadiness.Permissions? = nil) {
-        let account = BrainLaunch.provider(named: provider).keyAccount
-        let key = account.map { keyIsSaved($0) ? "saved" : "missing" } ?? "not-needed"
+        let key = BrainLaunch.provider(named: provider).keyStatus(keySaved: keyIsSaved)
         recordReadiness(InputReadiness.Status(checkedAt: Date(), appPath: Bundle.main.bundlePath,
                                               permissions: permissions ?? currentPermissions(), provider: provider,
                                               modelKey: key, talkShortcutProblem: shortcutNote,
@@ -1155,7 +1154,13 @@ final class AppState: ObservableObject {
             self.voiceTrace.record("disconnected", ["why": String(why.prefix(80))])
             // A missing permission (Drive without Input Monitoring) is named
             // in the popover with a button to its switch, not only "Not reachable".
-            if let problem = InputReadiness.problem(disconnectedBecause: why) { self.brainNote = problem.full }
+            if let problem = InputReadiness.problem(disconnectedBecause: why) {
+                self.brainNote = problem.full
+            } else if !lost && !self.brain.running && self.brainNote == self.externalBrainNote {
+                // "Using the brain already running" is wrong once that brain
+                // (or another program on its port) refused the session.
+                self.brainNote = BrainLaunch.externalBrainFailedNote(brainURL: self.brainURL, error: why)
+            }
             self.status = .unreachable(why)
             // readiness.json (freefall doctor) must say so too, not only the popover (review).
             if why == InputReadiness.driveNeedsInputMonitoring { self.recordStatus() }

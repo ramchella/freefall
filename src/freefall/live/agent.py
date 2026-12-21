@@ -30,6 +30,7 @@ from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..instant import PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
 from ..platforms import resolve_platform
+from ..redact import redact
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
 from .resolve import Found, Resolver
@@ -544,7 +545,7 @@ class LiveAgent:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                self.metrics.errors.append(f"{type(exc).__name__}: {exc}"[:200])
+                self.metrics.errors.append(redact(f"{type(exc).__name__}: {exc}")[:200])
             if ev.kind == "closed":
                 if self.s.live is self:
                     await self.s.live_stop(disconnected=True)
@@ -764,7 +765,7 @@ class LiveAgent:
         elif ev.kind == "usage" and ev.usage:
             self.metrics.usage.add(ev.usage)
         elif ev.kind == "error":
-            self.metrics.errors.append(ev.text[:200])
+            self.metrics.errors.append(redact(ev.text)[:200])
             await self._diagnostic("provider_error", outcome="provider_reported_error")
 
     async def _barge_in(self) -> None:
@@ -967,7 +968,7 @@ class LiveAgent:
         try:
             await self.backend.send_tool_result(ev.call_id, ev.name, result)
         except Exception as exc:
-            self.metrics.errors.append(f"tool reply: {exc}"[:200])
+            self.metrics.errors.append(redact(f"tool reply: {exc}")[:200])
             self._diag("live.tool_reply_lost", call=ev.call_id, error=type(exc).__name__)
 
     def _ref(self, found: Found) -> str:

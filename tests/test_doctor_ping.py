@@ -203,3 +203,18 @@ def test_doctor_shows_the_display_argument_even_when_device_ids_are_reversed(doc
     assert "--display 2 (id 1): origin (-1280,0)" in output
     assert displays.pick_display(1) is monitors[0]
     assert displays.pick_display(2) is monitors[1]
+
+
+def test_ping_failure_scrubs_proxy_password_before_shortening(monkeypatch):
+    # upstream #293: a proxy URL's password must not reach doctor output, even
+    # when the error is long enough that shortening would split the URL.
+    import asyncio
+
+    def fail(*args):
+        raise RuntimeError("x" * 130 + " socks5://user:private/long-password@host:9")
+
+    monkeypatch.setattr("freefall.providers.get_provider", fail)
+    ok, message = asyncio.run(cli._ping("fake:demo", Config()))
+    assert not ok
+    # error_text scrubs, then cuts the URL to its scheme and host.
+    assert "private" not in message and "long-password" not in message

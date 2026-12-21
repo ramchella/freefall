@@ -108,7 +108,8 @@ class Lane:
                 # Only a sent move changes where the pointer really is; a
                 # dropped step must stay measured from the last one sent.
                 self.cursor = (x, y)
-        else:
+        if g.kind != "move":
+            # A click, double, right click or scroll moves the pointer there too.
             self.cursor = (x, y)
         self.sent.extend(out)
         return out

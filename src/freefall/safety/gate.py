@@ -1661,10 +1661,20 @@ TEXT_INPUT_ROLES = {"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", 
 SINGLE_LINE_ROLES = {"AXTextField", "AXSearchField", "AXComboBox", "field", "combobox"}
 # Browser address bars, by their exact identifier or exact accessible name,
 # never by a word in a label ("Email address" and "Search notes" are form
-# fields): Safari's and Firefox's identifiers, the Chromium browsers' name,
-# and Firefox's placeholder. Compared lowercase.
+# fields): Safari's and Firefox's identifiers, the Chromium browsers' name
+# in English and in the French and German and Spanish interfaces Chromium
+# ships, and Firefox's placeholder. Compared lowercase with a straight
+# apostrophe, since a client may report the French name with a curly one.
 ADDRESS_BAR_IDS = frozenset({"web_browser_address_and_search_field", "urlbar-input"})
-ADDRESS_BAR_NAMES = frozenset({"address and search bar", "search or enter address"})
+ADDRESS_BAR_NAMES = frozenset(
+    {
+        "address and search bar",
+        "search or enter address",
+        "barre d'adresse et de recherche",
+        "adress- und suchleiste",
+        "barra de direcciones y de búsqueda",
+    }
+)
 
 
 def presses_return(cmd: Command) -> bool:
@@ -1689,7 +1699,9 @@ def search_or_address_field(el: dict) -> bool:
     ident = el.get("id")
     if isinstance(ident, str) and ident.strip().lower() in ADDRESS_BAR_IDS:
         return True
-    return any(n.lower() in ADDRESS_BAR_NAMES for n in element_names(el))
+    return any(
+        n.lower().replace("\u2019", "'") in ADDRESS_BAR_NAMES for n in element_names(el)
+    )
 
 
 # Document and editor apps (macOS bundle ids, lowercase), where Return in a
@@ -1870,9 +1882,12 @@ def typing_focus(focus: object) -> bool:
 # the deny and agent rules. One record per session (TypedLine), so it spans
 # the session's tasks and direct commands, clicks and focus changes (the gate
 # cannot see what a click did to it); any Return ends it, also one in another
-# field. A lone Delete drops its last character. A caret move inside a line
-# being typed (arrows, Home/End, PageUp/Down) makes its Return ask, since text
-# typed next may land anywhere in it. Not seen: other erase keys, shell
+# field. A lone Delete drops its last character. A single printable key press
+# (`press m`, `press space`, `press shift+m`) adds its character; a shifted
+# key whose character depends on the keyboard layout (`press shift+1`) leaves
+# the line unread, so its Return asks (upstream #314). A caret move inside a
+# line being typed (arrows, Home/End, PageUp/Down) makes its Return ask, since
+# text typed next may land anywhere in it. Not seen: other erase keys, shell
 # continuation lines, history recall, pasted text (docs/safety.md). A line
 # longer than the cap keeps its tail and its Return asks.
 TYPED_LINE_CAP = 4000
@@ -1896,6 +1911,8 @@ class TypedLine:
     # A caret key moved text off the end of the line, so the reconstruction
     # no longer matches the field (see TYPED_LINE_DISTURBED_REASON).
     disturbed: bool = False
+    # A key press added a character the gate cannot name (upstream #314).
+    unread: bool = False
 
 
 def line_after(text: str) -> str | None:
@@ -2592,7 +2609,9 @@ class SafetyGate:
         """On a Return, the deny and agent rules on the whole line typed since
         the last one (with this line's own text, if it types the Return).
         Reads `typed_line` only, so calling it twice is the same."""
-        if not self.enters_line(cmd) or not (self.typed_line or self.typed_overflow or self.typed_disturbed):
+        if not self.enters_line(cmd) or not (
+            self.typed_line or self.typed_overflow or self.typed_disturbed or self.line.unread
+        ):
             return None
         typed = cmd.verb in TEXT_VERBS and not self.chords()
         line = self.typed_line + (cmd.args["text"] if typed else "")
@@ -2606,7 +2625,28 @@ class SafetyGate:
             # field: a dangerous command may be assembled out of order (a
             # tail typed, the caret sent home, the head typed). Fail safe.
             return Verdict("confirm", TYPED_LINE_DISTURBED_REASON)
+        if self.line.unread:
+            return Verdict("confirm", "a key pressed into the typed line gives a character the gate cannot read")
         return None
+
+    def pressed_char(self, cmd: Command) -> str | None:
+        """The character a lone key press types, "" when it types one the
+        gate cannot name (a shifted symbol, which depends on the layout), or
+        None when it types none (a named key, a chord)."""
+        if cmd.verb != "press" or self.chords():
+            return None
+        keys = [_unside(k) for k in cmd.args["keys"]]
+        shift = "shift" in self.held_keys()
+        if len(keys) == 2 and keys[0] == "shift":
+            keys, shift = keys[1:], True
+        if len(keys) != 1:
+            return None
+        key = {"space": " "}.get(keys[0], keys[0])
+        if len(key) != 1 or not key.isprintable():
+            return None
+        if not shift or key == " ":
+            return key
+        return key.upper() if key.isalpha() else ""
 
     def track_line(self, cmd: Command) -> None:
         """Update `typed_line` after a line that runs (command order)."""
@@ -2617,11 +2657,11 @@ class SafetyGate:
                 # A Return ended the line; what follows is a fresh line typed
                 # from its start, so it reconstructs faithfully again.
                 line = rest
-                self.typed_overflow = self.typed_disturbed = False
+                self.typed_overflow = self.typed_disturbed = self.line.unread = False
         elif self.enters_line(cmd):
             if not self.typed_line.endswith("\\"):
                 self.typed_line = ""
-                self.typed_overflow = self.typed_disturbed = False
+                self.typed_overflow = self.typed_disturbed = self.line.unread = False
                 return
             line = self.typed_line + "\n"  # a backslash continues the line
         elif self._moves_caret(cmd):
@@ -2634,6 +2674,9 @@ class SafetyGate:
             return
         elif cmd.verb == "press" and cmd.args["keys"] == ["delete"]:
             line = self.typed_line[:-1]
+        elif (ch := self.pressed_char(cmd)) is not None:
+            line = self.typed_line + ch
+            self.line.unread = self.line.unread or not ch
         else:
             return
         if len(line) > TYPED_LINE_CAP:
