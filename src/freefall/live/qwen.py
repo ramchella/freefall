@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import base64
 
+from ..config import realtime_ws_url
 from ..types import Frame
 from .openai import OpenAIRealtimeBackend
 
@@ -38,7 +39,7 @@ class QwenOmniBackend(OpenAIRealtimeBackend):
     function_call_event = "response.function_call_arguments.done"
 
     def url(self) -> str:
-        return self.base_url.replace("https://", "wss://", 1) + f"/realtime?model={self.model}"
+        return realtime_ws_url(self.base_url, self.model)
 
     def session_update(self, system: str, tools) -> dict:
         session = {
@@ -69,9 +70,12 @@ class QwenOmniBackend(OpenAIRealtimeBackend):
 
 
 def create(model: str, config, **kw) -> QwenOmniBackend:
-    return QwenOmniBackend(
+    backend = QwenOmniBackend(
         model or "qwen3.8-omni-flash-realtime",
         api_key=config.api_key("dashscope"),
         base_url=config.base_url("dashscope") or DEFAULT_BASE_URL,
         **kw,
     )
+    # live.state reports this name. The inherited "qwen-realtime" is not a Live provider spec.
+    backend.name = f"qwen:{backend.model}"
+    return backend

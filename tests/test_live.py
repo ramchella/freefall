@@ -203,6 +203,110 @@ def test_gemini_events_parsing():
     assert kinds[-1][0] == "closed"
 
 
+def _gemini_events(msgs):
+    b = GeminiLiveBackend(api_key="k")
+    b.session = StubGeminiSession(msgs)
+
+    async def run():
+        return [e async for e in b.events()]
+
+    return asyncio.run(run())
+
+
+def _heard(msgs):
+    return [(e.text, e.final) for e in _gemini_events(msgs) if e.kind == "transcript_in"]
+
+
+def test_gemini_final_transcript_is_the_whole_utterance():
+    # Google's own transcription test (#1807): "finished" marks the last piece.
+    said = [
+        {"serverContent": {"inputTranscription": {"text": "hello", "finished": False}}},
+        {"serverContent": {"inputTranscription": {"text": " world", "finished": True}}},
+    ]
+    assert _heard(said) == [("hello", False), ("hello world", True)]
+
+
+def test_gemini_final_transcript_with_no_text_closes_the_utterance():
+    said = [
+        {"serverContent": {"inputTranscription": {"text": "open"}}},
+        {"serverContent": {"inputTranscription": {"text": " mail"}}},
+        {"serverContent": {"inputTranscription": {"finished": True}}},
+        {"serverContent": {"inputTranscription": {"finished": True}}},
+    ]
+    assert _heard(said) == [("open", False), (" mail", False), ("open mail", True)]
+
+
+def test_gemini_utterances_never_run_together():
+    said = [
+        {"serverContent": {"inputTranscription": {"text": "one", "finished": True}}},
+        {"serverContent": {"inputTranscription": {"text": "two"}}},
+        {"voiceActivity": {"type": "ACTIVITY_START"}},
+        {"serverContent": {"inputTranscription": {"text": "three", "finished": True}}},
+    ]
+    finals = [text for text, final in _heard(said) if final]
+    assert finals == ["one", "three"]
+
+
+def test_gemini_words_sent_before_turn_complete_stay_in_the_caption():
+    # Input transcription has no guaranteed ordering with the other server
+    # messages (Live API reference): talking over the model, the first words
+    # can arrive before the interrupted turn's turnComplete.
+    said = [
+        {"serverContent": {"interrupted": True}},
+        {"serverContent": {"inputTranscription": {"text": "wait,"}}},
+        {"serverContent": {"turnComplete": True}},
+        {"serverContent": {"inputTranscription": {"text": " stop", "finished": True}}},
+    ]
+    finals = [text for text, final in _heard(said) if final]
+    assert finals == ["wait, stop"]
+
+
+def _live_captions(events):
+    """(text, final) of each user caption LiveAgent sends the app for these backend events."""
+
+    async def run():
+        s = Session(Config(provider="fake:scripted", decider="local", grounder=""), ws=AsyncMock())
+        agent = LiveAgent(s, FakeLiveBackend(), None, None)
+        try:
+            for ev in events:
+                if ev.kind in ("transcript_in", "turn_complete"):
+                    await agent._on_event(ev)
+        finally:
+            await s.close()
+        return [json.loads(c.args[0]) for c in s.ws.send.await_args_list]
+
+    return [
+        (e["data"]["text"], e["data"]["final"])
+        for e in asyncio.run(run())
+        if e["type"] == "live.transcript" and e["data"]["role"] == "user"
+    ]
+
+
+def test_live_agent_shows_the_whole_gemini_caption():
+    """The last caption the Mac overlay shows keeps the first word (#1807)."""
+    said = _gemini_events(
+        [
+            {"serverContent": {"inputTranscription": {"text": "hello", "finished": False}}},
+            {"serverContent": {"inputTranscription": {"text": " world", "finished": True}}},
+        ]
+    )
+    assert _live_captions(said) == [("hello", False), ("hello world", True)]
+
+
+def test_a_new_utterance_never_shows_the_last_ones_words():
+    """A final caption ends the utterance: the next partial starts a new caption,
+    even when no ACTIVITY_START comes in between."""
+    said = _gemini_events(
+        [
+            {"serverContent": {"inputTranscription": {"text": "上句。", "finished": True}}},
+            {"serverContent": {"turnComplete": True}},
+            {"serverContent": {"inputTranscription": {"text": "下"}}},
+            {"serverContent": {"inputTranscription": {"text": "句。", "finished": True}}},
+        ]
+    )
+    assert _live_captions(said) == [("上句。", True), ("下", False), ("下句。", True)]
+
+
 @pytest.mark.parametrize("backend", [GeminiLiveBackend, OpenAIRealtimeBackend])
 def test_live_uses_system_socks_proxy(backend, monkeypatch):
     from python_socks.async_.asyncio import Proxy
@@ -274,6 +378,11 @@ def test_openai_session_update_has_tools_and_vad():
     assert b.prefers_crops and b.max_fps <= 1
 
 
+def openai_sent_types(backend: OpenAIRealtimeBackend) -> list[str]:
+    """Event types written to the fake Realtime socket, in send order."""
+    return [json.loads(call.args[0])["type"] for call in backend._ws.send.await_args_list]
+
+
 def test_openai_dispatches_only_completed_function_calls():
     def call(call_id, status):
         fields = dict(call_id=call_id, name="say", arguments='{"text":"hello"}')
@@ -318,11 +427,162 @@ def test_openai_reports_a_failed_or_incomplete_response():
     ]
 
 
+def test_openai_defers_response_create_while_a_response_is_active():
+    """#1634: a fast tool result used to send response.create over the
+    response that asked for it -> conversation_already_has_active_response."""
+    from freefall.live.base import LiveEvent
+
+    async def run():
+        b = OpenAIRealtimeBackend(api_key="k")
+        b._ws = AsyncMock()
+        b._response_active = True  # the agent's events loop saw response.created
+        b._ws.recv = AsyncMock(
+            side_effect=map(json.dumps, [dict(type="response.done", response=dict(status="completed"))])
+        )
+        await b.send_tool_result("c1", "say", {"ok": True})
+        # While the response was active only the item went out, no create.
+        assert openai_sent_types(b) == ["conversation.item.create"]
+        events = b.events()
+        assert await anext(events) == LiveEvent("turn_complete")
+        await events.aclose()
+        # response.done flushed the queued create for the follow-up turn.
+        assert openai_sent_types(b) == ["conversation.item.create", "response.create"]
+
+    asyncio.run(run())
+
+
+def test_openai_a_rejected_create_becomes_the_queued_follow_up():
+    """#1634: a create racing a server-started response was reported as an
+    error and the follow-up turn dropped; it retries after response.done."""
+    from freefall.live.base import LiveEvent
+
+    async def run():
+        b = OpenAIRealtimeBackend(api_key="k")
+        b._ws = AsyncMock()
+        b._ws.recv = AsyncMock(
+            side_effect=map(
+                json.dumps,
+                [
+                    dict(type="error", error=dict(code="conversation_already_has_active_response")),
+                    dict(type="response.done", response=dict(status="completed")),
+                ],
+            )
+        )
+        await b.send_text("hi")  # optimistic: the server had already started one
+        assert openai_sent_types(b).count("response.create") == 1  # the racing create
+        events = b.events()
+        assert await anext(events) == LiveEvent("turn_complete")  # the race is not an error
+        await events.aclose()
+        assert openai_sent_types(b).count("response.create") == 2  # the retried follow-up
+
+    asyncio.run(run())
+
+
+def test_openai_two_requests_while_active_still_send_one_follow_up():
+    """#1634: several queued creates collapse into one deferred request."""
+    from freefall.live.base import LiveEvent
+
+    async def run():
+        b = OpenAIRealtimeBackend(api_key="k")
+        b._ws = AsyncMock()
+        b._response_active = True
+        b._ws.recv = AsyncMock(
+            side_effect=map(json.dumps, [dict(type="response.done", response=dict(status="completed"))])
+        )
+        await b.send_text("one")
+        await b.send_tool_result("c1", "act", {"ok": True})
+        await b.send_text("two")
+        assert "response.create" not in openai_sent_types(b)
+        events = b.events()
+        assert await anext(events) == LiveEvent("turn_complete")
+        await events.aclose()
+        assert openai_sent_types(b).count("response.create") == 1
+
+    asyncio.run(run())
+
+
+def test_openai_next_text_starts_a_response_after_a_create_that_never_completes():
+    """A create that never left, or was rejected with no completion, must not
+    leave the client thinking a response is still active. A genuine in-flight
+    response still keeps its follow-up queued until response.done."""
+    from freefall.live.base import LiveEvent
+
+    async def run():
+        creates = {"n": 0}
+
+        async def flaky_send(payload):
+            if json.loads(payload)["type"] == "response.create":
+                creates["n"] += 1
+                if creates["n"] == 1:
+                    raise OSError("send failed")
+
+        failed = OpenAIRealtimeBackend(api_key="k")
+        failed._ws = AsyncMock()
+        failed._ws.send = AsyncMock(side_effect=flaky_send)
+        with pytest.raises(OSError, match="send failed"):
+            await failed.send_text("first")
+        await failed.send_text("second")
+        # The failed create did not stick: the next text started a response.
+        assert openai_sent_types(failed).count("response.create") == 2
+
+        rejected = OpenAIRealtimeBackend(api_key="k")
+        rejected._ws = AsyncMock()
+        rejected._ws.recv = AsyncMock(
+            side_effect=map(
+                json.dumps,
+                [
+                    dict(type="error", error=dict(code="invalid_request_error")),
+                    dict(type="response.created"),
+                    dict(type="response.output_text.delta", delta="ok"),
+                    dict(type="response.done", response=dict(status="completed")),
+                ],
+            )
+        )
+        await rejected.send_text("hi")
+        assert openai_sent_types(rejected).count("response.create") == 1
+        events = rejected.events()
+        assert await anext(events) == LiveEvent("error", text="invalid_request_error")
+        await rejected.send_text("again")
+        # The rejection produced no completion, so this text starts a response.
+        assert openai_sent_types(rejected).count("response.create") == 2
+        assert await anext(events) == LiveEvent("transcript_out", text="ok")
+        await rejected.send_text("follow-up")
+        # A genuine active response still queues the follow-up.
+        assert openai_sent_types(rejected).count("response.create") == 2
+        assert await anext(events) == LiveEvent("turn_complete")
+        await events.aclose()
+        assert openai_sent_types(rejected).count("response.create") == 3
+
+    asyncio.run(run())
+
+
 def test_qwen_dispatches_on_arguments_done():
     b = QwenOmniBackend(api_key="k")
     call = dict(type="response.function_call_arguments.done", call_id="c1", name="say", arguments='{"text":"hi"}')
     b._ws = Mock(recv=AsyncMock(side_effect=[json.dumps(call)]))
     assert asyncio.run(anext(b.events())) == LiveEvent("tool_call", call_id="c1", name="say", args={"text": "hi"})
+
+
+def test_qwen_decodes_its_text_transcript_and_audio_events():
+    # DashScope uses the beta event names; the shared decoder used to drop them,
+    # so Qwen Live showed no reply text and played no audio.
+    b = QwenOmniBackend(api_key="k")
+    messages = [
+        dict(type="response.text.delta", delta="hi "),
+        dict(type="response.audio_transcript.delta", delta="there"),
+        dict(type="response.audio.delta", delta=base64.b64encode(b"\x01\x02").decode()),
+    ]
+    b._ws = Mock(recv=AsyncMock(side_effect=map(json.dumps, messages)))
+
+    async def run():
+        events = b.events()
+        return [await anext(events) for _ in messages]
+
+    assert asyncio.run(run()) == [
+        LiveEvent("transcript_out", text="hi "),
+        LiveEvent("transcript_out", text="there"),
+        LiveEvent("audio_out", audio=b"\x01\x02"),
+    ]
 
 
 @pytest.mark.parametrize(("limit", "expected"), [(1, "FFFFF"), (2, "FCFFC"), (3, "FCCFC")])
@@ -554,7 +814,8 @@ def test_provider_disconnect_releases_live_session_for_restart():
 
 @pytest.mark.parametrize("text", ["draft notes", "scroll down"])
 @pytest.mark.parametrize("disconnect", [False, True])
-def test_live_close_finishes_cancelled_delegate(monkeypatch, text, disconnect):
+@pytest.mark.parametrize("in_flight", [False, True])
+def test_live_close_finishes_cancelled_delegate(monkeypatch, text, disconnect, in_flight):
     from freefall.providers.fake import FakeProvider
 
     monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: FakeProvider(script="wait 100\n"))
@@ -576,17 +837,58 @@ def test_live_close_finishes_cancelled_delegate(monkeypatch, text, disconnect):
         try:
             await s.live_start()
             agent = s.live
-            await agent.tool_task("delegate", text)
-            await sent.wait()
+            assert (await agent.tool_task("delegate", text))["ok"]
+            # Without this wait, close runs before the job or its watcher gets a turn.
+            if in_flight:
+                await sent.wait()
             if disconnect:
                 await agent.backend.q.put(LiveEvent("closed"))
                 await agent.loops[0]
             else:
                 await s.live_stop()
             await asyncio.wait({s.job})
+            assert sent.is_set() == in_flight
             assert s.job.cancelled() and s.tasks.active() is None
-            assert states == ["active", "stopped"]
+            # Closed before the job's first step: no "active" update was ever sent.
+            assert states == (["active", "stopped"] if in_flight else ["stopped"])
             assert s.current is None and not s.turn_busy() and not s.pending
+            assert s.status == "Listening"
+        finally:
+            await s.close()
+
+    asyncio.run(asyncio.wait_for(run(), 2))
+
+
+@pytest.mark.parametrize(("text", "code"), [("draft notes", "timeout"), ("click", "instant")])
+def test_live_close_while_reporting_delegate_error(text, code):
+    # Upstream #947: Live closing while the job's error handler is still
+    # sending its reply left the task active and the label on Thinking.
+    async def run():
+        s, _ = local_session()
+        if code == "timeout":
+            s.fresh_after = s.ring.newest().t  # Time out waiting for a newer frame.
+            s.cfg.max_seconds = 0
+        # A click without a pointer fails before the first task update.
+        sending = asyncio.Event()
+        updates = []
+
+        async def emit(kind, **data):
+            if kind == "error" and data["code"] == code:
+                sending.set()
+                await asyncio.Event().wait()
+            elif kind == "task.updated":
+                updates.append(data)
+
+        s.local, s.ws, s.emit = False, object(), emit
+        try:
+            await s.live_start()
+            assert (await s.live.tool_task("delegate", text))["ok"]
+            await sending.wait()
+            await s.live_stop()
+            await asyncio.wait({s.job})
+            assert s.job.cancelled()
+            assert s.current is None and s.tasks.active() is None
+            assert [u["state"] for u in updates] == (["active", "stopped"] if code == "timeout" else ["stopped"])
             assert s.status == "Listening"
         finally:
             await s.close()
@@ -899,6 +1201,57 @@ def test_draw_tool_refuses_more_lines_than_it_runs():
     assert not result["ok"] and result["done"] == [] and "No lines ran" in result["error"]
 
 
+def test_draw_tool_judges_by_outcome_not_drawn_text():
+    """A drawn label reading "error" or "denied" was reported failed, so the
+    model drew it again; a held frame (nothing drawn) was reported ok."""
+
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            a = s.live
+            real_act = s.live_act
+            s.live_act = AsyncMock(side_effect=lambda lines: [f"{l} (ok)" for l in lines])
+            lbl = await a.tool_draw(['label 10 20 "Fix the error"'])
+            ans = await a.tool_draw(['answer "Access denied: check permissions"'])
+            s.live_act = AsyncMock(return_value=["busy: another action is running (task stop to cancel it)"])
+            busy = await a.tool_draw(["clear"])
+            s.live_act = real_act
+            s.note_frames_held("focused password field has no bounds")
+            held = await a.tool_draw(["circle 10 10 20"])
+            return lbl, ans, busy, held
+        finally:
+            await s.live_stop()
+
+    lbl, ans, busy, held = asyncio.run(run())
+    assert lbl["ok"] is True and ans["ok"] is True
+    assert busy["ok"] is False
+    assert held["ok"] is False and held["done"][0].startswith("held")
+
+
+def test_draw_tool_skips_when_act_denied_during_target_resolution():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        try:
+            a = s.live
+            real_find = a.resolver.find
+
+            async def find_with_deny(desc, **kw):
+                a.denials += 1
+                return await real_find(desc, **kw)
+
+            a.resolver.find = find_with_deny
+            s.live_act = AsyncMock()
+            res = await a.tool_draw(['circle @"Search button" 30'])
+            s.live_act.assert_not_awaited()
+            return res
+        finally:
+            await s.live_stop()
+
+    assert asyncio.run(run()) == {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
+
+
 def test_frame_pacing_fast_when_speaking_slow_when_idle():
     async def run():
         s, _ = local_session()
@@ -1120,6 +1473,17 @@ def test_grounder_follows_the_provider_coordinate_space():
     px = Stub("pixels", "click 500 500")
     assert asyncio.run(grounder(px).locate("Search", frame)) == (500, 500)
     assert "1000x800" in px.prompt
+
+    # A model may narrate before pointing at the target.
+    for verb in ("click", "double", "move"):
+        reply = f'say "Here is Search"\n{verb} 250 200'
+        assert asyncio.run(grounder(Stub("pixels", reply)).locate("Search", frame)) == (250, 200)
+        assert asyncio.run(grounder(Stub("norm1000", reply)).locate("Search", frame)) == (250, 160)
+
+    # A document scroll is anchored at the screen centre, not on the target, and
+    # a point after it refers to a screen not yet seen (upstream #1125).
+    for reply in ("scroll 500 400 0 100", "scroll 500 400 0 100\nclick 20 30"):
+        assert asyncio.run(grounder(Stub("pixels", reply)).locate("Search", frame)) is None
 
 
 def test_act_failed_ignores_words_inside_the_command():
@@ -1421,6 +1785,32 @@ def test_live_stop_tool_cancels_delegated_job_and_allows_followup():
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("previous", [None, 7.0])
+def test_denied_act_does_not_reset_the_screen_check_wait(monkeypatch, previous):
+    """Upstream #2536: a denied line never ran, so a later check must not wait
+    for a frame taken after it."""
+
+    async def run():
+        s, sent = live_confirm_session(monkeypatch)
+        s.clock.now = Mock(return_value=10.0)
+        agent = LiveAgent(s, FakeLiveBackend(), None, None)
+        agent.last_act_t = previous
+        try:
+            async with asyncio.timeout(3):
+                action = asyncio.create_task(agent.tool_act(["press tab"]))
+                ask = await next_of(sent, "confirm.request")
+                await s.receive(
+                    json.dumps(dict(type="confirm.reply", data=dict(confirm_id=ask["confirm_id"], approved=False)))
+                )
+                assert not (await action)["ok"] and agent.denials == 1
+                assert not s.acted
+                assert agent.last_act_t == previous
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
 def test_a_denied_live_act_drops_the_acts_and_draws_queued_behind_it(monkeypatch):
     async def run():
         s, sent = live_confirm_session(monkeypatch)
@@ -1553,6 +1943,54 @@ def test_stop_never_leaves_the_session_busy_when_its_caller_is_cancelled():
         await s.close()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("provider", "speak", "field", "expected"),
+    [
+        ("openai-realtime:gpt-realtime-2.1", True, "output_modalities", ["audio"]),
+        ("openai-realtime:gpt-realtime-2.1", False, "output_modalities", ["text"]),
+        ("qwen:qwen3.8-omni-flash-realtime", True, "modalities", ["text", "audio"]),
+        ("qwen:qwen3.8-omni-flash-realtime", False, "modalities", ["text"]),
+    ],
+)
+def test_live_start_asks_the_backend_for_voice_only_when_the_client_did(monkeypatch, provider, speak, field, expected):
+    """live.start speak:true never reached make_backend, so OpenAI Realtime and
+    Qwen were configured text-only and Live never talked back."""
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
+
+    async def fake_connect(self, system, tools):
+        return None
+
+    async def fake_events(self):
+        await asyncio.Event().wait()
+        yield LiveEvent("closed")
+
+    monkeypatch.setattr(OpenAIRealtimeBackend, "connect", fake_connect)
+    monkeypatch.setattr(OpenAIRealtimeBackend, "events", fake_events)
+
+    async def run():
+        cfg = Config(provider="fake:scripted", decider="local", live_provider=provider, grounder="")
+        s = Session(cfg, ws=AsyncMock())
+        s.owner = True
+        try:
+            await s.live_start(speak=speak)
+            assert s.live is not None
+            backend = s.live.backend
+            return backend.speak, backend.session_update("sys", [])["session"][field]
+        finally:
+            await s.close()
+
+    got_speak, modalities = asyncio.run(run())
+    assert got_speak is speak
+    assert modalities == expected
+
+
+def test_every_live_backend_accepts_the_speak_flag(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    for spec in ("fake:fixture", "gemini-live:gemini-live-1", "gemini-duplex:gemini-live-duplex-1"):
+        assert make_backend(spec, Config(), silence_ms=300, speak=True).name == spec
 
 
 def test_make_backend_specs():
@@ -1904,3 +2342,69 @@ def test_live_never_types_the_same_text_twice_for_one_spoken_request():
     assert first["ok"] and again["ok"] and later["ok"]
     assert "already typed" in again.get("note", "")
     assert seen == ['type "The blue layout is easier to read."'] * 2, seen
+
+
+def test_this_stays_a_stop_word_in_ax_matching():
+    # "this" used to be depluralised to "thi" before the stop-word filter, so
+    # it prefix-matched an unrelated control (upstream #1633, #2308).
+    from freefall.live.resolve import words
+
+    assert words("this buttons") == ["this", "button"]
+    save = dict(role="AXButton", title="Save", x=10, y=10, w=80, h=30)
+    think = dict(role="AXButton", title="Think", x=10, y=50, w=80, h=30)
+    third = dict(role="AXButton", title="Third Party", x=10, y=90, w=80, h=30)
+    assert match_ax("click this", [save, think]) is None
+    assert match_ax("this button", [think, save, third]) == match_ax("that button", [think, save, third])
+    assert match_ax("this button", [save])[0] is save
+
+
+@pytest.mark.parametrize("require_unique", [False, True])
+@pytest.mark.parametrize(
+    "target,near,name",
+    [
+        ("Save button", "Save As", "Save"),
+        ("the Reply button", "Reply All", "Reply"),
+        ("Print", "Printer", "Print"),
+        ("save to files button", "Save to Files and Close", "Save to Files"),
+    ],
+)
+def test_the_full_visible_name_beats_a_tied_partial_name(target, near, name, require_unique):
+    # "Save As" scored as high as "Save" for "Save button", and the tie went to
+    # the higher control (or, with a grounder, to a slower lookup) (upstream #789).
+    above = dict(role="AXButton", title=near, x=20, y=10, w=80, h=20)
+    exact = dict(role="AXButton", title=name, x=20, y=40, w=80, h=20)
+    for rows in ([above, exact], [exact, above]):
+        found = match_ax(target, rows, require_unique=require_unique)
+        assert found is not None and found[0] is exact
+
+
+def test_an_identifier_or_value_is_not_a_visible_name():
+    above = dict(role="AXButton", title="Schedule", id="send", value="Send", x=20, y=10, w=80, h=20)
+    exact = dict(role="AXButton", label="Send", x=20, y=40, w=80, h=20)
+    assert match_ax("Send button", [above, exact])[0] is exact
+
+
+def test_full_name_preference_keeps_layer_and_duplicate_rules():
+    behind = dict(role="AXButton", title="Save", x=20, y=10, w=80, h=20)
+    sheet = dict(behind, y=80, layer="sheet")
+    near = dict(behind, title="Save As", y=120, layer="sheet")
+    for rows in ([behind, sheet, near], [near, sheet, behind]):
+        assert match_ax("Save button", rows)[0] is sheet
+    twin = dict(behind, y=40)
+    assert match_ax("Save button", [twin, behind])[0] is behind  # unchanged: topmost of equals
+    assert match_ax("Save button", [twin, behind], require_unique=True) is None
+    assert match_ax("second Save button", [twin, behind, dict(near, layer=None)])[0] is twin
+
+
+def test_resolver_finds_the_full_name_through_ax_with_a_grounder():
+    async def run():
+        above = dict(role="AXButton", title="Save As", x=20, y=10, w=80, h=20)
+        exact = dict(role="AXButton", title="Save", x=20, y=40, w=80, h=20)
+        grounder = AsyncMock()
+        grounder.name = "stub"
+        resolver = Resolver(AsyncMock(return_value=[above, exact]), grounder, lambda: None)
+        found = await resolver.find("Save button", wait_s=0)
+        assert found is not None and (found.via, found.y) == ("ax", 50)
+        grounder.locate.assert_not_awaited()
+
+    asyncio.run(run())

@@ -64,9 +64,13 @@ ORDINALS = {
     "sixth": 6,
     "6th": 6,
     "seventh": 7,
+    "7th": 7,
     "eighth": 8,
+    "8th": 8,
     "ninth": 9,
+    "9th": 9,
     "tenth": 10,
+    "10th": 10,
     "last": -1,
 }
 STOP = {
@@ -117,7 +121,10 @@ def words(text: str) -> list[str]:
             continue
         if i > start:
             w = text[start:i]
-            out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
+            # Keep stop words whole: "this" depluralised to "thi" would slip past
+            # the STOP filter and prefix-match a control such as "Think".
+            stem = w not in STOP and len(w) > 3 and w.endswith("s") and not w.endswith("ss")
+            out.append(w[:-1] if stem else w)
         start = i + 1
     return out
 
@@ -146,14 +153,35 @@ def describe(c: dict) -> str:
     return f"{c.get('role', '')} '{name}'".strip()
 
 
+def placed(c: dict) -> bool:
+    """Whether `Resolver._found` can turn this row into a point.
+
+    `_found` reads `c["x"]`, `c["y"]`, `c["w"]` and `c["h"]` with no default
+    and does arithmetic on all four, so every one has to be there and be a
+    real number. A bool is an int in Python and is not a coordinate. A zero
+    or negative size is a row that is not on screen.
+    """
+    for k in ("x", "y", "w", "h"):
+        v = c.get(k)
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            return False
+    return c["w"] > 0 and c["h"] > 0
+
+
 def score_candidate(target_words: list[str], roles: set[str] | None, c: dict) -> float:
     cw = set(words(candidate_text(c)))
     if not target_words:
         s = 0.6 if roles else 0.0
     else:
-        hit = sum(
-            1 for w in target_words if w in cw or any(x.startswith(w) or w.startswith(x) for x in cw if len(x) > 2)
-        )
+        hit = 0
+        for w in target_words:
+            if w in cw:
+                hit += 1
+            elif w.isdecimal():
+                # "Invoice 12" must not select "Invoice 123" or another invoice by name alone.
+                return 0.0
+            elif any(x.startswith(w) or w.startswith(x) for x in cw if len(x) > 2):
+                hit += 1
         s = hit / len(target_words)
     role = c.get("role", "")
     if roles:
@@ -162,9 +190,26 @@ def score_candidate(target_words: list[str], roles: set[str] | None, c: dict) ->
         s *= 0.8
     elif role not in INTERACTIVE:
         s *= 0.6
-    if c.get("w", 1) <= 0 or c.get("h", 1) <= 0:
+    # A row that cannot be placed is no use, however well its text matches.
+    # Scoring one as though it had a positive size let a geometry-less
+    # duplicate beat the laid-out copy.
+    if not placed(c):
         s = 0.0
     return min(s, 1.0)
+
+
+def _content(toks: list[str], keep: list[str] | None = None) -> list[str]:
+    """The words that name a control, without filler, ordinals or role words."""
+    return [t for t in toks if (keep and t in keep) or (t not in STOP and t not in ORDINALS and t not in ROLE_WORDS)]
+
+
+def _named(c: dict, content: list[str]) -> bool:
+    """Whether a visible name (not an identifier or value) is exactly `content`."""
+    return any(
+        _content(words(name), content) == content
+        for name in (c.get(k) for k in ("title", "label", "placeholder"))
+        if isinstance(name, str)
+    )
 
 
 def match_ax(
@@ -180,7 +225,7 @@ def match_ax(
     for t in toks:
         if t in ROLE_WORDS:
             roles = (roles or set()) | ROLE_WORDS[t]
-    content = [t for t in toks if t not in STOP and t not in ORDINALS and t not in ROLE_WORDS]
+    content = _content(toks)
     if roles == TEXT_ROLES:
         candidates = [c for c in candidates if c.get("role") in TEXT_ROLES]
         if not content and "to" in toks:
@@ -197,6 +242,10 @@ def match_ax(
         # controls at different locations need the chooser or a screenshot.
         rank = max((s, bool(c.get("layer"))) for s, c in scored)
         winners = [c for s, c in scored if (s, bool(c.get("layer"))) == rank]
+        if content and len(winners) > 1:
+            # "Save As" scores as high as "Save" for "Save button": prefer the
+            # control whose visible name is exactly what was said.
+            winners = [c for c in winners if _named(c, content)] or winners
         if require_unique and len({(c.get("x"), c.get("y"), c.get("w"), c.get("h")) for c in winners}) != 1:
             return None
         if roles == TEXT_ROLES and len(winners) > 1:
@@ -276,6 +325,11 @@ class ProviderGrounder:
             else:
                 p = parse_line(line, width=frame.width, height=frame.height)
             if isinstance(p, Command) and p.verb in POINTER and "x" in p.args:
+                if p.verb == "scroll":
+                    # A scroll anchor (Gemini's scroll_document uses the screen
+                    # centre) is not the target, and any point after it refers
+                    # to a screen we have not seen.
+                    return None
                 return int(p.args["x"]), int(p.args["y"])
         return None
 
@@ -322,7 +376,11 @@ class Resolver:
     async def _choose(self, target: str, cands: list[dict]) -> dict | None:
         from ..decide.base import Question
 
-        usable = [c for c in cands if c.get("w", 0) > 0 and c.get("h", 0) > 0][: self.max_choices]
+        # The same rule as the scorer: this tier returns its answer through
+        # `_found` too, and a row the question offers can be the one chosen.
+        # Checking the size alone let a row with a width and a height but no
+        # x or y be offered, picked, and then raise KeyError out of `find`.
+        usable = [c for c in cands if placed(c)][: self.max_choices]
         if not usable:
             return None
         # Reading order, numbered, so "second" and "below X" are answerable.

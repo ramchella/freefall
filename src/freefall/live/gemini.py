@@ -125,6 +125,15 @@ class GeminiLiveBackend:
 
     async def events(self) -> AsyncIterator[LiveEvent]:
         s = self.session
+        # Gemini sends the user's words in pieces, and `finished` marks the
+        # last piece, not the whole utterance. A final LiveEvent transcript is
+        # the whole utterance (as OpenAI Realtime sends it), so the pieces are
+        # kept here until the last one arrives (upstream #1807). Only
+        # `finished` and ACTIVITY_START end them, never turnComplete: input
+        # transcription has no guaranteed order with the other messages, so
+        # words spoken over the model can come before the interrupted turn's
+        # turnComplete.
+        heard = ""
         while True:
             try:
                 msg = await s.recv_message()
@@ -149,12 +158,21 @@ class GeminiLiveBackend:
                     yield LiveEvent("tool_cancel", args={"ids": ids})
             va = msg.get("voiceActivity")
             if isinstance(va, dict):
+                if va.get("type") == "ACTIVITY_START":
+                    heard = ""
                 yield LiveEvent("activity", active=va.get("type") == "ACTIVITY_START")
             sc = msg.get("serverContent")
             if isinstance(sc, dict):
                 tx = sc.get("inputTranscription")
-                if isinstance(tx, dict) and tx.get("text"):
-                    yield LiveEvent("transcript_in", text=tx["text"], final=bool(tx.get("finished")))
+                if isinstance(tx, dict):
+                    piece = tx.get("text") or ""
+                    heard += piece
+                    if tx.get("finished"):
+                        if heard:
+                            yield LiveEvent("transcript_in", text=heard, final=True)
+                        heard = ""
+                    elif piece:
+                        yield LiveEvent("transcript_in", text=piece)
                 # Text riding on the interrupted message is the tail of the
                 # reply just cut off. LiveAgent clears its reply on
                 # "interrupted", so yielding that tail after it would open the
@@ -195,6 +213,7 @@ class GeminiLiveBackend:
 
 
 def create(model: str, config, **kw) -> GeminiLiveBackend:
+    kw.pop("speak", None)  # the model always answers by voice; the agent decides what reaches the client
     return GeminiLiveBackend(
         model or "gemini-live-1",
         api_key=config.api_key("gemini"),

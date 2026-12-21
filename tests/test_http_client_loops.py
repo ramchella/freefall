@@ -10,6 +10,7 @@ import asyncio
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from freefall.config import realtime_ws_url
 from freefall.providers._http import _origin, aclose_all, client, post_json, sse_json, trusts_env
 
 
@@ -18,6 +19,14 @@ def test_trusts_env_is_false_only_for_loopback():
     assert not trusts_env("http://[::1]:8080/v1")
     assert trusts_env("https://api.openai.com/v1")
     assert trusts_env("https://localhost.example.com/v1")
+
+
+def test_realtime_url_maps_http_and_encodes_the_model():
+    assert realtime_ws_url("https://api.openai.com/v1", "gpt-realtime") == (
+        "wss://api.openai.com/v1/realtime?model=gpt-realtime"
+    )
+    assert realtime_ws_url("HTTP://127.0.0.1:9/v1", "a/b c") == "ws://127.0.0.1:9/v1/realtime?model=a%2Fb+c"
+    assert realtime_ws_url("wss://already.example/v1", "m").startswith("wss://already.example/v1/realtime?")
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -176,3 +185,27 @@ def test_the_user_agent_names_the_package_version():
     from freefall.providers._http import USER_AGENT
 
     assert USER_AGENT == f"freefall/{__version__}"
+
+
+def test_live_realtime_backend_handshakes_with_a_cleartext_loopback_server():
+    # A loopback http:// base URL passes check_base_url; the backend must dial ws:// without a TLS context.
+    import json
+
+    from websockets.asyncio.server import serve
+
+    from freefall.live.openai import OpenAIRealtimeBackend
+
+    async def run():
+        got = []
+
+        async def handler(ws):
+            got.append((ws.request.path, json.loads(await ws.recv())["type"]))
+
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            backend = OpenAIRealtimeBackend("m x", api_key="k", base_url=f"HTTP://127.0.0.1:{port}/v1")
+            await backend.connect("sys", [])
+            await backend._cm.__aexit__(None, None, None)
+        return got
+
+    assert asyncio.run(run()) == [("/v1/realtime?model=m+x", "session.update")]

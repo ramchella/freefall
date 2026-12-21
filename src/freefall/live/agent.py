@@ -61,6 +61,7 @@ Tools:
 If a tool fails, fix it or tell the user in a few words. If the user corrects you, follow the correction. Spelled letters ("J E V") mean that exact word."""
 
 ACT_LINE_LIMIT = 12
+TOOL_CLOSE_WAIT_S = 1.0  # how long closing Live waits for cancelled tools to unwind
 OUT_RATE = 24_000  # the agent's voice, PCM16 mono, to the client
 # Agent voice counts as still playing this long after its estimated end:
 # the client starts playing a little after the audio arrives here.
@@ -189,14 +190,21 @@ def diff_box(
         return 1.0, (0, 0, cur.width, cur.height)
     w = 160
     h = max(1, round(cur.height * w / cur.width))
-    a = prev.convert("L").resize((w, h))
-    b = cur.convert("L").resize((w, h))
-    d = ImageChops.difference(a, b).point(lambda v: 255 if v > threshold else 0)
-    box = d.getbbox()
+    # Red and green status indicators can be identical in grayscale. Compare
+    # each channel on the small grid, with the same tolerance for JPEG noise.
+    a = prev.resize((w, h), reducing_gap=2.0)
+    b = cur.resize((w, h), reducing_gap=2.0)
+    delta = ImageChops.difference(a, b)
+    box = delta.point(lambda v: 255 if v > threshold else 0).getbbox()
     if box is None:
         return 0.0, None
     sx, sy = cur.width / w, cur.height / h
-    full = (int(box[0] * sx), int(box[1] * sy), int(box[2] * sx) + 1, int(box[3] * sy) + 1)
+    full = (
+        int(box[0] * sx),
+        int(box[1] * sy),
+        min(cur.width, int(box[2] * sx) + 1),
+        min(cur.height, int(box[3] * sy) + 1),
+    )
     frac = (box[2] - box[0]) * (box[3] - box[1]) / (w * h)
     return frac, full
 
@@ -290,6 +298,10 @@ class LiveAgent:
         busy_hold_s: float = 4.0,
         burst_s: float = 2.0,
         speak: bool = False,
+        # No new screen frame for this long ends Live: a client keeps a frame
+        # at least every `heartbeat_s` (2 s by default), so silence this long
+        # means its capture stopped (see `_watch_screen`).
+        stall_s: float = 30.0,
     ):
         self.s = session
         self.backend = backend
@@ -297,6 +309,7 @@ class LiveAgent:
         self.decider = decider
         self.crop_below = crop_below
         self.keepalive_s = keepalive_s
+        self.stall_s = stall_s
         # Frame pacing (LiveKit-style): the backend's max fps while the user
         # speaks or the agent acts, one frame per `idle_gap_s` otherwise.
         self.idle_gap_s = idle_gap_s
@@ -317,8 +330,17 @@ class LiveAgent:
         self.metrics = LiveMetrics()
         self.refs: dict[str, Found] = {}
         self.tasks: set[asyncio.Task] = set()
+        self._delegate: asyncio.Task | None = None  # the session job a delegate started
+        # Watchers of delegated jobs, kept out of `tasks`: a stop must not
+        # cancel them, or the promised "ended" note never goes out. Closing
+        # Live cancels them.
+        self.delegates: set[asyncio.Task] = set()
         self._tool_tasks: dict[str, asyncio.Task] = {}
         self._cancelled_calls: set[str] = set()
+        # Tool tasks that have not started yet. True: a stop cancelled it,
+        # and it raises CancelledError on its first step, so _tool still
+        # answers the model ("stopped by the user").
+        self._queued: dict[asyncio.Task, bool] = {}
         # Answers to finished calls by id (the newest 64): a call the
         # server delivers again, after a reconnect, gets its answer again
         # and never runs a second time.
@@ -343,6 +365,7 @@ class LiveAgent:
         self.last_act_t: float | None = None
         self.agent_text = ""
         self.user_text = ""
+        self._user_final = False  # user_text is a whole (final) utterance
         self.last_utterance = ""
         self.closed = False
         # Full-duplex models (gemini-live-duplex-1) send no `interrupted` and
@@ -392,6 +415,7 @@ class LiveAgent:
             asyncio.create_task(self._run_stream("events", self._events)),
             asyncio.create_task(self._run_stream("frames", self._frames)),
             asyncio.create_task(self._run_stream("audio", self._audio)),
+            asyncio.create_task(self._run_stream("screen", self._watch_screen)),
         ]
 
     async def _diagnostic(self, stage: str, **fields) -> None:
@@ -416,23 +440,41 @@ class LiveAgent:
 
     async def close(self) -> None:
         self.closed = True
-        self.cancel_tools()
+        tools = self.cancel_tools()
         # A provider disconnect initiates shutdown from the event loop task itself.
         others = [t for t in self.loops if t is not asyncio.current_task()]
         for t in others:
             t.cancel()
-        await asyncio.gather(*others, return_exceptions=True)
-        await self.backend.close()
+        for watcher in list(self.delegates):
+            watcher.cancel()  # no note to a closed provider; the job is cancelled below
+        try:
+            if self._delegate is not None:
+                await self.s.cancel_delegate(self._delegate)
+            waits = [asyncio.gather(*others, return_exceptions=True)]
+            if tools:
+                # Let cancelled tools unwind (a Live batch lets go of the
+                # session's acting turn) before live_stop returns, so the next
+                # request is not refused as busy. Bounded: a stuck tool must
+                # not keep the provider socket open.
+                waits.append(asyncio.wait(tools, timeout=TOOL_CLOSE_WAIT_S))
+            await asyncio.gather(*waits)
+        finally:
+            await self.backend.close()
 
-    def cancel_tools(self) -> list[asyncio.Task]:
+    def cancel_tools(self, *, reply_queued: bool = False) -> list[asyncio.Task]:
         """Cancel the running tool calls and return them, so a caller can wait
         until they have let go of the session. The calling task is left
         alone: `task stop` is itself a tool and has to finish Session.stop
-        and send its reply."""
+        and send its reply. With `reply_queued` a call that has not started
+        yet still answers the model: a task cancelled before its first step
+        never runs _tool's cancellation reply."""
         caller = asyncio.current_task()
         cancelled = [t for t in list(self.tasks) if t is not caller and not t.done()]
         for t in cancelled:
-            t.cancel()
+            if reply_queued and not self.closed and t in self._queued:
+                self._queued[t] = True
+            else:
+                t.cancel()
         return cancelled
 
     def feed_audio(self, pcm: bytes) -> None:
@@ -474,7 +516,7 @@ class LiveAgent:
         if self.last_act_t is not None and now - self.last_act_t < self.burst_s:
             burst = getattr(self.backend, "burst_fps", self.backend.max_fps)
             return min(fast, 1.0 / max(0.05, burst))
-        busy = now - self.last_voice_t < 1.0 or now - self.last_tool_t < self.busy_hold_s or bool(self.tasks)
+        busy = now - self.last_voice_t < 1.0 or now - self.last_tool_t < self.busy_hold_s or bool(self.tasks or self.delegates)
         return fast if busy else max(fast, self.idle_gap_s)
 
     def frame_held(self, f: Frame) -> bool:
@@ -483,6 +525,14 @@ class LiveAgent:
         rate. Without a session hold check, nothing counts as held."""
         hold = getattr(self.s, "frame_hold", None)
         return hold is not None and hold(f) is not None
+
+    def _held_error(self, f: Frame | None = None) -> dict | None:
+        """The refusal for check and find while the client holds frames, or
+        when `f` (default: the newest) is from before the hold cleared: the
+        last frame may be stale, so nothing is judged or located on it."""
+        if getattr(self.s, "frames_held", None) is None and not self.frame_held(f or self.s.ring.newest()):
+            return None
+        return {"ok": False, "error": self.s.held_message()}
 
     async def _frames(self) -> None:
         """Change-gated frames at <= the backend's fps (paced by activity);
@@ -525,6 +575,49 @@ class LiveAgent:
                 self.metrics.frames_sent += 1
                 last_sent = time.monotonic()
                 prev = img
+
+    async def _watch_screen(self) -> None:
+        """End Live when the client stops sending new screen frames.
+
+        A client keeps a frame at least every `heartbeat_s`, so a ring that
+        gets no new frame for `stall_s` means its capture stopped (the display
+        went away, Screen Recording was revoked, the target app exited, the
+        client is wedged). The frame pump reads that as "nothing changed" for
+        ever and, past `keepalive_s`, resends the stale frame, so Live would
+        stay on acting on a screen it can no longer see (upstream #1369).
+
+        A hold is not a stall: the client keeps the newest frame on purpose,
+        and the wait starts over once the hold clears.
+        """
+        newest = self.s.ring.newest()
+        last_seq = newest.seq if newest is not None else 0
+        fresh_t = self.s.clock.now()
+        while True:
+            await asyncio.sleep(max(0.05, min(1.0, self.stall_s / 2)))
+            if getattr(self.s, "frames_held", None) is not None:
+                fresh_t = self.s.clock.now()
+                continue
+            newest = self.s.ring.newest()
+            if newest is not None and newest.seq > last_seq:
+                last_seq, fresh_t = newest.seq, self.s.clock.now()
+                continue
+            if self.s.clock.now() - fresh_t >= self.stall_s:
+                await self._screen_stalled()
+                return
+
+    async def _screen_stalled(self) -> None:
+        """End Live because the client stopped sending screen frames, telling
+        the client why. Only the session's own agent may do this: one that was
+        replaced while ending must not stop the replacement or report it."""
+        if self.s.live is not self or self.closed:
+            return
+        reason = redact(f"Live screen stopped: no screen frame for {self.stall_s:.0f} s from {self.backend.name}")[:300]
+        self.metrics.errors.append(reason)
+        try:
+            await self.s.emit("live.state", on=False, provider=redact(self.backend.name), error=reason)
+        finally:
+            if self.s.live is self:
+                await self.s.live_stop(notify=False)
 
     def _crop(self, f: Frame, img: Image.Image, box) -> tuple[Frame, str]:
         x0, y0, x1, y1 = box
@@ -601,11 +694,13 @@ class LiveAgent:
                 return
             t = asyncio.create_task(self._tool(ev))
             self.tasks.add(t)
+            self._queued[t] = False
             if ev.call_id:
                 self._tool_tasks[ev.call_id] = t
 
             def _done(task: asyncio.Task, cid: str = ev.call_id) -> None:
                 self.tasks.discard(task)
+                self._queued.pop(task, None)
                 if cid:
                     self._cancelled_calls.discard(cid)
                     self._barged.discard(cid)
@@ -636,8 +731,13 @@ class LiveAgent:
                     self._cancelled_calls.add(cid_str)
                     task.cancel()
         elif ev.kind == "transcript_in":
-            fresh = not self.user_text.strip()
-            self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
+            # A final transcript is the whole utterance, so the next partial
+            # starts a new one, even with no speech start in between (upstream
+            # #1815): otherwise the caption shows the last utterance's words.
+            base = "" if self._user_final else self.user_text
+            fresh = not base.strip()
+            self.user_text = (base + ev.text) if not ev.final else ev.text
+            self._user_final = ev.final
             if fresh and self.user_text.strip() and self.vad_start is None:
                 # A new utterance the provider sent no VAD start for: it began
                 # with the microphone's current run of speech.
@@ -882,6 +982,9 @@ class LiveAgent:
             "draw": self.tool_draw,
         }.get(ev.name)
         try:
+            task = asyncio.current_task()
+            if task is not None and self._queued.pop(task, False):
+                raise asyncio.CancelledError  # stopped before it started: answer below
             await self._diagnostic("tool_start", tool=ev.name if handler else "unknown")
             result = await handler(**ev.args) if handler else {"ok": False, "error": f"unknown tool {ev.name}"}
         except asyncio.CancelledError:
@@ -891,8 +994,10 @@ class LiveAgent:
                 outcome="cancelled",
                 ms=round((self.s.clock.now() - t0) * 1000),
             )
-            if ev.call_id in self._cancelled_calls:
+            if self.closed or ev.call_id in self._cancelled_calls:
+                # Withdrawn by the provider, or Live is closing: no reply.
                 self._cancelled_calls.discard(ev.call_id)
+                self._barged.discard(ev.call_id)
                 raise
             barged = ev.call_id in self._barged
             self._barged.discard(ev.call_id)
@@ -954,9 +1059,28 @@ class LiveAgent:
                 self.declined_turn = turn
                 await self.s.label("Paused")
                 result["note"] = "Target not found. Wait for the user to describe the target again."
-        await self._reply(ev, result)
+        reply = asyncio.ensure_future(self._reply(ev, result))
+        try:
+            await asyncio.shield(reply)
+        except asyncio.CancelledError:
+            # A stop or barge-in landed while the answer was being sent (the
+            # backend waits on its send lock or a reconnect). The call ran, so
+            # the send goes on to the end, once. Not when the provider
+            # withdrew the call or Live is closing, also if that comes while
+            # the send is still going on.
+            while not reply.done():
+                if ev.call_id in self._cancelled_calls or self.closed:
+                    reply.cancel()
+                    break
+                try:
+                    await asyncio.shield(reply)
+                except asyncio.CancelledError:
+                    pass  # look again: a withdrawal or a close stops the send
+            raise
 
     async def _reply(self, ev: LiveEvent, result: dict) -> None:
+        if self.closed:
+            return  # the provider session is gone: nothing can take the answer
         self._diag("live.tool_reply", call=ev.call_id, tool=ev.name, ok=result.get("ok"),
                    done=len(result.get("done") or []) if isinstance(result.get("done"), list) else None,
                    error=str(result.get("error"))[:80] if result.get("error") else None,
@@ -998,6 +1122,8 @@ class LiveAgent:
         return found
 
     async def tool_find(self, target: str = "") -> dict:
+        if (held := self._held_error()) is not None:
+            return held
         f = await self._find_target(target, wait_s=0.6)
         if f is None:
             return {"ok": True, "found": False, "target": target}
@@ -1127,6 +1253,10 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        # Refuse a malformed batch before any line runs: iterating an object
+        # would run its keys, and a non-string item would fail mid-batch.
+        if not isinstance(lines, (list, tuple)) or not all(isinstance(line, str) for line in lines):
+            return {"ok": False, "done": [], "error": "act expects a list of command strings. No lines ran."}
         # Refuse an oversized batch before taking the turn or sending a line.
         # Running only its first lines and reporting success would make the
         # model retry the whole batch and repeat the part that already ran.
@@ -1221,10 +1351,13 @@ class LiveAgent:
                     if page_scroll and not act_failed(status):
                         self.last_page_scroll = time.monotonic()
                     done.append(status)
-                    self.last_act_t = self.s.clock.now()
+                    if act_denied(status):
+                        # Nothing was posted: a later check still belongs to
+                        # the previous action, if any.
+                        self.denials += 1
+                    else:
+                        self.last_act_t = self.s.clock.now()
                     if act_failed(status):
-                        if act_denied(status):
-                            self.denials += 1
                         result = {"ok": False, "done": done, "error": status}
                         if unconfirmed:
                             result["note"] = ("The app did not confirm that press; it may already have happened. "
@@ -1243,6 +1376,9 @@ class LiveAgent:
             return {"ok": False, "error": "no lines"}
         if len(lines) > ACT_LINE_LIMIT:
             return {"ok": False, "done": [], "error": f"draw accepts at most {ACT_LINE_LIMIT} lines. No lines ran."}
+        # Sampled before the targets are looked up: a denial while they are
+        # being found must still stop this batch, as it does for act.
+        denials = self.denials
         frame = self.s.ring.newest()
         ready: list[str] = []
         for line in lines:
@@ -1260,7 +1396,6 @@ class LiveAgent:
                 reason = p.reason if isinstance(p, Rejected) else "not a draw line"
                 return {"ok": False, "error": f"{line!r}: {reason}"}
             ready.append(p.raw)
-        denials = self.denials
         async with self.act_lock:
             if self.denials != denials:
                 return {"ok": False, "done": [], "error": QUEUED_AFTER_DENY}
@@ -1269,13 +1404,23 @@ class LiveAgent:
             out = await self.s.live_act(ready)
             if any(act_denied(o) for o in out):
                 self.denials += 1
-        failed = any(o.startswith("busy") or "denied" in o or "error" in o or "not drawn" in o for o in out)
+        # Judge each line by the outcome the brain appended, never by the drawn
+        # text: a label reading "error" was drawn; a held frame was not.
+        failed = not out or any(act_failed(o) for o in out)
         return {"ok": not failed, "done": out}
 
     async def tool_check(self, question: str = "") -> dict:
         frame = self.s.ring.newest()
-        if self.last_act_t is not None:
-            frame = await self.s.ring.wait_for(lambda f: f.t > self.last_act_t, timeout=2)
+        if self.act_lock.locked() or self.last_act_t is not None:
+            # A backend can send act and check together: wait for the running
+            # action to finish (without taking its lock), then for a frame
+            # taken after it, never one from before the action.
+            def ready(f: Frame) -> bool:
+                return not self.act_lock.locked() and (self.last_act_t is None or f.t > self.last_act_t)
+
+            frame = await self.s.ring.wait_for(ready, timeout=2)
+        if (held := self._held_error(frame)) is not None:
+            return held
         if frame is None:
             return {"ok": False, "error": "no current screen frame"}
         question = question or "Is the task done?"
@@ -1321,9 +1466,10 @@ class LiveAgent:
                 t = await s.start(text, user=False)
             except ValueError as exc:
                 return {"ok": False, "error": str(exc)}
-            watcher = asyncio.create_task(self._watch_delegate(t["task_id"]))
-            self.tasks.add(watcher)
-            watcher.add_done_callback(self.tasks.discard)
+            self._delegate = s.job
+            watcher = asyncio.create_task(self._watch_delegate(t["task_id"], s.job))
+            self.delegates.add(watcher)
+            watcher.add_done_callback(self.delegates.discard)
             return {
                 "ok": True,
                 "task_id": t["task_id"],
@@ -1339,11 +1485,13 @@ class LiveAgent:
             return {"ok": True}
         return {"ok": True, "tasks": [s.describe_mcp(t) for t in s.tasks.recent(8)]}
 
-    async def _watch_delegate(self, task_id: int) -> None:
-        job = self.s.job
+    async def _watch_delegate(self, task_id: int, job: asyncio.Task | None) -> None:
+        # Only the session cancels the job (Stop, or Live closing), never the watcher.
         if job is not None:
-            await asyncio.gather(job, return_exceptions=True)
+            await asyncio.shield(asyncio.gather(job, return_exceptions=True))
         d = self.s.describe(self.s.tasks.get(task_id))
+        if getattr(self.s, "stopping", False) and self.s.current == task_id:
+            d["state"] = "stopped"  # Session.stop marks it once every cancelled job has ended
         await self._diagnostic("planner_result", outcome=d["state"])
         outcome = self.s.task_outcome(task_id, d["state"])
         if outcome is None:  # the task was activated again before this watcher woke up
