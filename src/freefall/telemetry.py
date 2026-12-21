@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 import uuid
 from codecs import BOM_UTF8
@@ -29,12 +30,25 @@ class Telemetry:
         self._fh = None
         if enabled:
             d = Path(runs_dir)
-            # Typed text lands here: a new runs dir and every log are owner-only.
-            # An existing dir keeps the mode its owner gave it.
-            make_private_dirs(d)
-            self.path = d / f"{self.session_id}.jsonl"
-            fd = os.open(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
-            self._fh = os.fdopen(fd, "a", encoding="utf-8")
+            try:
+                # Typed text lands here: a new runs dir and every log are owner-only.
+                # An existing dir keeps the mode its owner gave it.
+                make_private_dirs(d)
+                path = d / f"{self.session_id}.jsonl"
+                fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+                self._fh = os.fdopen(fd, "a", encoding="utf-8")
+                self.path = path
+            except OSError:
+                # A log that cannot be written must not end the session: the
+                # app starts the brain with cwd "/", where the default relative
+                # "runs" cannot be created, and every connection failed in Session().
+                # Fixed text: the Mac "Copy a report" keeps `warning:` lines, so
+                # no folder path or OS error text goes into a report.
+                print(
+                    "warning: session log off. Check the log folder's permissions and free disk space.",
+                    file=sys.stderr,
+                )
+                self.enabled = False
 
     def event(self, type_: str, **fields: Any) -> None:
         if not self._fh:
