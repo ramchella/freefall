@@ -117,6 +117,7 @@ MALFORMED = {
     "not JSON": httpx.Response(200, text="<html>gateway</html>"),
     "JSON list": ok([]),
     "JSON null": ok(None),
+    "a redirect carrying answers": httpx.Response(308, json={"answers": {"risk": {"type": "score", "score": 0}}}),
     "no answers": ok({}),
     "empty answers": ok({"answers": {}}),
     "answers as a list": ok({"answers": [{"name": "risk", "type": "score", "score": 0}]}),
