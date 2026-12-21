@@ -1069,6 +1069,17 @@ def test_grounder_follows_the_provider_coordinate_space():
     assert asyncio.run(grounder(px).locate("Search", frame)) == (500, 500)
     assert "1000x800" in px.prompt
 
+    # A model may narrate before pointing at the target.
+    for verb in ("click", "double", "move"):
+        reply = f'say "Here is Search"\n{verb} 250 200'
+        assert asyncio.run(grounder(Stub("pixels", reply)).locate("Search", frame)) == (250, 200)
+        assert asyncio.run(grounder(Stub("norm1000", reply)).locate("Search", frame)) == (250, 160)
+
+    # A document scroll is anchored at the screen centre, not on the target, and
+    # a point after it refers to a screen not yet seen (upstream #1125).
+    for reply in ("scroll 500 400 0 100", "scroll 500 400 0 100\nclick 20 30"):
+        assert asyncio.run(grounder(Stub("pixels", reply)).locate("Search", frame)) is None
+
 
 def test_act_failed_ignores_words_inside_the_command():
     assert not act_failed('type "busy" (ok)')

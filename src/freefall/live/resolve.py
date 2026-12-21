@@ -285,6 +285,11 @@ class ProviderGrounder:
             else:
                 p = parse_line(line, width=frame.width, height=frame.height)
             if isinstance(p, Command) and p.verb in POINTER and "x" in p.args:
+                if p.verb == "scroll":
+                    # A scroll anchor (Gemini's scroll_document uses the screen
+                    # centre) is not the target, and any point after it refers
+                    # to a screen we have not seen.
+                    return None
                 return int(p.args["x"]), int(p.args["y"])
         return None
 
