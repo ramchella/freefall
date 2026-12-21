@@ -1,4 +1,4 @@
-"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304).
+"""More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516).
 
 Each of these deletes or empties files as del and Remove-Item do, which a
 Windows client hard-denies, while the typed-text check let it through to the
@@ -51,6 +51,12 @@ DENIED = [
     "pwsh --ExecutionPolicy Bypass --Command del C:\\x",
     "powershell --Command format C:",
     "pwsh --Command Stop-Computer",
+    # Remove-ItemProperty deletes a registry value (#1516).
+    "Remove-ItemProperty -Path 'HKCU:\\Software\\X' -Name Y",
+    "Remove-ItemProperty HKCU:\\Software\\X -Name Y",
+    "Get-Item HKCU:\\Software\\X | Remove-ItemProperty -Name Y",
+    'powershell -c "Remove-ItemProperty HKCU:\\Software\\X -Name Y"',
+    "cmd /c Remove-ItemProperty HKCU:\\Software\\X -Name Y",
 ]
 
 ALLOWED = [
@@ -71,11 +77,16 @@ ALLOWED = [
     "pwsh -NoProfile --Command Get-Content x.txt -Encoding utf8",
     "pwsh --NoProfile --Command Get-Content x.txt -Encoding utf8",
     "pwsh --Command Write-Output hello",
+    "Get-ItemProperty -Path 'HKCU:\\Software\\X' -Name Y",
+    "Set-ItemProperty -Path 'HKCU:\\Software\\X' -Name Y -Value 1",
+    "New-ItemProperty -Path 'HKCU:\\Software\\X' -Name Y -Value 1",
+    "echo Remove-ItemProperty",
+    "RP is short for role-play",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x "]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a", "clear-content", "pwsh --", "pwsh --x ", "remove-itemproperty"]
 
 
 @pytest.mark.parametrize("text", DENIED)

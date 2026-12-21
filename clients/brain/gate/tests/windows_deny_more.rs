@@ -1,4 +1,4 @@
-//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304);
+//! More Windows hard-deny spellings (upstream #1353, #1514, #1524, #1304, #1516);
 //! tests/test_gate_windows_deny_more.py checks the Python gate, and the
 //! parity fixture holds these texts too.
 
@@ -38,6 +38,12 @@ const DENIED: &[&str] = &[
     r"pwsh --ExecutionPolicy Bypass --Command del C:\x",
     r"powershell --Command format C:",
     r"pwsh --Command Stop-Computer",
+    // Remove-ItemProperty deletes a registry value (#1516).
+    r"Remove-ItemProperty -Path 'HKCU:\Software\X' -Name Y",
+    r"Remove-ItemProperty HKCU:\Software\X -Name Y",
+    r"Get-Item HKCU:\Software\X | Remove-ItemProperty -Name Y",
+    r#"powershell -c "Remove-ItemProperty HKCU:\Software\X -Name Y""#,
+    r"cmd /c Remove-ItemProperty HKCU:\Software\X -Name Y",
 ];
 
 const ALLOWED: &[&str] = &[
@@ -58,6 +64,11 @@ const ALLOWED: &[&str] = &[
     r"pwsh -NoProfile --Command Get-Content x.txt -Encoding utf8",
     r"pwsh --NoProfile --Command Get-Content x.txt -Encoding utf8",
     r"pwsh --Command Write-Output hello",
+    r"Get-ItemProperty -Path 'HKCU:\Software\X' -Name Y",
+    r"Set-ItemProperty -Path 'HKCU:\Software\X' -Name Y -Value 1",
+    r"New-ItemProperty -Path 'HKCU:\Software\X' -Name Y -Value 1",
+    r"echo Remove-ItemProperty",
+    r"RP is short for role-play",
     "git status",
 ];
 
@@ -71,6 +82,7 @@ const UNITS: &[&str] = &[
     "clear-content",
     r"pwsh --",
     r"pwsh --x ",
+    r"remove-itemproperty",
 ];
 
 #[test]
