@@ -76,8 +76,8 @@ class ProviderError(RuntimeError):
 # A model blip: the server was busy or failed, or the connection did. Planning
 # the same turn once more usually works (fix for "a single network error ends
 # the task"). Anything else (a refused key, a bad request, a missing model) is
-# not retried.
-BLIP_STATUS = frozenset({429, 500, 502, 503, 504})
+# not retried. 529 is Anthropic's "overloaded".
+BLIP_STATUS = frozenset({429, 500, 502, 503, 504, 529})
 BLIP_WAIT_S = 1.0
 BLIP_MAX_WAIT_S = 5.0
 _HTTP_STATUS = re.compile(r"\bHTTP (\d{3})\b")
@@ -90,6 +90,14 @@ def parse_retry_after(value: str | None) -> float | None:
     except ValueError:
         return None
     return s if s >= 0 and math.isfinite(s) else None
+
+
+def stream_status(code: object) -> int | None:
+    """The status for an error event inside a stream that began with HTTP 200
+    (Gemini, Chat Completions servers such as OpenRouter): its numeric code,
+    only when that is a busy or failed server's (a 5xx in BLIP_STATUS). A 4xx,
+    a missing or a non-numeric code gives None: the event is not retried."""
+    return code if type(code) is int and code >= 500 and code in BLIP_STATUS else None
 
 
 def _chain(exc: BaseException):

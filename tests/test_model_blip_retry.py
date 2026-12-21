@@ -8,6 +8,7 @@ Offline: a fake provider, a recording input backend, no model or real input.
 """
 
 import asyncio
+import json
 import ssl
 
 import httpx
@@ -15,7 +16,10 @@ import pytest
 
 from freefall.decide.fake import FakeDecider
 from freefall.providers import _http
-from freefall.providers.base import ProviderError, blip_delay, next_step, parse_retry_after
+from freefall.providers.anthropic import AnthropicProvider
+from freefall.providers.base import Message, ProviderError, blip_delay, next_step, parse_retry_after
+from freefall.providers.gemini import GeminiProvider
+from freefall.providers.openai_compatible import OpenAICompatibleProvider
 from test_brain import _clicks, _live
 from test_unreadable_reply_retry import Planner, turn_of
 
@@ -191,3 +195,62 @@ def test_the_turn_planned_again_still_gets_the_feedback_of_the_turn_before():
 def test_a_certificate_that_does_not_verify_is_not_a_blip():
     exc = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
     assert blip_delay(exc) is None
+
+
+def _in_stream_error(monkeypatch, make, event: dict, status: int = 200) -> ProviderError:
+    """The ProviderError a real adapter raises for this reply."""
+
+    async def go():
+        body = f"data: {json.dumps(event)}\n\n"
+        transport = httpx.MockTransport(lambda _: httpx.Response(status, text=body))
+        async with httpx.AsyncClient(transport=transport) as client:
+            monkeypatch.setattr(_http, "client", lambda base_url: client)
+            async for _ in make().stream([Message("user", "go")]):
+                pass
+
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(go())
+    return caught.value
+
+
+URL = "https://model.example.invalid"
+ANTHROPIC = lambda: AnthropicProvider("fixture", "key", URL)  # noqa: E731
+GEMINI = lambda: GeminiProvider("gemini-2.5-flash", "key", URL, thinking=None)  # noqa: E731
+CHAT = lambda: OpenAICompatibleProvider("m", "key", URL)  # noqa: E731
+
+
+@pytest.mark.parametrize(
+    ("make", "event"),
+    [
+        (ANTHROPIC, {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}),
+        (GEMINI, {"error": {"code": 503, "status": "UNAVAILABLE", "message": "overloaded"}}),
+        (CHAT, {"error": {"code": 502, "message": "upstream failed"}}),
+    ],
+    ids=["anthropic-overloaded", "gemini-503", "openrouter-502"],
+)
+def test_a_busy_server_inside_a_stream_is_a_blip(monkeypatch, make, event):
+    """Upstream #2623: a busy server that says so after HTTP 200 gets the same
+    single retry as one that says so in the HTTP status."""
+    exc = _in_stream_error(monkeypatch, make, event)
+    assert blip_delay(exc) == 1.0
+    assert next_step(exc) == "Try again in a minute or pick another model."
+
+
+@pytest.mark.parametrize(
+    ("make", "event"),
+    [
+        (ANTHROPIC, {"type": "error", "error": {"type": "invalid_request_error", "message": "bad"}}),
+        (GEMINI, {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "bad"}}),
+        (CHAT, {"error": {"code": "invalid_request", "message": "bad"}}),
+        (CHAT, {"error": {"code": 400, "message": "bad"}}),
+    ],
+)
+def test_other_in_stream_errors_are_still_not_retried(monkeypatch, make, event):
+    assert blip_delay(_in_stream_error(monkeypatch, make, event)) is None
+
+
+def test_anthropic_overloaded_http_529_is_a_blip(monkeypatch):
+    event = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+    exc = _in_stream_error(monkeypatch, ANTHROPIC, event, status=529)
+    assert exc.status == 529
+    assert blip_delay(exc) == 1.0

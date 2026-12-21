@@ -88,7 +88,12 @@ class AnthropicProvider:
                     # A streaming classifier stopped the reply part way.
                     self.timing.finished = False
             elif kind == "error":
-                raise ProviderError(f"Anthropic error: {ev.get('error', {}).get('type', 'unknown')}")
+                err_type = ev.get("error", {}).get("type", "unknown")
+                # Anthropic says it is overloaded inside a stream that began
+                # with HTTP 200 too: the same busy server as an HTTP 529.
+                raise ProviderError(
+                    f"Anthropic error: {err_type}", status=529 if err_type == "overloaded_error" else None
+                )
             elif kind == "message_stop":
                 self.timing.mark_done()
                 return
