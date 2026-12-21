@@ -87,6 +87,11 @@ pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
 const KEEP_FRAMES: usize = 16;
 const KEEP_TABLES: usize = 8;
+/// Consecutive captures that got no image (the display gone, the grab
+/// failing) before the run ends with the reason: a transient failure is
+/// skipped and retried, one that never clears does not run out the clock
+/// silently. About half a minute at the one-a-second capture cadence.
+const MAX_CAPTURE_FAILURES: u32 = 30;
 
 const POINTER_REFUSAL_HINT: &str =
     "Background pointer input refused. Check that the requested point is inside the target window and unobstructed.";
@@ -151,6 +156,8 @@ pub struct Client<T: Transport> {
     /// Last frame before a Private target disappeared. Its mapping remains
     /// available to ax.query, but commands must use a newer frame.
     stale_through: Option<u32>,
+    /// Consecutive capture failures, reset by a grabbed frame.
+    capture_failures: u32,
     /// The OS user-input monitor (low-level hooks on Windows), polled between
     /// brain messages and before every command, so takeover and Esc twice
     /// fire while a batch runs.
@@ -186,6 +193,7 @@ impl<T: Transport> Client<T> {
             finished: Vec::new(),
             stopped: false,
             stale_through: None,
+            capture_failures: 0,
             monitor: None,
             log: Vec::new(),
             said: Vec::new(),
@@ -311,7 +319,12 @@ impl<T: Transport> Client<T> {
         // with the OS right now, not with startup coordinates.
         self.b.capture.refresh();
         let display = self.cfg.scope.display();
-        let bounds = self.b.capture.display_bounds(display).ok_or("unknown display")?;
+        // A display can go away between captures (lid closed, monitor
+        // unplugged, a resolution change): skip this frame, as the macOS
+        // client does, instead of ending the whole run.
+        let Some(bounds) = self.b.capture.display_bounds(display) else {
+            return self.capture_failed(format!("unknown display {display}"));
+        };
         let windows = self.b.capture.windows();
         let plan = match privacy::plan_capture(&self.cfg.scope, bounds, &windows) {
             Ok(p) => p,
@@ -324,7 +337,13 @@ impl<T: Transport> Client<T> {
         // Commands run in this same loop, so every input acknowledged so far
         // was posted before this instant and none during the grab.
         let captured = self.now();
-        let frame = self.b.capture.grab(display, &plan)?;
+        let frame = match self.b.capture.grab(display, &plan) {
+            Ok(frame) => frame,
+            // A window moved or closed mid-grab, a device reset: the next
+            // capture is a second away.
+            Err(why) => return self.capture_failed(why),
+        };
+        self.capture_failures = 0;
         if !self.guard.allow(frame.owner, self.b.probe.as_ref()) {
             self.retire_private_input();
             self.log
@@ -367,6 +386,17 @@ impl<T: Transport> Client<T> {
         Ok(true)
     }
 
+    /// A capture that got no image: logged and retried, until it has failed
+    /// [`MAX_CAPTURE_FAILURES`] times in a row.
+    fn capture_failed(&mut self, why: String) -> Result<bool, String> {
+        self.capture_failures += 1;
+        if self.capture_failures >= MAX_CAPTURE_FAILURES {
+            return Err(format!("capture failed {MAX_CAPTURE_FAILURES} times in a row: {why}"));
+        }
+        self.log.push(format!("no frame: {why}"));
+        Ok(false)
+    }
+
     fn retire_private_input(&mut self) {
         self.stale_through = Some(self.seq);
         // A returning window needs a fresh table ID even if all its controls look the same.
@@ -377,8 +407,17 @@ impl<T: Transport> Client<T> {
     }
 
     fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
-        let tree = self.b.ax.tree(target, region, size)?;
-        let (entries, truncated) = privacy::table_entries(&tree, target, size);
+        // A failed read (a busy or hung target app) is not the end of the
+        // run: the frame is already out. This frame gets an empty table, not
+        // the previous one, so the planner never acts on controls that may be
+        // gone, and the next good read differs from it and is sent in full.
+        let (entries, truncated) = match self.b.ax.tree(target, region, size) {
+            Ok(tree) => privacy::table_entries(&tree, target, size),
+            Err(why) => {
+                self.log.push(format!("no table: {why}"));
+                (Vec::new(), false)
+            }
+        };
         if let Some(last) = self.tables.back()
             && last.size == size
             && last.entries == entries
@@ -432,7 +471,15 @@ impl<T: Transport> Client<T> {
             Some(Incoming::Closed) => return Err(closed(self.t.close_reason())),
             Some(Incoming::Text(t)) => t,
         };
-        let event = BrainEvent::parse(&text)?;
+        // An event this client cannot read is logged and dropped, as the
+        // macOS client ignores a payload it cannot decode.
+        let event = match BrainEvent::parse(&text) {
+            Ok(event) => event,
+            Err(why) => {
+                self.log.push(format!("bad event: {why}"));
+                return Ok(None);
+            }
+        };
         self.handle(&event)?;
         Ok(Some(event))
     }
@@ -476,10 +523,14 @@ impl<T: Transport> Client<T> {
             BrainEvent::AxQuery(q) => {
                 // Only the bound target's elements; without one, nothing (no other app is read).
                 let (elements, frame) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
-                    (Some(target), Some(m)) => {
-                        let tree = self.b.ax.tree(target, m.region, m.frame)?;
-                        (privacy::element_table(&tree, target, m.frame).0, Some(m.frame))
-                    }
+                    (Some(target), Some(m)) => match self.b.ax.tree(target, m.region, m.frame) {
+                        Ok(tree) => (privacy::element_table(&tree, target, m.frame).0, Some(m.frame)),
+                        // Answered with no elements rather than ending the run.
+                        Err(why) => {
+                            self.log.push(format!("no elements: {why}"));
+                            (Vec::new(), Some(m.frame))
+                        }
+                    },
                     _ => (Vec::new(), None),
                 };
                 let app = match &self.cfg.scope {

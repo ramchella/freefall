@@ -1910,3 +1910,209 @@ fn off_target_window_hints_stay_gated_to_exact_windows_background_post_failures(
     assert_eq!(r[0]["error"], "no_target_app");
     assert!(c.refusal_hints().next().is_none());
 }
+
+// Transient capture and accessibility failures (upstream #401, #1394, #1399,
+// #1450): skipped and reported, not the end of the run.
+
+mod transient {
+    use super::*;
+    use freefall_client_core::backend::{Accessibility, Capture, Frame};
+    use freefall_client_core::privacy::{CapturePlan, WindowInfo};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Fault {
+        None,
+        NoDisplay,
+        GrabFails,
+    }
+
+    struct Flaky {
+        inner: fakes::FakeCapture,
+        fault: Rc<Cell<Fault>>,
+    }
+
+    impl Capture for Flaky {
+        fn displays(&self) -> Vec<DisplayInfo> {
+            self.inner.displays()
+        }
+        fn display_bounds(&self, display: u32) -> Option<[f64; 4]> {
+            if self.fault.get() == Fault::NoDisplay {
+                return None;
+            }
+            self.inner.display_bounds(display)
+        }
+        fn windows(&self) -> Vec<WindowInfo> {
+            self.inner.windows()
+        }
+        fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
+            if self.fault.get() == Fault::GrabFails {
+                return Err("capture: the device was reset".into());
+            }
+            self.inner.grab(display, plan)
+        }
+    }
+
+    struct FailingAx {
+        inner: fakes::FakeAccessibility,
+        fails: Rc<Cell<bool>>,
+    }
+
+    impl Accessibility for FailingAx {
+        fn tree(&mut self, t: TargetBinding, r: [f64; 4], f: [u32; 2]) -> Result<Vec<AxNode>, String> {
+            if self.fails.get() {
+                return Err("uia: the target app did not answer".into());
+            }
+            self.inner.tree(t, r, f)
+        }
+        fn act(&mut self, t: TargetBinding, e: &AxElement, a: &AxAction) -> Result<&'static str, String> {
+            self.inner.act(t, e, a)
+        }
+    }
+
+    struct Rig {
+        c: Client<MemTransport>,
+        brain: Brain,
+        fault: Rc<Cell<Fault>>,
+        ax_fails: Rc<Cell<bool>>,
+    }
+
+    fn rig() -> Rig {
+        let (client_end, brain_end) = mem_pair();
+        let mut brain = Brain(brain_end);
+        brain.say("session.created", json!({"session": "s_1", "brain": "test"}));
+        let (mut backends, _h) = fakes::backends(Some(APP));
+        let fault = Rc::new(Cell::new(Fault::None));
+        let ax_fails = Rc::new(Cell::new(false));
+        let mut inner = fakes::FakeCapture::new();
+        inner.owner = Some(APP);
+        inner.windows.push(WindowInfo {
+            owner: APP,
+            rect: [100.0, 100.0, 800.0, 500.0],
+            on_screen: true,
+        });
+        backends.capture = Box::new(Flaky {
+            inner,
+            fault: fault.clone(),
+        });
+        let ax = fakes::FakeAccessibility::default();
+        ax.tree.borrow_mut().push(button("Send", [600, 300, 80, 30], true));
+        backends.ax = Box::new(FailingAx {
+            inner: ax,
+            fails: ax_fails.clone(),
+        });
+        let mut cfg = ClientConfig::new("freefall-test/0.1");
+        cfg.mode = Mode::DryRun;
+        cfg.scope = CaptureScope::Private {
+            display: 1,
+            binding: APP,
+            name: "FixtureApp".into(),
+        };
+        let mut c = Client::new(cfg, client_end, backends);
+        c.start(Duration::from_secs(1)).unwrap();
+        brain.expect("session.create");
+        Rig {
+            c,
+            brain,
+            fault,
+            ax_fails,
+        }
+    }
+
+    fn expect_frame(brain: &mut Brain) -> Value {
+        brain.expect("media");
+        brain.expect(ev::FRAME_META);
+        brain.expect(ev::AX_ELEMENTS)
+    }
+
+    #[test]
+    fn a_display_that_goes_away_skips_the_frame_not_the_run() {
+        let mut r = rig();
+        r.fault.set(Fault::NoDisplay);
+        assert!(!r.c.capture_once().unwrap(), "a skipped frame, not an error");
+        assert!(
+            r.c.log.iter().any(|l| l == "no frame: unknown display 1"),
+            "{:?}",
+            r.c.log
+        );
+        assert!(r.brain.idle());
+        r.fault.set(Fault::None);
+        assert!(r.c.capture_once().unwrap());
+        expect_frame(&mut r.brain);
+    }
+
+    #[test]
+    fn a_failed_grab_is_retried_and_only_a_lasting_one_ends_the_run() {
+        let mut r = rig();
+        r.fault.set(Fault::GrabFails);
+        assert!(!r.c.capture_once().unwrap());
+        assert!(r.c.log.iter().any(|l| l == "no frame: capture: the device was reset"));
+        assert!(r.brain.idle(), "nothing was sent");
+        // A good frame resets the count.
+        r.fault.set(Fault::None);
+        assert!(r.c.capture_once().unwrap());
+        expect_frame(&mut r.brain);
+        r.fault.set(Fault::GrabFails);
+        for i in 1..30 {
+            assert!(!r.c.capture_once().unwrap(), "failure {i} is retried");
+        }
+        assert_eq!(
+            r.c.capture_once().unwrap_err(),
+            "capture failed 30 times in a row: capture: the device was reset"
+        );
+    }
+
+    #[test]
+    fn a_failed_table_read_sends_an_empty_table_and_keeps_the_run() {
+        let mut r = rig();
+        assert!(r.c.capture_once().unwrap());
+        assert_eq!(expect_frame(&mut r.brain)["elements"][0]["title"], json!("Send"));
+        r.ax_fails.set(true);
+        assert!(r.c.capture_once().unwrap(), "the frame still goes out");
+        let table = expect_frame(&mut r.brain);
+        assert_eq!(
+            table["elements"],
+            json!([]),
+            "not the previous frame's controls: {table}"
+        );
+        assert!(
+            r.c.log
+                .iter()
+                .any(|l| l == "no table: uia: the target app did not answer")
+        );
+        // The same controls come back: sent in full, not "unchanged".
+        r.ax_fails.set(false);
+        assert!(r.c.capture_once().unwrap());
+        let table = expect_frame(&mut r.brain);
+        assert_eq!(table["elements"][0]["title"], json!("Send"), "{table}");
+        assert!(table["unchanged"].is_null(), "{table}");
+    }
+
+    #[test]
+    fn a_failed_accessibility_query_is_answered_with_no_elements() {
+        let mut r = rig();
+        assert!(r.c.capture_once().unwrap());
+        expect_frame(&mut r.brain);
+        r.ax_fails.set(true);
+        r.brain.say("ax.query", json!({"query_id": "q1"}));
+        assert!(r.c.pump(T).unwrap().is_some());
+        let res = r.brain.expect("ax.result");
+        assert_eq!(res["query_id"], json!("q1"));
+        assert_eq!(res["elements"], json!([]));
+    }
+
+    #[test]
+    fn an_event_the_client_cannot_read_is_dropped_not_fatal() {
+        let (mut c, mut brain, _h) = session(Mode::DryRun, false);
+        brain
+            .0
+            .send_text("{\"type\":\"computer.commands\",\"data\":42}".into())
+            .unwrap();
+        assert!(c.pump(T).unwrap().is_none());
+        assert!(c.log.iter().any(|l| l.starts_with("bad event: ")), "{:?}", c.log);
+        brain.say("say", json!({"text": "still here"}));
+        assert!(matches!(c.pump(T).unwrap(), Some(BrainEvent::Say(_))));
+        assert_eq!(c.said, ["still here"]);
+    }
+}
