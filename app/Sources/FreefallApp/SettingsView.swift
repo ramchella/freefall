@@ -482,7 +482,10 @@ struct SettingsView: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            if memoryContents.isEmpty {
+            if state.memory.loadFailed {
+                Text("Memory is paused: Freefall could not read ~/.freefall/memory.json and leaves it untouched. Back up the file, then repair it or move it aside and reopen Freefall.")
+                    .font(T.callout).foregroundStyle(P.ink2).textSelection(.enabled)
+            } else if memoryContents.isEmpty {
                 Text("Nothing remembered yet.").font(T.callout).foregroundStyle(P.ink3)
             } else {
                 ForEach(memoryContents.preferences) { e in
@@ -496,7 +499,7 @@ struct SettingsView: View {
                 state.clearMemory()
                 memoryContents = state.memory.load()
             }
-            .disabled(memoryContents.isEmpty)
+            .disabled(state.memory.loadFailed || memoryContents.isEmpty)
         }
         .onAppear { memoryContents = state.memory.load() }
     }
