@@ -1154,10 +1154,10 @@ class Session:
         self.mode = mode or self.mode
         try:
             b = self.brain(provider, decider, planning=True, model=NoModel() if routine else None)
+            t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         except Exception:
             self.mode = previous
             raise
-        t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         if self.telemetry:
             self.telemetry.event("task_start", task_id=t.id, mode=self.mode)
         if user:
@@ -1167,8 +1167,39 @@ class Session:
         self.current = t.id
         if not routine and user and self.private_capture and "routines" in self.capabilities and not b.cfg.guide:
             b.recording = Recording(t.title, self.target_app)
-        self.job = asyncio.create_task(self.plan(b, t, routine))
+        self.job = self.task_job(previous, lambda: self.plan(b, t, routine))
         return self.describe(t)
+
+    def task_job(self, previous, work):
+        """Start `work()` as the session job and put the mode back to
+        `previous` when it ends. `mode` in run_task (MCP freefall_run_task)
+        and Live delegation is for that one task: it used to stay set, so a
+        later request from the user ran in the caller's mode (upstream #2268).
+        A job stopped before its first step never runs its own `finally`, so
+        a done callback restores the mode then."""
+        entered = False
+
+        async def run():
+            nonlocal entered
+            entered = True
+            try:
+                return await work()
+            finally:
+                self.restore_mode(previous)
+
+        job = asyncio.create_task(run())
+
+        def stopped_before_start(job):
+            if job.cancelled() and not entered and self.job is job:
+                self.restore_mode(previous)
+
+        job.add_done_callback(stopped_before_start)
+        return job
+
+    def restore_mode(self, previous):
+        # Drive consent revoked during the task already set dry-run: never
+        # go back to Drive without it.
+        self.mode = "dry-run" if previous == "drive" and not self.consent else previous
 
     def note_frames_held(self, reason):
         """client.state's frames_held: a short reason while the client holds
@@ -1384,6 +1415,7 @@ class Session:
 
     def start_instant(self, text, intent, mode=None, decider=None, user=False, *, pointer=None):
         """Run an instant command as a task of its own (src/freefall/instant.py)."""
+        previous = self.mode
         self.mode = mode or self.mode
         t = self.tasks.add(text, activate=True)
         if user:
@@ -1393,7 +1425,7 @@ class Session:
         self.stopped.discard(t.id)
         self.asked.discard(t.id)
         self.current = t.id
-        self.job = asyncio.create_task(self.run_instant(t, intent, decider, pointer=pointer))
+        self.job = self.task_job(previous, lambda: self.run_instant(t, intent, decider, pointer=pointer))
         return self.describe(t)
 
     def input_app(self) -> str | None:
