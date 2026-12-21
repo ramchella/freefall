@@ -1270,8 +1270,8 @@ mod moved_display {
         assert_eq!(
             s.posted(),
             [
-                "key_down enter",
-                "key_up enter",
+                "key_down return",
+                "key_up return",
                 "unicode 2 chars",
                 "key_down shift",
                 "key_up shift",
