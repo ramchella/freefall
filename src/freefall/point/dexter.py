@@ -391,7 +391,10 @@ class DexterPointer:
                 result.inference_ms.append(value.inference_ms)
                 result.steps += 1
                 steps.take(value, frame_now())
-                if value.step_status in ("complete", "impossible"):
+                # A held press is sent only when it comes up, so the rows of a
+                # step marked complete are still read while one is held.
+                finishing = value.step_status == "complete" and lane.held
+                if value.step_status in ("complete", "impossible") and not finishing:
                     ending.append("done" if value.step_status == "complete" else "impossible")
                     return
                 g = classify(
@@ -413,6 +416,14 @@ class DexterPointer:
                         ending.append("stopped")
                         return
                     queue.put_nowait(line)
+                if finishing:
+                    if lane.held:
+                        # Still down: the drag never went out, so nothing is done.
+                        result.detail = "Dexter finished during a drag it never let go of, so the drag was not sent"
+                        ending.append("error")
+                    else:
+                        ending.append("done")
+                    return
 
         await ws.send(wire.instruction(sid, instruction, 0))
         send_task = asyncio.create_task(sender())
