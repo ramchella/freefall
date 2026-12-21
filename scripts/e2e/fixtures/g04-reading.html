@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field Notes on Page Layout</title>
+<style>
+
+  html { scroll-behavior: auto; }
+  body { font: 17px/1.55 Georgia, serif; margin: 0; background: #fbfaf7; color: #222; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 32px 80px; }
+  h1 { font: 700 30px/1.2 -apple-system, sans-serif; }
+  h2 { font: 700 22px/1.3 -apple-system, sans-serif; margin: 38px 0 10px; }
+  p { margin: 0 0 16px; }
+  #loading { font: 20px -apple-system, sans-serif; color: #666; padding: 60px 0; }
+
+</style>
+</head>
+<body>
+<main id="main" data-region="article">
+  <div id="loading" hidden>Loading article…</div>
+  <div id="content"></div>
+</main>
+
+<script>
+// ---- g04 observer core (synthetic fixture; read over CDP, never sent anywhere)
+(function () {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const F = window.fx = { scrollers: {}, log: [], keys: [], inputs: [], focus: [], clicks: [], hover: [],
+    marks: {}, base: {}, armAt: 0, setupAt: 0, opts: {}, ready: false };
+  const now = () => performance.now();
+  const ff = () => (window.__ff ||= { scrolls: [], focus: [], inputs: [], keys: 0 });
+  F.now = now;
+  F.pos = (n) => {
+    const e = F.scrollers[n]; if (!e) return null;
+    if (e === window) { const d = document.documentElement;
+      return { top: scrollY, left: scrollX, maxTop: Math.max(0, d.scrollHeight - innerHeight),
+               maxLeft: Math.max(0, d.scrollWidth - innerWidth), h: innerHeight, w: innerWidth }; }
+    return { top: e.scrollTop, left: e.scrollLeft, maxTop: Math.max(0, e.scrollHeight - e.clientHeight),
+             maxLeft: Math.max(0, e.scrollWidth - e.clientWidth), h: e.clientHeight, w: e.clientWidth };
+  };
+  F.register = (name, el) => {
+    F.scrollers[name] = el;
+    el.addEventListener('scroll', () => {
+      const p = F.pos(name), t = now();
+      if (name === 'page') { ff().scrolls.push([t, scrollY]); }
+      else { (ff().containerScrolls ||= []).push([t, name, p.top, p.left]); }
+      if (t >= F.armAt) F.log.push([t, name, p.top, p.left]);
+    }, { passive: true });
+    F.base[name] = F.pos(name);
+  };
+  // Movement episodes of one container since setup: [{t0, t1, dy, dx, fromTop, toTop, fromLeft, toLeft}]
+  F.moves = (name, gap = 250) => {
+    const b = F.base[name] || { top: 0, left: 0 };
+    let prev = { top: b.top, left: b.left }, cur = null; const out = [];
+    for (const e of F.log) {
+      if (e[1] !== name) continue;
+      if (!cur || e[0] - cur.t1 > gap) {
+        if (cur) out.push(cur);
+        cur = { t0: e[0], t1: e[0], fromTop: prev.top, fromLeft: prev.left, toTop: e[2], toLeft: e[3] };
+      } else { cur.t1 = e[0]; cur.toTop = e[2]; cur.toLeft = e[3]; }
+      prev = { top: e[2], left: e[3] };
+    }
+    if (cur) out.push(cur);
+    return out.map((m) => ({ ...m, dy: Math.round(m.toTop - m.fromTop), dx: Math.round(m.toLeft - m.fromLeft) }))
+              .filter((m) => Math.abs(m.dy) >= 1 || Math.abs(m.dx) >= 1);
+  };
+  F.lastEventAt = (name) => { let t = null; for (const e of F.log) if (!name || e[1] === name) t = e[0]; return t; };
+  F.quietMs = (name) => { const t = F.lastEventAt(name); return Math.round(now() - (t === null ? F.setupAt : t)); };
+  F.movedOthers = (allowed) => Object.keys(F.scrollers).filter((n) => !allowed.includes(n)).filter((n) => {
+    const p = F.pos(n), b = F.base[n]; return Math.abs(p.top - b.top) >= 1 || Math.abs(p.left - b.left) >= 1; });
+  F.mark = (k) => { F.marks[k] = now(); return F.marks[k]; };
+  F.visibleFrac = (el, box) => {
+    const r = el.getBoundingClientRect();
+    const v = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight, left: 0, right: innerWidth };
+    const h = Math.max(0, Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top));
+    return r.height ? h / Math.min(r.height, v.bottom - v.top) : 0;
+  };
+  F.summary = () => {
+    const s = {};
+    for (const n of Object.keys(F.scrollers)) { const p = F.pos(n), b = F.base[n];
+      s[n] = { from: [Math.round(b.top), Math.round(b.left)], now: [Math.round(p.top), Math.round(p.left)],
+               moves: F.moves(n).map((m) => [m.dy, m.dx]) }; }
+    s.keys = F.keys.map((k) => k[1]); s.inputs = F.inputs.length; s.clicks = F.clicks.map((c) => c[1]);
+    return s;
+  };
+  F.setup = (opts = {}) => {
+    document.documentElement.style.scrollBehavior = 'auto';
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+    if (F.prepare) F.prepare(opts);
+    for (const n of Object.keys(F.scrollers)) {
+      const e = F.scrollers[n], v = opts[n] === undefined ? 0 : opts[n];
+      let top = typeof v === 'object' ? (v.top || 0) : v, left = typeof v === 'object' ? (v.left || 0) : 0;
+      if (top === 'max') top = F.pos(n).maxTop;
+      if (left === 'max') left = F.pos(n).maxLeft;
+      if (e === window) window.scrollTo(left, top); else { e.scrollTop = top; e.scrollLeft = left; }
+    }
+    if (opts.anchor) { const a = document.getElementById(opts.anchor);
+      window.scrollTo(0, Math.round(a.getBoundingClientRect().top + scrollY - (opts.anchorOffset || 4))); }
+    for (const n of Object.keys(F.scrollers)) F.base[n] = F.pos(n);
+    F.log = []; F.keys = []; F.inputs = []; F.focus = []; F.clicks = []; F.hover = F.hover.slice(-1); F.marks = {};
+    F.setupAt = now(); F.armAt = F.setupAt + 300; F.opts = opts;
+    window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+    if (F.afterSetup) F.afterSetup(opts);
+    return { ok: true, base: F.base };
+  };
+  document.addEventListener('keydown', (e) => { if (now() >= F.armAt) F.keys.push([now(), e.key]); ff().keys++; }, true);
+  document.addEventListener('input', (e) => { const t = e.target; if (now() >= F.armAt) F.inputs.push([now(), t.id || t.tagName]);
+    ff().inputs.push([now(), t.id, (t.value || '').length]); }, true);
+  document.addEventListener('focusin', (e) => { const t = e.target; F.focus.push([now(), t.id || t.tagName]); ff().focus.push([now(), t.id || t.tagName]); }, true);
+  document.addEventListener('click', (e) => { const t = e.target.closest('[id]'); if (now() >= F.armAt) F.clicks.push([now(), t ? t.id : e.target.tagName]); }, true);
+  document.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-region]');
+    const name = r ? r.dataset.region : 'other'; const last = F.hover[F.hover.length - 1];
+    if (!last || last[1] !== name) F.hover.push([now(), name]); }, true);
+})();
+</script>
+<script>
+(function () {
+  const F = window.fx;
+  const W = "layout spacing grid typeface rhythm column heading caption palette contrast measure leading gutter baseline kerning weight serif sans hierarchy whitespace alignment balance texture".split(" ");
+  const sentence = (seed, n) => { let s = []; for (let j = 0; j < n; j++) s.push(W[(seed * 7 + j * 3 + (j * j) % 5) % W.length]); s[0] = s[0][0].toUpperCase() + s[0].slice(1); return s.join(" ") + "."; };
+  const paraText = (i) => [sentence(i, 9), sentence(i + 3, 11), sentence(i + 5, 8), sentence(i + 11, 10)].join(" ");
+
+  // Sections: paragraphs are numbered internally (para-N ids) but not on screen.
+  const SECTIONS = [["Grids", 1], ["Typefaces", 18], ["Colour", 30], ["Rhythm", 44], ["Margins", 62], ["Captions", 76], ["Appendix", 88]];
+  const SPECIAL = {
+    3: "This guide moves from grids to type, colour and rhythm; the section on margins comes much later, after rhythm.",
+    12: "The copper lantern above the harbour gate is lit at dusk, and the keeper writes down every ship that passes before midnight.",
+    63: "Margins frame the text block: generous outer margins give the eye a resting place, while tight inner margins keep facing pages together.",
+  };
+  function build() {
+    const c = document.getElementById("content");
+    if (c.childElementCount) return;
+    const h1 = document.createElement("h1"); h1.textContent = "Field Notes on Page Layout"; c.appendChild(h1);
+    let s = 0;
+    for (let i = 1; i <= 96; i++) {
+      if (s < SECTIONS.length && SECTIONS[s][1] === i) {
+        const h = document.createElement("h2"); h.id = SECTIONS[s][0].toLowerCase(); h.textContent = SECTIONS[s][0]; c.appendChild(h); s++;
+      }
+      const p = document.createElement("p"); p.id = "para-" + i; p.textContent = SPECIAL[i] || paraText(i); c.appendChild(p);
+    }
+    F.loadedAt = performance.now();
+  }
+  F.register("page", window);
+  // Slow reload (S097): fx.reloadSlow() reloads the page; the article then
+  // arrives 2.5 s after the new document starts, like a slow network.
+  F.reloaded = sessionStorage.getItem("g04.slow") === "1";
+  sessionStorage.removeItem("g04.slow");
+  F.reloadSlow = () => { sessionStorage.setItem("g04.slow", "1"); location.reload(); return true; };
+  if (F.reloaded) {
+    F.loadedAt = null;
+    document.getElementById("loading").hidden = false;
+    setTimeout(() => { document.getElementById("loading").hidden = true; build(); }, 2500);
+  } else build();
+  F.base.page = F.pos("page");
+  F.prepare = () => { F.reloaded = false; build(); document.getElementById("loading").hidden = true; };
+  F.paraAtTop = () => { for (const p of document.querySelectorAll("#content p")) { const r = p.getBoundingClientRect(); if (r.bottom > 0) return p.id; } return null; };
+  F.ready = true;
+})();
+</script>
+</body>
+</html>

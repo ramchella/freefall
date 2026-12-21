@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Synthetic report.pdf</title>
+<style>
+
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { display: grid; grid-template-rows: 48px 1fr; background: #525659; font: 14px -apple-system, sans-serif; }
+  #toolbar { background: #323639; color: #eee; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+  #toolbar .name { flex: 1; }
+  #toolbar input { width: 34px; text-align: center; background: #191b1c; color: #fff; border: 0; padding: 3px; }
+  #toolbar button { background: #44484b; color: #eee; border: 0; border-radius: 4px; padding: 4px 10px; }
+  #viewer { overflow: auto; padding: 12px 0; outline: none; }
+  .page { width: 680px; height: 880px; margin: 0 auto 14px; background: #fff; box-shadow: 0 1px 4px #0006; padding: 50px 60px; box-sizing: border-box; font: 15px/1.6 Georgia, serif; color: #222; }
+  .page h2 { font: 700 26px -apple-system, sans-serif; margin-top: 0; }
+
+</style>
+</head>
+<body>
+<div id="toolbar" role="toolbar" aria-label="PDF toolbar">
+  <span class="name">Synthetic report.pdf</span>
+  <button id="prev" aria-label="Previous page">‹ Previous page</button>
+  <span>Page <input id="pagenum" aria-label="Page number" value="1"> / <span id="pagecount">10</span></span>
+  <button id="next" aria-label="Next page">Next page ›</button>
+</div>
+<div id="viewer" tabindex="0" aria-label="Document" data-region="viewer"></div>
+
+<script>
+// ---- g04 observer core (synthetic fixture; read over CDP, never sent anywhere)
+(function () {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const F = window.fx = { scrollers: {}, log: [], keys: [], inputs: [], focus: [], clicks: [], hover: [],
+    marks: {}, base: {}, armAt: 0, setupAt: 0, opts: {}, ready: false };
+  const now = () => performance.now();
+  const ff = () => (window.__ff ||= { scrolls: [], focus: [], inputs: [], keys: 0 });
+  F.now = now;
+  F.pos = (n) => {
+    const e = F.scrollers[n]; if (!e) return null;
+    if (e === window) { const d = document.documentElement;
+      return { top: scrollY, left: scrollX, maxTop: Math.max(0, d.scrollHeight - innerHeight),
+               maxLeft: Math.max(0, d.scrollWidth - innerWidth), h: innerHeight, w: innerWidth }; }
+    return { top: e.scrollTop, left: e.scrollLeft, maxTop: Math.max(0, e.scrollHeight - e.clientHeight),
+             maxLeft: Math.max(0, e.scrollWidth - e.clientWidth), h: e.clientHeight, w: e.clientWidth };
+  };
+  F.register = (name, el) => {
+    F.scrollers[name] = el;
+    el.addEventListener('scroll', () => {
+      const p = F.pos(name), t = now();
+      if (name === 'page') { ff().scrolls.push([t, scrollY]); }
+      else { (ff().containerScrolls ||= []).push([t, name, p.top, p.left]); }
+      if (t >= F.armAt) F.log.push([t, name, p.top, p.left]);
+    }, { passive: true });
+    F.base[name] = F.pos(name);
+  };
+  // Movement episodes of one container since setup: [{t0, t1, dy, dx, fromTop, toTop, fromLeft, toLeft}]
+  F.moves = (name, gap = 250) => {
+    const b = F.base[name] || { top: 0, left: 0 };
+    let prev = { top: b.top, left: b.left }, cur = null; const out = [];
+    for (const e of F.log) {
+      if (e[1] !== name) continue;
+      if (!cur || e[0] - cur.t1 > gap) {
+        if (cur) out.push(cur);
+        cur = { t0: e[0], t1: e[0], fromTop: prev.top, fromLeft: prev.left, toTop: e[2], toLeft: e[3] };
+      } else { cur.t1 = e[0]; cur.toTop = e[2]; cur.toLeft = e[3]; }
+      prev = { top: e[2], left: e[3] };
+    }
+    if (cur) out.push(cur);
+    return out.map((m) => ({ ...m, dy: Math.round(m.toTop - m.fromTop), dx: Math.round(m.toLeft - m.fromLeft) }))
+              .filter((m) => Math.abs(m.dy) >= 1 || Math.abs(m.dx) >= 1);
+  };
+  F.lastEventAt = (name) => { let t = null; for (const e of F.log) if (!name || e[1] === name) t = e[0]; return t; };
+  F.quietMs = (name) => { const t = F.lastEventAt(name); return Math.round(now() - (t === null ? F.setupAt : t)); };
+  F.movedOthers = (allowed) => Object.keys(F.scrollers).filter((n) => !allowed.includes(n)).filter((n) => {
+    const p = F.pos(n), b = F.base[n]; return Math.abs(p.top - b.top) >= 1 || Math.abs(p.left - b.left) >= 1; });
+  F.mark = (k) => { F.marks[k] = now(); return F.marks[k]; };
+  F.visibleFrac = (el, box) => {
+    const r = el.getBoundingClientRect();
+    const v = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight, left: 0, right: innerWidth };
+    const h = Math.max(0, Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top));
+    return r.height ? h / Math.min(r.height, v.bottom - v.top) : 0;
+  };
+  F.summary = () => {
+    const s = {};
+    for (const n of Object.keys(F.scrollers)) { const p = F.pos(n), b = F.base[n];
+      s[n] = { from: [Math.round(b.top), Math.round(b.left)], now: [Math.round(p.top), Math.round(p.left)],
+               moves: F.moves(n).map((m) => [m.dy, m.dx]) }; }
+    s.keys = F.keys.map((k) => k[1]); s.inputs = F.inputs.length; s.clicks = F.clicks.map((c) => c[1]);
+    return s;
+  };
+  F.setup = (opts = {}) => {
+    document.documentElement.style.scrollBehavior = 'auto';
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+    if (F.prepare) F.prepare(opts);
+    for (const n of Object.keys(F.scrollers)) {
+      const e = F.scrollers[n], v = opts[n] === undefined ? 0 : opts[n];
+      let top = typeof v === 'object' ? (v.top || 0) : v, left = typeof v === 'object' ? (v.left || 0) : 0;
+      if (top === 'max') top = F.pos(n).maxTop;
+      if (left === 'max') left = F.pos(n).maxLeft;
+      if (e === window) window.scrollTo(left, top); else { e.scrollTop = top; e.scrollLeft = left; }
+    }
+    if (opts.anchor) { const a = document.getElementById(opts.anchor);
+      window.scrollTo(0, Math.round(a.getBoundingClientRect().top + scrollY - (opts.anchorOffset || 4))); }
+    for (const n of Object.keys(F.scrollers)) F.base[n] = F.pos(n);
+    F.log = []; F.keys = []; F.inputs = []; F.focus = []; F.clicks = []; F.hover = F.hover.slice(-1); F.marks = {};
+    F.setupAt = now(); F.armAt = F.setupAt + 300; F.opts = opts;
+    window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+    if (F.afterSetup) F.afterSetup(opts);
+    return { ok: true, base: F.base };
+  };
+  document.addEventListener('keydown', (e) => { if (now() >= F.armAt) F.keys.push([now(), e.key]); ff().keys++; }, true);
+  document.addEventListener('input', (e) => { const t = e.target; if (now() >= F.armAt) F.inputs.push([now(), t.id || t.tagName]);
+    ff().inputs.push([now(), t.id, (t.value || '').length]); }, true);
+  document.addEventListener('focusin', (e) => { const t = e.target; F.focus.push([now(), t.id || t.tagName]); ff().focus.push([now(), t.id || t.tagName]); }, true);
+  document.addEventListener('click', (e) => { const t = e.target.closest('[id]'); if (now() >= F.armAt) F.clicks.push([now(), t ? t.id : e.target.tagName]); }, true);
+  document.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-region]');
+    const name = r ? r.dataset.region : 'other'; const last = F.hover[F.hover.length - 1];
+    if (!last || last[1] !== name) F.hover.push([now(), name]); }, true);
+})();
+</script>
+<script>
+(function () {
+  // HTML stand-in for Chrome's PDF viewer (the plugin's page state is not
+  // readable over CDP): ten fixed-size pages, a page indicator, Previous/Next
+  // buttons, page-number entry, and Right/Left arrow paging like a PDF viewer.
+  const F = window.fx;
+  const W = "layout spacing grid typeface rhythm column heading caption palette contrast measure leading gutter baseline kerning weight serif sans hierarchy whitespace alignment balance texture".split(" ");
+  const sentence = (seed, n) => { let s = []; for (let j = 0; j < n; j++) s.push(W[(seed * 7 + j * 3 + (j * j) % 5) % W.length]); s[0] = s[0][0].toUpperCase() + s[0].slice(1); return s.join(" ") + "."; };
+  const paraText = (i) => [sentence(i, 9), sentence(i + 3, 11), sentence(i + 5, 8), sentence(i + 11, 10)].join(" ");
+
+  const viewer = document.getElementById("viewer"), num = document.getElementById("pagenum");
+  for (let i = 1; i <= 10; i++) {
+    const d = document.createElement("div"); d.className = "page"; d.id = "page-" + i; d.setAttribute("aria-label", "Page " + i);
+    d.innerHTML = `<h2>Page ${i}</h2><p>${paraText(i)}</p><p>${paraText(i + 20)}</p><p>${paraText(i + 40)}</p>`;
+    viewer.appendChild(d);
+  }
+  const pages = [...viewer.querySelectorAll(".page")];
+  F.currentPage = () => { let best = 1, bestH = -1; const v = viewer.getBoundingClientRect();
+    pages.forEach((p, i) => { const r = p.getBoundingClientRect(); const h = Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top); if (h > bestH + 0.5) { bestH = h; best = i + 1; } });
+    return best; };
+  F.pageLog = [];
+  const sync = () => { const c = F.currentPage(); if (document.activeElement !== num) num.value = c;
+    const last = F.pageLog[F.pageLog.length - 1]; if (!last || last[1] !== c) F.pageLog.push([performance.now(), c]); };
+  F.goTo = (n) => { n = Math.max(1, Math.min(10, n)); viewer.scrollTop = pages[n - 1].offsetTop - viewer.offsetTop - 12; sync(); };
+  viewer.addEventListener("scroll", sync, { passive: true });
+  document.getElementById("next").onclick = () => F.goTo(F.currentPage() + 1);
+  document.getElementById("prev").onclick = () => F.goTo(F.currentPage() - 1);
+  num.addEventListener("keydown", (e) => { if (e.key === "Enter") { F.goTo(parseInt(num.value, 10) || 1); num.blur(); } });
+  document.addEventListener("keydown", (e) => { if (e.target === num) return;
+    if (e.key === "ArrowRight") { F.goTo(F.currentPage() + 1); e.preventDefault(); }
+    if (e.key === "ArrowLeft") { F.goTo(F.currentPage() - 1); e.preventDefault(); } });
+  F.prepare = () => { viewer.scrollTop = 0; num.value = 1; };
+  F.afterSetup = () => { F.pageLog = [[performance.now(), F.currentPage()]]; num.value = F.currentPage(); };
+  F.register("page", window); F.register("viewer", viewer);
+  F.pageLog = [[performance.now(), 1]];
+  F.ready = true;
+})();
+</script>
+</body>
+</html>

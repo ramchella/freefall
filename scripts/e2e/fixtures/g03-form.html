@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Freefall Order Form Test</title>
+<style>
+  body { font: 15px/1.45 -apple-system, sans-serif; margin: 0; padding: 16px 32px; background: #fafafa; color: #222; }
+  h1 { font-size: 20px; margin: 4px 0 8px; }
+  header { display: flex; align-items: center; gap: 24px; }
+  section, form#order-form { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 18px; margin: 12px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; }
+  .field { margin: 4px 0; position: relative; }
+  label, .lbl { display: block; font-weight: 600; margin: 4px 0 2px; }
+  input[type=text], input[type=email], input[type=password], input[type=date], input[type=number], input[type=search], select, textarea {
+    width: 300px; font: inherit; padding: 4px 7px; border: 1px solid #aaa; border-radius: 4px; }
+  input[disabled] { background: #eee; color: #888; }
+  fieldset { border: 1px solid #ccc; border-radius: 4px; margin: 4px 0; padding: 2px 10px 6px; }
+  fieldset label { display: inline; font-weight: 400; margin-right: 12px; }
+  .check label { display: inline; font-weight: 400; }
+  .error { color: #b00020; font-size: 13px; margin: 2px 0; }
+  [role=listbox] { list-style: none; margin: 0; padding: 2px 0; border: 1px solid #888; border-radius: 4px; background: #fff;
+    position: absolute; z-index: 5; width: 300px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  [role=option] { padding: 3px 9px; cursor: pointer; }
+  [role=option][aria-selected=true], [role=option].active { background: #dbe7ff; }
+  #priority-button { width: 300px; text-align: left; font: inherit; padding: 4px 7px; }
+  #editor { min-height: 46px; width: 440px; border: 1px solid #aaa; border-radius: 4px; padding: 5px 8px; background: #fff; }
+  #status, #search-results { font-size: 13px; color: #225; }
+  #filler p { color: #555; }
+  textarea { height: 60px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Order Form Test</h1>
+  <form id="search-form" role="search" aria-label="Site search">
+    <label for="site-search" style="display:inline">Search this site</label>
+    <input type="search" id="site-search" name="q" placeholder="Search docs" style="width:200px">
+    <button type="submit" id="search-go">Search</button>
+  </form>
+</header>
+<p id="search-results" aria-live="polite"></p>
+
+<form id="order-form" novalidate aria-label="Order form">
+  <p style="margin:0 0 4px;color:#555">A synthetic form for Freefall reliability tests. Nothing here is real.</p>
+  <div class="grid">
+    <div>
+      <div class="field"><label for="name">Your name</label><input type="text" id="name" name="name" autocomplete="off"></div>
+      <div class="field"><label for="email">Email</label>
+        <input type="email" id="email" name="email" required autocomplete="off" aria-describedby="email-error">
+        <div id="email-error" class="error" role="alert" hidden>Enter a valid email address.</div></div>
+      <div class="field"><label for="city">City</label>
+        <input type="text" id="city" name="city" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="city-list" autocomplete="off" placeholder="Start typing a city">
+        <ul id="city-list" role="listbox" aria-label="City suggestions" hidden></ul></div>
+      <div class="field"><label for="size">Size</label>
+        <select id="size" name="size">
+          <option value="S">Small</option><option value="M" selected>Medium</option>
+          <option value="L">Large</option><option value="XL">Extra large</option>
+        </select></div>
+      <div class="field"><span class="lbl" id="priority-label">Priority</span>
+        <button type="button" id="priority-button" aria-haspopup="listbox" aria-expanded="false"
+                aria-labelledby="priority-label priority-button">Normal</button>
+        <ul id="priority-list" role="listbox" aria-labelledby="priority-label" tabindex="-1" hidden>
+          <li role="option" id="prio-low" data-value="low" aria-selected="false">Low</li>
+          <li role="option" id="prio-normal" data-value="normal" aria-selected="true">Normal</li>
+          <li role="option" id="prio-high" data-value="high" aria-selected="false">High</li>
+          <li role="option" id="prio-urgent" data-value="urgent" aria-selected="false">Urgent</li>
+        </ul></div>
+      <fieldset><legend>Contact method</legend>
+        <input type="radio" id="contact-email" name="contact" value="email"><label for="contact-email">Email</label>
+        <input type="radio" id="contact-phone" name="contact" value="phone"><label for="contact-phone">Phone</label>
+        <input type="radio" id="contact-post" name="contact" value="post"><label for="contact-post">Post</label>
+      </fieldset>
+    </div>
+    <div>
+      <div class="field check"><input type="checkbox" id="terms" name="terms"><label for="terms">I accept the terms</label></div>
+      <div class="field check"><input type="checkbox" id="newsletter" name="newsletter"><label for="newsletter">Send me the newsletter</label></div>
+      <div class="field"><label for="date">Delivery date</label><input type="date" id="date" name="date"></div>
+      <div class="field"><label for="quantity">Quantity</label><input type="number" id="quantity" name="quantity" min="1" max="10" value="1"></div>
+      <div class="field"><label for="password">Password</label><input type="password" id="password" name="password" autocomplete="new-password"></div>
+      <div class="field"><label for="reference">Reference (assigned by the office)</label><input type="text" id="reference" name="reference" disabled></div>
+      <div class="field"><span class="lbl" id="editor-label">Editor</span>
+        <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="editor-label"></div></div>
+    </div>
+  </div>
+  <p><button type="submit" id="submit">Submit</button> <span id="status" aria-live="polite"></span></p>
+</form>
+
+<div id="filler"></div>
+
+<section aria-label="Final comments">
+  <label for="final-comments">Final comments</label>
+  <textarea id="final-comments" name="final-comments" placeholder="Anything else?"></textarea>
+</section>
+
+<script>
+// Synthetic, offline fixture. Observer state lives in window.__ff (event log)
+// and window.fx (state snapshot / reset). Nothing is sent anywhere.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const words = "order parcel courier invoice ledger crate pallet route depot manifest label".split(" ");
+  const filler = $("filler");
+  for (let i = 1; i <= 45; i++) {
+    const p = document.createElement("p");
+    let s = `Note ${i}. `;
+    for (let j = 0; j < 30; j++) s += words[(i * 5 + j) % words.length] + " ";
+    p.textContent = s; filler.appendChild(p);
+  }
+  const CITIES = ["Lima", "Linz", "Lisbon", "Lisburn", "London", "Lyon", "Madrid", "Porto"];
+  const fx = window.fx = {
+    submits: 0, failedSubmits: 0, lastSubmit: null, searches: [], cityChosen: false, cityLog: [],
+    priority: "normal", baseline: null, events: [],
+  };
+  const log = (...e) => fx.events.push([performance.now(), ...e]);
+  const resetFF = () => { window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 }; };
+  resetFF();
+
+  // ---------------- city combobox
+  const city = $("city"), cityList = $("city-list");
+  let active = -1, shown = [];
+  function openCity() {
+    const q = city.value.trim().toLowerCase();
+    shown = CITIES.filter((c) => c.toLowerCase().startsWith(q));
+    cityList.innerHTML = "";
+    shown.forEach((c, i) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option"); li.id = "city-opt-" + c.toLowerCase(); li.textContent = c;
+      li.setAttribute("aria-selected", "false");
+      li.addEventListener("mousedown", (e) => e.preventDefault());
+      li.addEventListener("click", () => chooseCity(c, "click"));
+      cityList.appendChild(li);
+    });
+    cityList.hidden = shown.length === 0;
+    city.setAttribute("aria-expanded", String(!cityList.hidden));
+    setActive(q && shown.length ? 0 : -1);
+  }
+  function setActive(i) {
+    active = i;
+    [...cityList.children].forEach((li, j) => { li.classList.toggle("active", j === i); li.setAttribute("aria-selected", String(j === i)); });
+    if (i >= 0 && cityList.children[i]) city.setAttribute("aria-activedescendant", cityList.children[i].id);
+    else city.removeAttribute("aria-activedescendant");
+  }
+  function closeCity() { cityList.hidden = true; city.setAttribute("aria-expanded", "false"); setActive(-1); }
+  function chooseCity(c, how) { city.value = c; fx.cityChosen = true; fx.cityLog.push([performance.now(), c, how]); log("city", c, how); closeCity(); }
+  city.addEventListener("input", () => { fx.cityChosen = false; openCity(); });
+  city.addEventListener("focus", openCity);
+  city.addEventListener("click", () => { if (cityList.hidden) openCity(); });
+  city.addEventListener("blur", () => setTimeout(closeCity, 150));
+  city.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { if (cityList.hidden) openCity(); setActive(Math.min(active + 1, shown.length - 1)); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { setActive(Math.max(active - 1, 0)); e.preventDefault(); }
+    else if (e.key === "Enter" && !cityList.hidden) { if (active >= 0) chooseCity(shown[active], "enter"); e.preventDefault(); }
+    else if (e.key === "Escape") closeCity();
+  });
+
+  // ---------------- priority listbox
+  const pBtn = $("priority-button"), pList = $("priority-list");
+  const opts = () => [...pList.querySelectorAll("[role=option]")];
+  let pActive = 1;
+  function setPriority(v, how) {
+    fx.priority = v;
+    opts().forEach((o) => o.setAttribute("aria-selected", String(o.dataset.value === v)));
+    pBtn.textContent = opts().find((o) => o.dataset.value === v).textContent;
+    log("priority", v, how);
+  }
+  function openP() { pList.hidden = false; pBtn.setAttribute("aria-expanded", "true"); pActive = opts().findIndex((o) => o.dataset.value === fx.priority); markP(); pList.focus(); }
+  function closeP(refocus) { pList.hidden = true; pBtn.setAttribute("aria-expanded", "false"); if (refocus) pBtn.focus(); }
+  function markP() { opts().forEach((o, i) => o.classList.toggle("active", i === pActive)); pList.setAttribute("aria-activedescendant", opts()[pActive].id); }
+  pBtn.addEventListener("click", () => (pList.hidden ? openP() : closeP(false)));
+  pBtn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { openP(); e.preventDefault(); } });
+  opts().forEach((o) => { o.addEventListener("mousedown", (e) => e.preventDefault()); o.addEventListener("click", () => { setPriority(o.dataset.value, "click"); closeP(true); }); });
+  pList.addEventListener("keydown", (e) => {
+    const n = opts().length;
+    if (e.key === "ArrowDown") { pActive = Math.min(pActive + 1, n - 1); markP(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { pActive = Math.max(pActive - 1, 0); markP(); e.preventDefault(); }
+    else if (e.key === "Enter" || e.key === " ") { setPriority(opts()[pActive].dataset.value, "key"); closeP(true); e.preventDefault(); }
+    else if (e.key === "Escape" || e.key === "Tab") closeP(e.key === "Escape");
+  });
+  pList.addEventListener("blur", () => setTimeout(() => { if (!pList.contains(document.activeElement)) closeP(false); }, 150));
+
+  // ---------------- order form submit + validation
+  const email = $("email"), err = $("email-error");
+  const emailOk = () => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim());
+  function showError(on) { err.hidden = !on; email.setAttribute("aria-invalid", String(on)); }
+  email.addEventListener("input", () => { if (!err.hidden && emailOk()) showError(false); });
+  $("order-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!emailOk() || !$("name").value.trim()) {
+      fx.failedSubmits++; showError(!emailOk()); log("submit-failed");
+      $("status").textContent = "Please fix the highlighted fields.";
+      return;
+    }
+    showError(false); fx.submits++; fx.lastSubmit = fx.snapshot(); log("submit", fx.submits);
+    $("status").textContent = `Submitted (${fx.submits}). Thank you.`;
+  });
+
+  // ---------------- site search
+  $("search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("site-search").value.trim();
+    fx.searches.push(q); log("search", q);
+    $("search-results").textContent = q ? `Results for "${q}": Grid basics, Grid gaps, Layout with grid.` : "Type something to search.";
+  });
+
+  // ---------------- observer helpers
+  fx.snapshot = () => ({
+    name: $("name").value, email: email.value, city: city.value, cityChosen: fx.cityChosen,
+    size: $("size").value, priority: fx.priority,
+    contact: (document.querySelector("input[name=contact]:checked") || {}).value || null,
+    terms: $("terms").checked, newsletter: $("newsletter").checked,
+    date: $("date").value, quantity: $("quantity").value, password: $("password").value,
+    reference: $("reference").value, editor: $("editor").innerText.replace(/\u00a0/g, " ").replace(/\n+$/, ""),
+    editorHTMLLen: $("editor").innerHTML.length,
+    finalComments: $("final-comments").value, search: $("site-search").value,
+    submits: fx.submits, failedSubmits: fx.failedSubmits, searches: fx.searches.length,
+    emailError: !err.hidden,
+  });
+  // Keys of the snapshot that differ from the baseline taken by fx.mark().
+  fx.changed = () => { const a = fx.baseline || {}, b = fx.snapshot(); return Object.keys(b).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])); };
+  fx.mark = () => { fx.baseline = fx.snapshot(); return fx.baseline; };
+  fx.reset = () => {
+    closeCity(); closeP(false);
+    for (const id of ["name", "email", "city", "date", "password", "reference", "final-comments", "site-search"]) $(id).value = "";
+    $("size").value = "M"; $("quantity").value = "1";
+    $("terms").checked = false; $("newsletter").checked = false;
+    document.querySelectorAll("input[name=contact]").forEach((r) => (r.checked = false));
+    $("editor").innerHTML = "";
+    fx.submits = 0; fx.failedSubmits = 0; fx.lastSubmit = null; fx.searches = []; fx.cityChosen = false; fx.cityLog = []; fx.events = [];
+    setPriority("normal", "reset"); fx.events = [];
+    showError(false); $("status").textContent = ""; $("search-results").textContent = "";
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    scrollTo(0, 0); resetFF();
+    return fx.mark();
+  };
+  // Submit through the real submit path (used by setup to reach "submit pressed empty").
+  fx.trySubmit = () => $("order-form").requestSubmit($("submit"));
+
+  addEventListener("scroll", () => window.__ff.scrolls.push([performance.now(), scrollY]), { passive: true });
+  addEventListener("wheel", (e) => { (window.__ff.wheels ||= []).push([performance.now(), e.deltaY]); }, { passive: true });
+  document.addEventListener("focusin", (e) => window.__ff.focus.push([performance.now(), e.target.id || e.target.tagName]));
+  document.addEventListener("input", (e) => window.__ff.inputs.push([performance.now(), e.target.id, (e.target.value ?? e.target.innerText ?? "").length]));
+  document.addEventListener("change", (e) => log("change", e.target.id || e.target.name));
+  document.addEventListener("keydown", () => window.__ff.keys++);
+  fx.mark();
+})();
+</script>
+</body>
+</html>

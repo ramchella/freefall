@@ -107,7 +107,18 @@ def page_eval(expr: str, page: str = "feedback.html"):
     return asyncio.run(observer.cdp_eval(expr, page))
 
 
+def front_browser() -> None:
+    """Drive mode acts on what the user is looking at: put the test browser in front (observer setup).
+    Also closes Freefall's floating command box if a typed case left it open (it floats above every app)."""
+    subprocess.run([AX, "closewin", APP, "Freefall command box"], capture_output=True)
+    # `activate` is refused as focus stealing on macOS 26; System Events (Accessibility) may set it.
+    subprocess.run(["osascript", "-e", 'tell application "System Events" to set frontmost of process "Google Chrome for Testing" to true'],
+                   capture_output=True)
+    time.sleep(0.4)
+
+
 def reset_page(page: str = "feedback.html") -> None:
+    front_browser()
     asyncio.run(observer.cdp_eval(observer.RESET_JS, page))
 
 

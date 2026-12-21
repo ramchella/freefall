@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Navigation Test Site</title>
+<style>
+  body { font: 16px/1.5 -apple-system, sans-serif; margin: 0; padding: 0 40px 40px; background: #fafafa; color: #222; }
+  header { padding: 14px 0 6px; }
+  h1 { font-size: 22px; margin: 6px 0; }
+  #promo { background: #fff3c4; border: 1px solid #e0c96a; padding: 14px; margin: 8px 0; border-radius: 6px; }
+  #topnav { display: flex; gap: 28px; padding: 10px 0; border-bottom: 1px solid #ccc; }
+  #topnav a { font-size: 18px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 18px; margin: 14px 0; }
+  .card h2 { font-size: 16px; margin: 4px 0 6px; }
+  .row a { margin-right: 22px; }
+  #status { color: #555; font-style: italic; min-height: 1.5em; }
+  section.target { background: #fff; border-left: 4px solid #8aa; padding: 8px 18px; margin: 30px 0; }
+  section.target h2 { font-size: 20px; margin: 4px 0; }
+  p.filler { color: #555; }
+  #banner { position: fixed; left: 0; right: 0; bottom: 0; background: #223; color: #fff; padding: 16px 40px; display: flex; gap: 18px; align-items: center; }
+  #banner p { flex: 1; margin: 0; }
+  #banner button { font: inherit; padding: 6px 12px; }
+  #banner .x { background: transparent; color: #fff; border: 1px solid #889; font-size: 20px; line-height: 1; padding: 4px 10px; }
+  body.waiting, body.waiting a { cursor: progress; }
+</style>
+</head>
+<body data-name="nav">
+<header>
+  <h1>Navigation Test Site</h1>
+  <p style="margin:0;color:#666">A synthetic page for Freefall navigation tests. Nothing here is real.
+     <span id="loads" style="margin-left:16px">Loads this session: 0</span></p>
+  <nav id="topnav" aria-label="Main">
+    <a href="#pricing" data-k="pricing">Pricing</a>
+    <a href="#docs" data-k="docs">Docs</a>
+    <a href="#blog" data-k="blog">Blog</a>
+  </nav>
+</header>
+
+<div class="card" aria-label="Links">
+  <h2>Links</h2>
+  <div class="row">
+    <a href="#details" data-k="details">Details</a>
+    <a href="#detail-view" data-k="detail-view">Detail view</a>
+    <a href="#more-details" data-k="more-details">More details</a>
+  </div>
+</div>
+
+<div class="card" aria-label="Other pages">
+  <h2>Other pages</h2>
+  <div class="row">
+    <a href="g02-old.html" data-k="old">Old page</a>
+    <a href="g02-slow.html" data-k="slow" id="slow-link">Slow page</a>
+    <a href="g02-missing.html" data-k="broken">Broken</a>
+  </div>
+</div>
+
+<div class="card" aria-label="Reports">
+  <h2>Reports</h2>
+  <div class="row">
+    <a href="report.html" data-k="report" data-download="html">Download report</a>
+    <a href="report.pdf" data-k="report-pdf" data-download="pdf">Download report (PDF)</a>
+  </div>
+  <p id="status" role="status"></p>
+</div>
+
+<details class="card" id="notes">
+  <summary id="notes-summary">Location notes</summary>
+  <p>The visitor centre sits beside the old harbour, a short walk from the tram stop.</p>
+</details>
+
+<div class="card" aria-label="Table of contents">
+  <h2>Contents</h2>
+  <ol id="toc">
+    <li><a href="#overview" data-k="toc-overview">Overview</a></li>
+    <li><a href="#features" data-k="toc-features">Features</a></li>
+    <li><a href="#changelog" data-k="toc-changelog">Changelog</a></li>
+    <li><a href="#faq" data-k="toc-faq">FAQ</a></li>
+    <li><a href="#contact" data-k="toc-contact">Contact</a></li>
+  </ol>
+</div>
+
+<div id="sections"></div>
+
+<script>
+  // Long synthetic content: every anchor target is followed by enough filler that
+  // following its link puts the heading at the top of the viewport.
+  const TARGETS = [
+    ["overview", "Overview"], ["features", "Features"], ["details", "Details"],
+    ["detail-view", "Detail view"], ["more-details", "More details"], ["pricing", "Pricing"],
+    ["docs", "Docs"], ["blog", "Blog"], ["changelog", "Changelog"], ["faq", "FAQ"], ["contact", "Contact"],
+  ];
+  const words = "layout colour contrast spacing grid typeface rhythm margin column heading caption palette".split(" ");
+  const host = document.getElementById("sections");
+  TARGETS.forEach(([id, title], n) => {
+    const s = document.createElement("section");
+    s.className = "target"; s.setAttribute("aria-labelledby", id);
+    const h = document.createElement("h2"); h.id = id; h.textContent = title; s.appendChild(h);
+    for (let i = 1; i <= 7; i++) {
+      const p = document.createElement("p"); p.className = "filler";
+      let t = `${title}, paragraph ${i}. `;
+      for (let j = 0; j < 36; j++) t += words[(n * 5 + i * 7 + j) % words.length] + " ";
+      p.textContent = t; s.appendChild(p);
+    }
+    host.appendChild(s);
+  });
+  for (let i = 1; i <= 14; i++) {
+    const p = document.createElement("p"); p.className = "filler";
+    p.textContent = `Footer filler ${i}. ` + words.join(" ") + " " + words.join(" ");
+    host.appendChild(p);
+  }
+</script>
+
+<script>
+// ---- g02 common: tab registry + durable event log (same block in every g02 page) ----
+(function () {
+  const LS = window.localStorage;
+  const id = Math.random().toString(36).slice(2, 10);
+  const qs = new URLSearchParams(location.search);
+  const name = qs.get("name") || document.body.getAttribute("data-name") || location.pathname.replace(/^.*\//, "");
+  const born = Date.now();
+  const fx = window.fx = window.fx || {};
+  fx.id = id; fx.name = name;
+  fx.log = function (kind, detail) {
+    let a; try { a = JSON.parse(LS.getItem("g02.log") || "[]"); } catch (_) { a = []; }
+    a.push([Date.now(), kind, detail === undefined ? null : detail, name, id]);
+    LS.setItem("g02.log", JSON.stringify(a));
+  };
+  fx.count = function (k) { const v = (+LS.getItem("g02.count." + k) || 0) + 1; LS.setItem("g02.count." + k, String(v)); return v; };
+  fx.events = function () { try { return JSON.parse(LS.getItem("g02.log") || "[]"); } catch (_) { return []; } };
+  // "gone" is sticky from pagehide until pageshow: visibilitychange fires after pagehide on
+  // tab close and on navigation away, and must not resurrect the entry.
+  let gone = false;
+  function beat() {
+    const e = { id, name, path: location.pathname, search: location.search, hash: location.hash, title: document.title,
+                vis: document.visibilityState, t: Date.now(), born, gone };
+    try { LS.setItem("g02.tab." + id, JSON.stringify(e)); } catch (_) {}
+  }
+  fx.beat = beat;
+  (function prune() {
+    const now = Date.now();
+    for (let i = LS.length - 1; i >= 0; i--) {
+      const k = LS.key(i);
+      if (!k || !k.startsWith("g02.tab.")) continue;
+      try { if (now - JSON.parse(LS.getItem(k)).t > 120000) LS.removeItem(k); } catch (_) { LS.removeItem(k); }
+    }
+  })();
+  beat();
+  setInterval(() => beat(), 500);
+  addEventListener("visibilitychange", () => { beat(); fx.log("visibility", document.visibilityState); });
+  addEventListener("hashchange", () => { beat(); fx.log("hash", location.hash); });
+  addEventListener("pageshow", (e) => { gone = false; beat(); if (e.persisted) fx.log("load", "bfcache"); });
+  addEventListener("pagehide", () => { gone = true; beat(); });
+  const nav = (performance.getEntriesByType("navigation")[0] || {}).type || "unknown";
+  fx.log("load", nav);
+  if (window.navigation && navigation.addEventListener) {
+    navigation.addEventListener("navigate", (e) => fx.log("navigate", { type: e.navigationType, url: e.destination.url }));
+  }
+  // Observer log compatible with observer.py STATE_JS.
+  window.__ff = window.__ff || { scrolls: [], focus: [], inputs: [], keys: 0 };
+  addEventListener("scroll", () => window.__ff.scrolls && window.__ff.scrolls.push([performance.now(), scrollY]), { passive: true });
+  document.addEventListener("keydown", () => { window.__ff.keys = (window.__ff.keys || 0) + 1; });
+})();
+</script>
+
+<script>
+// ---- nav page behaviour ----
+(function () {
+  const LS = localStorage, fx = window.fx;
+  const loads = (+sessionStorage.getItem("g02.loads") || 0) + 1;
+  sessionStorage.setItem("g02.loads", String(loads));
+  fx.showLoads = () => { document.getElementById("loads").textContent = "Loads this session: " + sessionStorage.getItem("g02.loads"); };
+  fx.showLoads();
+
+  let slowTimer = null;
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[data-k]");
+    if (!a) return;
+    const k = a.dataset.k;
+    fx.log("click", k);
+    fx.count("click." + k);
+    if (a.dataset.download) {
+      // Simulated download: nothing is saved to disk.
+      e.preventDefault();
+      window.__clicked = a.dataset.download;
+      fx.log("download", a.dataset.download);
+      document.getElementById("status").textContent = a.dataset.download === "pdf"
+        ? "Downloading report.pdf (simulated)" : "Downloading report.html (simulated)";
+    } else if (k === "slow") {
+      // A slow server: the old page stays on screen, unchanged, for 3 s before the navigation commits.
+      e.preventDefault();
+      document.body.classList.add("waiting");
+      if (!slowTimer) slowTimer = setTimeout(() => { location.assign("g02-slow.html"); }, 3000);
+    }
+  }, true);
+
+  const notes = document.getElementById("notes");
+  document.getElementById("notes-summary").addEventListener("click", () => fx.log("click", "notes-summary"));
+  notes.addEventListener("toggle", () => fx.log("toggle", notes.open ? "open" : "closed"));
+
+  fx.consent = () => LS.getItem("g02.consent");
+  fx.showBanner = function () {
+    if (document.getElementById("banner")) return;
+    const b = document.createElement("div");
+    b.id = "banner"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Cookie banner");
+    b.innerHTML = '<p>This test site uses cookies to remember your preferences (synthetic notice).</p>' +
+      '<button data-c="accepted">Accept all</button><button data-c="rejected">Reject non-essential</button>' +
+      '<button class="x" data-c="dismissed" aria-label="Close cookie banner" title="Close">\u00d7</button>';
+    b.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-c]");
+      if (!btn) return;
+      LS.setItem("g02.consent", btn.dataset.c);
+      fx.log("consent", btn.dataset.c);
+      b.remove();
+    });
+    document.body.appendChild(b);
+  };
+  if (new URLSearchParams(location.search).get("banner") === "1" && !LS.getItem("g02.consent")) fx.showBanner();
+
+  // Observer-only perturbations (S032).
+  fx.swapNav = function () {
+    const n = document.getElementById("topnav");
+    if (n.dataset.swapped) return "already";
+    [...n.children].reverse().forEach((x) => n.appendChild(x));
+    n.dataset.swapped = "1"; fx.log("perturb", "swap");
+    return "swapped";
+  };
+  fx.insertPromo = function () {
+    if (document.getElementById("promo")) return "already";
+    const p = document.createElement("div"); p.id = "promo";
+    p.textContent = "New: the spring catalogue is out (synthetic announcement).";
+    document.querySelector("header").insertBefore(p, document.getElementById("topnav"));
+    fx.log("perturb", "promo"); return "inserted";
+  };
+})();
+</script>
+</body>
+</html>

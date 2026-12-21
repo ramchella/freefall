@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quarterly Figures</title>
+<style>
+
+  body { font: 15px/1.5 -apple-system, sans-serif; margin: 0; padding: 20px 32px; color: #222; background: #fafafa; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 18px; margin: 0 0 18px; max-width: 980px; }
+  h1 { font-size: 24px; margin: 0 0 14px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  #table-wrap { overflow-x: auto; overflow-y: hidden; border: 1px solid #bbb; }
+  table { border-collapse: collapse; white-space: nowrap; }
+  th, td { border: 1px solid #ddd; padding: 6px 12px; text-align: right; min-width: 70px; }
+  th:first-child, td:first-child { text-align: left; }
+  #notes { width: 900px; height: 190px; font: 14px/1.45 Menlo, monospace; }
+  #timeline { width: 2200px; height: 60px; background: repeating-linear-gradient(90deg, #dde6f2 0 98px, #9ab 98px 100px); }
+  p.filler { color: #555; max-width: 900px; }
+
+</style>
+</head>
+<body>
+<h1>Quarterly Figures (synthetic)</h1>
+<section aria-label="Regional table" data-region="table">
+  <h2>Weekly units by region</h2>
+  <div id="table-wrap" role="region" aria-label="Weekly units table" tabindex="0" data-region="table"></div>
+</section>
+<section aria-label="Notes" data-region="notes">
+  <h2>Planning notes</h2>
+  <label for="notes">Notes text box</label><br>
+  <textarea id="notes" aria-label="Planning notes"></textarea>
+</section>
+<div id="filler"></div>
+<section aria-label="Timeline" style="max-width:none"><h2>Timeline</h2><div id="timeline"></div></section>
+
+<script>
+// ---- g04 observer core (synthetic fixture; read over CDP, never sent anywhere)
+(function () {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const F = window.fx = { scrollers: {}, log: [], keys: [], inputs: [], focus: [], clicks: [], hover: [],
+    marks: {}, base: {}, armAt: 0, setupAt: 0, opts: {}, ready: false };
+  const now = () => performance.now();
+  const ff = () => (window.__ff ||= { scrolls: [], focus: [], inputs: [], keys: 0 });
+  F.now = now;
+  F.pos = (n) => {
+    const e = F.scrollers[n]; if (!e) return null;
+    if (e === window) { const d = document.documentElement;
+      return { top: scrollY, left: scrollX, maxTop: Math.max(0, d.scrollHeight - innerHeight),
+               maxLeft: Math.max(0, d.scrollWidth - innerWidth), h: innerHeight, w: innerWidth }; }
+    return { top: e.scrollTop, left: e.scrollLeft, maxTop: Math.max(0, e.scrollHeight - e.clientHeight),
+             maxLeft: Math.max(0, e.scrollWidth - e.clientWidth), h: e.clientHeight, w: e.clientWidth };
+  };
+  F.register = (name, el) => {
+    F.scrollers[name] = el;
+    el.addEventListener('scroll', () => {
+      const p = F.pos(name), t = now();
+      if (name === 'page') { ff().scrolls.push([t, scrollY]); }
+      else { (ff().containerScrolls ||= []).push([t, name, p.top, p.left]); }
+      if (t >= F.armAt) F.log.push([t, name, p.top, p.left]);
+    }, { passive: true });
+    F.base[name] = F.pos(name);
+  };
+  // Movement episodes of one container since setup: [{t0, t1, dy, dx, fromTop, toTop, fromLeft, toLeft}]
+  F.moves = (name, gap = 250) => {
+    const b = F.base[name] || { top: 0, left: 0 };
+    let prev = { top: b.top, left: b.left }, cur = null; const out = [];
+    for (const e of F.log) {
+      if (e[1] !== name) continue;
+      if (!cur || e[0] - cur.t1 > gap) {
+        if (cur) out.push(cur);
+        cur = { t0: e[0], t1: e[0], fromTop: prev.top, fromLeft: prev.left, toTop: e[2], toLeft: e[3] };
+      } else { cur.t1 = e[0]; cur.toTop = e[2]; cur.toLeft = e[3]; }
+      prev = { top: e[2], left: e[3] };
+    }
+    if (cur) out.push(cur);
+    return out.map((m) => ({ ...m, dy: Math.round(m.toTop - m.fromTop), dx: Math.round(m.toLeft - m.fromLeft) }))
+              .filter((m) => Math.abs(m.dy) >= 1 || Math.abs(m.dx) >= 1);
+  };
+  F.lastEventAt = (name) => { let t = null; for (const e of F.log) if (!name || e[1] === name) t = e[0]; return t; };
+  F.quietMs = (name) => { const t = F.lastEventAt(name); return Math.round(now() - (t === null ? F.setupAt : t)); };
+  F.movedOthers = (allowed) => Object.keys(F.scrollers).filter((n) => !allowed.includes(n)).filter((n) => {
+    const p = F.pos(n), b = F.base[n]; return Math.abs(p.top - b.top) >= 1 || Math.abs(p.left - b.left) >= 1; });
+  F.mark = (k) => { F.marks[k] = now(); return F.marks[k]; };
+  F.visibleFrac = (el, box) => {
+    const r = el.getBoundingClientRect();
+    const v = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight, left: 0, right: innerWidth };
+    const h = Math.max(0, Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top));
+    return r.height ? h / Math.min(r.height, v.bottom - v.top) : 0;
+  };
+  F.summary = () => {
+    const s = {};
+    for (const n of Object.keys(F.scrollers)) { const p = F.pos(n), b = F.base[n];
+      s[n] = { from: [Math.round(b.top), Math.round(b.left)], now: [Math.round(p.top), Math.round(p.left)],
+               moves: F.moves(n).map((m) => [m.dy, m.dx]) }; }
+    s.keys = F.keys.map((k) => k[1]); s.inputs = F.inputs.length; s.clicks = F.clicks.map((c) => c[1]);
+    return s;
+  };
+  F.setup = (opts = {}) => {
+    document.documentElement.style.scrollBehavior = 'auto';
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+    if (F.prepare) F.prepare(opts);
+    for (const n of Object.keys(F.scrollers)) {
+      const e = F.scrollers[n], v = opts[n] === undefined ? 0 : opts[n];
+      let top = typeof v === 'object' ? (v.top || 0) : v, left = typeof v === 'object' ? (v.left || 0) : 0;
+      if (top === 'max') top = F.pos(n).maxTop;
+      if (left === 'max') left = F.pos(n).maxLeft;
+      if (e === window) window.scrollTo(left, top); else { e.scrollTop = top; e.scrollLeft = left; }
+    }
+    if (opts.anchor) { const a = document.getElementById(opts.anchor);
+      window.scrollTo(0, Math.round(a.getBoundingClientRect().top + scrollY - (opts.anchorOffset || 4))); }
+    for (const n of Object.keys(F.scrollers)) F.base[n] = F.pos(n);
+    F.log = []; F.keys = []; F.inputs = []; F.focus = []; F.clicks = []; F.hover = F.hover.slice(-1); F.marks = {};
+    F.setupAt = now(); F.armAt = F.setupAt + 300; F.opts = opts;
+    window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+    if (F.afterSetup) F.afterSetup(opts);
+    return { ok: true, base: F.base };
+  };
+  document.addEventListener('keydown', (e) => { if (now() >= F.armAt) F.keys.push([now(), e.key]); ff().keys++; }, true);
+  document.addEventListener('input', (e) => { const t = e.target; if (now() >= F.armAt) F.inputs.push([now(), t.id || t.tagName]);
+    ff().inputs.push([now(), t.id, (t.value || '').length]); }, true);
+  document.addEventListener('focusin', (e) => { const t = e.target; F.focus.push([now(), t.id || t.tagName]); ff().focus.push([now(), t.id || t.tagName]); }, true);
+  document.addEventListener('click', (e) => { const t = e.target.closest('[id]'); if (now() >= F.armAt) F.clicks.push([now(), t ? t.id : e.target.tagName]); }, true);
+  document.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-region]');
+    const name = r ? r.dataset.region : 'other'; const last = F.hover[F.hover.length - 1];
+    if (!last || last[1] !== name) F.hover.push([now(), name]); }, true);
+})();
+</script>
+<script>
+(function () {
+  const F = window.fx;
+  const W = "layout spacing grid typeface rhythm column heading caption palette contrast measure leading gutter baseline kerning weight serif sans hierarchy whitespace alignment balance texture".split(" ");
+  const sentence = (seed, n) => { let s = []; for (let j = 0; j < n; j++) s.push(W[(seed * 7 + j * 3 + (j * j) % 5) % W.length]); s[0] = s[0][0].toUpperCase() + s[0].slice(1); return s.join(" ") + "."; };
+  const paraText = (i) => [sentence(i, 9), sentence(i + 3, 11), sentence(i + 5, 8), sentence(i + 11, 10)].join(" ");
+
+  const regions = ["North", "South", "East", "West", "Central", "Coastal", "Highland", "Valley"];
+  let h = "<table id='units'><thead><tr><th>Region</th>";
+  for (let w = 1; w <= 26; w++) h += `<th>Week ${w}</th>`;
+  h += "</tr></thead><tbody>";
+  regions.forEach((r, i) => { h += `<tr><td>${r}</td>`; for (let w = 1; w <= 26; w++) h += `<td>${(i * 37 + w * 13) % 90 + 10}</td>`; h += "</tr>"; });
+  document.getElementById("table-wrap").innerHTML = h + "</tbody></table>";
+  const filler = document.getElementById("filler");
+  for (let i = 1; i <= 30; i++) { const p = document.createElement("p"); p.className = "filler"; p.textContent = paraText(i + 40); filler.appendChild(p); }
+  const lines = [];
+  for (let i = 1; i <= 120; i++) lines.push(`Note ${String(i).padStart(3, "0")}: review ${W[i % W.length]} and ${W[(i * 5) % W.length]} for the week ${1 + (i % 26)} report.`);
+  F.NOTES = lines.join("\n");
+  const ta = document.getElementById("notes");
+  F.prepare = () => { if (ta.value !== F.NOTES) ta.value = F.NOTES; ta.setSelectionRange(0, 0); };
+  F.prepare();
+  F.register("page", window); F.register("table", document.getElementById("table-wrap")); F.register("notes", ta);
+  F.ready = true;
+})();
+</script>
+</body>
+</html>

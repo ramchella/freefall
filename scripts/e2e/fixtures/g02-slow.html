@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slow page</title>
+<style>body{font:16px/1.5 -apple-system,sans-serif;margin:0;padding:24px 40px;background:#fafafa;color:#222}h1{font-size:26px}</style>
+<script>
+  localStorage.setItem("g02.count.slow", String((+localStorage.getItem("g02.count.slow") || 0) + 1));
+</script>
+</head>
+<body data-name="slow">
+<h1>Slow page</h1>
+<p>This page took a while to arrive. Synthetic content only.</p>
+<p><a href="g02-nav.html">Back to the navigation test site</a></p>
+<script>
+// ---- g02 common: tab registry + durable event log (same block in every g02 page) ----
+(function () {
+  const LS = window.localStorage;
+  const id = Math.random().toString(36).slice(2, 10);
+  const qs = new URLSearchParams(location.search);
+  const name = qs.get("name") || document.body.getAttribute("data-name") || location.pathname.replace(/^.*\//, "");
+  const born = Date.now();
+  const fx = window.fx = window.fx || {};
+  fx.id = id; fx.name = name;
+  fx.log = function (kind, detail) {
+    let a; try { a = JSON.parse(LS.getItem("g02.log") || "[]"); } catch (_) { a = []; }
+    a.push([Date.now(), kind, detail === undefined ? null : detail, name, id]);
+    LS.setItem("g02.log", JSON.stringify(a));
+  };
+  fx.count = function (k) { const v = (+LS.getItem("g02.count." + k) || 0) + 1; LS.setItem("g02.count." + k, String(v)); return v; };
+  fx.events = function () { try { return JSON.parse(LS.getItem("g02.log") || "[]"); } catch (_) { return []; } };
+  // "gone" is sticky from pagehide until pageshow: visibilitychange fires after pagehide on
+  // tab close and on navigation away, and must not resurrect the entry.
+  let gone = false;
+  function beat() {
+    const e = { id, name, path: location.pathname, search: location.search, hash: location.hash, title: document.title,
+                vis: document.visibilityState, t: Date.now(), born, gone };
+    try { LS.setItem("g02.tab." + id, JSON.stringify(e)); } catch (_) {}
+  }
+  fx.beat = beat;
+  (function prune() {
+    const now = Date.now();
+    for (let i = LS.length - 1; i >= 0; i--) {
+      const k = LS.key(i);
+      if (!k || !k.startsWith("g02.tab.")) continue;
+      try { if (now - JSON.parse(LS.getItem(k)).t > 120000) LS.removeItem(k); } catch (_) { LS.removeItem(k); }
+    }
+  })();
+  beat();
+  setInterval(() => beat(), 500);
+  addEventListener("visibilitychange", () => { beat(); fx.log("visibility", document.visibilityState); });
+  addEventListener("hashchange", () => { beat(); fx.log("hash", location.hash); });
+  addEventListener("pageshow", (e) => { gone = false; beat(); if (e.persisted) fx.log("load", "bfcache"); });
+  addEventListener("pagehide", () => { gone = true; beat(); });
+  const nav = (performance.getEntriesByType("navigation")[0] || {}).type || "unknown";
+  fx.log("load", nav);
+  if (window.navigation && navigation.addEventListener) {
+    navigation.addEventListener("navigate", (e) => fx.log("navigate", { type: e.navigationType, url: e.destination.url }));
+  }
+  // Observer log compatible with observer.py STATE_JS.
+  window.__ff = window.__ff || { scrolls: [], focus: [], inputs: [], keys: 0 };
+  addEventListener("scroll", () => window.__ff.scrolls && window.__ff.scrolls.push([performance.now(), scrollY]), { passive: true });
+  document.addEventListener("keydown", () => { window.__ff.keys = (window.__ff.keys || 0) + 1; });
+})();
+</script>
+</body>
+</html>

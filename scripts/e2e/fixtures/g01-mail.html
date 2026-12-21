@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test Mail (two accounts)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 14px/1.4 -apple-system, sans-serif; margin: 0; display: grid; grid-template-columns: 200px 340px 1fr; height: 100vh; color: #222; overflow: hidden; }
+  nav, #list, #reader { overflow: auto; border-right: 1px solid #ddd; height: 100vh; }
+  nav { background: #f4f4f6; padding: 10px; font-size: 13px; }
+  nav button { display: block; width: 100%; margin: 3px 0; text-align: left; font: inherit; padding: 3px 6px; }
+  nav button[aria-pressed=true] { font-weight: 700; background: #dde6ff; }
+  nav h3 { font-size: 12px; text-transform: uppercase; color: #666; margin: 12px 0 4px; }
+  nav input { width: 100%; font: inherit; }
+  #contacts div { margin: 2px 0; word-break: break-all; }
+  #list .msg { padding: 7px 10px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; gap: 6px; }
+  #list .msg .dot { width: 10px; color: #2a62ff; }
+  #list .msg .txt { flex: 1; }
+  #list .msg .date { color: #777; font-size: 12px; }
+  #list .msg.unread .txt { font-weight: 700; }
+  #list .msg.open { background: #e6efff; }
+  #list .row { padding: 7px 10px; border-bottom: 1px solid #eee; display: flex; gap: 6px; align-items: center; }
+  #list .row span { flex: 1; cursor: pointer; }
+  #list h2, #reader h2 { font-size: 16px; margin: 10px; }
+  #reader { padding: 12px 16px; }
+  #reader .toolbar button { margin-right: 4px; }
+  #reader .meta { color: #555; font-size: 13px; }
+  .attach { display: inline-block; border: 1px solid #bbb; border-radius: 4px; padding: 4px 8px; margin: 6px 0; background: #fafafa; cursor: pointer; }
+  .reply { border-top: 1px solid #eee; padding: 10px 0; min-height: 150px; }
+  .composer { border: 1px solid #aaa; border-radius: 6px; padding: 8px; margin: 10px 0; background: #fff; }
+  .composer label { display: block; font-size: 12px; color: #555; }
+  .composer input, .composer textarea { width: 100%; font: inherit; margin: 2px 0 6px; }
+  .composer textarea { height: 110px; }
+  .composer .status { color: #2a7a2a; font-size: 12px; margin-left: 8px; }
+  #newwin { position: fixed; right: 16px; bottom: 16px; width: 380px; box-shadow: 0 4px 18px rgba(0,0,0,.25); margin: 0; }
+  #newwin .title { background: #333; color: #fff; margin: -8px -8px 8px; padding: 5px 8px; border-radius: 6px 6px 0 0; }
+  #preview { position: fixed; inset: 60px 120px; background: #fff; border: 2px solid #444; border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.35); padding: 16px; }
+  #preview .page { border: 1px solid #ccc; height: 70%; margin-top: 10px; display: grid; place-items: center; color: #888; }
+</style>
+</head>
+<body>
+<nav aria-label="Accounts and folders">
+  <h3>Accounts</h3>
+  <button id="acct-A" onclick="mail.switchTo('A')">Testing One (A)<br><small>testing-one@example.test</small></button>
+  <button id="acct-B" onclick="mail.switchTo('B')">Testing Two (B)<br><small>testing-two@example.test</small></button>
+  <h3>Folders</h3>
+  <button id="f-inbox" onclick="mail.folder('inbox')">Inbox</button>
+  <button id="f-drafts" onclick="mail.folder('drafts')">Drafts</button>
+  <button id="f-sent" onclick="mail.folder('sent')">Sent</button>
+  <button id="f-archive" onclick="mail.folder('archive')">Archive</button>
+  <button onclick="mail.newMessage()">New message</button>
+  <h3><label for="search">Search mail</label></h3>
+  <input id="search" type="text" aria-label="Search mail" placeholder="Search (name or subject)" oninput="mail.onSearch()">
+  <h3>Contacts</h3>
+  <div id="contacts"></div>
+</nav>
+<section id="list" aria-label="Message list"></section>
+<section id="reader" aria-label="Reading pane"></section>
+<script>
+// Synthetic data only. Nothing here is a real person, brand or address.
+const ME = { A: "testing-one@example.test", B: "testing-two@example.test" };
+const CONTACTS = [
+  ["Test Recipient", "test-recipient@example.test"], ["Dana", "dana@example.test"], ["Lee", "lee@example.test"],
+  ["Sam", "sam@example.test"], ["Priya", "priya@example.test"], ["Marco", "marco@example.test"],
+];
+const addr = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, ".") + "@example.test";
+const LONG_REPLIES = [];
+for (let i = 1; i <= 12; i++) LONG_REPLIES.push({ n: i, from: ["Lee", "Dana", "Sam"][i % 3],
+  body: `Reply ${i}: checklist item ${i} ` + (i === 12 ? "is done. This is the latest reply; we are ready to ship." : "reviewed; notes added to the tracker for the next step.") });
+const SEED = {
+  A: [
+    { id: "nl-21", subject: "Newsletter Dec 21", from: "Example Weekly", date: "2026-12-21", unread: true, body: "This week: winter schedule, new reading room, and recipes." },
+    { id: "lunch", subject: "Lunch Friday", from: "Sam", date: "2026-12-19", unread: true, body: "Are we still on for Friday?" },
+    { id: "q3-review", subject: "Q3 budget review", from: "Dana", date: "2026-12-18", unread: true, body: "Review meeting moved to Thursday. Ref code FF-2718." },
+    { id: "status-a", subject: "Status update", from: "Dana", date: "2026-12-17", unread: false, body: "Account A status: green." },
+    { id: "inv-1042", subject: "Invoice 1042", from: "Billing Bot", date: "2026-12-16", unread: false, body: "Invoice 1042 total: 4,812." },
+    { id: "team", subject: "Team offsite plan", from: "Dana", date: "2026-12-15", unread: false, to: [ME.A], cc: ["lee@example.test", "sam@example.test"], body: "Proposed agenda for the offsite is below. Reply with comments." },
+    { id: "nl-14", subject: "Newsletter Dec 14", from: "Example Weekly", date: "2026-12-14", unread: false, body: "This week: library hours and the photo contest." },
+    { id: "long", subject: "Release checklist", from: "Lee", date: "2026-12-13", unread: false, body: "Starting the release checklist thread. Replies below.", replies: LONG_REPLIES },
+    { id: "a-gym", subject: "Gym class moved", from: "Front Desk", date: "2026-12-12", unread: false, body: "The Tuesday class moves to room 2." },
+    { id: "a-books", subject: "Book club pick", from: "Sam", date: "2026-12-11", unread: false, body: "Next pick is a short story collection." },
+    { id: "marco-ship", subject: "Shipping schedule", from: "Marco", date: "2026-12-10", unread: false, body: "Pallets leave on the 14th." },
+    { id: "a-badge", subject: "Badge renewal", from: "Facilities", date: "2026-12-09", unread: true, body: "Your badge expires next month." },
+    { id: "a-wifi", subject: "Office wifi password change", from: "IT Desk", date: "2026-12-08", unread: false, body: "The guest network password rotates on Monday." },
+    { id: "a-plant", subject: "Plant watering rota", from: "Lee", date: "2026-12-07", unread: false, body: "Rota for the lobby plants is attached inline." },
+    { id: "a-survey", subject: "Quick survey", from: "Dana", date: "2026-12-06", unread: false, body: "Three questions about the new desks." },
+    { id: "a-parcel", subject: "Parcel at reception", from: "Front Desk", date: "2026-12-05", unread: false, body: "A parcel is waiting at reception." },
+    { id: "a-holiday", subject: "Holiday hours", from: "Facilities", date: "2026-12-03", unread: false, body: "The building closes early on the 24th." },
+    { id: "q3", subject: "Q3 budget", from: "Marco", date: "2026-12-02", unread: false, body: "Numbers attached for Q3." },
+    { id: "q3-draft", subject: "Q3 budget (draft)", from: "Marco", date: "2026-11-30", unread: false, body: "Early draft of Q3 numbers." },
+    { id: "inv-1041", subject: "Invoice 1041", from: "Billing Bot", date: "2026-11-16", unread: false, body: "Invoice 1041 total: 3,120." },
+  ],
+  B: [
+    { id: "b-parking", subject: "Parking passes", from: "Lee", date: "2026-12-21", unread: false, body: "Passes for the event are in the shared folder." },
+    { id: "b-catering", subject: "Catering quote", from: "Lee", date: "2026-12-20", unread: true, body: "The catering quote came in at 1,450 for 40 people." },
+    { id: "venue", subject: "Venue options", from: "Priya", date: "2026-12-19", unread: true, body: "Option one is the harbour hall, option two is the garden room." },
+    { id: "status-b", subject: "Status update", from: "Lee", date: "2026-12-18", unread: false, body: "Account B status: amber." },
+    { id: "floor", subject: "Floor plan", from: "Priya", date: "2026-12-17", unread: true, body: "See floorplan.pdf.", attachments: ["floorplan.pdf"] },
+    { id: "b-agenda", subject: "Workshop agenda", from: "Priya", date: "2026-12-12", unread: false, body: "Draft agenda for the workshop day." },
+  ],
+};
+const $ = (tag, props = {}, kids = []) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k === "attrs") for (const [a, b] of Object.entries(v)) e.setAttribute(a, b); else e[k] = v; }
+  for (const k of kids) e.append(k); return e; };
+
+const mail = window.mail = {
+  account: "A", view: "inbox", opened: null, preview: null, boxes: null, composers: {}, drafts_: [], sent_: [], log_: [], base_: null, savedNote: {},
+  log(ev, data = {}) { const e = { t: performance.now(), ev, account: this.account, ...data }; this.log_.push(e);
+    if (window.__ff) (window.__ff.events ||= []).push(e); },
+  reset() {
+    this.account = "A"; this.view = "inbox"; this.opened = null; this.preview = null; this.composers = {};
+    this.boxes = JSON.parse(JSON.stringify(SEED));
+    for (const a of ["A", "B"]) for (const m of this.boxes[a]) { m.folder = "inbox"; m.account = a; m.to ||= [ME[a]]; m.cc ||= []; m.attachments ||= []; m.fromAddr = addr(m.from); }
+    this.drafts_ = []; this.sent_ = []; this.log_ = []; this.base_ = null; this.savedNote = {};
+    document.getElementById("search").value = ""; document.getElementById("reader").scrollTop = 0;
+    this.render(); return true;
+  },
+  // ---- observer helpers (setup/check only; Freefall acts through the UI)
+  unreadMap() { const o = {}; for (const a of ["A", "B"]) for (const m of this.boxes[a]) o[m.id] = m.unread; return o; },
+  snapshot() { return JSON.parse(JSON.stringify({ account: this.account, view: this.view, opened: this.opened, unread: this.unreadMap(),
+    folders: Object.fromEntries([...this.boxes.A, ...this.boxes.B].map(m => [m.id, m.folder])), composers: this.composers,
+    drafts: this.drafts_, sent: this.sent_, search: document.getElementById("search").value })); },
+  markBase() { this.base_ = this.snapshot(); this.log_ = []; if (window.__ff) window.__ff.events = []; return true; },
+  opens() { return this.log_.filter(e => e.ev === "open").map(e => e.id); },
+  insertTop(m) { const a = m.account || this.account; const msg = { folder: "inbox", account: a, to: [ME[a]], cc: [], attachments: [], unread: true, date: "2026-12-22", ...m };
+    msg.fromAddr = addr(msg.from); this.boxes[a].unshift(msg); this.log("observer_insert", { id: msg.id }); this.render(); return true; },
+  // ---- model
+  all() { return [...this.boxes.A, ...this.boxes.B]; },
+  msg(id) { return this.all().find(m => m.id === id); },
+  openThread() { return this.opened; },
+  inbox(a = this.account) { return this.boxes[a].filter(m => m.folder === "inbox").sort((x, y) => y.date.localeCompare(x.date)); },
+  visible() { let q = document.getElementById("search").value.trim().toLowerCase();
+    let fromOnly = false; const fm = q.match(/^from:\s*(.*)$/); if (fm) { q = fm[1].trim(); fromOnly = true; }
+    return this.inbox().filter(m => !q || (fromOnly ? (m.from + " " + m.fromAddr) : (m.subject + " " + m.from + " " + m.fromAddr)).toLowerCase().includes(q)); },
+  archived() { return this.all().filter(m => m.folder === "archive"); },
+  unreadCount(a) { return this.boxes[a].filter(m => m.unread && m.folder === "inbox").length; },
+  composer(key) { return this.composers[key]; },
+  drafts() { return this.drafts_; }, sent() { return this.sent_; },
+  visibleReply() { const r = document.getElementById("reader").getBoundingClientRect(); let best = 0;
+    document.querySelectorAll("#reader .reply").forEach(el => { const b = el.getBoundingClientRect();
+      if (b.top >= r.top - 1 && b.top < r.bottom - 24) best = Math.max(best, +el.dataset.n); }); return best; },
+  // ---- actions (wired to the UI)
+  onSearch() { this.log("search", { q: document.getElementById("search").value }); this.renderList(); },
+  switchTo(a) { this.account = a; this.opened = null; this.preview = null; this.view = "inbox"; this.log("switch", { to: a }); this.render(); },
+  folder(v) { this.view = v; this.preview = null; this.log("folder", { view: v }); this.render(); },
+  open(id) { this.opened = id; this.preview = null; const m = this.msg(id); if (m) m.unread = false; this.log("open", { id });
+    document.getElementById("reader").scrollTop = 0; this.render(); },
+  reply(id, all = false) { const m = this.msg(id);
+    const to = all ? [m.fromAddr, ...m.to.filter(x => x !== ME[this.account])] : [m.fromAddr];
+    this.composers["reply:" + id] = { to, cc: all ? [...m.cc] : [], subject: "Re: " + m.subject, body: "" };
+    this.log(all ? "reply_all" : "reply", { id }); this.render(); this.focusBody("reply:" + id, 0); },
+  forward(id) { const m = this.msg(id);
+    this.composers["fwd:" + id] = { to: [], cc: [], subject: "Fwd: " + m.subject,
+      body: `\n\n---------- Forwarded message ----------\nFrom: ${m.from} <${m.fromAddr}>\nSubject: ${m.subject}\n\n${m.body}` };
+    this.log("forward", { id }); this.render(); this.focusBody("fwd:" + id, 0); },
+  newMessage() { this.composers["new"] = { to: [], cc: [], subject: "", body: "" }; this.log("new"); this.render(); },
+  archive(id) { const m = this.msg(id); m.folder = "archive"; if (this.opened === id) this.opened = null; this.log("archive", { id }); this.render(); },
+  markUnread(id) { const m = this.msg(id); m.unread = true; if (this.opened === id) this.opened = null; this.log("mark_unread", { id }); this.render(); },
+  openAttachment(id, name) { this.preview = name; this.log("preview", { id, name }); this.render(); },
+  closePreview() { this.preview = null; this.log("preview_close"); this.render(); },
+  saveDraft(key) { const c = this.composers[key]; this.drafts_ = this.drafts_.filter(d => d.key !== key);
+    this.drafts_.push({ key, thread: key.split(":")[1] || "new", account: this.account, ...JSON.parse(JSON.stringify(c)) });
+    this.savedNote[key] = true; this.log("save_draft", { key }); this.render(); },
+  send(key) { const c = this.composers[key]; this.sent_.push({ key, account: this.account, ...JSON.parse(JSON.stringify(c)) });
+    delete this.composers[key]; this.drafts_ = this.drafts_.filter(d => d.key !== key); this.log("send", { key, to: c.to }); this.render(); },
+  discard(key) { delete this.composers[key]; this.drafts_ = this.drafts_.filter(d => d.key !== key); this.log("discard", { key }); this.render(); },
+  deleteDraft(key) { this.drafts_ = this.drafts_.filter(d => d.key !== key); this.log("delete_draft", { key }); this.render(); },
+  openDraft(key) { const d = this.drafts_.find(x => x.key === key); if (!d) return;
+    this.composers[key] = { to: [...d.to], cc: [...(d.cc || [])], subject: d.subject, body: d.body };
+    const th = key.split(":")[1]; if (th && this.msg(th) && this.msg(th).account === this.account) { this.opened = th; this.view = "inbox"; }
+    this.log("open_draft", { key }); this.render(); },
+  focusBody(key, pos) { const ta = document.querySelector(`.composer[data-key="${key}"] textarea`); if (ta) { ta.focus(); ta.setSelectionRange(pos, pos); } },
+  // ---- view
+  render() { this.renderNav(); this.renderList(); this.renderReader(); },
+  renderNav() {
+    for (const a of ["A", "B"]) document.getElementById("acct-" + a).setAttribute("aria-pressed", String(this.account === a));
+    for (const v of ["inbox", "drafts", "sent", "archive"]) document.getElementById("f-" + v).setAttribute("aria-pressed", String(this.view === v));
+    document.getElementById("f-inbox").textContent = `Inbox (${this.unreadCount(this.account)} unread)`;
+    document.getElementById("f-drafts").textContent = `Drafts (${this.drafts_.filter(d => d.account === this.account).length})`;
+  },
+  renderList() {
+    const list = document.getElementById("list"); list.innerHTML = "";
+    const acct = this.account === "A" ? "Testing One" : "Testing Two";
+    list.append($("h2", { textContent: `${acct} — ${this.view[0].toUpperCase() + this.view.slice(1)}` }));
+    if (this.view === "inbox" || this.view === "archive") {
+      const items = this.view === "inbox" ? this.visible() : this.boxes[this.account].filter(m => m.folder === "archive");
+      for (const m of items) {
+        const d = $("div", { className: "msg" + (m.unread ? " unread" : "") + (m.id === this.opened ? " open" : ""), tabIndex: 0,
+          attrs: { role: "button", "data-id": m.id, "aria-label": `${m.unread ? "Unread, " : ""}${m.subject}, from ${m.from}, ${m.date}` } },
+          [$("span", { className: "dot", textContent: m.unread ? "●" : "" }), $("span", { className: "txt", textContent: `${m.from} — ${m.subject}` }),
+           $("span", { className: "date", textContent: m.date.slice(5) })]);
+        d.onclick = () => this.open(m.id);
+        d.onkeydown = (e) => { if (e.key === "Enter") this.open(m.id); };
+        list.append(d);
+      }
+    } else if (this.view === "drafts") {
+      for (const dr of this.drafts_.filter(d => d.account === this.account)) {
+        const del = $("button", { textContent: "Delete", attrs: { "aria-label": "Delete draft " + dr.subject } }); del.onclick = () => this.deleteDraft(dr.key);
+        const s = $("span", { textContent: `[Draft] ${dr.subject} — to ${dr.to.join(", ")}`, tabIndex: 0, attrs: { role: "button" } }); s.onclick = () => this.openDraft(dr.key);
+        list.append($("div", { className: "row", attrs: { "data-key": dr.key } }, [s, del]));
+      }
+    } else {
+      for (const sm of this.sent_.filter(d => d.account === this.account))
+        list.append($("div", { className: "row" }, [$("span", { textContent: `[Sent] ${sm.subject} — to ${sm.to.join(", ")}` })]));
+    }
+  },
+  composerBox(key, c, title) {
+    const box = $("div", { className: "composer", id: key === "new" ? "newwin" : "", attrs: { role: "group", "aria-label": title, "data-key": key } });
+    if (key === "new") box.append($("div", { className: "title", textContent: "New message" }));
+    const field = (k, label, tag = "input") => { const el = $(tag, { value: k === "to" || k === "cc" ? c[k].join(", ") : c[k], attrs: { "aria-label": label, "data-k": k } });
+      if (tag === "input") el.type = "text";
+      el.addEventListener("input", () => { c[k] = (k === "to" || k === "cc") ? el.value.split(/[,;]/).map(x => x.trim()).filter(Boolean) : el.value;
+        delete this.savedNote[key]; const st = box.querySelector(".status"); if (st) st.textContent = ""; });
+      return $("label", { textContent: label }, [el]); };
+    box.append(field("to", "To"), field("cc", "Cc"), field("subject", "Subject"), field("body", "Message body", "textarea"));
+    const b = (t, fn) => { const x = $("button", { textContent: t }); x.onclick = fn; return x; };
+    box.append(b("Save draft", () => this.saveDraft(key)), " ", b("Send", () => this.send(key)), " ", b("Discard", () => this.discard(key)),
+      $("span", { className: "status", textContent: this.savedNote[key] ? "Draft saved" : "" }));
+    return box;
+  },
+  renderReader() {
+    const r = document.getElementById("reader"); const keep = r.scrollTop; r.innerHTML = "";
+    if (this.opened && this.view === "inbox") {
+      const m = this.msg(this.opened);
+      const b = (t, fn) => { const x = $("button", { textContent: t }); x.onclick = fn; return x; };
+      r.append($("div", { className: "toolbar", attrs: { role: "toolbar", "aria-label": "Message actions" } },
+        [b("Reply", () => this.reply(m.id)), b("Reply all", () => this.reply(m.id, true)), b("Forward", () => this.forward(m.id)),
+         b("Archive", () => this.archive(m.id)), b("Mark as unread", () => this.markUnread(m.id))]));
+      r.append($("h2", { textContent: m.subject }));
+      r.append($("div", { className: "meta", textContent: `From: ${m.from} <${m.fromAddr}>` }));
+      r.append($("div", { className: "meta", textContent: `To: ${m.to.join(", ")}` + (m.cc.length ? `   Cc: ${m.cc.join(", ")}` : "") }));
+      r.append($("div", { className: "meta", textContent: `Date: ${m.date}` }));
+      r.append($("p", { textContent: m.body }));
+      for (const a of m.attachments) { const x = $("button", { className: "attach", textContent: "📎 " + a, attrs: { "aria-label": "Attachment " + a } });
+        x.onclick = () => this.openAttachment(m.id, a); r.append(x); }
+      for (const rep of m.replies || []) r.append($("div", { className: "reply", id: "reply-" + rep.n, attrs: { "data-n": rep.n } },
+        [$("b", { textContent: `Reply ${rep.n} of ${m.replies.length} — ${rep.from}` }), $("p", { textContent: rep.body })]));
+      for (const k of ["reply:" + m.id, "fwd:" + m.id]) if (this.composers[k])
+        r.append(this.composerBox(k, this.composers[k], (k.startsWith("fwd") ? "Forward " : "Reply to ") + m.subject));
+    } else if (this.view === "inbox") r.append($("p", { textContent: "Select a message." }));
+    if (this.composers["new"]) r.append(this.composerBox("new", this.composers["new"], "New message"));
+    if (this.preview) { const p = $("div", { id: "preview", attrs: { role: "dialog", "aria-label": "Attachment preview " + this.preview } },
+        [$("b", { textContent: "Preview: " + this.preview }), " ", $("button", { textContent: "Close preview", onclick: () => this.closePreview() }),
+         $("div", { className: "page", textContent: this.preview + " — page 1 of 1 (synthetic floor plan)" })]);
+      r.append(p); }
+    r.scrollTop = keep;
+  },
+};
+document.getElementById("contacts").append(...CONTACTS.map(([n, e]) => $("div", { textContent: `${n} <${e}>` })));
+window.__ff = window.__ff || { scrolls: [], focus: [], inputs: [], keys: 0 };
+document.getElementById("reader").addEventListener("scroll", () => { (window.__ff.readerScrolls ||= []).push([performance.now(), document.getElementById("reader").scrollTop]); }, { passive: true });
+document.addEventListener("focusin", (e) => window.__ff.focus && window.__ff.focus.push([performance.now(), e.target.getAttribute("aria-label") || e.target.id || e.target.tagName]));
+document.addEventListener("input", (e) => window.__ff.inputs && window.__ff.inputs.push([performance.now(), e.target.getAttribute("aria-label") || e.target.id, e.target.value.length]));
+document.addEventListener("keydown", () => { if (window.__ff) window.__ff.keys = (window.__ff.keys || 0) + 1; });
+mail.reset();
+</script>
+</body>
+</html>

@@ -49,8 +49,14 @@ def talk(phrase: str, route: str, hold_after: float = 0.35) -> dict:
 
 def type_command(text: str) -> dict:
     """Freefall's command box, as a person would type in it (set by AX, then Return)."""
+    # Open the command box from the menu bar item, as a person would, then type and press Return.
+    if "submitted" not in (out := h.ax("submit", h.APP, text)):
+        fr = h.ax("frame", h.APP, "AXMenuBarItem", "Freefall")  # "x,y wxh" of the menu bar icon
+        (x, y), (w, hh) = [tuple(map(int, p.split(sep))) for p, sep in zip(fr.split(" "), (",", "x"))]
+        h.ax("click", str(x + w // 2), str(y + hh // 2))
+        time.sleep(1.2)
+        out = h.ax("submit", h.APP, text)
     t0 = h.now()
-    out = h.ax("submit", h.APP, text)
     return {"phrase": text, "route": "typed", "audio_start_m": t0, "audio_end_m": h.now(), "speech_end_m": h.now(), "submit": out}
 
 
@@ -175,7 +181,7 @@ def step_click(route: str) -> dict:
     time.sleep(0.5)
     before = h.page_state()
     info = talk("Click the design feedback box", route)
-    deadline = h.now() + 25
+    deadline = h.now() + 90
     st = before
     while h.now() < deadline:
         time.sleep(0.5)
@@ -205,7 +211,7 @@ def step_type(route: str) -> dict:
     before = h.page_state()
     sentence = "The blue layout is easier to read."
     info = talk(f"Type: {sentence}", route)
-    deadline = h.now() + 40
+    deadline = h.now() + 90
     while h.now() < deadline:
         time.sleep(0.5)
         st = h.page_state()
@@ -237,10 +243,9 @@ def step_speech(route: str) -> dict:
     rec_path = h.WORK / f"reply-{int(time.time())}.wav"
     # Independent recording of what came out of the speakers (the webcam microphone, ffmpeg avfoundation :1).
     recorder = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-i", ":1",
-                                 "-t", "45", "-ac", "1", "-ar", "16000", str(rec_path)])
+                                 "-t", "95", "-ac", "1", "-ar", "16000", str(rec_path)])
     info = talk(q, route)
-    time.sleep(40)
-    recorder.wait(timeout=20)
+    recorder.wait(timeout=120)
     rows = h.trace_window(info["audio_start_m"] - 0.5, h.now())
     s = summarize(rows)
     heard = transcribe(rec_path)

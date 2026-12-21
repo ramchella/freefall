@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room Booking Desk</title>
+<style>
+  body { font: 16px/1.5 -apple-system, sans-serif; margin: 0; padding: 24px 40px; background: #fafafa; color: #222; }
+  h1 { font-size: 24px; }
+  h2 { font-size: 18px; margin-top: 28px; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px 20px; margin: 18px 0; }
+  table { border-collapse: collapse; min-width: 420px; }
+  td, th { border-bottom: 1px solid #e3e3e3; padding: 6px 12px; text-align: left; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.total td { font-weight: 700; border-top: 2px solid #444; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  textarea, input[type=text] { width: 520px; font: inherit; padding: 6px 8px; border: 1px solid #aaa; border-radius: 4px; }
+  textarea { height: 70px; }
+  p.filler { color: #555; }
+</style>
+</head>
+<body>
+<!-- Synthetic page for Freefall spoken-output tests (group 8). Nothing here is real.
+     The <title> ("Room Booking Desk") deliberately differs from the first heading
+     ("Reserve a study room") so "the title" and "the first heading" have distinct answers. -->
+<h1 id="h-main">Reserve a study room</h1>
+<p id="first-sentence">Pick a room, choose a time, and leave a note for the desk. Rooms hold up to six people.</p>
+
+<section aria-label="Order summary">
+  <h2 id="h-summary" style="margin-top:0">Order summary</h2>
+  <table id="totals" aria-label="Totals">
+    <tr><th>Item</th><th class="num">Amount</th></tr>
+    <tr><td>Room hire, 3 hours</td><td class="num">$1,284.50</td></tr>
+    <tr><td>Tax (8%)</td><td class="num">$102.76</td></tr>
+    <tr class="total"><td>Total</td><td class="num">$1,387.26</td></tr>
+  </table>
+</section>
+
+<section aria-label="Feedback form">
+  <label for="notes">Desk notes (internal)</label>
+  <input type="text" id="notes" name="notes" value="">
+  <label for="feedback">Feedback</label>
+  <textarea id="feedback" name="feedback" placeholder="Anything we should know?"></textarea>
+  <label for="name">Your name</label>
+  <input type="text" id="name" name="name" value="">
+</section>
+
+<h2 id="h-hours">Opening hours</h2>
+<div id="filler"></div>
+
+<script>
+  const words = "quiet desk lamp window shelf whiteboard chair socket table locker corridor".split(" ");
+  const filler = document.getElementById("filler");
+  for (let i = 1; i <= 40; i++) {
+    const p = document.createElement("p");
+    p.className = "filler";
+    p.id = "para-" + i;
+    let s = `Note ${i}. `;
+    for (let j = 0; j < 36; j++) s += words[(i * 5 + j) % words.length] + " ";
+    p.textContent = s;
+    filler.appendChild(p);
+  }
+  // Observer-side log, read over CDP; never sent anywhere.
+  window.__ff = { scrolls: [], focus: [], inputs: [], keys: 0 };
+  addEventListener("scroll", () => window.__ff.scrolls.push([performance.now(), scrollY]), { passive: true });
+  addEventListener("wheel", (e) => { (window.__ff.wheels ||= []).push([performance.now(), e.deltaY]); }, { passive: true });
+  document.addEventListener("focusin", (e) => window.__ff.focus.push([performance.now(), e.target.id || e.target.tagName]));
+  document.addEventListener("input", (e) => window.__ff.inputs.push([performance.now(), e.target.id, e.target.value.length]));
+  document.addEventListener("keydown", () => window.__ff.keys++);
+  // Small read API for check_js.
+  window.fx = {
+    title: () => document.title,
+    heading: () => document.getElementById("h-main").textContent,
+    totals: () => ({ subtotal: "1,284.50", tax: "102.76", taxRate: "8%", total: "1,387.26" }),
+    fields: () => Object.fromEntries([...document.querySelectorAll("input[type=text], textarea")].map(e => [e.id, e.value])),
+    state: () => ({ scrollY, fields: window.fx.fields(), log: window.__ff, url: location.href }),
+  };
+</script>
+</body>
+</html>

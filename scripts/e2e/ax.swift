@@ -77,11 +77,52 @@ case "pressr":
     guard args.count >= 5, let a = app(args[2]) else { print("no app"); exit(1) }
     var hit: AXUIElement?
     _ = walk(a, 0, 40) { e, _ in
-        if str(e, kAXRoleAttribute) == args[3] && (str(e, kAXTitleAttribute) == args[4] || str(e, kAXDescriptionAttribute) == args[4]) { hit = e; return true }
+        let want = args[4], prefix = want.hasSuffix("*") ? String(want.dropLast()) : nil
+        let t = str(e, kAXTitleAttribute), d = str(e, kAXDescriptionAttribute)
+        let ok = prefix.map { t.hasPrefix($0) || d.hasPrefix($0) } ?? (t == want || d == want)
+        if str(e, kAXRoleAttribute) == args[3] && ok { hit = e; return true }
         return false
     }
     guard let h = hit else { print("not found"); exit(1) }
     print(AXUIElementPerformAction(h, kAXPressAction as CFString) == .success ? "pressed" : "press failed")
+case "click":
+    // A real left click at global point (x, y), like a person clicking (observer UI navigation only).
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    let src = CGEventSource(stateID: .hidSystemState)
+    CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
+    usleep(60_000)
+    CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
+    usleep(40_000)
+    CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
+    print("clicked")
+case "frame":
+    // Print the frame of the first element with this role whose title/description starts with the label.
+    guard args.count >= 5, let a = app(args[2]) else { print("no app"); exit(1) }
+    _ = walk(a, 0, 40) { e, _ in
+        if str(e, kAXRoleAttribute) == args[3] && (str(e, kAXTitleAttribute).hasPrefix(args[4]) || str(e, kAXDescriptionAttribute).hasPrefix(args[4])) { print(frame(e)); return true }
+        return false
+    }
+case "closewin":
+    // Press the close button of an app's window whose description or title matches.
+    guard args.count >= 4, let a = app(args[2]) else { print("no app"); exit(1) }
+    var done = false
+    for w in children(a) where str(w, kAXRoleAttribute) == "AXWindow" && (str(w, kAXDescriptionAttribute) == args[3] || str(w, kAXTitleAttribute) == args[3]) {
+        if let b = attr(w, kAXCloseButtonAttribute) { done = AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) == .success }
+    }
+    print(done ? "closed" : "not found")
+case "move":
+    // Move the app's largest window to (x, y) through AX (observer perturbation only).
+    guard args.count >= 5, let a = app(args[2]) else { print("no app"); exit(1) }
+    func area(_ w: AXUIElement) -> CGFloat {
+        var s = CGSize.zero
+        if let sv = attr(w, kAXSizeAttribute) { AXValueGetValue(sv as! AXValue, .cgSize, &s) }
+        return s.width * s.height
+    }
+    let wins = children(a).filter { str($0, kAXRoleAttribute) == "AXWindow" }
+    guard let w = wins.max(by: { area($0) < area($1) }) else { print("no window"); exit(1) }
+    var p = CGPoint(x: Double(args[3])!, y: Double(args[4])!)
+    let v = AXValueCreate(.cgPoint, &p)!
+    print(AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) == .success ? "moved" : "move failed")
 case "pressv":
     // AXPress the first element of a role whose value matches (popups show their choice as value).
     guard args.count >= 5, let a = app(args[2]) else { print("no app"); exit(1) }
