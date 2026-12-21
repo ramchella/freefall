@@ -215,3 +215,49 @@ def test_ollama_api_key_is_scrubbed_from_provider_errors(mock, monkeypatch):
     mock(lambda r: httpx.Response(401, json={"error": {"message": f"bad key {odd_ollama}"}}))
     err = fail_with(get_provider("ollama:llava", Config()))
     assert odd_ollama not in err and MARK in err
+
+
+# A PEM private key block, assembled from parts so no literal in the tree looks
+# like a credential (upstream #1384). A Google service-account JSON and an SSH
+# key both carry one, and a gateway that echoes the request body puts the whole
+# block in an error message that the brain then shows and logs.
+PEM_BODY = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj"
+
+
+def _pem(kind: str = "PRIVATE KEY", close: bool = True) -> str:
+    head, tail = "-----BEGIN ", "-----"
+    lines = [head + kind + tail, PEM_BODY]
+    if close:
+        lines.append("-----END " + kind + tail)
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY", "OPENSSH PRIVATE KEY", "ENCRYPTED PRIVATE KEY", "PGP PRIVATE KEY BLOCK"],
+)
+def test_pem_private_key_block_is_scrubbed(kind):
+    out = redact(f"provider rejected the request: {_pem(kind)} (status 401)")
+    assert "BEGIN" not in out and PEM_BODY not in out
+    assert out == f"provider rejected the request: {MARK} (status 401)"
+
+
+def test_pem_block_without_its_footer_is_scrubbed_to_the_end():
+    # A truncated error body: a half-key is still a key, so fail closed.
+    out = redact(f"bad key: {_pem(close=False)}\nMOREBODY")
+    assert out == "bad key: " + MARK
+
+
+def test_pem_block_inside_json_with_escaped_newlines_is_scrubbed():
+    block = _pem().replace("\n", "\\n")
+    out = redact(json.dumps({"error": "invalid_grant", "key": block}))
+    assert PEM_BODY not in out and "invalid_grant" in out
+
+
+def test_private_key_words_without_a_block_are_left_alone():
+    for text in (
+        "PRIVATE KEY is not a phrase we use",
+        "the private key file is missing",
+        "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END PUBLIC KEY-----",
+    ):
+        assert redact(text) == text
