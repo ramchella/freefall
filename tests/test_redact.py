@@ -390,3 +390,30 @@ def test_url_fragment_secrets_are_scrubbed_and_a_hash_ends_a_query_secret():
     sec = "frag" + "token" + "987654"
     assert f"#key={MARK}&state=ok" in redact(f"https://example.com/cb#key={sec}&state=ok")
     assert f"?key={MARK}#section" in redact(f"https://example.com/v1?key={sec}#section")
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "ghp_" + "A" * 36,  # GitHub classic PAT
+        "github_pat_" + "A" * 22 + "_" + "B" * 59,  # GitHub fine-grained PAT
+        "GOCSPX-" + "A" * 28,  # Google OAuth client secret
+        "AKIA" + "A" * 16,  # AWS access key id
+        "glpat-" + "A" * 20,  # GitLab PAT
+        "npm_" + "A" * 36,  # npm token
+        "pypi-" + "A" * 50,  # PyPI token
+        "dckr_pat_" + "A" * 27,  # Docker Hub token
+    ],
+)
+def test_distinctive_credential_shapes_are_scrubbed(secret):
+    # Upstream #261. Synthetic shapes assembled at runtime, so no literal
+    # token-shaped string sits in the source for secret scanners.
+    out = redact(f"upstream said bad credential {secret} (401)")
+    assert secret not in out
+    assert "upstream said bad credential" in out and "(401)" in out
+    assert MARK in out
+
+
+def test_ordinary_text_near_credential_prefixes_is_kept():
+    text = "npm_install failed; see github_pat docs and the AKIA prefix list"
+    assert redact(text) == text
