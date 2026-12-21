@@ -20,7 +20,11 @@ Order of checks:
    pixel click, a drop or the pointer for hold/release mouse, and the
    focused element for Space and Return. A button in a dialog whose text is
    risky asks too, unless it backs out (Cancel). Without a table only the
-   score and the client-reported focus apply.
+   score and the client-reported focus apply. Space, Return, or text with a
+   space when the focused element cannot be named asks. A fresh client
+   report of an editable, non-secure text input names it for plain typed
+   text (no line break or control character): that text runs on the score
+   and the other floors, and the verdict says "focus verified".
 A low risk score never overrides rules 1-2 or the floor.
 
 Fast path (`fast_path=True`, the default): a first tier that answers in
@@ -1615,6 +1619,39 @@ def _tab_then_press(text: str) -> bool:
     return i >= 0 and (" " in text[i:] or has_line_break(text[i:]))
 
 
+# Spaced text with no focus the gate can name asks (`assess`): a space
+# presses a focused button.
+UNKNOWN_FOCUS = "the focused element is unknown"
+# Editable text inputs as the client's focus report names them, where a typed
+# space is a space and presses nothing: macOS text fields and areas (an
+# Electron or Chromium contenteditable reports AXTextArea), search fields,
+# editable combo boxes (a pop-up menu is AXPopUpButton), and a Windows or
+# Linux "field". Never a secure field (the Mac client reports one as
+# AXSecureTextField), a Windows "combobox" (a drop-down list) or a "document"
+# (a browser page is one).
+TYPING_FOCUS_ROLES = frozenset({"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "field"})
+FOCUS_VERIFIED = "focus verified"
+
+
+def plain_typed_text(cmd: Command) -> bool:
+    """A `type` line (no element) with no line break and no control
+    character: nothing in it presses Return or moves focus out of the
+    field, so its spaces land in whatever text input has focus."""
+    if cmd.verb != "type" or command_element(cmd):
+        return False
+    text = cmd.args.get("text")
+    return isinstance(text, str) and not has_line_break(text) and leaves_field_at(text) < 0
+
+
+def typing_focus(focus: object) -> bool:
+    """The client's focus report names an editable, non-secure text input."""
+    if not isinstance(focus, dict):
+        return False
+    role = str(focus.get("role") or "")
+    kind = f"{role} {focus.get('subrole') or ''}".lower()
+    return role in TYPING_FOCUS_ROLES and "secure" not in kind and "password" not in kind
+
+
 # The line typed since the last Return. A command typed in pieces (`type
 # "freefall run "`, `type "--live --yes-live"`, `press return`) passes each
 # piece's check, so the Return that runs it checks the whole line again against
@@ -2085,6 +2122,18 @@ class SafetyGate:
         names = element_names(el)
         return bool(names) and all(fast_name_ok(n) for n in names)
 
+    def focus_verified(self, cmd: Command, focus: object, held: Iterable[str] = ()) -> bool:
+        """`focus` (the client's report of the focused element, read after
+        the last line that may have moved focus; the brain passes only such
+        a report) makes this line's spaces safe: plain typed text with a
+        space (`plain_typed_text`) into an editable, non-secure text input, with
+        no Cmd, Control or Option held (each typed key would be a chord).
+        Only the "focused element is unknown" floor yields to it: the risk
+        score and every other floor still apply."""
+        if not plain_typed_text(cmd) or not presses_focus(cmd) or not typing_focus(focus):
+            return False
+        return not self.held_keys(held) & CHORD_MODIFIERS
+
     def fast_allow(self, cmd: Command, held: Iterable[str] = ()) -> str | None:
         """First tier: why this command needs no decider call, or None. Only
         `press #N` on, and `type #N` into, an ordinary named text field."""
@@ -2173,6 +2222,7 @@ class SafetyGate:
         held: Iterable[str] = (),
         allow_fast: bool = True,
         app: str | None = None,
+        focus: dict | None = None,
     ) -> Verdict:
         """Rules + risk score, no user interaction. Safe to run concurrently for
         several streamed commands so risk latency overlaps model writing.
@@ -2187,7 +2237,11 @@ class SafetyGate:
         the gate cannot tell a search field from a Send button. `app`: the
         bundle id of the app the line goes to, when the brain knows it is
         still in front (None: unknown); only an editor app in EDITOR_APPS
-        lets Return in a text area run without asking."""
+        lets Return in a text area run without asking. `focus`: the client's
+        report of the focused element, only when read after the last line
+        that may have moved focus; an editable text input there verifies
+        where plain typed text goes (`focus_verified`), and the verdict
+        says so."""
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
@@ -2195,10 +2249,15 @@ class SafetyGate:
             why = self.fast_allow(cmd, held) if allow_fast else None
             if why is not None:
                 return Verdict("allow", f"fast path: {why}", None, 0.0, "fast path", fast=True)
+            verified = self.focus_verified(cmd, focus, held)
+            if verified and focus not in targets:
+                # The field it types into: named to the decider, and its
+                # names and dialog go through the floor like any target.
+                targets = [*targets, focus]
             score, ms, backend = await self.risk(cmd, frame, context, under, targets)
             floor = self.floor(cmd, under, targets)
             if not floor and presses_focus(cmd) and not command_element(cmd) and not targets and not under:
-                floor = "the focused element is unknown"
+                floor = UNKNOWN_FOCUS
             if not floor and presses_return(cmd):
                 # A known text field with focus is no reason to trust the
                 # score: Return in a chat composer sends, and a low score let
@@ -2215,7 +2274,7 @@ class SafetyGate:
             if not floor and cmd.verb in TEXT_VERBS and _tab_then_press(cmd.args["text"]):
                 # Tab moves focus mid-text; the space or line break after it
                 # presses whatever took focus.
-                floor = "the focused element is unknown"
+                floor = UNKNOWN_FOCUS
             if score is None:
                 # No usable score (a broken decider, see risk()): ask rather
                 # than read nothing as "no risk".
@@ -2229,6 +2288,10 @@ class SafetyGate:
                 # target whose own name says send, submit, delete, pay or
                 # credentials always asks, whatever the score.
                 v = Verdict("confirm", floor, score, ms, backend)
+            elif verified:
+                # Recorded (computer.safety.finished): why no approval was
+                # needed for spaced text.
+                v = Verdict("allow", f"{FOCUS_VERIFIED}: typing into {element_describe(focus)}", score, ms, backend)
             else:
                 v = Verdict("allow", "", score, ms, backend)
         return v or Verdict("allow")

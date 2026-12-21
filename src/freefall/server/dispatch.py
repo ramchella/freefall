@@ -701,6 +701,14 @@ class SessionBrain(Brain):
             )
         return outcome == "known"
 
+    async def read_focus(self):
+        """The client's focus read after every line sent so far settled
+        (`refresh_focus`), as `client_focus()`; None from a client without
+        `ax.focus`, or when no fresh report came."""
+        if "ax.focus" not in self.executor.s.capabilities:
+            return None
+        return self.client_focus() if await self.refresh_focus() else None
+
     async def _turn(self, turn):
         if "ax.focus" in self.executor.s.capabilities and self.client_focus() is None:
             await self.refresh_focus()
