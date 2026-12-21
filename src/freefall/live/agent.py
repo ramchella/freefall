@@ -1028,9 +1028,11 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        if len(lines) > ACT_LINE_LIMIT:
+            return {"ok": False, "done": [], "error": f"draw accepts at most {ACT_LINE_LIMIT} lines. No lines ran."}
         frame = self.s.ring.newest()
         ready: list[str] = []
-        for line in lines[:12]:
+        for line in lines:
             line = line.strip()
             while m := REF.search(line):
                 desc = m.group(1) or m.group(2)

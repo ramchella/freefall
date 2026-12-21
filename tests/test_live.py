@@ -14,7 +14,7 @@ from PIL import Image
 from freefall.config import Config
 from freefall.elements import ElementStore
 from freefall.live import Resolver, make_backend, match_ax
-from freefall.live.agent import QUEUED_AFTER_DENY, WAIT_FOR_USER, LiveAgent, act_failed, voiced
+from freefall.live.agent import ACT_LINE_LIMIT, QUEUED_AFTER_DENY, WAIT_FOR_USER, LiveAgent, act_failed, voiced
 from freefall.live.base import LiveEvent, Usage, resample_pcm16
 from freefall.live.fake import FakeLiveBackend
 from freefall.live.gemini import GeminiLiveBackend, usage_from
@@ -862,6 +862,18 @@ def test_draw_tool_draws_at_found_targets_and_never_acts():
     assert not click["ok"] and "not a draw line" in click["error"]
     assert not boxed["ok"] and "not drawn" in boxed["done"][0]
     assert not acted
+
+
+def test_draw_tool_refuses_more_lines_than_it_runs():
+    async def run():
+        s, _ = local_session()
+        await s.live_start()
+        result = await s.live.tool_draw(["circle 20 20 5"] * (ACT_LINE_LIMIT + 1))
+        await s.live_stop()
+        return result
+
+    result = asyncio.run(run())
+    assert not result["ok"] and result["done"] == [] and "No lines ran" in result["error"]
 
 
 def test_frame_pacing_fast_when_speaking_slow_when_idle():
