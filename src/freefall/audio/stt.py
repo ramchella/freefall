@@ -316,6 +316,7 @@ async def probe_local(base_url: str, timeout_s: float = 1.0) -> str:
     except LocalURLError as exc:
         return f"REFUSED: {exc}"
     origin = str(httpx.URL(base).copy_with(path="/", query=None, fragment=None))
+    codes: list[int] = []
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=timeout_s) as c:
         for url in (f"{base}/models", origin):
             try:
@@ -326,6 +327,12 @@ async def probe_local(base_url: str, timeout_s: float = 1.0) -> str:
                 return f"REFUSED: {url} redirects elsewhere"
             if r.status_code < 400:
                 return f"answers at {base}"
+            codes.append(r.status_code)
+    if all(code >= 500 for code in codes):
+        # Server errors on every probe: not a working transcriber, so doctor
+        # must not call it healthy. A 404 (no such route) still counts as an
+        # answer: some servers serve only POST /audio/transcriptions.
+        return f"not answering at {base} (HTTP {codes[-1]} on GET; transcription not checked)"
     return f"answers at {base} (HTTP {r.status_code} on GET; transcription not checked)"
 
 
