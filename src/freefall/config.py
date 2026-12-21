@@ -729,6 +729,9 @@ def load_config(
             "max_turns must be 0 (the mode's default) or more "
             "(check --max-turns, FREEFALL_MAX_TURNS or the config file)"
         )
+    # capture/gate.fit_size would shrink every frame to 1x1 and runs carry on.
+    if cfg.max_edge < 1:
+        raise ConfigError("max_edge must be at least 1 (check FREEFALL_MAX_EDGE or the config file)")
     if cfg.frames_per_turn < 1:
         raise ConfigError("frames_per_turn must be at least 1 (check FREEFALL_FRAMES_PER_TURN or the config file)")
     early = str(cfg.stt_early or "auto").strip().lower()

@@ -188,3 +188,11 @@ def test_an_empty_freefall_pointer_keeps_the_config_file_value(tmp_path, monkeyp
     monkeypatch.setenv("FREEFALL_POINTER", "")
     monkeypatch.setenv("FREEFALL_DEXTER_ALLOW_CLEARTEXT", "")
     assert load_config(path).pointer == "ollama:moondream"
+
+
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_max_edge_must_be_positive(monkeypatch, value):
+    # upstream #1408, #569: max_edge <= 0 shrank every frame to 1x1.
+    monkeypatch.setenv("FREEFALL_MAX_EDGE", value)
+    with pytest.raises(ConfigError, match="max_edge"):
+        load_config()
