@@ -248,13 +248,22 @@ fn read_lines(stream: impl Read + Send + 'static, output: Arc<Mutex<Vec<String>>
     std::thread::spawn(move || {
         let mut reader = BufReader::new(stream);
         let mut buf = Vec::new();
-        while matches!(reader.read_until(b'\n', &mut buf), Ok(n) if n > 0) {
+        loop {
+            // A read that fails mid-line keeps what it read: often the
+            // brain's last words before its pipe broke.
+            let more = matches!(reader.read_until(b'\n', &mut buf), Ok(n) if n > 0);
+            if buf.is_empty() {
+                break;
+            }
             let line = String::from_utf8_lossy(&buf).trim_end().to_string();
             buf.clear();
             let mut lines = output.lock().unwrap_or_else(|e| e.into_inner());
             lines.push(line);
             if lines.len() > KEEP_LINES {
                 lines.remove(0);
+            }
+            if !more {
+                break;
             }
         }
     })
@@ -367,6 +376,24 @@ mod tests {
 
     fn free_addr() -> SocketAddr {
         TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap()
+    }
+
+    #[test]
+    fn a_pipe_that_fails_mid_line_keeps_the_partial_line() {
+        struct Breaks(bool);
+        impl Read for Breaks {
+            fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                if std::mem::replace(&mut self.0, true) {
+                    return Err(std::io::Error::other("pipe broke"));
+                }
+                let said = b"first\nerror: last words";
+                out[..said.len()].copy_from_slice(said);
+                Ok(said.len())
+            }
+        }
+        let output = Arc::new(Mutex::new(Vec::new()));
+        read_lines(Breaks(false), output.clone()).join().unwrap();
+        assert_eq!(*output.lock().unwrap(), ["first", "error: last words"]);
     }
 
     #[test]
