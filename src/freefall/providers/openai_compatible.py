@@ -18,6 +18,9 @@ OLLAMA_PORT = 11434
 # reads `think`. Ollama ignores fields it does not know, so both are sent and
 # whichever this Ollama version reads takes effect.
 OLLAMA_THINK_OFF = {"reasoning_effort": "none", "think": False}
+# Finish reasons that mean the server gave up mid-reply (DeepSeek documents
+# both), yet the stream still ends with [DONE]. The reply is not complete.
+INTERRUPTED = frozenset({"insufficient_system_resource", "aborted"})
 
 
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
@@ -107,11 +110,16 @@ class OpenAICompatibleProvider:
                 msg = err.get("message", "") if isinstance(err, dict) else str(err)
                 raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
             for choice in ev.get("choices") or []:
+                reason = choice.get("finish_reason")
+                if reason in INTERRUPTED:
+                    # Ending normally would let the planner flush the unfinished
+                    # last line (`click 40 5`) or a partial `done`.
+                    raise ProviderError(f"{self.vendor} generation interrupted ({reason})")
                 text = (choice.get("delta") or {}).get("content")
                 if text:
                     self.timing.mark_token()
                     yield text
-                if choice.get("finish_reason") == "length":
+                if reason == "length":
                     self.timing.truncated = True
             usage = ev.get("usage")
             if usage:

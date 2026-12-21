@@ -158,6 +158,30 @@ def test_deepseek_stream(mock, monkeypatch):
     assert (p.timing.input_tokens, p.timing.output_tokens) == (7, 2)
 
 
+@pytest.mark.parametrize(
+    "reason, fragment",
+    [("insufficient_system_resource", "click 40 5"), ("aborted", "done")],
+)
+def test_an_interrupted_compatible_stream_does_not_run_its_last_line(mock, monkeypatch, reason, fragment):
+    # DeepSeek ends an interrupted generation with this finish reason and then
+    # [DONE]; the planner must not flush the cut line as if the reply ended.
+    from test_brain import make
+
+    events = [
+        {"choices": [{"delta": {"content": fragment}, "finish_reason": None}]},
+        {"choices": [{"delta": {}, "finish_reason": reason}]},
+    ]
+    mock(lambda r: sse(events))
+    brain, _, backend, _ = make("", max_turns=1)
+    brain.provider = get_provider("deepseek:deepseek-flash", cfg_with(monkeypatch, DEEPSEEK_API_KEY="d"))
+
+    result = asyncio.run(brain.run("test"))
+
+    assert result.status == "error"
+    assert reason in result.error
+    assert result.commands == 0 and not backend.posted
+
+
 def test_deepseek_needs_its_key(mock, monkeypatch):
     seen = mock(lambda r: sse([]))
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
