@@ -133,6 +133,7 @@ def test_grid_denormalize_points_and_bounds():
 
     # Non-16:10 display dimensions.
     assert denormalize_point(250, 750, 1440, 900) == (360, 675)
+    assert denormalize_point(350, 145, 1440, 800) == (504, 116)  # upstream #2474
     assert denormalize_point(999, 999, 1440, 900) == (1438, 899)
 
     # Scroll magnitude scaling.

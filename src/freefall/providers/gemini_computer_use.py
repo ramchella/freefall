@@ -92,7 +92,7 @@ def denormalize_coord(value: int | float, size: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError(f"invalid coordinate: {value!r}")
     clamped = max(0.0, min(float(GRID_SIZE - 1), float(value)))
-    px = int((clamped / float(GRID_SIZE)) * size)
+    px = int(clamped * size / GRID_SIZE)  # multiply first: 350/1000*1440 is 503.99...
     return max(0, min(size - 1, px))
 
 
