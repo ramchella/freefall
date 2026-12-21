@@ -86,4 +86,12 @@ def pick_display(index: int = 0) -> DisplayGeometry:
     if index > 0:
         return displays[index - 1]
     x, y = cursor_position()
-    return display_at(x, y, displays) or displays[0]
+    display = display_at(x, y, displays)
+    if display is None and sys.platform == "win32":
+        # Windows keeps the cursor on a monitor, so a miss means the layout
+        # changed after enumeration: the first display may not be the one meant.
+        raise RuntimeError(
+            "cursor is outside all active displays (the display layout changed?). "
+            "Move it onto a display and retry, or choose one with --display N."
+        )
+    return display or displays[0]
