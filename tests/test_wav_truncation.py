@@ -38,3 +38,14 @@ def test_read_wav_ignores_a_chunk_after_complete_audio(tmp_path):
     struct.pack_into("<I", wav, 4, len(wav) - 8)  # RIFF size includes the extra chunk.
     path.write_bytes(wav)
     assert read_wav(path) == (struct.pack("<hh", 200, 300), 16_000)
+
+
+def test_read_wav_rejects_a_zero_sample_rate(tmp_path):
+    # wav_chunks would otherwise step range() by 0 and crash with a bare ValueError.
+    path = tmp_path / "rate0.wav"
+    write_pcm(path, 1, struct.pack("<h", 300) * 4)
+    data = bytearray(path.read_bytes())
+    data[24:28] = struct.pack("<I", 0)
+    path.write_bytes(bytes(data))
+    with pytest.raises(ValueError, match="sample rate of 0"):
+        read_wav(path)
