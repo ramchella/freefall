@@ -666,6 +666,8 @@ def load_config(
             continue
         env = f"FREEFALL_{f.name.upper()}"
         raw = os.environ.get(env)
+        if env in FREEFALL_ENVS and not raw:
+            continue  # these apply only when set to something (the loop below)
         if raw is not None and not isinstance(getattr(cfg, f.name), dict):
             setattr(cfg, f.name, _coerce(getattr(cfg, f.name), raw, env))
             named.add(f.name)

@@ -179,3 +179,12 @@ def test_cli_fps_that_is_not_finite_is_a_config_error(tmp_path, fps):
     args = build_parser().parse_args(["run", "--fps", fps, "--config", str(write(tmp_path, ""))])
     with pytest.raises(ConfigError, match="fps.*finite number"):
         _config_from_args(args)
+
+
+def test_an_empty_freefall_pointer_keeps_the_config_file_value(tmp_path, monkeypatch):
+    # upstream #257, #441: these four apply only when set to something.
+    path = tmp_path / "freefall.toml"
+    path.write_text('pointer = "ollama:moondream"\n', encoding="utf-8")
+    monkeypatch.setenv("FREEFALL_POINTER", "")
+    monkeypatch.setenv("FREEFALL_DEXTER_ALLOW_CLEARTEXT", "")
+    assert load_config(path).pointer == "ollama:moondream"
