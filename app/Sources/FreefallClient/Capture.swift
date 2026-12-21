@@ -18,6 +18,8 @@ public struct CapturedFrame: Sendable {
     /// `Mapping` works unchanged.
     public var display: DisplayGeometry
     public var changedRect: [Int]?
+    /// The changed cells behind `changedRect` (local only, never sent).
+    public var changeMask: ChangeMask?
     public var cropped = false
     /// Target-app capture: how many of the app's windows the frame shows.
     public var windows: Int?
@@ -68,12 +70,17 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     let clock: SessionClock
     let onFrame: (CapturedFrame) -> Void
     public var onError: ((String) -> Void)?
+    /// The system stopped the stream (its display slept, was unplugged or
+    /// replaced). Not called for `stop()`.
+    public var onStop: ((Error) -> Void)?
     /// Diagnostics (target window changes, region switches), logged only,
     /// never sent to the brain.
     public var onLog: ((String) -> Void)?
     var stream: SCStream?
     let queue = DispatchQueue(label: "freefall.capture")
     var gate = FrameGate()
+    /// The mask of the frame being emitted (set and cleared on the capture queue).
+    var pendingMask: ChangeMask?
     var seq: UInt32 = 0
     var lastSent: Double = -1
     let ci = CIContext(options: [.cacheIntermediates: false])
@@ -484,7 +491,7 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     func wireMaskLog() {
         SecureFieldMask.shared.onLog = { [weak self] in self?.onLog?($0) }
     }
-    public static let needsAccessibility = "Freefall needs Accessibility access to hide password fields, so no screen is sent until it is allowed in System Settings > Privacy & Security > Accessibility."
+    public static let needsAccessibility = "Freefall needs Accessibility access to hide password fields, so no screen is sent until it is allowed in System Settings > Privacy & Security > \(ControlPermission.name())."
 
     /// The fields to mask, or nil when this frame is held.
     func maskFields(_ scope: SecureFieldMask.Scope) -> [CGRect]? {
@@ -515,12 +522,21 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     public func stream(_ stream: SCStream, didStopWithError error: Error) {
         onError?("capture stopped: \(error.localizedDescription)")
+        onStop?(error)
     }
 
     public func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen else { return }
-        lastCallback = clock.now()
+        receive(sb)
+    }
+
+    /// One screen sample from the stream. Only a sample with pixels counts as
+    /// the stream speaking: on a quiet 1x display ScreenCaptureKit kept
+    /// calling back with pixel-less idle samples, and counting those kept the
+    /// quiet-stream snapshot from ever firing (public #1307, residual).
+    func receive(_ sb: CMSampleBuffer) {
         guard sb.isValid, let pb = sb.imageBuffer else { return }
+        lastCallback = clock.now()
         let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first
         let displayTime = (info?[.displayTime] as? NSNumber)?.uint64Value
         // When these pixels were on screen (an idle frame: nothing changed
@@ -603,7 +619,11 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         let changed = gate.feed(grid, width: w, height: h)
         if changed != nil || clock.now() - lastSent >= options.heartbeat {
             // An empty rect marks a heartbeat: same picture, nothing to re-check.
+            pendingMask = changed == nil ? nil : gate.lastMask.flatMap {
+                ChangeMask(cols: FrameGate.cols, rows: FrameGate.rows, width: w, height: h, cells: $0)
+            }
             emit(pb, width: w, height: h, changed: changed ?? [], area: area, captured: captured)
+            pendingMask = nil
         }
     }
 
@@ -703,8 +723,10 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         let ts = clock.now()
         lastSent = ts
         framesSent += 1
-        onFrame(CapturedFrame(jpeg: jpeg, seq: seq, ts: ts, width: width, height: height, display: area, changedRect: changed,
-                              cropped: area != fullDisplay, windows: windows, captured: captured))
+        var frame = CapturedFrame(jpeg: jpeg, seq: seq, ts: ts, width: width, height: height, display: area, changedRect: changed,
+                                  cropped: area != fullDisplay, windows: windows, captured: captured)
+        frame.changeMask = pendingMask
+        onFrame(frame)
     }
 
     static func jpeg(_ pb: CVPixelBuffer, quality: Double, context: CIContext) -> Data? {

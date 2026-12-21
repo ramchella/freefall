@@ -76,17 +76,46 @@ public enum ElementContext {
     /// never under a password field), for the gate: "Delete “Report 12”?
     /// This cannot be undone."
     public static func dialogText<N: ContextNode>(of d: N, title: String, maxNodes: Int = 80) -> String {
+        dialogText(of: d, title: title, maxNodes: maxNodes, mayRead: { _ in true }) ?? ""
+    }
+
+    /// The same walk, nil as soon as `mayRead` refuses a node: a recheck
+    /// that cannot read the whole dialog has not verified it.
+    static func dialogText<N: ContextNode>(of d: N, title: String, maxNodes: Int, mayRead: (N) -> Bool) -> String? {
         var texts: [String] = []
         var stack = Array(d.children.reversed())
         var seen = 0
         while let n = stack.popLast(), seen < maxNodes {
             seen += 1
+            guard mayRead(n) else { return nil }
             let role = n.role
             if isSecure(role: role, subrole: n.subrole) { continue }
             if role == "AXStaticText", let v = n.value, !v.isEmpty { texts.append(v) }
             stack.append(contentsOf: n.children.reversed())
         }
         return dialogText(title: title, texts: texts)
+    }
+
+    /// The dialog text of the nearest dialog above an element, read again
+    /// right before acting on it (the same rules as the listing walk), so a
+    /// listed OK button whose question changed is refused. nil when it
+    /// cannot be verified: `mayRead` refused a node (another process, a
+    /// stop), a password field is in the way, or no dialog is found up to
+    /// the window within `maxDepth` ancestors.
+    public static func currentDialogText<N: ContextNode>(from parent: N?, maxDepth: Int = 32, mayRead: (N) -> Bool) -> String? {
+        var p = parent
+        for _ in 0..<max(0, maxDepth) {
+            guard let a = p, mayRead(a) else { return nil }
+            let role = a.role, subrole = a.subrole
+            if isSecure(role: role, subrole: subrole) { return nil }
+            let own = a.title.isEmpty ? a.label : a.title
+            if isDialog(role: role, subrole: subrole, title: own) {
+                return dialogText(of: a, title: own, maxNodes: 80, mayRead: mayRead)
+            }
+            if role == "AXWindow" || role == "AXApplication" { return nil }
+            p = a.parent
+        }
+        return nil
     }
 
     /// The dialog text an open container inherits when the walk starts at

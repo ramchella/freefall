@@ -416,24 +416,19 @@ public final class SecureFieldMask: @unchecked Sendable {
         }
     }
 
-    /// System processes whose windows never take keyboard focus: the Dock,
-    /// the menu bar and its system items. Any other process's window above
-    /// the frontmost app's keeps the fallback off.
-    /// Each name with the exact executables it may run from: the sealed
-    /// system volume, never /System/Volumes/ (the writable data volume).
-    static let nonFocusOwners: [String: Set<String>] = {
-        let windowServer: Set<String> = [
-            "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer",
-            "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
-        ]
-        return [
-            "Dock": ["/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"],
-            "SystemUIServer": ["/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer"],
-            "Control Center": ["/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter"],
-            "Window Server": windowServer,
-            "WindowServer": windowServer,
-        ]
-    }()
+    /// Exact executables of the system processes whose windows never take
+    /// keyboard focus: the Dock, the menu bar and its system items. Any other
+    /// process's window above the frontmost app's keeps the fallback off.
+    /// Matched by exact path on the sealed system volume (never
+    /// /System/Volumes/, the writable data volume), not by kCGWindowOwnerName,
+    /// which macOS localizes (e.g. "程序坞", "控制中心", "Control Centre").
+    static let nonFocusOwnerPaths: Set<String> = [
+        "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+        "/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer",
+        "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+        "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer",
+        "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+    ]
 
     /// The executable of a process (proc_pidpath); nil when it cannot be read.
     static func processPath(_ pid: pid_t) -> String? {
@@ -442,19 +437,20 @@ public final class SecureFieldMask: @unchecked Sendable {
         return String(cString: buf)
     }
 
-    /// One of `nonFocusOwners`, checked by its executable too: any app can
-    /// give itself one of those names, so only that name's exact system
-    /// binary counts. A path that cannot be read, any other path, and anything
-    /// under /System/Volumes/ do not count (the window then holds).
-    static func isSystemNonFocusOwner(name: String?, pid: pid_t, path: (pid_t) -> String?) -> Bool {
-        guard let name, let allowed = nonFocusOwners[name], let p = path(pid) else { return false }
-        return !p.hasPrefix("/System/Volumes/") && allowed.contains(p)
+    /// True when `pid` runs one of `nonFocusOwnerPaths`. Checked by exact
+    /// executable path rather than `kCGWindowOwnerName`: any app can set its
+    /// own window owner name, and macOS localizes system bundle names across
+    /// locales. A path that cannot be read, any other path, and anything under
+    /// /System/Volumes/ do not count (the window then holds).
+    static func isSystemNonFocusOwner(pid: pid_t, path: (pid_t) -> String?) -> Bool {
+        guard let p = path(pid) else { return false }
+        return !p.hasPrefix("/System/Volumes/") && nonFocusOwnerPaths.contains(p)
     }
 
     /// True when `front` owns the frontmost on-screen window, at any level
     /// (CGWindowList order, front to back): no window of another process sits
     /// above that app's top window. Skipped: our own windows (the overlay),
-    /// invisible or empty windows, `nonFocusOwners` running from their exact
+    /// invisible or empty windows, `nonFocusOwnerPaths` running from their exact
     /// system binary, and any app's menu bar item (`isStatusItem`). False when
     /// `front` has no window on screen. `menuBars`: each screen's menu bar
     /// strip, Quartz global points. `path`: a process's executable.
@@ -466,7 +462,7 @@ public final class SecureFieldMask: @unchecked Sendable {
             guard let b = w[kCGWindowBounds as String] as? [String: CGFloat],
                   (b["Width"] ?? 0) > 1, (b["Height"] ?? 0) > 1 else { continue }
             if pid == front { return true }
-            if isSystemNonFocusOwner(name: w[kCGWindowOwnerName as String] as? String, pid: pid, path: path) { continue }
+            if isSystemNonFocusOwner(pid: pid, path: path) { continue }
             let rect = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
             if isStatusItem(layer: w[kCGWindowLayer as String] as? Int, rect: rect, menuBars: menuBars) { continue }
             return false
@@ -671,11 +667,48 @@ public final class SecureFieldMask: @unchecked Sendable {
         pages[identity(page)] = page
     }
 
+    static var ownPID: pid_t { ProcessInfo.processInfo.processIdentifier }
+
+    static func isOwn(_ el: AXUIElement) -> Bool {
+        var pid: pid_t = 0
+        return AXUIElementGetPid(el, &pid) == .success && pid == ownPID
+    }
+
+    /// For our own PID, macOS short-circuits Mach IPC and calls AppKit and
+    /// SwiftUI `AccessibilityNode` directly on the calling thread, which races
+    /// SwiftUI layout (`UpdateGroup` / `swift_beginAccess`) if run off the main
+    /// thread. Hop to main with a hard deadline; return `fallback` (fail
+    /// closed) on timeout so a busy main thread never stalls capture.
+    private final class ResultBox<T>: @unchecked Sendable {
+        var value: T
+        init(_ v: T) { value = v }
+    }
+
+    static func onMain<T: Sendable>(limit: Double, fallback: T, isMain: Bool = Thread.isMainThread,
+                                    dispatch: (@escaping @Sendable () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
+                                    _ work: @escaping @Sendable () -> T) -> T {
+        if isMain { return work() }
+        let box = ResultBox(fallback)
+        let done = DispatchSemaphore(value: 0)
+        let deadline = ProcessInfo.processInfo.systemUptime + limit
+        dispatch {
+            if ProcessInfo.processInfo.systemUptime < deadline {
+                box.value = work()
+            }
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + limit) == .success else { return fallback }
+        return box.value
+    }
+
     static func checkRememberedPage(_ id: Int) -> PageCheck {
         pagesLock.lock()
         let page = pages[id]
         pagesLock.unlock()
         guard let page else { return .failed }
+        if isOwn(page), !Thread.isMainThread {
+            return onMain(limit: 0.3, fallback: .failed) { checkPage(page, liveAX) }
+        }
         return checkPage(page, liveAX)
     }
 
@@ -690,8 +723,35 @@ public final class SecureFieldMask: @unchecked Sendable {
             case .screen(let front): if let front { enableManualAccessibility(pid: front) }
             case .app(let pid): enableManualAccessibility(pid: pid)
             }
+            // Our own AX elements are served in-process: read from this queue
+            // they run SwiftUI off main and can deadlock with layout (upstream
+            // #1855). As with the scan, our own tree is probed on main, bounded:
+            // a busy main fails closed (unknown) instead of parking this queue.
+            if let own = ownProbePid(scope), !Thread.isMainThread {
+                return onMain(limit: focusWait, fallback: .unknown) { focusedField(.app(own), liveAX) }
+            }
             return focusedField(scope, liveAX)
         }
+    }
+
+    /// Our pid when the scope's probe would reach our own AX elements: the
+    /// scope's own pid, or the focused application's when `.screen` names no
+    /// front app. `AXUIElementGetPid` reads a value stored on the element.
+    static func ownProbePid(_ scope: Scope) -> pid_t? {
+        let pid: pid_t?
+        switch scope {
+        case .app(let p): pid = p
+        case .screen(let front):
+            if let front {
+                pid = front
+            } else if case .value(let el) = liveAX.focusedApp() {
+                var p: pid_t = 0
+                pid = AXUIElementGetPid(el, &p) == .success ? p : nil
+            } else {
+                pid = nil
+            }
+        }
+        return pid == ownPID ? pid : nil
     }
 
     /// The element at the start of a web area's selection (the caret):
@@ -752,6 +812,11 @@ public final class SecureFieldMask: @unchecked Sendable {
     }
 
     static func scanSecure(pid: pid_t, maxNodes: Int = 1500, deadline: Double = 0.3) -> Scan {
+        if pid == ownPID, !Thread.isMainThread {
+            return onMain(limit: deadline, fallback: Scan(rects: [], capped: true)) {
+                scanSecure(pid: pid, maxNodes: maxNodes, deadline: deadline)
+            }
+        }
         // Our native windows need no Chromium flag, and main (where our own
         // scan runs, #1280) stays off the lock held while setting it.
         if pid != getpid() { enableManualAccessibility(pid: pid) }
@@ -797,6 +862,12 @@ public final class SecureFieldMask: @unchecked Sendable {
 
     private static let manualLock = NSLock()
     nonisolated(unsafe) private static var manual = ManualLedger()
+    /// Snapshot for tests (the ledger itself stays private).
+    static var manualFlipped: [ProcessIdentity] {
+        manualLock.lock()
+        defer { manualLock.unlock() }
+        return manual.flipped
+    }
     /// Writes the flipped list in order, off the probe's lock.
     private static let saveQueue = DispatchQueue(label: "freefall.manual-accessibility-save")
     /// Where the flipped list is kept, so a crash or a forced quit cannot
@@ -877,6 +948,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     /// (AXEnhancedUserInterface is never set: it changes window behaviour.)
     /// `force`: whatever the app (its focused page showed no content).
     static func enableManualAccessibility(pid: pid_t, force: Bool = false) {
+        guard pid != ownPID else { return }
         manualLock.lock()
         defer { manualLock.unlock() }
         let now = ProcessInfo.processInfo.systemUptime

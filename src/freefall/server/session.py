@@ -1325,8 +1325,16 @@ class Session:
             case "confirm.announced":
                 self.confirm_announced(d)
             case "computer.input.nack":
-                await self.stop(why="client_input_" + str(d.get("scope")))
-                if d.get("scope") == "escape":
+                scope = d.get("scope")
+                note = (
+                    "Stopped: interrupted by user input"
+                    if scope == "user-input"
+                    else "Stopped by user (Esc)"
+                    if scope == "escape"
+                    else "Stopped"
+                )
+                await self.stop(why="client_input_" + str(scope), note=note)
+                if scope == "escape":
                     await self.live_stop()  # Esc twice ends the live session too
             case "routines.set":
                 if "routines" not in self.capabilities:
@@ -2381,9 +2389,10 @@ class Session:
         self.job = asyncio.create_task(run())
         return self.job
 
-    async def stop(self, notify=True, why=None):
+    async def stop(self, notify=True, why=None, *, note: str | None = None):
         # `why`: what asked for the stop ("superseded_by_new_request"), for
-        # the record; every caller gets the same cancellation.
+        # the record; every caller gets the same cancellation. `note`: a
+        # plain-words reason kept on the stopped task (shown in History).
         caller = None
         if self.diag.enabled:
             caller = sys._getframe(1).f_code.co_name
@@ -2424,6 +2433,9 @@ class Session:
             if self.current:
                 self.diag.task_ended(self.current, "superseded" if (why or "").startswith("superseded") else "stopped", why or caller,
                                      stopped_by=why or caller)
+                if note:
+                    self.tasks.note(note, self.current)
+                    log(f"task {self.current} stopped: {note}")
                 self.stopped.add(self.current)
                 self.tasks.done(self.current)
                 self.current = None

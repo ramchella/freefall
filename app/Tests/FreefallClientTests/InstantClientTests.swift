@@ -26,6 +26,36 @@ import Testing
         return e
     }
 
+    /// #2488: opening our own app can leave its process as the target for the next keys.
+    @Test(arguments: [false, true])
+    func aBackgroundOpenNeverPostsToOurOwnProcess(late: Bool) {
+        let poster = RecordingPoster()
+        let e = Executor(mode: .background, poster: poster)
+        e.preferAX = false  // event fallback must also refuse
+        e.resolveOpen = { _ in .app(path: "/tmp/Freefall.app") }
+        e.performOpen = { _, _ in nil }
+        let own = ProcessInfo.processInfo.processIdentifier
+        var ready = !late
+        e.runningPID = { _ in ready ? own : nil }
+        #expect(e.execute(.open(target: "Freefall"), mapping: nil).ok)
+        ready = true
+        for cmd in [Command.press(keys: ["cmd", ","]), .type(text: "hello")] {
+            let result = e.execute(cmd, mapping: nil)
+            #expect(!result.ok && result.via == "none" && result.error?.contains("own controls") == true)
+            #expect(e.lastPID == own)  // the next key must not fall through to another app
+        }
+        #expect(poster.log.isEmpty && e.held.isEmpty)
+    }
+
+    @MainActor @Test func anOwnAXHitRefusesInsteadOfFallingBackToAClick() {
+        let poster = RecordingPoster()
+        let e = Executor(mode: .background, poster: poster)
+        let own = AXNode.application(pid: ProcessInfo.processInfo.processIdentifier)
+        let result = e.axClick(own, planned: [], cursor: .zero)
+        #expect(result?.ok == false && result?.via == "none")
+        #expect(poster.log.isEmpty)
+    }
+
     @Test func webAndDraftUseOnlyTheWorkspace() throws {
         let opens = Opens()
         for (address, kind) in [("https://example.com", "url"), ("http://example.com/a", "url"),
@@ -65,6 +95,50 @@ import Testing
         #expect(opens.calls.isEmpty)
         #expect(e.execute(command, mapping: nil).ok)
         #expect(opens.calls.first?.0 == .link(url: url, browser: browser))
+    }
+
+    @Test func webLinksOpenInTheBrowserTheTaskOpened() throws {
+        let opens = Opens()
+        let e = executor(.drive, opens: opens)
+        let safari = URL(fileURLWithPath: "/Applications/Safari.app")
+        e.isBrowser = { app, _ in app.lastPathComponent == "Safari.app" }
+        let page = try #require(URL(string: "https://de.wikipedia.org/wiki/One_Piece"))
+        // No browser opened in this task: the default browser.
+        #expect(e.execute(.open(target: page.absoluteString), mapping: nil).ok)
+        #expect(opens.calls.last?.0 == .link(url: page, browser: nil))
+        // open "Safari", then the page: Safari.
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        #expect(e.execute(.open(target: page.absoluteString), mapping: nil).ok)
+        #expect(opens.calls.last?.0 == .link(url: page, browser: safari))
+        // Mail links keep their handler.
+        let mail = try #require(URL(string: "mailto:a@example.com"))
+        #expect(e.execute(.open(target: mail.absoluteString), mapping: nil).ok)
+        #expect(opens.calls.last?.0 == .link(url: mail, browser: nil))
+        // An app that is no browser, or a new task, gives the default back.
+        #expect(e.execute(.open(target: "FixtureApp"), mapping: nil).ok)
+        #expect(e.execute(.open(target: page.absoluteString), mapping: nil).ok)
+        #expect(opens.calls.last?.0 == .link(url: page, browser: nil))
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        e.openedApp = nil
+        #expect(e.execute(.open(target: page.absoluteString), mapping: nil).ok)
+        #expect(opens.calls.last?.0 == .link(url: page, browser: nil))
+    }
+
+    @Test func theOpenedBrowserEndsWithItsTask() {
+        let owner = ClientSession.linkBrowserOwner
+        // A new task starts without a remembered browser.
+        #expect(owner(nil, "1", "active") == ("1", true))
+        #expect(owner("1", "1", "active") == ("1", false))
+        // Another task ending leaves task 1's browser alone.
+        #expect(owner("1", "2", "done") == ("1", false))
+        #expect(owner("1", "2", "stopped") == ("1", false))
+        // Task 1 ending forgets it, so a later direct link uses the default.
+        #expect(owner("1", "1", "done") == (nil, true))
+        #expect(owner("1", "1", "stopped") == (nil, true))
+        // stopped, then active again with the same id, starts empty.
+        #expect(owner(nil, "1", "active") == ("1", true))
+        // Queued updates change nothing.
+        #expect(owner("1", "2", "queued") == ("1", false))
     }
 
     @Test func invalidLinksNeverReachTheWorkspace() {
@@ -153,6 +227,45 @@ import Testing
             other.runningPID = { _ in 4242 }
             #expect(other.execute(.open(target: "Safari"), mapping: nil).ok && other.lastPID == nil)
         }
+    }
+
+    /// Status ticks must leave a pending launch for the next input command.
+    /// Count lookups so the regression doesn't depend on machine speed.
+    @MainActor @Test func reportingStateLeavesTheLaunchForTheNextKey() throws {
+        var config = SessionConfig()
+        config.mode = .background
+        config.captureEnabled = false
+        config.inputTap = false
+        let session = ClientSession(config: config)
+        session.readingFocus = true  // no AX read of the real foreground app
+        let e = session.executor
+        let path = "/tmp/Fixture.app"
+        e.resolveOpen = { _ in .app(path: path) }
+        e.performOpen = { _, _ in nil }
+        e.launchWait = 0
+        var lookups = 0
+        var running: pid_t?
+        e.runningPID = { _ in
+            lookups += 1
+            return running
+        }
+        #expect(e.execute(.open(target: "Fixture"), mapping: nil).ok)
+        #expect(lookups == 1 && e.launchingPath == path)
+        session.publishState()
+        let state = try #require(session.lastState)
+        #expect(state.frontmost_bundle == nil)
+        #expect(lookups == 1)
+        // With a zero timeout the first key still checks exactly once.
+        // A miss must not fall through to the front app or forget the launch.
+        #expect(e.targetPID(at: nil) == nil)
+        #expect(lookups == 2 && e.launchingPath == path && e.lastPID == nil)
+        running = 4343
+        session.publishState(force: true)
+        #expect(lookups == 2 && e.launchingPath == path && e.lastPID == nil)
+        #expect(e.targetPID(at: nil) == 4343)
+        #expect(lookups == 3 && e.launchingPath == nil && e.lastPID == 4343)
+        #expect(e.targetPID(at: nil) == 4343)
+        #expect(lookups == 3)
     }
 
     /// Public benchmark: "open calculator and add 2 and 2" typed into Finder.
@@ -281,5 +394,64 @@ import Testing
         #expect(o?.kind == .mouseMove && o?.x == 120 && o?.y == 80)
         let key = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
         #expect(UserInputTap.observe(.keyDown, key, time: 1)?.x == nil)
+    }
+
+    /// Upstream #812, #2121: /Applications/Safari.app is a relative link into
+    /// the Safari cryptex and the running Safari reports the link's target.
+    @Test func aRelativeLinkedAppBundleMatchesItsRunningCopy() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let apps = dir.appendingPathComponent("Applications"), real = dir.appendingPathComponent("System/Safari.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: apps, withIntermediateDirectories: true)
+        let link = apps.appendingPathComponent("Safari.app")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(Executor.sameBundle(link, real))
+        #expect(Executor.sameBundle(URL(fileURLWithPath: link.path + "/"), real))
+        #expect(!Executor.sameBundle(link, dir.appendingPathComponent("System/Other.app")))
+    }
+
+    @Test func theFollowUpKeyGoesToTheSameProcessWhateverTheListingOrder() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = dir.appendingPathComponent("System/Safari.app"), link = dir.appendingPathComponent("Safari.app")
+        let copy = dir.appendingPathComponent("Copy.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "System/Safari.app")
+        try FileManager.default.createSymbolicLink(atPath: copy.path, withDestinationPath: "System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let running: [(bundle: URL?, pid: pid_t)] = [(real, 1), (link, 2)]
+        for apps in [running, running.reversed()] {
+            #expect(Executor.pickPID(link.path, apps) == 2)
+            #expect(Executor.pickPID(real.path, apps) == 1)
+            #expect(Executor.pickPID(copy.path, apps) == nil)
+        }
+        let ambiguous: [(bundle: URL?, pid: pid_t)] = [(real, 1), (real, 3)]
+        #expect(Executor.pickPID(link.path, ambiguous) == nil)
+        let single: [[(bundle: URL?, pid: pid_t)]] = [[(real, 1)], [(nil, 9), (real, 1)], [(real, 1), (nil, 9)]]
+        for apps in single {
+            #expect(Executor.pickPID(link.path, apps) == 1)
+        }
+    }
+
+    /// Through `open`: the key after a Background open of a linked bundle
+    /// goes to the running copy instead of failing with no_target_app.
+    @Test func aKeyAfterOpeningALinkedAppGoesToItsProcess() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = dir.appendingPathComponent("System/Safari.app"), link = dir.appendingPathComponent("Safari.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let poster = RecordingPoster()
+        let e = Executor(mode: .background, poster: poster)
+        e.preferAX = false
+        e.launchWait = 0.1
+        e.resolveOpen = { _ in .app(path: link.path) }
+        e.performOpen = { _, _ in nil }
+        let apps: [(bundle: URL?, pid: pid_t)] = [(nil, 9), (real, 1)]
+        e.runningPID = { Executor.pickPID($0, apps) }
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        let key = e.execute(.press(keys: ["7"]), mapping: nil)
+        #expect(key.ok && key.via == "pid-events")
+        #expect(!poster.log.isEmpty && poster.log.allSatisfy { $0.1 == .process(1) })
     }
 }

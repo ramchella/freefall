@@ -146,6 +146,9 @@ public final class ClientSession {
     public private(set) var sessionID: String?
     public private(set) var busy = false
     public private(set) var stopped = false
+    /// `close()` ran. Unlike `stopped`, which the user's Stop and Escape set
+    /// too, it never clears.
+    private(set) var closed = false
     private var planning = false
     private var takeoverPending = false
     var acceptsTakeover: Bool {
@@ -188,6 +191,19 @@ public final class ClientSession {
     /// running, or a key or mouse button still held. Stop clears all of it.
     public var inputUnfinished: Bool { inFlight != nil || !queue.isEmpty || !executor.held.isEmpty }
     let work = DispatchQueue(label: "freefall.exec")
+    /// The task whose opens decide where web links go (Executor.openedApp).
+    var openedForTask: String?
+
+    /// Which task now owns Executor.openedApp after an update, and whether
+    /// the remembered app must be forgotten. A new task starts empty. When
+    /// the tracked task ends, a later direct link must not inherit its
+    /// browser, also when the same id becomes active again. Another task
+    /// ending changes nothing.
+    static func linkBrowserOwner(tracked: String?, id: String, state: String) -> (owner: String?, forget: Bool) {
+        if state == "active" { return id == tracked ? (tracked, false) : (id, true) }
+        if id == tracked, state == "done" || state == "stopped" { return (nil, true) }
+        return (tracked, false)
+    }
     let axWork = DispatchQueue(label: "freefall.ax")
     public private(set) var live: LiveState?
     /// Whether the app's microphone is capturing right now (push to talk
@@ -267,10 +283,13 @@ public final class ClientSession {
         }
         executor.targetBrowser = browser
         // Private Drive types only while the app capture is bound to is in front.
-        executor.boundTarget = { [weak self] in
+        // Element checks in dry-run resolve the same bound process.
+        let boundTarget: () -> ProcessIdentity? = { [weak self] in
             guard let self, self.config.isPrivate else { return nil }
             return self.capturer?.bound
         }
+        executor.boundTarget = boundTarget
+        simulation.boundTarget = boundTarget
         simulation.targetBrowser = browser
         if let s = config.speech { setSpeech(s, key: config.speechKey) }
     }
@@ -489,13 +508,17 @@ public final class ClientSession {
         // The brain will not hear an answer any more: the question goes too.
         overlay?.model.endConfirm("session_closed", notice: false)
         stopped = true
+        closed = true
         connection.onEvent = nil
         connection.onOpen = nil
         connection.onClose = nil
         halt(nack: nil)
-        appObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
+        (appObservers + screenObservers).forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         appObservers.removeAll()
+        screenObservers.removeAll()
         capturing = true  // no more retries
+        captureRestart?.cancel()
+        captureRestart = nil
         capturer?.stop()
         // Electron apps and browsers asked for their accessibility tree go
         // back as they were: here, not on a capture restart inside the session.
@@ -594,6 +617,12 @@ public final class ClientSession {
                 }
             }
         }
+        c.onStop = { [weak self, weak c] _ in
+            DispatchQueue.main.async {
+                guard let self, let c else { return }
+                self.captureStopped(c)
+            }
+        }
         capturer = c
         capturing = true
         Task {
@@ -604,6 +633,81 @@ public final class ClientSession {
             }
         }
         watchTargetApp()
+        watchScreens()
+    }
+
+    /// Restarts since the system stopped capture, until a frame gets through;
+    /// sets the next one's delay.
+    var captureRestarts = 0
+    var captureRestart: DispatchWorkItem?
+    /// The displays sleep: a capture cannot start until they wake.
+    var screensAsleep = false
+    var screenObservers: [NSObjectProtocol] = []
+
+    /// One second after the first stop in a row, doubling up to 30 seconds.
+    static func captureRestartDelay(after restarts: Int) -> TimeInterval {
+        min(30, pow(2, Double(min(restarts, 5))))
+    }
+
+    /// The system stopped a running capture: its display went to sleep, was
+    /// unplugged, or was replaced (a closed MacBook puts a stand-in display in
+    /// place of a sleeping monitor). Without a restart the brain keeps the
+    /// last frame for good and the model acts on a picture of the lock
+    /// screen.
+    func captureStopped(_ source: ScreenCapturer) {
+        guard restartsCapture(source), !source.stopped, captureRestart == nil else { return }
+        scheduleCaptureRestart(of: source, why: "capture: stopped by the system")
+    }
+
+    /// A restart runs while the session is open and `source` is still its
+    /// capture. The user's Stop pauses input, not capture: a restart goes
+    /// ahead during it, so the user resumes onto the current screen.
+    func restartsCapture(_ source: ScreenCapturer) -> Bool {
+        !closed && capturer === source
+    }
+
+    /// Start capture again once the display system has settled, on the display
+    /// the user is on then. Each try in a row waits longer, unless `delay`
+    /// says otherwise; a newer schedule replaces a waiting one.
+    func scheduleCaptureRestart(of source: ScreenCapturer, after delay: TimeInterval? = nil, why: String) {
+        guard !closed else { return }
+        captureRestart?.cancel()
+        let wait = delay ?? Self.captureRestartDelay(after: captureRestarts)
+        captureRestarts += 1
+        events.log("\(why); restarting in \(Int(wait)) s")
+        let work = DispatchWorkItem { [weak self, weak source] in
+            guard let self else { return }
+            self.captureRestart = nil
+            guard let source, self.connection.isOpen, self.restartsCapture(source) else { return }
+            source.stop()
+            self.startCapture()
+        }
+        captureRestart = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
+    /// A restart while the displays sleep fails (there is nothing to capture),
+    /// and the system stops no stream when they wake. So: know when they
+    /// sleep, and restart as soon as they wake.
+    func watchScreens() {
+        guard screenObservers.isEmpty else { return }
+        let ws = NSWorkspace.shared.notificationCenter
+        screenObservers = [
+            ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.async { self?.screensAsleep = true }
+            },
+            ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.async { self?.screensWoke() }
+            },
+        ]
+    }
+
+    /// The displays woke: a capture the system stopped, waiting or failed,
+    /// starts again after a second, not after its next wait.
+    func screensWoke() {
+        screensAsleep = false
+        guard captureRestarts > 0, captureRestart != nil || !capturing, let c = capturer else { return }
+        scheduleCaptureRestart(of: c, after: 1, why: "capture: the displays woke")
     }
 
     private var lastCaptureFailure: String?
@@ -623,6 +727,17 @@ public final class ClientSession {
             message = "Screen capture failed. Try reconnecting."
         }
         events.log("capture failed: \(cause.domain) (\(cause.code))")
+        if captureRestarts > 0, permitted, !closed {
+            // Restarting after a system stop: the display may sleep or not be
+            // back yet. Try again instead of reporting what the user cannot
+            // fix, and report only after about a minute of tries.
+            if screensAsleep {
+                events.log("capture: waiting for the displays to wake")
+                return
+            }
+            scheduleCaptureRestart(of: source, why: "capture: restart failed")
+            guard captureRestarts > 6 else { return }
+        }
         // Launching any app can trigger a retry in Private mode.
         guard lastCaptureFailure != message else { return }
         lastCaptureFailure = message
@@ -781,10 +896,11 @@ public final class ClientSession {
     /// Push to talk released. Carries the pointer at that moment, so a spoken
     /// "click" (an instant command) lands where the user points. Typed text
     /// carries none: the pointer is then on the popover, not on the app.
-    public func endAudio() {
+    public func endAudio(ignoringModifierRelease modifiers: UInt64 = 0) {
         talk.end()
         spokenSays = []
         spokenAnswers = []
+        if modifiers != 0 { tap?.ignoreModifierRelease(of: modifiers) }
         let p = Displays.pointer
         // How long the talk keys were held: the brain takes a spoken answer
         // to have begun no later than that.
@@ -832,7 +948,7 @@ public final class ClientSession {
 
     func targetFrontmost() -> Bool {
         if let check = targetFrontmostCheck { return check() }
-        guard let t = config.targetApp, let pid = Apps.find(t)?.processIdentifier else { return false }
+        guard config.targetApp != nil, let pid = executor.resolvedTargetPID() else { return false }
         return Apps.frontmost?.processIdentifier == pid
     }
 
@@ -868,8 +984,9 @@ public final class ClientSession {
         }
         // A session with a target app answers about that target only (in
         // Private mode, the process the capture is bound to); the query's own
-        // `app` is ignored.
-        let target = config.targetApp ?? q.app
+        // `app` is ignored: without a session target the read is the frontmost
+        // app's, never another app the query names (upstream #2274).
+        let target = config.targetApp
         let bound = config.isPrivate ? capturer?.bound : nil
         let mapping = latest
         let t0 = Date()
@@ -926,8 +1043,9 @@ public final class ClientSession {
         // was restarted while holding) is over.
         if framesHeld != nil { heldFrames(nil, since: 0) }
         connection.send(media: MediaFrame(kind: .jpeg, ts: f.ts, seq: f.seq, payload: f.jpeg))
+        captureRestarts = 0
         send(EventType.mediaFrameMeta, f.meta)
-        history.record(seq: f.seq, ts: f.ts, changedRect: f.changedRect)
+        history.record(seq: f.seq, ts: f.ts, changedRect: f.changedRect, mask: f.changeMask)
         frames[f.seq] = f.mapping
         if frames.count > 64, let oldest = frames.keys.min() { frames[oldest] = nil }
         latest = f.mapping
@@ -938,7 +1056,7 @@ public final class ClientSession {
     // MARK: element tables (ax.elements)
 
     var tables = ElementTableStore<AXNode>()
-    var lastTable: (id: String, entries: [ElementEntry<AXNode>], size: [Int])?
+    var lastTable: (id: String, entries: [ElementEntry<AXNode>], size: [Int], truncated: Bool)?
     var foregroundElementTables = false
     var readingElements = false
     var pendingElements: (seq: UInt32, mapping: Mapping)?
@@ -983,14 +1101,15 @@ public final class ClientSession {
     func publishTable(seq: UInt32, mapping: Mapping, entries: [ElementEntry<AXNode>], truncated: Bool) {
         guard connection.isOpen else { return }
         let size = [mapping.shotW, mapping.shotH]
-        if let last = lastTable, last.size == size, ElementOrdering.sameTable(last.entries, entries) {
+        // Adding or removing a row beyond the limit can change only the truncation flag (upstream #2034).
+        if let last = lastTable, last.size == size, last.truncated == truncated, ElementOrdering.sameTable(last.entries, entries) {
             let sameHandles = zip(last.entries, entries).allSatisfy({ CFEqual($0.ref.element, $1.ref.element) })
             if !foregroundElementTables || sameHandles {
                 if !sameHandles {
                     // Same contents, new elements (the page re-rendered): keep the id the
                     // brain holds, but act on the live elements, never the destroyed ones.
                     tables.refresh(last.id, with: entries)
-                    lastTable = (last.id, entries, size)
+                    lastTable = (last.id, entries, size, truncated)
                     events.trace("client.table.refreshed", ["table": last.id, "rows": String(entries.count)])
                 }
                 send(EventType.axElements, AXElements(table: last.id, frameSeq: seq, frame: size, elements: nil, unchanged: true))
@@ -998,7 +1117,7 @@ public final class ClientSession {
             }
         }
         let id = tables.add(entries)
-        lastTable = (id, entries, size)
+        lastTable = (id, entries, size, truncated)
         events.trace("client.table.sent", ["table": id, "rows": String(entries.count), "frame_seq": String(seq)])
         send(EventType.axElements, AXElements(table: id, frameSeq: seq, frame: size, elements: entries.map(\.info),
                                               truncated: truncated ? true : nil))
@@ -1124,7 +1243,7 @@ public final class ClientSession {
         s.frontmost_bundle = Self.reportedBundle(
             Self.reportedFrontmost(name: front?.bundleIdentifier, pid: front?.processIdentifier,
                                    hasTarget: config.isPrivate, targetPID: targetPID),
-            frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil))
+            frontPID: front?.processIdentifier, keysPID: executor.targetPID(at: nil, waitForLaunch: false))
         s.voice_diagnostics = voiceDiagnostics ? true : nil
         s.speaking = handsFreeAudio.isOn ? handsFreeAudio.speaking : nil
         s.frames_held = framesHeld?.why.rawValue
@@ -1224,6 +1343,9 @@ public final class ClientSession {
             if let s = try? env.payload(SayEvent.self) { say(s.text) }
         case EventType.taskUpdated:
             if let t = try? env.payload(TaskUpdated.self) {
+                let next = Self.linkBrowserOwner(tracked: openedForTask, id: t.task_id, state: t.state)
+                openedForTask = next.owner
+                if next.forget { work.async { [executor] in executor.openedApp = nil } }
                 if t.state == "done", overlay?.model.state != .error { overlay?.model.set(state: .done) }
                 events.task(t)
             }
@@ -1615,14 +1737,15 @@ public final class ClientSession {
             done(ExecOutcome(ok: false, error: "draw_paused: the user turned drawing off", via: "none"))
             return
         }
-        let target = config.targetApp
+        // The target the way capture binds it: the bound instance, a pid, a name.
+        let targetPID = executor.resolvedTargetPID()
         let free = spec.shape == .answer && spec.nums.isEmpty && element == nil
         let center = CGPoint(x: place.rect.midX, y: place.rect.midY)
         axWork.async { [weak self] in
             // The window it sits on (it follows that window), and that app's
             // password fields: frames only, never values, never sent.
             guard let self else { return }
-            let pid = target.flatMap { Apps.find($0)?.processIdentifier } ?? element?.node.pid
+            let pid = targetPID ?? element?.node.pid
             let found = free ? (window: nil, fields: []) : self.drawLookup(center, pid, element == nil)
             let win = found.window
             let covers = SecureFields.covers(place, shape: spec.shape, fields: found.fields)
@@ -1707,7 +1830,18 @@ public final class ClientSession {
         // inspect posts no input, and the brain cuts its zoom from the turn's
         // own frame: a screen that changed since is not a reason to fail it
         // (public #938).
-        let readsItsFrame: Bool = { if case .inspect = command { return true } else { return false } }()
+        // Mid-stroke (hold mouse, move, move...) the stroke's own ink changes
+        // the screen under the next point: a move with the button down is not
+        // checked, or every freehand drawing stopped after its first points
+        // (upstream #1740). The move to the start point, before the press,
+        // still is, and so is every click.
+        let readsItsFrame: Bool = {
+            switch command {
+            case .inspect: return true
+            case .move: return backend.held.button != nil
+            default: return false
+            }
+        }()
         if !readsItsFrame, let pt = command.point, history.isStale(seq: cmd.frame_seq, now: clock.now(), point: pt) {
             finish(cmd, ExecOutcome(ok: false, error: "stale_target", via: "none"))
             return
@@ -1769,7 +1903,8 @@ public final class ClientSession {
             // Stopped while this waited on the queue: post nothing.
             guard let self, self.generation == ticket else { return }
             let out = backend.executeElement(command, node: entry.ref, expected: entry.snapshot, mapping: mapping,
-                                             axOnly: cmd.ax_only == true || self.foregroundElementTables)
+                                             axOnly: cmd.ax_only == true || self.foregroundElementTables,
+                                             isCurrent: { self.generation == ticket })
             DispatchQueue.main.async {
                 guard self.generation == ticket else { return }
                 if out.ok, case .draw(let d) = command, let area = out.area {
@@ -1885,14 +2020,39 @@ public final class ClientSession {
     func installCrashRelease() {
         ClientSession.current = self
         atexit { ClientSession.current?.executor.releaseAll() }
+        guard Self.signalSources.isEmpty else { return }
         for sig in [SIGINT, SIGTERM, SIGHUP] {
-            signal(sig) { s in
-                ClientSession.current?.executor.releaseAll()
-                signal(s, SIG_DFL)
-                raise(s)
+            // A C signal handler must not call into Swift or post events:
+            // GCD delivers the signal on a queue instead, once its default
+            // action is ignored. Not the main queue, which a busy main
+            // thread would hold up.
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: Self.signalQueue)
+            source.setEventHandler {
+                ClientSession.current?.releaseForExit()
+                signal(sig, SIG_DFL)
+                raise(sig)
             }
+            source.resume()
+            Self.signalSources.append(source)
         }
     }
+
+    /// Release held input on the executor's queue, after any command in
+    /// flight. A command that does not finish within a second does not keep
+    /// the keys down: release them anyway, as the process is going.
+    func releaseForExit() {
+        let done = DispatchSemaphore(value: 0)
+        work.async {
+            _ = self.executor.releaseAll()
+            done.signal()
+        }
+        if done.wait(timeout: .now() + 1) == .timedOut { _ = executor.releaseAll() }
+    }
+
+    /// Process-wide, installed once: sessions come and go.
+    nonisolated(unsafe) static var signalSources: [DispatchSourceSignal] = []
+    static let signalQueue = DispatchQueue(label: "freefall.signals")
 
     nonisolated(unsafe) static weak var current: ClientSession?
 }

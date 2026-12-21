@@ -10,15 +10,29 @@ public final class BrainConnection: NSObject, URLSessionWebSocketDelegate {
     public var onOpen: (() -> Void)?
     public var onClose: ((String) -> Void)?
     var task: URLSessionWebSocketTask?
-    lazy var session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+    /// Made on connect. A URLSession keeps its delegate (this object) until
+    /// it is invalidated, so close and a lost socket invalidate it.
+    var session: URLSession?
     public private(set) var isOpen = false
     public private(set) var sentFrames = 0
     public private(set) var sentEvents = 0
 
     public init(url: URL) { self.url = url }
 
+    /// A loopback brain socket never goes through a system HTTP or SOCKS proxy
+    /// (like `BrainProcess.probe`); a remote one keeps the system's proxy.
+    static func sessionConfiguration(for url: URL) -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        if let host = url.host, Disclosure.isLoopback(host: host.hasSuffix(".") ? String(host.dropLast()) : host) {
+            config.connectionProxyDictionary = [:]
+        }
+        return config
+    }
+
     public func connect() {
-        let t = session.webSocketTask(with: url)
+        let s = session ?? URLSession(configuration: Self.sessionConfiguration(for: url), delegate: self, delegateQueue: nil)
+        session = s
+        let t = s.webSocketTask(with: url)
         t.maximumMessageSize = 16 << 20
         task = t
         t.resume()
@@ -27,7 +41,10 @@ public final class BrainConnection: NSObject, URLSessionWebSocketDelegate {
 
     public func close() {
         task?.cancel(with: .normalClosure, reason: nil)
+        task = nil
         isOpen = false
+        session?.invalidateAndCancel()
+        session = nil
     }
 
     /// Tests read outgoing events here (no socket needed).
@@ -70,6 +87,8 @@ public final class BrainConnection: NSObject, URLSessionWebSocketDelegate {
         guard isOpen || task != nil else { return }
         isOpen = false
         task = nil
+        session?.invalidateAndCancel()
+        session = nil
         DispatchQueue.main.async { self.onClose?(why) }
     }
 

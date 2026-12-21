@@ -1755,7 +1755,7 @@ final class AppState: ObservableObject {
         mic.stop()
         endAudioCapture()
         listening = false
-        session?.endAudio()
+        session?.endAudio(ignoringModifierRelease: companion.talk.eventFlagsMask)
         if overlay.model.confirm != nil {
             overlay.model.set(state: .waiting, text: "Waiting for you")
         } else {

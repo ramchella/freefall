@@ -110,6 +110,35 @@ import Testing
         #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 1), agentBusy: true) == .interrupt)
     }
 
+    @Test func releasingTalkModifierAfterEndAudioDoesNotInterrupt() {
+        let control = Shortcut.Modifier.control.eventFlag
+        var a = InputArbiter()
+        #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 1, flags: control), agentBusy: false) == .ignore)
+        a.ignoreRelease(of: Shortcut.defaultTalk.eventFlagsMask)
+        // Releasing the talk shortcut's modifier right as Thinking starts does not cancel the task.
+        #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 2, flags: 0), agentBusy: true) == .ignore)
+        // Once released, a fresh press and release of the same modifier both interrupt normally.
+        #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 3, flags: control), agentBusy: true) == .interrupt)
+        #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 4, flags: 0), agentBusy: true) == .interrupt)
+    }
+
+    @Test func releasingUnrelatedOrPressingNewModifierStillInterrupts() {
+        let control = Shortcut.Modifier.control.eventFlag
+        let command = Shortcut.Modifier.cmd.eventFlag
+        var a = InputArbiter()
+        #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 1, flags: control | command), agentBusy: false) == .ignore)
+        a.ignoreRelease(of: control)
+        // Releasing a modifier that was not part of the talk shortcut still interrupts.
+        #expect(a.observe(ObservedInput(kind: .flagsChanged, time: 2, flags: control), agentBusy: true) == .interrupt)
+
+        var b = InputArbiter()
+        #expect(b.observe(ObservedInput(kind: .flagsChanged, time: 1, flags: control), agentBusy: false) == .ignore)
+        b.ignoreRelease(of: control)
+        // Pressing a new modifier while still holding the talk modifier interrupts and clears the ignore mask.
+        #expect(b.observe(ObservedInput(kind: .flagsChanged, time: 2, flags: control | command), agentBusy: true) == .interrupt)
+        #expect(b.observe(ObservedInput(kind: .flagsChanged, time: 3, flags: command), agentBusy: true) == .interrupt)
+    }
+
     @Test func smallMouseJitterDoesNotInterrupt() {
         var a = InputArbiter()
         let d = run(&a, [
@@ -147,6 +176,25 @@ import Testing
         // unknown seq or none: keep
         #expect(!h.isStale(seq: 99, now: 9.0))
         #expect(!h.isStale(seq: nil, now: 9.0))
+    }
+
+    @Test func staleCheckUsesChangedCellsNotTheirBoundingBox() {
+        // A spinner bottom-left and a clock top-right: the bounding box is the
+        // whole 1280x800 frame, but nothing changed at the button in between.
+        var cells = [Bool](repeating: false, count: 64 * 40)
+        cells[39 * 64 + 0] = true
+        cells[0 * 64 + 63] = true
+        let mask = ChangeMask(cols: 64, rows: 40, width: 1280, height: 800, cells: cells)
+        var h = FrameHistory(staleMs: 500)
+        h.record(seq: 1, ts: 0.0, changedRect: nil)
+        h.record(seq: 2, ts: 1.0, changedRect: [0, 0, 1280, 800], mask: mask)
+        #expect(!h.isStale(seq: 1, now: 2.0, point: (640, 400)))
+        #expect(h.isStale(seq: 1, now: 2.0, point: (30, 790)))
+        #expect(h.isStale(seq: 1, now: 2.0, point: (1250, 40)))
+        // Without a mask the bounding box still decides.
+        h.record(seq: 3, ts: 1.5, changedRect: [0, 0, 1280, 800])
+        #expect(h.isStale(seq: 1, now: 2.0, point: (640, 400)))
+        #expect(ChangeMask(cols: 64, rows: 40, width: 1280, height: 800, cells: []) == nil)
     }
 
     @Test func heartbeatsNeverMakeACommandStale() {

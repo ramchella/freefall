@@ -117,11 +117,22 @@ public struct InputArbiter: Sendable {
     /// Modifier state from the last untagged `flagsChanged` event that
     /// carried one; nothing held at start.
     public private(set) var lastFlags: UInt64 = 0
+    /// Modifiers still held from the push-to-talk shortcut when talk ended:
+    /// releasing them does not count as a user takeover.
+    private var ignoredReleaseMask: UInt64 = 0
 
     public init() {}
 
     public init(tolerance: PointerTolerance) {
         apply(tolerance)
+    }
+
+    /// Ignore the upcoming release of `modifiers` that are currently held
+    /// (e.g. the push-to-talk shortcut's modifier key released right after
+    /// the main key). Pressing any new modifier, or releasing a modifier
+    /// outside this mask, still interrupts.
+    public mutating func ignoreRelease(of modifiers: UInt64) {
+        ignoredReleaseMask |= modifiers & lastFlags
     }
 
     /// Use the motion rule of `t`. `.standard` is the rule above with its
@@ -136,9 +147,16 @@ public struct InputArbiter: Sendable {
     public mutating func observe(_ e: ObservedInput, agentBusy: Bool) -> Decision {
         if e.isOurs { return .ignore }
         if e.kind == .flagsChanged, let f = e.flags {
-            let unchanged = f == lastFlags
+            let prev = lastFlags
             lastFlags = f
-            if unchanged { return .ignore }
+            if f == prev { return .ignore }
+            let added = f & ~prev
+            let removed = prev & ~f
+            if added == 0, removed != 0, (removed & ~ignoredReleaseMask) == 0 {
+                ignoredReleaseMask &= ~removed
+                return .ignore
+            }
+            ignoredReleaseMask = 0
         }
         if e.kind == .keyDown, e.keyCode == Keys.escapeKeyCode {
             lastUserInput = e.time
@@ -219,6 +237,29 @@ public enum PointerTolerance: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// Which cells of a `cols` x `rows` grid over a `width` x `height` frame
+/// changed. `changedRect` is the bounding box of all changes, so two small
+/// unrelated ones (a spinner bottom-left, a clock top-right) make it the whole
+/// screen; the mask keeps them apart.
+public struct ChangeMask: Equatable, Sendable {
+    public var cols: Int, rows: Int, width: Int, height: Int
+    public var cells: [Bool]
+
+    public init?(cols: Int, rows: Int, width: Int, height: Int, cells: [Bool]) {
+        guard cols > 0, rows > 0, width > 0, height > 0, cells.count == cols * rows else { return nil }
+        self.cols = cols; self.rows = rows; self.width = width; self.height = height; self.cells = cells
+    }
+
+    /// True when a changed cell overlaps the box of `radius` pixels around `point`.
+    public func touches(_ point: (x: Int, y: Int), radius: Int) -> Bool {
+        let c0 = max(0, (point.x - radius) * cols / width), c1 = min(cols - 1, (point.x + radius) * cols / width)
+        let r0 = max(0, (point.y - radius) * rows / height), r1 = min(rows - 1, (point.y + radius) * rows / height)
+        guard c0 <= c1, r0 <= r1 else { return false }
+        for r in r0...r1 { for c in c0...c1 where cells[r * cols + c] { return true } }
+        return false
+    }
+}
+
 /// Stale-target check (PROTOCOL.md "Ordering and freshness"): drop a command
 /// whose frame is older than `staleMs` when the screen changed since.
 public struct FrameHistory: Sendable {
@@ -226,6 +267,8 @@ public struct FrameHistory: Sendable {
         public var seq: UInt32
         public var ts: Double
         public var changedRect: [Int]?
+        /// The changed cells behind `changedRect`, when the capture has them.
+        public var mask: ChangeMask?
     }
 
     public var staleMs: Double
@@ -237,8 +280,8 @@ public struct FrameHistory: Sendable {
         self.capacity = capacity
     }
 
-    public mutating func record(seq: UInt32, ts: Double, changedRect: [Int]?) {
-        entries.append(Entry(seq: seq, ts: ts, changedRect: changedRect))
+    public mutating func record(seq: UInt32, ts: Double, changedRect: [Int]?, mask: ChangeMask? = nil) {
+        entries.append(Entry(seq: seq, ts: ts, changedRect: changedRect, mask: mask))
         if entries.count > capacity { entries.removeFirst(entries.count - capacity) }
     }
 
@@ -257,6 +300,12 @@ public struct FrameHistory: Sendable {
             guard let r = e.changedRect else { return true }  // unknown region: assume it changed
             if r.isEmpty { continue }  // heartbeat: nothing changed since the previous frame
             guard r.count == 4 else { return true }
+            // The exact cells, when known: a change elsewhere inside the
+            // bounding box is not a change at the target.
+            if let m = e.mask {
+                if m.touches(p, radius: radius) { return true }
+                continue
+            }
             let hit = p.x + radius >= r[0] && p.x - radius <= r[0] + r[2] && p.y + radius >= r[1] && p.y - radius <= r[1] + r[3]
             if hit { return true }
         }

@@ -69,6 +69,44 @@ import Testing
         #expect(!out.ok && out.error?.hasPrefix("bad_command") == true)
     }
 
+    /// Private mode binds capture and AX reads to one process instance (pid
+    /// plus start time). Input and element checks follow the same instance:
+    /// once it exited, never another running app with the same name.
+    @Test func aBoundTargetThatExitedIsNeverReplacedBySameNamedApp() throws {
+        let finder = try #require(Apps.find("com.apple.finder"))
+        let pid = finder.processIdentifier
+        let e = Executor(mode: .background, targetApp: "com.apple.finder", poster: RecordingPoster())
+        let gone = ProcessIdentity(pid: pid, startSec: 0, startUsec: 0)  // an earlier Finder under this pid
+        e.boundTarget = { gone }
+        e.targetAlive = { _ in false }
+        #expect(e.targetPID(at: nil) == nil)
+        #expect(e.windowStack() == nil)
+        let snap = ElementSnapshot(role: "AXButton", name: "OK", frame: [0, 0, 20, 20], enabled: true, pid: pid)
+        let out = e.executeElement(.pressElement(n: 1), node: AXNode.application(pid: pid), expected: snap, mapping: nil)
+        #expect(!out.ok && out.error == "no_target_app")
+
+        // A live bound instance wins over the name.
+        let other = ProcessIdentity(pid: 999_999, startSec: 1, startUsec: 0)
+        e.boundTarget = { other }
+        e.targetAlive = { $0 == other }
+        #expect(e.targetPID(at: nil) == 999_999)
+        let off = e.executeElement(.pressElement(n: 1), node: AXNode.application(pid: pid), expected: snap, mapping: nil)
+        #expect(!off.ok && off.error == "off_target_element")
+    }
+
+    /// `--target-app <pid>` binds capture and AX reads (`ScreenCapturer.targetProcess`);
+    /// input and `open` resolve it the same way instead of refusing every command.
+    @Test func aTargetGivenByPidResolvesForInputAndOpen() throws {
+        let finder = try #require(Apps.find("com.apple.finder"))
+        let pid = finder.processIdentifier
+        let e = Executor(mode: .background, targetApp: String(pid), poster: RecordingPoster())
+        #expect(e.targetPID(at: nil) == pid)
+        #expect(e.keyTarget()?.pid == pid)
+        #expect(e.windowStack() != nil)
+        if let path = finder.bundleURL?.path { #expect(e.isTargetApp(path)) }
+        #expect(!e.isTargetApp("/Applications/UnrelatedFreefallTestApp.app"))
+    }
+
     @Test func driveTypeIntoElementNeverSendsKeysToAnotherApp() {
         // A field that takes AX focus but rejects AX text (web views, Electron),
         // while another app (pid 999) stays frontmost: no key event may be posted.
@@ -1118,6 +1156,21 @@ import Testing
             let stroke = KeyboardLayout.shared.resolveStroke(ch)
             #expect(stroke != nil)
             if let stroke { #expect(stroke.code <= 50) }
+        }
+    }
+
+    @Test func asciiFallbackReplacesKeypadButKeepsLocalizedMainKeys() {
+        let shifted = KeyStroke(code: 29, flags: Keys.modifierFlags["shift"]!)
+        let active = [".": KeyStroke(code: 65), "=": KeyStroke(code: 81), "a": KeyStroke(code: 12),
+                      "_": KeyStroke(code: 94), "¥": KeyStroke(code: 95), "+": KeyStroke(code: 69)]
+        let fallback = [".": KeyStroke(code: 47), "=": shifted, "a": KeyStroke(code: 0),
+                        "_": KeyStroke(code: 27), "¥": KeyStroke(code: 4), "b": KeyStroke(code: 11)]
+        let table = KeyboardLayout.mergingASCII(active, fallback: fallback)
+        #expect(table["."] == fallback["."])
+        #expect(table["="] == shifted)
+        #expect(table["b"] == fallback["b"])
+        for key in ["a", "_", "¥", "+"] {
+            #expect(table[key] == active[key])
         }
     }
 

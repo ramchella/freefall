@@ -13,6 +13,10 @@ public struct ElementSnapshot: Equatable, Sendable {
     public var frame: [Double]
     public var enabled: Bool
     public var pid: Int32
+    /// The text of the dialog the element was listed in (`AXElementInfo.dialog`,
+    /// "" for a sheet or dialog with none); nil outside one. The brain's gate
+    /// judged the element by it, so the client re-reads it before acting.
+    public var dialog: String?
 
     public init(role: String, name: String, frame: [Double], enabled: Bool, pid: Int32) {
         self.role = role
@@ -57,6 +61,7 @@ public struct ElementEntry<Ref> {
         self.info = info
         self.actionable = actionable
         self.snapshot = snapshot
+        self.snapshot.dialog = info.dialog ?? (info.layer == "sheet" || info.layer == "dialog" ? "" : nil)
         self.ref = ref
     }
 }
