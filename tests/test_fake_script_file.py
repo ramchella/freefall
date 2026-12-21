@@ -29,3 +29,11 @@ def test_script_file_still_replays(tmp_path, monkeypatch):
     path.write_text('say "one"\n---\nsay "two"\n', encoding="utf-8")
     monkeypatch.setenv("FREEFALL_FAKE_SCRIPT_FILE", str(path))
     assert create("bench", None).scripts == ['say "one"\n', 'say "two"\n']
+
+
+def test_script_file_with_a_byte_order_mark_keeps_its_first_verb(tmp_path, monkeypatch):
+    # upstream #305: PowerShell's BOM became part of the first verb.
+    path = tmp_path / "script.txt"
+    path.write_bytes(b'\xef\xbb\xbfsay "one"\n---\nsay "two"\n')
+    monkeypatch.setenv("FREEFALL_FAKE_SCRIPT_FILE", str(path))
+    assert create("bench", None).scripts == ['say "one"\n', 'say "two"\n']

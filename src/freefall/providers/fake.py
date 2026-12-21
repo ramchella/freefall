@@ -131,7 +131,7 @@ def create(model: str, config) -> FakeProvider:
     raw = ""
     if path:
         try:
-            raw = Path(path).read_text(encoding="utf-8")
+            raw = Path(path).read_text(encoding="utf-8-sig")  # PowerShell writes a BOM
         except OSError as exc:
             raise ValueError(f"FREEFALL_FAKE_SCRIPT_FILE: cannot read {path} ({exc.strerror or exc})") from exc
         except UnicodeDecodeError as exc:
