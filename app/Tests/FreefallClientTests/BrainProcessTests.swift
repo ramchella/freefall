@@ -89,6 +89,23 @@ import Testing
         #expect(!b.running)
     }
 
+    @Test func readingKeysIsTrueOnlyWhileTheKeychainIsRead() {
+        // A Keychain dialog holds the read; the app shows a hint meanwhile.
+        let b = BrainProcess()
+        b.install = BrainLaunch.Install(python: "/nonexistent/python", root: "/nonexistent")
+        b.bundlePath = "/nonexistent/app/build/Freefall.app"
+        b.logURL = scratchLog("keys")
+        let lock = NSLock()
+        var during: Bool?
+        _ = ensure(b, port: freePort(), spec: "fake:demo") {
+            let now = b.readingKeys
+            lock.withLock { during = now }
+            return [:]
+        }
+        #expect(lock.withLock { during } == true)
+        #expect(!b.readingKeys)
+    }
+
     @Test func brainThatExitsIsExplained() {
         let b = BrainProcess()
         b.install = BrainLaunch.Install(python: "/usr/bin/false")

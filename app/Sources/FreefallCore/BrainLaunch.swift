@@ -448,6 +448,10 @@ public enum BrainLaunch {
         throw LaunchError.notInstalled
     }
 
+    /// The brain is waiting for its keys: macOS shows a Keychain dialog.
+    public static let keychainWaitNote =
+        "Waiting for Keychain access: in the macOS dialog, enter your login password and click Always Allow."
+
     public static let notInstalledMessage =
         "Freefall could not find its brain. In the Freefall folder, run: make app"
 

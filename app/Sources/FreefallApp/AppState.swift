@@ -815,6 +815,12 @@ final class AppState: ObservableObject {
             return
         }
         brainNote = brain.running ? nil : "Starting the brain"
+        // Still reading keys after a few seconds: a Keychain dialog is waiting
+        // for the user (final sanity run: Connecting for 15 minutes, no hint).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.connectionAttempt == attempt, self.status == .connecting, self.brain.readingKeys else { return }
+            self.brainNote = BrainLaunch.keychainWaitNote
+        }
         ensureBrain(url.absoluteString) { [weak self] outcome in
             // A newer connect() owns the session now; this completion is stale.
             guard let self, self.connectionAttempt == attempt else { return }

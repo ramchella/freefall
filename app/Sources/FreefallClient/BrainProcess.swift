@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import FreefallCore
 
 /// Starts the local brain when nothing listens on the brain port, and stops it
@@ -31,6 +32,9 @@ public final class BrainProcess {
     /// `port`: where the brain listens. `requested`: the port of the brain
     /// URL; they differ when another program held it (public #1048).
     private var owner: (token: String, host: String, port: Int, requested: Int)?
+    private let readingKeysFlag = OSAllocatedUnfairLock(initialState: false)
+    /// True while the brain's keys are read from the Keychain (see `ensure`).
+    public var readingKeys: Bool { readingKeysFlag.withLock { $0 } }
     /// Is the program on host:port a Freefall brain? Replaced in tests.
     public var isFreefallBrain: (String, Int) -> Bool = { BrainProcess.probe(host: $0, port: $1) }
     /// How many ports after the brain URL's port are tried when another
@@ -145,7 +149,15 @@ public final class BrainProcess {
     /// a brain this object starts or already owns. Calls `done` on the main queue.
     /// `arguments`: extra `serve` flags (voice settings); a change restarts our child too.
     public func ensure(brainURL: String, providerSpec: String, arguments: [String] = [],
-                       keys: @escaping () -> [String: String], done: @escaping (Outcome) -> Void) {
+                       keys rawKeys: @escaping () -> [String: String], done: @escaping (Outcome) -> Void) {
+        // A Keychain read can wait on macOS's "allow access" dialog (every
+        // rebuild of a locally signed app asks again): readingKeys says so,
+        // so the app can tell the user instead of showing Connecting forever.
+        let keys: () -> [String: String] = { [self] in
+            readingKeysFlag.withLock { $0 = true }
+            defer { readingKeysFlag.withLock { $0 = false } }
+            return rawKeys()
+        }
         guard let ep = BrainLaunch.localEndpoint(brainURL) else {
             DispatchQueue.main.async { done(.alreadyRunning) }  // remote brain: not ours to start
             return
