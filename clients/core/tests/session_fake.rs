@@ -1313,9 +1313,9 @@ mod moved_display {
 
     #[test]
     fn every_kept_frame_keeps_its_own_bounds_as_older_ones_drop_out() {
-        // 20 frames, the last 16 kept: 5 to 10 from before the move, 11 to 20 after.
+        // 68 frames, the last 64 kept: 5 to 58 from before the move, 59 to 68 after.
         let mut s = session(Mode::Drive, false);
-        for _ in 0..10 {
+        for _ in 0..58 {
             s.frame();
         }
         s.os.set(AFTER);
@@ -1332,18 +1332,18 @@ mod moved_display {
         let lands = |at: &str| (None, Some(format!("mouse_move -639.5 {at}")));
         let refused = |code: &str| (Some(code.to_string()), None);
         assert_eq!(click(&mut s, 4), refused("no_frame_mapping"), "dropped");
-        for seq in [5, 10] {
+        for seq in [5, 58] {
             assert_eq!(click(&mut s, seq), refused("stale_target"), "frame {seq}");
         }
-        for seq in [11, 20] {
+        for seq in [59, 68] {
             assert_eq!(click(&mut s, seq), lands("400.5"), "frame {seq}");
         }
-        // Back where frames 5 to 10 saw it: their own bounds, not the newest frame's.
+        // Back where frames 5 to 58 saw it: their own bounds, not the newest frame's.
         s.os.set(BEFORE);
-        for seq in [5, 10] {
+        for seq in [5, 58] {
             assert_eq!(click(&mut s, seq), lands("556.5"), "frame {seq}");
         }
-        for seq in [11, 20] {
+        for seq in [59, 68] {
             assert_eq!(click(&mut s, seq), refused("stale_target"), "frame {seq}");
         }
     }
@@ -2115,4 +2115,34 @@ mod transient {
         assert!(matches!(c.pump(T).unwrap(), Some(BrainEvent::Say(_))));
         assert_eq!(c.said, ["still here"]);
     }
+}
+
+#[test]
+fn a_slow_planner_turn_still_finds_its_frame() {
+    // Upstream #935, #1443: a click naming a frame twenty captures back (a
+    // twenty-second planner turn) was refused with no_frame_mapping.
+    let (mut c, mut brain, _h) = session(Mode::DryRun, false);
+    for _ in 0..20 {
+        assert!(c.capture_once().unwrap());
+        brain.expect("media");
+        brain.expect(ev::FRAME_META);
+    }
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "c1", "line": "click 640 360", "frame_seq": 1, "mode": "dry-run"}]),
+    );
+    assert_eq!(r[0]["ok"], true, "{r:?}");
+    // The window is still bounded: a frame long gone is refused, not guessed.
+    for _ in 0..70 {
+        assert!(c.capture_once().unwrap());
+        brain.expect("media");
+        brain.expect(ev::FRAME_META);
+    }
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "c2", "line": "click 640 360", "frame_seq": 1, "mode": "dry-run"}]),
+    );
+    assert_eq!(r[0]["error"], json!("no_frame_mapping"));
 }

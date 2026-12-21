@@ -85,7 +85,11 @@ fn another_freefall(error: String) -> String {
 /// Drains the user's input since the last call (the OS monitor).
 pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
-const KEEP_FRAMES: usize = 16;
+/// Frame mappings kept for commands that name the frame their model looked
+/// at. One frame a second is captured while a planner turn runs, so sixteen
+/// made any turn over ~16 s fail with `no_frame_mapping`; 64 matches the
+/// macOS client (ClientSession.swift).
+const KEEP_FRAMES: usize = 64;
 const KEEP_TABLES: usize = 8;
 /// Consecutive captures that got no image (the display gone, the grab
 /// failing) before the run ends with the reason: a transient failure is
