@@ -59,3 +59,38 @@ def test_single_line_events_without_blank_separators(monkeypatch):
 def test_bad_line_does_not_hide_next_complete_object(monkeypatch):
     body = 'data: not-json\ndata: {"choices": [{"delta": {"content": "ok"}}]}\n\n'
     assert collect(monkeypatch, body) == ["ok"]
+
+
+LS, PS, NEL = "\u2028", "\u2029", "\u0085"
+
+
+def test_raw_unicode_line_separators_inside_json_keep_the_event(monkeypatch):
+    # Upstream #2167, #475: aiter_lines split at these, so the delta was dropped.
+    body = (
+        'data: {"choices": [{"delta": {"content": "a' + LS + "b" + PS + "c" + NEL + 'd"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": "ok"}}]}\n\ndata: [DONE]\n\n'
+    )
+    assert collect(monkeypatch, body) == ["a" + LS + "b" + PS + "c" + NEL + "d", "ok"]
+
+
+def test_sse_lines_split_only_at_cr_lf_and_crlf_even_across_chunks():
+    class Chunked:
+        def __init__(self, chunks):
+            self.chunks = chunks
+
+        async def aiter_text(self):
+            for chunk in self.chunks:
+                yield chunk
+
+    async def lines(chunks):
+        return [line async for line in _http.sse_lines(Chunked(chunks))]
+
+    assert asyncio.run(lines(["data: a\r", "\ndata: b\r\rdata: c\n", "\n", "data: d" + LS + "e"])) == [
+        "data: a",
+        "data: b",
+        "",
+        "data: c",
+        "",
+        "data: d" + LS + "e",
+    ]
+    assert asyncio.run(lines(["x\r", "", "\ny\r\n\r\n"])) == ["x", "y", ""]

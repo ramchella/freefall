@@ -97,3 +97,9 @@ def test_a_usage_object_is_still_read(monkeypatch):
 def test_an_absent_usage_report_is_still_absent(usage, monkeypatch):
     # The control: the two shapes that already worked.
     assert stream(READY + (USAGE % usage).encode(), monkeypatch) == ["ready"]
+
+
+def test_a_raw_line_separator_inside_a_delta_is_not_a_line_break(monkeypatch):
+    # Upstream #2167: aiter_lines split here and the half event was "not valid JSON".
+    body = ('data: {"type":"response.output_text.delta","delta":"say a\u2028b\\n"}\n\ndata: [DONE]\n\n').encode()
+    assert stream(body, monkeypatch) == ["say a\u2028b\n"]

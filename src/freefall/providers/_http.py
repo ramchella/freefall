@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any, AsyncIterator
 
 import httpx
@@ -99,10 +100,34 @@ def _safe_error_text(body: bytes, limit: int = 400) -> str:
     return redact_provider_text(text)[:limit]
 
 
+_SSE_EOL = re.compile(r"\r\n|\r|\n")
+
+
+async def sse_lines(resp: httpx.Response) -> AsyncIterator[str]:
+    """The SSE lines of `resp`, split only at CRLF, CR and LF as the SSE format
+    says. `aiter_lines` also splits at U+2028, U+2029 and NEL, which models
+    send raw inside JSON strings: the event was cut in two and dropped."""
+    buffer = ""
+    skip_lf = False
+    async for text in resp.aiter_text():
+        if not text:
+            continue
+        if skip_lf and text[0] == "\n":
+            # The LF of a CRLF split across chunks: the CR already ended the line.
+            text = text[1:]
+        buffer += text
+        skip_lf = buffer.endswith("\r")
+        *lines, buffer = _SSE_EOL.split(buffer)
+        for line in lines:
+            yield line
+    if buffer:
+        yield buffer
+
+
 async def _sse_data(resp: httpx.Response, timing: StreamTiming | None = None) -> AsyncIterator[str | None]:
     """Mark event boundaries with None, including a missing final blank line."""
     saw_data = False
-    async for line in resp.aiter_lines():
+    async for line in sse_lines(resp):
         if not line:
             yield None
         elif line.startswith("data:"):
