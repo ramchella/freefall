@@ -36,6 +36,18 @@ def mark_finished(timing: StreamTiming, reasons: set[str]) -> None:
     timing.finished = not (reasons & CUT_REASONS) if reasons else timing.sse_done
 
 
+def temperature_for(model: str) -> float | None:
+    """The temperature to send, None to send none. Newer Claude models reject
+    `temperature` with HTTP 400, also behind an OpenAI-compatible gateway
+    (OpenRouter's anthropic/claude-*); Moonshot's Kimi models accept only 1."""
+    leaf = model.rsplit("/", 1)[-1].lower()
+    if leaf.startswith("claude"):
+        return None
+    if leaf.startswith("kimi-"):
+        return 1
+    return 0.2
+
+
 def build_payload(model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int) -> dict:
     out: list[dict] = [{"role": m.role, "content": m.content} for m in messages]
     if images:
@@ -46,14 +58,17 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
         if text:
             parts.append({"type": "text", "text": text})
         out[-1]["content"] = parts
-    return {
+    payload = {
         "model": model,
         "messages": out,
         "stream": True,
         "max_tokens": max_tokens,
-        "temperature": 0.2,
         "stream_options": {"include_usage": True},
     }
+    temperature = temperature_for(model)
+    if temperature is not None:
+        payload["temperature"] = temperature
+    return payload
 
 
 class OpenAICompatibleProvider:
