@@ -7,6 +7,7 @@ import httpx
 
 from ..providers._http import client
 from ..providers.openai_responses import image_part
+from .base import MalformedDecision
 from .structured import answers, levels, validate
 
 
@@ -49,8 +50,16 @@ class OpenAIDecisions:
             headers={"Authorization": f"Bearer {key}"},
             timeout=httpx.Timeout(30.0, connect=10.0),
         )
+        # A status is a failed request, like a timeout: the gate falls back to
+        # the offline check. A 200 it cannot read is an answer with nothing
+        # usable: MalformedDecision, so the gate asks (decide/base.py).
         response.raise_for_status()
-        return answers(questions, response.json()["answers"], self.name, start)
+        try:
+            reply = response.json()
+            return answers(questions, reply.get("answers") if isinstance(reply, dict) else None, self.name, start)
+        except (ValueError, RecursionError):
+            # JSONDecodeError is a ValueError; so is every shape check.
+            raise MalformedDecision("Decisions sent no usable answers") from None
 
 
 def create(model, config):
