@@ -317,6 +317,8 @@ pub fn plan_events(
             let mods: Vec<&str> = keys.iter().copied().filter(|k| MODIFIERS.contains(k)).collect();
             let mains: Vec<&str> = keys.iter().copied().filter(|k| !MODIFIERS.contains(k)).collect();
             let flags = f | flags_for(mods.iter().copied());
+            // A modifier already down from `hold` stays down (Python).
+            let mods: Vec<&str> = mods.into_iter().filter(|m| !held.keys.iter().any(|h| h == m)).collect();
             let mut evs = vec![];
             let mut acc = f;
             for m in &mods {

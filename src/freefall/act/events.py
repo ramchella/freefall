@@ -152,6 +152,9 @@ def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[
         flags = f | flags_for(mods)
         evs = []
         acc = f
+        # A modifier already down from `hold` stays down: pressing it again
+        # would end with its key_up and let it go while held says it is held.
+        mods = [m for m in mods if m not in held.keys]
         for m in mods:
             acc |= flags_for([m])
             evs.append(OSEvent("key_down", keycode=KEY_CODES[m], key=m, flags=acc))

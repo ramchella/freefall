@@ -221,6 +221,24 @@ def test_type_chunks_keep_crlf_together():
     assert [e.text for e in plan("type " + quote(first + second + "\U0001f600"))] == [first, second, "\U0001f600"]
 
 
+def test_press_leaves_a_held_modifier_down():
+    # Upstream #1622: press shift+a under `hold shift` ended with shift's
+    # key_up, letting it go while held still listed it.
+    held = HeldState()
+    plan("hold shift", held)
+    evs = plan("press shift+a", held)
+    assert [(e.kind, e.key) for e in evs] == [("key_down", "a"), ("key_up", "a")]
+    assert evs[0].flags == MODIFIER_FLAGS["shift"]
+    assert held.describe() == "shift"
+    assert [(e.kind, e.key) for e in plan("release shift", held)] == [("key_up", "shift")]
+    assert [(e.kind, e.key) for e in plan("press shift+b")] == [
+        ("key_down", "shift"),
+        ("key_down", "b"),
+        ("key_up", "b"),
+        ("key_up", "shift"),
+    ]
+
+
 def test_drag_has_down_moves_up():
     kinds = [e.kind for e in plan("drag 0 0 100 100") if e.kind != "sleep"]
     assert kinds[0] == "mouse_move" and kinds[1] == "mouse_down" and kinds[-1] == "mouse_up"
