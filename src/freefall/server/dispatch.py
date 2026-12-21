@@ -82,22 +82,36 @@ def crop_png(frame, a):
 # screen that changed since cannot make them act on the wrong thing.
 READS_ITS_FRAME = frozenset({"inspect"})
 
+# Frame metadata that places a frame's pixels on the desktop (media.frame.meta).
+MAPPING_KEYS = ("display", "scale", "region")
+# Native clients send a frame's metadata just after its JPEG: how long a line
+# waits for it before counting the mapping as unknown (changed).
+META_WAIT_S = 0.05
 
-def stale(cmd, frame, latest, now):
+
+def stale_checked(cmd):
+    """Whether `cmd` acts on a point of its frame that the screen can move."""
     if cmd.verb in ELEMENT_REF_VERBS:
         return False  # the client re-reads the element itself before acting
     if cmd.verb in READS_ITS_FRAME:
         return False  # posts no input; its zoom comes from the turn's own frame (public #938)
-    point = target(cmd, frame)
-    if not point or latest is frame or now - frame.t <= 1.5:
+    return cmd.verb in COORD_VERBS
+
+
+def stale(cmd, frame, latest, now):
+    if not stale_checked(cmd):
         return False
-    if (frame.width, frame.height, frame.meta.get("display")) != (
-        latest.width,
-        latest.height,
-        latest.meta.get("display"),
+    point = target(cmd, frame)
+    if not point or latest is frame:
+        return False
+    # The client maps the point through the frame it was planned on (its
+    # frame_seq). A window that moved keeps an identical JPEG, so a changed
+    # mapping counts at once, before the grace period for pixel changes.
+    if (frame.width, frame.height) != (latest.width, latest.height) or any(
+        frame.meta.get(k) != latest.meta.get(k) for k in MAPPING_KEYS
     ):
         return True
-    if frame.jpeg == latest.jpeg:
+    if now - frame.t <= 1.5 or frame.jpeg == latest.jpeg:
         return False
     x, y = point["x"], point["y"]
     u, v = cmd.args.get("x2", x), cmd.args.get("y2", y)
@@ -278,6 +292,23 @@ class WireSink(Executor):
         self.stopping = lambda: False
         self.releasing = lambda: False
 
+    async def outdated(self, cmd, frame):
+        """stale() against the newest frame. When only one of the two frames
+        has its metadata yet (native clients send it just after the JPEG),
+        wait briefly for it: a mapping still unknown, or a newer frame
+        arriving meanwhile, counts as changed. Clients that send no metadata
+        compare as before."""
+        s = self.s
+        latest = s.ring.newest()
+        if latest is None or not stale_checked(cmd):
+            return False
+        if latest is not frame and bool(frame.meta.get("meta_received")) != bool(latest.meta.get("meta_received")):
+            pending = latest if frame.meta.get("meta_received") else frame
+            ready = await s.ring.wait_for(lambda f: f is pending and f.meta.get("meta_received"), META_WAIT_S)
+            if ready is None or s.ring.newest() is not latest:
+                return True
+        return stale(cmd, frame, latest, s.clock.now())
+
     async def execute(self, cmd, frame):
         s = self.s
         if self.scripted and not s.scripted_ok(s.mode):
@@ -296,8 +327,6 @@ class WireSink(Executor):
                 s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
             return res
         s.validate_mode(s.mode)
-        if stale(cmd, frame, s.ring.newest(), s.clock.now()):
-            return ExecResult(cmd, error="stale_target")
         if cmd.verb == "inspect":
             await s.emit("ink.draw", shape="rect", params=cmd.args, color="#4285ff", ttl_ms=1200)
         item = dict(
@@ -327,6 +356,8 @@ class WireSink(Executor):
                 item["ax_only"] = True
         decided = s.clock.now()
         await s.label("Working")
+        # Checked after the label: the window can move while it goes out.
+        outdated = await self.outdated(cmd, frame)
         if self.stopping():
             # A stop or interrupt landed while the label went out: post nothing.
             return ExecResult(cmd, error=STOPPED_BEFORE_SEND)
@@ -334,6 +365,8 @@ class WireSink(Executor):
             # A hold can arrive during the gate, confirmation or label. Even
             # after recovery this line still belongs to its pre-hold frame.
             return ExecResult(cmd, error=s.held_message())
+        if outdated:
+            return ExecResult(cmd, error="stale_target")
         s.sent_cmd_id = s.cmd_id
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
         if not reply or reply.get("ok") is not True:
@@ -688,8 +721,11 @@ class SessionBrain(Brain):
         await self.report_updates()
         return result
 
-    async def raw(self, lines, *, named_click=None):
-        frame = self.ring.newest()
+    async def raw(self, lines, *, named_click=None, frame=None):
+        """`frame`: the frame the lines' coordinates were computed on
+        (default the newest)."""
+        if frame is None:
+            frame = self.ring.newest()
         if not frame or not lines:
             raise ValueError("need a frame and at least one command")
         # The table read for this frame, as a planner turn waits for it

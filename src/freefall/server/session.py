@@ -41,7 +41,7 @@ from ..tasks import TaskStore
 from ..tasks.routines import Recording
 from ..elements import ElementStore
 from ..types import Frame
-from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
+from .dispatch import META_WAIT_S, DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
 from . import routines
 
 HEADER = struct.Struct(">BdI")
@@ -1412,6 +1412,10 @@ class Session:
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
+                if self.request_pointer and not frame.meta.get("meta_received"):
+                    # The pointer maps through the frame's display or window
+                    # crop, which native clients send just after the JPEG.
+                    await self.ring.wait_for(lambda f: f is frame and f.meta.get("meta_received"), META_WAIT_S)
                 shortcut = (
                     instant.browser_voice_key(t.title, app=self.target_app, platform=self.platform, mode=self.mode)
                     if self.private_capture
@@ -1421,7 +1425,10 @@ class Session:
                     [shortcut] if shortcut else instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 )
                 await self.publish_tasks()
-                await b.raw(lines)
+                # A newer frame can arrive during the update: the lines keep
+                # the frame their pixels were computed on, so the stale check
+                # compares the two (a window that moved refuses the click).
+                await b.raw(lines, frame=frame)
                 failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
                 ran = not failed and len(b.timings) >= len(lines)
                 # A scroll the client accepted can still move nothing (the
