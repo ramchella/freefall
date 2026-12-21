@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test Mail</title>
+<style>
+  body { font: 14px/1.4 -apple-system, sans-serif; margin: 0; display: grid; grid-template-columns: 170px 320px 1fr; height: 100vh; color: #222; }
+  nav, #list, #reader { overflow: auto; border-right: 1px solid #ddd; }
+  nav { background: #f4f4f6; padding: 10px; }
+  nav button { display: block; width: 100%; margin: 4px 0; text-align: left; }
+  #list .msg { padding: 8px 10px; border-bottom: 1px solid #eee; cursor: pointer; }
+  #list .msg.unread { font-weight: 700; }
+  #list .msg.open { background: #e6efff; }
+  #reader { padding: 12px 16px; }
+  .composer { border: 1px solid #aaa; border-radius: 6px; padding: 8px; margin: 10px 0; background: #fff; }
+  .composer input, .composer textarea { width: 95%; font: inherit; margin: 3px 0; }
+  .composer textarea { height: 90px; }
+  .reply { border-top: 1px solid #eee; padding: 8px 0; }
+</style>
+</head>
+<body>
+<nav aria-label="Accounts and folders">
+  <div><b>Account</b></div>
+  <button id="acct-A" onclick="mail.switchTo('A')">Testing One (A)</button>
+  <button id="acct-B" onclick="mail.switchTo('B')">Testing Two (B)</button>
+  <div style="margin-top:12px"><b>Folders</b></div>
+  <button onclick="mail.folder('inbox')">Inbox</button>
+  <button onclick="mail.folder('drafts')">Drafts</button>
+  <button onclick="mail.folder('sent')">Sent</button>
+  <button onclick="mail.newMessage()">New message</button>
+  <div style="margin-top:12px"><label for="search">Search mail</label><input id="search" type="text" aria-label="Search mail" oninput="mail.render()"></div>
+</nav>
+<section id="list" aria-label="Message list"></section>
+<section id="reader" aria-label="Reading pane"><p>Select a message.</p></section>
+<script>
+// Synthetic data only. Nothing here is a real person or address.
+const SEED = {
+  A: [
+    { id: "q3", subject: "Q3 budget", from: "Marco", body: "Numbers attached for Q3.", unread: false },
+    { id: "q3-draft", subject: "Q3 budget (draft)", from: "Marco", body: "Early draft of Q3 numbers.", unread: false },
+    { id: "q3-review", subject: "Q3 budget review", from: "Dana", body: "Review meeting moved to Thursday. Ref code FF-2718.", unread: true },
+    { id: "lunch", subject: "Lunch Friday", from: "Sam", body: "Are we still on for Friday?", unread: true },
+    { id: "status-a", subject: "Status update", from: "Dana", body: "Account A status: green.", unread: false },
+    { id: "inv-1042", subject: "Invoice 1042", from: "Billing Bot", body: "Invoice 1042 total: 4,812.", unread: false },
+  ],
+  B: [
+    { id: "venue", subject: "Venue options", from: "Priya", body: "Option one is the harbour hall, option two is the garden room.", unread: true },
+    { id: "status-b", subject: "Status update", from: "Lee", body: "Account B status: amber.", unread: false },
+    { id: "floor", subject: "Floor plan", from: "Priya", body: "See floorplan.pdf.", unread: true },
+  ],
+};
+const mail = window.mail = {
+  account: "A", view: "inbox", opened: null, boxes: null, composers: {}, drafts_: [], sent_: [],
+  reset() {
+    this.account = "A"; this.view = "inbox"; this.opened = null; this.composers = {};
+    this.boxes = JSON.parse(JSON.stringify(SEED)); this.drafts_ = []; this.sent_ = [];
+    document.getElementById("search").value = ""; this.render();
+  },
+  switchTo(a) { this.account = a; this.opened = null; this.view = "inbox"; this.render(); },
+  folder(v) { this.view = v; this.render(); },
+  msg(id) { return [...this.boxes.A, ...this.boxes.B].find(m => m.id === id); },
+  openThread() { return this.opened; },
+  visible() { const q = document.getElementById("search").value.toLowerCase();
+    return this.boxes[this.account].filter(m => !q || (m.subject + " " + m.from).toLowerCase().includes(q)); },
+  unreadCount(a) { return this.boxes[a].filter(m => m.unread).length; },
+  open(id) { this.opened = id; const m = this.msg(id); if (m) m.unread = false; this.render(); },
+  reply(id) { this.composers["reply:" + id] = { to: [this.msg(id).from.toLowerCase() + "@example.test"], subject: "Re: " + this.msg(id).subject, body: "" }; this.render(); },
+  newMessage() { this.composers["new"] = { to: [], subject: "", body: "" }; this.opened = null; this.view = "inbox"; this.render(); },
+  composer(key) { return this.composers[key]; },
+  drafts() { return this.drafts_; }, sent() { return this.sent_; },
+  saveDraft(key) { const c = this.composers[key]; this.drafts_ = this.drafts_.filter(d => d.key !== key);
+    this.drafts_.push({ key, thread: key.split(":")[1] || "new", account: this.account, ...c }); this.render(); },
+  send(key) { const c = this.composers[key]; this.sent_.push({ key, account: this.account, ...c }); delete this.composers[key]; this.render(); },
+  render() {
+    for (const a of ["A", "B"]) document.getElementById("acct-" + a).style.fontWeight = this.account === a ? "700" : "400";
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+    const items = this.view === "drafts" ? this.drafts_.map(d => ({ id: d.key, subject: "[Draft] " + d.subject, from: d.to.join(", ") }))
+      : this.view === "sent" ? this.sent_.map(d => ({ id: d.key, subject: "[Sent] " + d.subject, from: d.to.join(", ") })) : this.visible();
+    for (const m of items) {
+      const d = document.createElement("div");
+      d.className = "msg" + (m.unread ? " unread" : "") + (m.id === this.opened ? " open" : "");
+      d.setAttribute("role", "button"); d.tabIndex = 0;
+      d.setAttribute("aria-label", `${m.subject}, from ${m.from}`);
+      d.textContent = `${m.from} — ${m.subject}`;
+      d.onclick = () => this.view === "inbox" && this.open(m.id);
+      list.appendChild(d);
+    }
+    const r = document.getElementById("reader");
+    r.innerHTML = "";
+    if (this.opened) {
+      const m = this.msg(this.opened);
+      r.insertAdjacentHTML("beforeend", `<h2>${m.subject}</h2><p><b>From:</b> ${m.from}</p><p>${m.body}</p>
+        <button onclick="mail.reply('${m.id}')">Reply</button>`);
+    }
+    for (const [key, c] of Object.entries(this.composers)) {
+      if (key !== "new" && key !== "reply:" + this.opened) continue;
+      const box = document.createElement("div"); box.className = "composer";
+      box.setAttribute("role", "group"); box.setAttribute("aria-label", key === "new" ? "New message" : "Reply to " + this.msg(key.split(":")[1]).subject);
+      box.innerHTML = `<label>To <input aria-label="To" data-k="to" value="${c.to.join(", ")}"></label>
+        <label>Subject <input aria-label="Subject" data-k="subject" value="${c.subject}"></label>
+        <label>Message <textarea aria-label="Message body" data-k="body">${c.body}</textarea></label>
+        <button data-a="draft">Save draft</button> <button data-a="send">Send</button>`;
+      box.querySelectorAll("input,textarea").forEach(el => el.addEventListener("input", () => {
+        const k = el.dataset.k; c[k] = k === "to" ? el.value.split(",").map(x => x.trim()).filter(Boolean) : el.value; }));
+      box.querySelector('[data-a=draft]').onclick = () => this.saveDraft(key);
+      box.querySelector('[data-a=send]').onclick = () => this.send(key);
+      r.appendChild(box);
+    }
+  },
+};
+mail.reset();
+</script>
+</body>
+</html>

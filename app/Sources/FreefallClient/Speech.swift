@@ -61,6 +61,11 @@ public enum Speech {
 public final class SystemSpeech: SpeechEngine {
     public let name = "system"
     let synth = AVSpeechSynthesizer()
+    /// Diagnostics: start, how far each utterance got, finish or cancel.
+    public var onTrace: ((String, [String: String]) -> Void)? {
+        didSet { synth.delegate = onTrace == nil ? nil : tracker; tracker.onTrace = onTrace }
+    }
+    let tracker = SpeechTracker()
     let voice: AVSpeechSynthesisVoice?
     let rate: Float
 
@@ -96,6 +101,37 @@ public final class SystemSpeech: SpeechEngine {
     }
 }
 
+/// AVSpeechSynthesizer delegate that records how much of each line was
+/// actually spoken: the end of the last range the synthesizer announced
+/// before it finished or was cancelled.
+final class SpeechTracker: NSObject, AVSpeechSynthesizerDelegate {
+    var onTrace: ((String, [String: String]) -> Void)?
+    private var started: [ObjectIdentifier: Double] = [:]
+    private var spokenTo: [ObjectIdentifier: Int] = [:]
+    private func fields(_ u: AVSpeechUtterance, _ now: Double) -> [String: String] {
+        let id = ObjectIdentifier(u)
+        let total = (u.speechString as NSString).length
+        var f = ["chars": String(total), "spoken_to": String(spokenTo[id] ?? 0), "last_mono": String(format: "%.3f", now)]
+        if let st = started[id] { f["ms"] = String(Int((now - st) * 1000)) }
+        return f
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
+        started[ObjectIdentifier(u)] = ProcessInfo.processInfo.systemUptime
+        onTrace?("speech.system.start", ["chars": String((u.speechString as NSString).length)])
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance u: AVSpeechUtterance) {
+        spokenTo[ObjectIdentifier(u)] = r.location + r.length
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        onTrace?("speech.system.finished", fields(u, ProcessInfo.processInfo.systemUptime))
+        started[ObjectIdentifier(u)] = nil; spokenTo[ObjectIdentifier(u)] = nil
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
+        onTrace?("speech.system.cancelled", fields(u, ProcessInfo.processInfo.systemUptime))
+        started[ObjectIdentifier(u)] = nil; spokenTo[ObjectIdentifier(u)] = nil
+    }
+}
+
 // MARK: - Cloud (OpenAI), streamed
 
 /// Where streamed PCM16 24 kHz mono audio goes. `VoicePlayer` plays it.
@@ -104,7 +140,9 @@ public protocol PCMSink: AnyObject {
     func flush()
 }
 
-extension VoicePlayer: PCMSink {}
+extension VoicePlayer: PCMSink {
+    public func flush() { flush(reason: "cloud_voice") }
+}
 
 public final class OpenAISpeech: SpeechEngine {
     public let name = "openai"

@@ -514,9 +514,33 @@ class LiveAgent:
                     await self.s.live_stop(disconnected=True)
                 return
 
+    def _diag(self, stage: str, **fields) -> None:
+        diag = getattr(self.s, "diag", None)
+        if diag is not None and diag.enabled:
+            diag.ev(stage, speech_turn=self.speech_turn, **fields)
+
+    def _tool_summary(self, ev: LiveEvent) -> dict:
+        """What a tool call asked for, without the text it would type."""
+        diag = getattr(self.s, "diag", None)
+        args = ev.args if isinstance(ev.args, dict) else {}
+        out: dict = {"op": args.get("op")} if "op" in args else {}
+        lines = args.get("lines") or args.get("actions") or args.get("line")
+        if isinstance(lines, str):
+            lines = [lines]
+        if isinstance(lines, list):
+            out["verbs"] = [str(x).split(" ", 1)[0][:16] for x in lines[:8]]
+            if diag is not None:
+                out["lines"] = [diag.red(str(x)) for x in lines[:8]]
+        for k in ("target", "query", "direction", "pages", "text"):
+            if k in args and diag is not None:
+                out[k] = diag.red(str(args[k])) if k in ("target", "query", "text") else args[k]
+        return out
+
     async def _on_event(self, ev: LiveEvent) -> None:
         s = self.s
         if ev.kind == "tool_call":
+            self._diag("live.tool_call", call=ev.call_id, tool=ev.name, declined_turn=self.declined_turn,
+                       heard_stop=self.heard_stop, **self._tool_summary(ev))
             if ev.call_id and (ev.call_id in self._tool_tasks or ev.call_id in self._answered):
                 # The same call again (a reconnect that resends it): never a
                 # second click. A running call answers when it finishes.
@@ -555,6 +579,8 @@ class LiveAgent:
 
             t.add_done_callback(_done)
         elif ev.kind == "tool_cancel":
+            self._diag("live.tool_cancel_by_provider", calls=[str(c) for c in ev.args.get("ids") or ()],
+                       running=[str(c) for c in ev.args.get("ids") or () if str(c) in self._tool_tasks])
             for cid in ev.args.get("ids") or ():
                 cid_str = str(cid)
                 task = self._tool_tasks.get(cid_str)
@@ -778,6 +804,10 @@ class LiveAgent:
         await self._reply(ev, result)
 
     async def _reply(self, ev: LiveEvent, result: dict) -> None:
+        self._diag("live.tool_reply", call=ev.call_id, tool=ev.name, ok=result.get("ok"),
+                   done=len(result.get("done") or []) if isinstance(result.get("done"), list) else None,
+                   error=str(result.get("error"))[:80] if result.get("error") else None,
+                   note=str(result.get("note"))[:80] if result.get("note") else None)
         if ev.call_id:
             self._answered[ev.call_id] = result
             while len(self._answered) > 64:
@@ -786,6 +816,7 @@ class LiveAgent:
             await self.backend.send_tool_result(ev.call_id, ev.name, result)
         except Exception as exc:
             self.metrics.errors.append(f"tool reply: {exc}"[:200])
+            self._diag("live.tool_reply_lost", call=ev.call_id, error=type(exc).__name__)
 
     def _ref(self, found: Found) -> str:
         key = f"t{len(self.refs) + 1}"

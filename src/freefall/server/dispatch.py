@@ -424,6 +424,16 @@ class SessionBrain(Brain):
     _recoveries = 0
     stops_on_refused_line = False  # _dispatch below stops or recovers on each line
 
+    def _log(self, type_, **fields):
+        super()._log(type_, **fields)
+        diag = getattr(getattr(self.executor, "s", None), "diag", None)
+        if diag is not None and diag.enabled:
+            # Planner events: text fields (model prose, typed lines, errors)
+            # are reduced to length and hash unless the trace is synthetic.
+            diag.ev("planner." + type_, **{k: diag.red(v) if isinstance(v, str) and k not in
+                                           ("provider", "model") else (None if k == "prose" else v)
+                                           for k, v in fields.items()})
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if isinstance(self.executor, WireSink):

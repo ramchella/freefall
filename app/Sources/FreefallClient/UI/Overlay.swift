@@ -267,6 +267,8 @@ public final class OverlayController {
 
     /// Window numbers to exclude from capture by id (belt and braces).
     public var windowNumbers: [Int] { panels.map(\.windowNumber) }
+    /// At least one overlay panel is on screen (diagnostics: could the user see a prompt?).
+    public var isShowing: Bool { panels.contains { $0.isVisible && $0.occlusionState.contains(.visible) } }
 
     func rebuild() {
         for p in panels {

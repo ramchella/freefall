@@ -111,6 +111,10 @@ public struct SessionEvents {
     public var axQuery: (AXQuery, Int, Double) -> Void = { _, _, _ in }  // (query, elements, ms)
     /// A point or ink line was shown on the overlay.
     public var guide: (GuideMark) -> Void = { _ in }
+    /// Opt-in diagnostics (Settings > Voice > Log voice diagnostics): one
+    /// stage name and redacted fields, written by the app's VoiceTrace with a
+    /// monotonic timestamp. Never carries typed text, audio or screen content.
+    public var trace: (String, [String: String]) -> Void = { _, _ in }
     public init() {}
 }
 
@@ -123,7 +127,7 @@ public final class ClientSession {
     public var confirmCountdown: Double
     /// Live voice playback, copied from `config` so turning spoken replies off
     /// in Settings silences the session that is already open.
-    public var speakLive: Bool { didSet { if oldValue, !speakLive { voice.flush() } } }
+    public var speakLive: Bool { didSet { if oldValue, !speakLive { voice.flush(reason: "spoken_replies_off") } } }
     public var events = SessionEvents()
     public let clock = SessionClock()
     public let executor: Executor
@@ -154,6 +158,11 @@ public final class ClientSession {
     }
     private var _generation = UUID()
     private let generationLock = NSLock()
+    /// Monotonic time each command arrived, for queue delay (diagnostics only).
+    var receivedAt: [String: Double] = [:]
+    var startedAt: [String: Double] = [:]
+    static func verb(_ line: String) -> String { String(line.prefix(while: { !$0.isWhitespace }).prefix(24)) }
+    static func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
     func backend(for command: WireCommand) -> Executor? {
         guard !stopped else { return nil }
@@ -176,6 +185,7 @@ public final class ClientSession {
     /// counts Live alone. Read on the main thread, where brain events land.
     public var microphoneOpen: (() -> Bool)?
     lazy var voice = VoicePlayer()
+    var voiceDropped = 0
     var lastState: ClientState?
     var lastFocus: (role: String, title: String, context: String)?
     var lastFocusAfter: String?  // the last command run when `lastFocus` was read
@@ -244,20 +254,28 @@ public final class ClientSession {
 
     /// Swap the voice (Settings > Voice changed): stops the old one first.
     public func setSpeech(_ settings: SpeechSettings?, key: () -> String?) {
+        if speaker != nil { events.trace("speech.stop_requested", ["reason": "settings_changed", "engine": speaker?.name ?? "none"]) }
         speaker?.stop()
         speaker = settings.flatMap { Speech.make($0, openAIKey: key) }
+        if let sys = speaker as? SystemSpeech { sys.onTrace = { [weak self] n, f in DispatchQueue.main.async { self?.events.trace(n, f) } } }
+        if let cloud = speaker as? OpenAISpeech, let sys = cloud.fallback as? SystemSpeech {
+            sys.onTrace = { [weak self] n, f in DispatchQueue.main.async { self?.events.trace(n, f) } }
+        }
         if let cloud = speaker as? OpenAISpeech {
             cloud.onError = { [weak self] m in DispatchQueue.main.async { self?.events.log(m) } }
         }
     }
 
     /// Silence now (talk shortcut, Esc). Queued lines are dropped too.
-    public func stopSpeaking() { speaker?.stop() }
+    public func stopSpeaking(reason: String = "unspecified") {
+        events.trace("speech.stop_requested", ["reason": reason, "engine": speaker?.name ?? "none"])
+        speaker?.stop()
+    }
 
     /// One Esc: stop talking and wipe the drawings (the brain hears it).
     /// Esc twice still stops everything.
     func escapePressed() {
-        stopSpeaking()
+        stopSpeaking(reason: "escape")
         overlay?.model.clearInk()
         overlay?.drawing.store.clear(byUser: true)
     }
@@ -283,7 +301,18 @@ public final class ClientSession {
         connection.onOpen = { [weak self] in self?.opened() }
         connection.onEvent = { [weak self] in self?.handle($0) }
         connection.onMedia = { [weak self] m in
-            guard let self, self.mayTalk, m.kind == .voice, self.speakLive, !self.stopped else { return }
+            guard let self, self.mayTalk, m.kind == .voice else { return }
+            guard self.speakLive, !self.stopped else {
+                self.voiceDropped += m.payload.count
+                if self.voiceDropped == m.payload.count {
+                    self.events.trace("speech.live_chunk_dropped", ["why": self.stopped ? "stopped" : "spoken_replies_off"])
+                }
+                return
+            }
+            self.voiceDropped = 0
+            if self.voice.onTrace == nil {
+                self.voice.onTrace = { [weak self] n, f in DispatchQueue.main.async { self?.events.trace(n, f) } }
+            }
             self.voice.play(m.payload)
         }
         connection.onClose = { [weak self] why in
@@ -654,7 +683,7 @@ public final class ClientSession {
 
     public func stopLive() {
         send(EventType.liveStop, [String: String]())
-        voice.flush()
+        voice.flush(reason: "live_stopped_by_client")
     }
 
     func answerAX(_ q: AXQuery) {
@@ -958,14 +987,26 @@ public final class ClientSession {
                 events.label(l)
             }
         case EventType.commands:
-            guard !takeoverPending else { return }  // old commands may still be in flight
+            guard !takeoverPending else {  // old commands may still be in flight
+                events.trace("client.cmd.refused", ["why": "takeover_pending"])
+                return
+            }
             if let c = try? env.payload(CommandsEvent.self) {
                 // A command delivered again never runs twice; the brain
                 // already has (or will get) the first run's result.
                 let fresh = c.cmds.filter { cmd in
                     if seenCmds.take(cmd.cmd_id) { return true }
                     events.log("cmd \(cmd.cmd_id): delivered again, not run")
+                    events.trace("client.cmd.duplicate_dropped", ["act": cmd.cmd_id])
                     return false
+                }
+                let now = Self.uptime()
+                for cmd in fresh {
+                    receivedAt[cmd.cmd_id] = now
+                    events.trace("client.cmd.received", ["act": cmd.cmd_id, "verb": Self.verb(cmd.line),
+                                                         "queue_depth": String(queue.count + (inFlight == nil ? 0 : 1)),
+                                                         "frame_seq": cmd.frame_seq.map { String($0) } ?? "",
+                                                         "element": cmd.element.map { "\($0.table)#\($0.n)" } ?? ""])
                 }
                 queue += fresh.map { var w = $0; if w.frame_seq == nil { w.frame_seq = c.frame_seq }; return w }
                 pump()
@@ -996,7 +1037,7 @@ public final class ClientSession {
         case EventType.liveState:
             if let l = try? env.payload(LiveState.self) {
                 live = l.on ? l : nil
-                if !l.on { voice.flush() }
+                if !l.on { voice.flush(reason: "live_state_off") }
                 overlay?.model.set(state: l.on && config.sendsMicrophone ? .listening : .idle)
                 if let e = l.error { overlay?.model.showError(e) }
                 events.liveState(l)
@@ -1010,7 +1051,7 @@ public final class ClientSession {
             }
         case EventType.liveActivity:
             if let a = try? env.payload(LiveActivity.self) {
-                if a.interrupted == true { voice.flush() }
+                if a.interrupted == true { voice.flush(reason: "provider_interrupted") }
                 if a.who == "user", a.active, !busy, overlay?.model.confirm == nil { overlay?.model.set(state: .listening) }
                 events.liveActivity(a)
             }
@@ -1064,6 +1105,9 @@ public final class ClientSession {
     }
 
     func confirm(_ r: ConfirmRequest) {
+        events.trace("client.approval.received", ["confirm": String(r.confirm_id.prefix(12)),
+                                                  "overlay": String(overlay != nil),
+                                                  "overlay_visible": String(overlay?.isShowing ?? false)])
         if let o = overlay {
             o.model.requestConfirm(id: r.confirm_id, summary: r.summary,
                                    countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown))
@@ -1088,6 +1132,9 @@ public final class ClientSession {
     /// A `say` line: the bubble, and the voice unless Live is talking itself.
     func say(_ text: String) {
         overlay?.model.say(text)
+        events.trace("speech.say", ["chars": String(text.count), "engine": speaker?.name ?? "none",
+                                    "spoken": String(live == nil && !stopped && speaker != nil),
+                                    "why_not": live != nil ? "live_voice" : stopped ? "stopped" : speaker == nil ? "spoken_replies_off" : ""])
         if live == nil, !stopped { speaker?.speak(text) }
         events.say(text)
     }
@@ -1254,6 +1301,10 @@ public final class ClientSession {
         let cmd = queue.removeFirst()
         inFlight = cmd
         busy = true
+        let started = Self.uptime()
+        startedAt[cmd.cmd_id] = started
+        events.trace("client.cmd.start", ["act": cmd.cmd_id, "verb": Self.verb(cmd.line),
+                                          "queue_ms": receivedAt[cmd.cmd_id].map { String(Int((started - $0) * 1000)) } ?? ""])
         // An Insert's `type` line, checked before any backend is picked.
         if insertPending, case .type? = CommandParser.parse(cmd.line)?.command {
             insertPending = false
@@ -1371,7 +1422,23 @@ public final class ClientSession {
     }
 
     func finish(_ cmd: WireCommand, _ out: ExecOutcome) {
-        guard inFlight?.cmd_id == cmd.cmd_id else { return }  // NACKed meanwhile
+        guard inFlight?.cmd_id == cmd.cmd_id else {  // NACKed meanwhile
+            events.trace("client.cmd.result_discarded", ["act": cmd.cmd_id, "ok": String(out.ok), "why": "halted_before_finish"])
+            return
+        }
+        var fields = ["act": cmd.cmd_id, "verb": Self.verb(cmd.line), "ok": String(out.ok), "via": out.via]
+        if let e = out.error { fields["error"] = String(e.prefix(while: { $0.isLetter || $0 == "_" }).prefix(40)) }
+        let end = Self.uptime()
+        if let st = startedAt.removeValue(forKey: cmd.cmd_id) { fields["exec_ms"] = String(Int((end - st) * 1000)) }
+        if let rc = receivedAt.removeValue(forKey: cmd.cmd_id) { fields["total_ms"] = String(Int((end - rc) * 1000)) }
+        if case .object(let o) = out.observedJSON {
+            for (k, v) in o where k.hasPrefix("scroll") || k.hasPrefix("focus") || k.hasPrefix("verified") {
+                if case .string(let sv) = v { fields["obs_" + k] = String(sv.prefix(60)) }
+                else if case .number(let nv) = v { fields["obs_" + k] = String(nv) }
+                else if case .bool(let bv) = v { fields["obs_" + k] = String(bv) }
+            }
+        }
+        events.trace("client.cmd.finish", fields)
         inFlight = nil
         busy = !queue.isEmpty
         lastRanCmd = cmd.cmd_id
@@ -1415,10 +1482,12 @@ public final class ClientSession {
         planning = false
         overlay?.model.cancelPreview()  // nothing previewed runs after a stop
         let ids = ([inFlight] + queue.map { Optional($0) }).compactMap { $0?.cmd_id }
+        events.trace("client.halt", ["scope": scope?.rawValue ?? "label_paused_or_listening", "in_flight": inFlight?.cmd_id ?? "",
+                                     "queued": String(queue.count), "cancelled": ids.joined(separator: ",")])
         queue.removeAll()
         insertPending = false
         if scope == .escape {
-            voice.flush()
+            voice.flush(reason: "escape_stop")
             escapePressed()
         }
         inFlight = nil

@@ -32,6 +32,7 @@ from ..capture.ring import FrameRing
 from ..clock import SessionClock
 from ..commands import MAX_TYPE_CHARS, quote
 from ..decide import Question, get_decider
+from ..diag import Diag
 from ..providers import get_provider
 from ..redact import error_text, redact
 from ..safety.acting import AgentActing, LockUnavailable
@@ -388,12 +389,18 @@ class Session:
         self.last_scroll = None  # (brain clock, dx, dy) of the last scroll that ran: "again"
         self.request_pointer = None  # {x, y} global points sent with the current request
         self.telemetry = None  # also set by the bench for planner runs
+        # Opt-in flight recorder (diag.py): every turn, command and result.
+        self.diag = Diag(self.id)
+        self.diag.job_running = lambda: bool(self.job and not self.job.done()) or self.acting
+        self.diag.status = lambda: self.status
         if getattr(cfg, "log_sessions", False):
             from ..telemetry import Telemetry
 
             self.telemetry = Telemetry(cfg.runs_dir, self.clock, session_id=self.id)
 
     async def emit(self, kind, **data):
+        if self.diag.enabled:
+            self.diag.outbound(kind, data, self.ring, self.clock)
         if self.ws is not None:
             await self.ws.send(
                 json.dumps(
@@ -411,6 +418,7 @@ class Session:
     async def emit_media(self, kind, payload):
         """Binary frame to the client (kind 3 = agent voice, PCM16 24 kHz)."""
         if self.ws is not None and payload:
+            self.diag.media_out(kind, len(payload))
             self.media_seq += 1
             await self.ws.send(HEADER.pack(kind, self.clock.now(), self.media_seq) + payload)
 
@@ -423,14 +431,20 @@ class Session:
 
     async def request(self, key, kind, timeout, **data):
         future = self.pending[key] = asyncio.get_running_loop().create_future()
+        self.diag.request_started(key, kind, data)
+        outcome = "cancelled"
         try:
             await self.emit(kind, **data)
             async with asyncio.timeout(timeout):
-                return await future
+                value = await future
+                outcome = "answered"
+                return value
         except TimeoutError:
+            outcome = "timeout"
             return None
         finally:
             self.pending.pop(key, None)
+            self.diag.request_finished(key, outcome)
 
     def resolve(self, key, value):
         future = self.pending.get(key)
@@ -533,6 +547,7 @@ class Session:
         if not math.isfinite(ts) or ts < 0:
             raise ValueError("invalid timestamp")
         payload = msg[HEADER.size :]
+        self.diag.media_in(kind, len(payload))
         if kind == 2 and self.live is not None:
             if len(payload) % 2:
                 raise ValueError("invalid PCM16")
@@ -650,6 +665,8 @@ class Session:
                 selected = spec
             except Exception:
                 raise exc from None
+        self.diag.ev("stt.final", stt=selected, ms=round((time.monotonic() - started) * 1000),
+                     text=self.diag.red(text))
         if self.state.get("voice_diagnostics") is True:
             await self.emit(
                 "live.diagnostic",
@@ -689,7 +706,8 @@ class Session:
                 # "stop", "arrête", "توقف" ...: stop like Esc twice, even while
                 # a task runs (a new task would only be refused as busy).
                 failure = "Heard stop. Could not stop the task."
-                await self.stop()
+                self.diag.ev("route", route="stop_word", text=self.diag.red(text))
+                await self.stop(why="spoken_stop")
                 return
             if not self.guard_tripped():
                 await self.start(text, user=True)  # spoken by the user
@@ -752,6 +770,9 @@ class Session:
         d = event["data"]
         if not isinstance(d, dict):
             raise ValueError("invalid event data")
+        self.diag.inbound(event["type"], d)
+        if self.diag.enabled:
+            self.diag.start_watchdog()
         match event["type"]:
             case "media.frame.meta":
                 if type(d["seq"]) is not int or (
@@ -862,7 +883,7 @@ class Session:
                 if d["confirm_id"] != getattr(self, "cmd_id", None):
                     self.resolve(d["confirm_id"], d["approved"] is True)
             case "computer.input.nack":
-                await self.stop()
+                await self.stop(why="client_input_" + str(d.get("scope")))
                 if d.get("scope") == "escape":
                     await self.live_stop()  # Esc twice ends the live session too
             case "routines.set":
@@ -1138,6 +1159,7 @@ class Session:
                 text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app
             )
             if intent is not None:
+                self.diag.ev("route", route="instant", intent=intent.kind)
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
         # A scripted planner (fake:demo and friends) replays fixed clicks and
@@ -1161,6 +1183,8 @@ class Session:
         self.current = t.id
         if not routine and user and self.private_capture and "routines" in self.capabilities and not b.cfg.guide:
             b.recording = Recording(t.title, self.target_app)
+        self.diag.ev("route", route="routine" if routine else "planner", provider=provider or self.cfg.provider,
+                     mode=self.mode, task=t.id)
         self.job = asyncio.create_task(self.plan(b, t, routine))
         return self.describe(t)
 
@@ -1721,7 +1745,11 @@ class Session:
         self.job = asyncio.create_task(run())
         return self.job
 
-    async def stop(self, notify=True):
+    async def stop(self, notify=True, why=None):
+        if self.diag.enabled:
+            caller = sys._getframe(1).f_code.co_name
+            self.diag.cancel(initiator=caller, reason=why or caller,
+                             job=bool(self.job and not self.job.done()), live_tools=self.live is not None)
         self.stopping = True
         try:
             cancelled = []
@@ -1761,6 +1789,7 @@ class Session:
 
     async def close(self):
         async with AsyncExitStack() as cleanup:
+            cleanup.callback(self.diag.close)
             if self.telemetry:
                 cleanup.callback(self.telemetry.close)
             cleanup.callback(self.tasks.close)

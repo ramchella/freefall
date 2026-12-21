@@ -953,6 +953,7 @@ final class AppState: ObservableObject {
     /// so tests can drive a session that never connects anywhere.
     func wire(_ s: ClientSession) {
         s.voiceDiagnostics = voiceLogging
+        s.events.trace = { [weak self] stage, fields in self?.voiceTrace.record(stage, fields) }
         s.events.liveDiagnostic = { [weak self] event in
             var fields: [String: String] = [:]
             fields["tool"] = event.tool
@@ -998,6 +999,7 @@ final class AppState: ObservableObject {
                                                  "capture": self.captureMode.rawValue, "private_app": self.sharedApp ?? "",
                                                  "planner": created.provider ?? "unknown"])
             self.brainSession = created.session
+            self.voiceTrace.session = created.session
             self.brainReportsVoiceLocal = created.voice_local
             self.brainReportsDecider = created.decider
             // An older brain reports its planner and checker but not `stt`:
@@ -1453,7 +1455,7 @@ final class AppState: ObservableObject {
 
     /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
     func startListening() {
-        session?.stopSpeaking()  // the talk shortcut silences Freefall at once
+        session?.stopSpeaking(reason: "talk_shortcut")  // the talk shortcut silences Freefall at once
         guard !listening, !live else { return }
         guard disclosureAccepted else { needsDisclosure = true; showDisclosure(); return }
         // A denied microphone records silence: say so instead of showing Listening.

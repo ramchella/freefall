@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import AppKit
 import FreefallCore
 
@@ -203,14 +204,29 @@ extension String {
 }
 
 /// Plays the live agent's voice (PCM16 24 kHz mono chunks) as it streams in.
+///
+/// Diagnostics (`onTrace`): how much audio was scheduled versus actually
+/// played back (AVAudioPlayerNode `.dataPlayedBack` callbacks), when the
+/// queue drained, and how much a flush dropped and why. Played-back means
+/// the output device consumed it, not that a person heard it.
 public final class VoicePlayer {
     let engine = AVAudioEngine()
     let node = AVAudioPlayerNode()
     let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false)!
     var started = false
     public var onLevel: ((Double) -> Void)?
+    public var onTrace: ((String, [String: String]) -> Void)?
+    private let lock = NSLock()
+    private var scheduled: Int64 = 0  // frames since the queue was last empty
+    private var played: Int64 = 0
+    private var epoch = 0
+    private var utteranceStart: Double = 0
+    private var lastPlayedAt: Double = 0
+    private var configObserver: NSObjectProtocol?
 
     public init() {}
+
+    static func ms(_ frames: Int64) -> String { String(frames * 1000 / 24_000) }
 
     public func play(_ pcm: Data) {
         let n = pcm.count / 2
@@ -224,24 +240,80 @@ public final class VoicePlayer {
         if !started {
             engine.attach(node)
             engine.connect(node, to: engine.mainMixerNode, format: format)
-            do { try engine.start() } catch { return }
+            do { try engine.start() } catch {
+                onTrace?("speech.live.engine_failed", ["code": String((error as NSError).code)])
+                return
+            }
             node.play()
             started = true
+            configObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+                self?.onTrace?("speech.output_changed", ["device": OutputDevice.name()])
+            }
         }
-        node.scheduleBuffer(buf)
+        let (first, ep): (Bool, Int) = lock.withLock {
+            let first = scheduled == played
+            if first { scheduled = 0; played = 0; utteranceStart = ProcessInfo.processInfo.systemUptime }
+            scheduled += Int64(n)
+            return (first, epoch)
+        }
+        if first { onTrace?("speech.live.play_start", ["device": OutputDevice.name()]) }
+        node.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            guard let self else { return }
+            let drained: (String, String, String)? = self.lock.withLock {
+                guard self.epoch == ep else { return nil }  // flushed: not played
+                self.played += Int64(n)
+                self.lastPlayedAt = ProcessInfo.processInfo.systemUptime
+                guard self.played == self.scheduled else { return nil }
+                return (Self.ms(self.played), String(Int((self.lastPlayedAt - self.utteranceStart) * 1000)),
+                        String(format: "%.3f", self.lastPlayedAt))
+            }
+            if let d = drained {
+                // Drained for now; more chunks of the same reply may still come.
+                self.onTrace?("speech.live.drained", ["played_ms": d.0, "wall_ms": d.1, "last_buffer_mono": d.2])
+            }
+        }
     }
 
-    /// Barge-in: drop whatever is still queued.
-    public func flush() {
+    /// Barge-in: drop whatever is still queued. `reason` names who asked.
+    public func flush(reason: String) {
         guard started else { return }
+        let (dropped, playedMs): (Int64, String) = lock.withLock {
+            let d = scheduled - played
+            let p = Self.ms(played)
+            epoch += 1
+            scheduled = 0
+            played = 0
+            return (d, p)
+        }
+        if dropped > 0 || reason != "unspecified" {
+            onTrace?("speech.live.flush", ["reason": reason, "dropped_ms": Self.ms(dropped), "played_ms": playedMs])
+        }
         node.stop()
         node.play()
     }
 
     public func stop() {
         guard started else { return }
+        flush(reason: "player_stopped")
         node.stop()
         engine.stop()
         started = false
+    }
+}
+
+/// The current default output device's name (diagnostics only).
+public enum OutputDevice {
+    public static func name() -> String {
+        var id = AudioObjectID(0)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id) == noErr else { return "unknown" }
+        var name: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        addr.mSelector = kAudioObjectPropertyName
+        guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &name) == noErr, let n = name else { return "unknown" }
+        return n.takeRetainedValue() as String
     }
 }

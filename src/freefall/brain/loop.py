@@ -1840,6 +1840,17 @@ class Brain:
         replan = self.cfg.replan_check if self.cfg.replan_check is not None else not self.cfg.dry_run
         if replan and not self.cfg.guide:
             replan_task = asyncio.create_task(self._replan_watch(request_t))
+        self._log(
+            "provider_request",
+            turn=turn,
+            provider=getattr(self.provider, "name", type(self.provider).__name__),
+            model=getattr(self.provider, "model", None),
+            frame_seq=frame.seq,
+            frame_age_ms=round((request_t - frame.t) * 1000),
+            ax_table=bool(table),
+            ax_rows=len(getattr(table, "rows", []) or []) if table else 0,
+            images=len(images) if images else 0,
+        )
         stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
         line_start: float | None = None
         stopped = False
