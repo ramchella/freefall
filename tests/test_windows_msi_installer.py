@@ -438,7 +438,7 @@ def test_each_typed_task_reaches_the_client_whole_and_as_typed():
 
     for typed in TYPED:
         argv = windows_launcher.client_argv(CLIENT_EXE, typed)
-        assert argv == [CLIENT_EXE, "--text", typed], "no --mode: dry-run"
+        assert argv == [CLIENT_EXE, "--seconds", "180", "--text", typed], "no --mode: dry-run"
         assert _windows_argv(subprocess.list2cmdline(argv)) == argv, typed[:40]
 
     seen: list[list[str]] = []
@@ -449,7 +449,7 @@ def test_each_typed_task_reaches_the_client_whole_and_as_typed():
         CLIENT_EXE, stdin=stdin, stdout=stdout, stderr=stderr, run=lambda argv: seen.append(argv) or 0
     )
     assert code == 0 and stderr.getvalue() == ""
-    assert seen == [[CLIENT_EXE, "--text", t] for t in [*TYPED, "NEXT"]]
+    assert seen == [[CLIENT_EXE, "--seconds", "180", "--text", t] for t in [*TYPED, "NEXT"]]
     # One prompt per line read, and one at the end of input.
     assert stdout.getvalue().count(windows_launcher.PROMPT) == 2 * len(blank) + len(TYPED) + 2
 
@@ -460,7 +460,7 @@ def test_the_task_prompt_survives_a_failed_start_and_stops_on_ctrl_c():
     tried: list[str] = []
 
     def run(argv: list[str]) -> int:
-        tried.append(argv[2])
+        tried.append(argv[-1])
         if len(tried) == 1:
             raise OSError("The filename or extension is too long")
         return 2
@@ -501,7 +501,7 @@ def test_each_typed_task_survives_a_real_windows_command_line(tmp_path):
         argv = [sys.executable, "-I", "-B", "-X", "utf8", str(rec), str(out)]
         argv += windows_launcher.client_argv("x", typed)[1:]
         assert windows_launcher.run_client(argv, inherit_stdin=False) == 0
-        assert json.loads(out.read_text(encoding="utf-8")) == ["--text", typed], typed[:40]
+        assert json.loads(out.read_text(encoding="utf-8")) == ["--seconds", "180", "--text", typed], typed[:40]
 
 
 def _run_in_conpty(cmdline: str, inputs: list[str], cwd: str, env: dict[str, str]) -> int:
@@ -734,13 +734,13 @@ def test_freefall_cmd_reads_long_console_lines_without_splitting(tmp_path):
     rows = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert rows and all(r["is_con"] for r in rows), "must run with a real Windows console handle"
     assert [r["argv"] for r in rows] == [
-        ["--text", "A" * 1023],
-        ["--text", "B" * 1024],
-        ["--text", "C" * 1120],
-        ["--text", "D" * 2500],
-        ["--text", r"open C:\Windows\Temp" + "\\"],
-        ["--text", "a\tb\\"],
-        ["--text", "NEXT"],
+        ["--seconds", "180", "--text", "A" * 1023],
+        ["--seconds", "180", "--text", "B" * 1024],
+        ["--seconds", "180", "--text", "C" * 1120],
+        ["--seconds", "180", "--text", "D" * 2500],
+        ["--seconds", "180", "--text", r"open C:\Windows\Temp" + "\\"],
+        ["--seconds", "180", "--text", "a\tb\\"],
+        ["--seconds", "180", "--text", "NEXT"],
     ]
 
     # 2. Redirected CRLF stdin through real cmd.exe (including 45 consecutive blank lines).
@@ -755,11 +755,23 @@ def test_freefall_cmd_reads_long_console_lines_without_splitting(tmp_path):
     assert res.returncode == 0 and res.stderr == "", (res.returncode, res.stderr)
     redir_rows = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert [r["argv"] for r in redir_rows] == [
-        ["--text", "B" * 1024],
-        ["--text", "C" * 1120],
-        ["--text", ";hello"],
-        ["--text", "NEXT"],
+        ["--seconds", "180", "--text", "B" * 1024],
+        ["--seconds", "180", "--text", "C" * 1120],
+        ["--seconds", "180", "--text", ";hello"],
+        ["--seconds", "180", "--text", "NEXT"],
     ]
+
+
+def test_start_menu_tasks_wait_longer_than_the_brain_lets_a_task_run():
+    """Upstream #1386: the client gives up after 30 s by default while the
+    brain lets a task run for max_seconds, so a Start menu task must end on
+    the brain's limit, with its message, not on the client's shorter one."""
+    from freefall import windows_launcher
+    from freefall.config import Config
+
+    argv = windows_launcher.client_argv(CLIENT_EXE, "x")
+    assert argv[1] == "--seconds" and argv[3:] == ["--text", "x"]
+    assert int(argv[2]) > Config().max_seconds
 
 
 def test_ci_and_release_install_check_and_remove_the_msi():

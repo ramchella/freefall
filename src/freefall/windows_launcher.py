@@ -27,10 +27,16 @@ from typing import TextIO
 
 PROMPT = "What should Freefall do? "
 
+# The client gives up on a task after 30 s unless told otherwise, while the
+# brain lets a task run for max_seconds (120 s by default). Wait longer than
+# the brain so a long task ends on the brain's own limit, with its message,
+# not on a client disconnect (upstream #1386).
+TASK_SECONDS = 180
+
 
 def client_argv(client: str, task: str) -> list[str]:
     """The client's arguments for one task: no --mode, so dry-run."""
-    return [client, "--text", task]
+    return [client, "--seconds", str(TASK_SECONDS), "--text", task]
 
 
 def run_client(argv: list[str], *, inherit_stdin: bool) -> int:
