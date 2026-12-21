@@ -1,6 +1,7 @@
 //! Frames of a portal ScreenCast stream from PipeWire (Linux, `pipewire`
 //! feature). The PipeWire loop runs on its own thread and keeps the newest
-//! frame; capture takes a copy when it needs one.
+//! frame. Each capture cycle pins one immutable frame from planning through
+//! grab, and a paused, disconnected or failed stream leaves no frame.
 //!
 //! Two formats are offered, both 32-bit RGB: first the plain one, which
 //! compositors answer with shared-memory buffers, then the same with the
@@ -28,7 +29,7 @@ use crate::portal::{
 };
 use crate::portal_dbus::{FrameSource, RawFrame};
 
-type Latest = Arc<Mutex<Option<RawFrame>>>;
+type Latest = Arc<Mutex<Option<Arc<RawFrame>>>>;
 
 // Spelled out: the `pw::keys` constants for these sit behind newer
 // pipewire-rs version features than this crate enables.
@@ -50,12 +51,18 @@ const MAX_FRAMERATE: u32 = 360;
 
 pub struct PipeWireFrames {
     latest: Latest,
+    /// The frame of this capture cycle, pinned by `refresh`.
+    current: Option<Arc<RawFrame>>,
     stop: pw::channel::Sender<()>,
 }
 
 impl FrameSource for PipeWireFrames {
-    fn latest(&self) -> Option<RawFrame> {
-        self.latest.lock().ok()?.clone()
+    fn refresh(&mut self) {
+        self.current = self.latest.lock().ok().and_then(|slot| slot.clone());
+    }
+
+    fn current(&self) -> Option<&RawFrame> {
+        self.current.as_deref()
     }
 }
 
@@ -287,6 +294,7 @@ impl PipeWireFrames {
                 };
                 let first_frame = ready_tx.clone();
                 let failed = ready_tx.clone();
+                let state_slot = shared.clone();
                 let listener = stream
                     .add_local_listener_with_user_data(Negotiated {
                         format: None,
@@ -294,17 +302,33 @@ impl PipeWireFrames {
                         linear: false,
                     })
                     .state_changed(move |_, _, _, new| {
-                        // Format negotiation failing ("no more input formats",
-                        // public #1495) ends here; no frame would ever come.
-                        if let pw::stream::StreamState::Error(e) = new {
-                            let _ = failed.send(Err(stream_failed(&e)));
+                        use pw::stream::StreamState;
+                        // Closing the source pauses the stream and losing the
+                        // server disconnects it: neither leaves pixels that
+                        // show the screen now, so the cached frame goes too
+                        // (public #1676). Format negotiation failing ("no more
+                        // input formats", public #1495) ends here as well; no
+                        // frame would ever come.
+                        let error = match new {
+                            StreamState::Paused => None,
+                            StreamState::Unconnected => Some("pipewire: stream disconnected".to_string()),
+                            StreamState::Error(e) => Some(stream_failed(&e)),
+                            _ => return,
+                        };
+                        if let Ok(mut slot) = state_slot.lock() {
+                            *slot = None;
+                        }
+                        if let Some(reason) = error {
+                            let _ = failed.send(Err(reason));
                         }
                     })
                     .param_changed(|_, n, id, param| {
-                        let Some(param) = param else { return };
                         if id != spa::param::ParamType::Format.as_raw() {
                             return;
                         }
+                        // A removed or unparseable format invalidates the old layout.
+                        n.format = None;
+                        let Some(param) = param else { return };
                         let mut info = spa::param::video::VideoInfoRaw::default();
                         if info.parse(param).is_ok() {
                             n.format = layout(info.format());
@@ -350,7 +374,7 @@ impl PipeWireFrames {
                             format,
                             data,
                         };
-                        publish_frame(&shared, frame, &first_frame);
+                        publish_frame(&shared, Arc::new(frame), &first_frame);
                     })
                     .register();
                 let _listener = match listener {
@@ -381,8 +405,14 @@ impl PipeWireFrames {
             })
             .map_err(|e| format!("pipewire thread: {e}"))?;
         // Construct before waiting so Drop also stops the loop on timeout.
-        let frames = PipeWireFrames { latest, stop };
+        let mut frames = PipeWireFrames {
+            latest,
+            current: None,
+            stop,
+        };
         wait_for_first_frame(&ready_rx, FIRST_FRAME_TIMEOUT)?;
+        // The client asks for displays before the first capture cycle.
+        frames.refresh();
         Ok(frames)
     }
 }
@@ -550,5 +580,43 @@ mod tests {
         assert_eq!(read_dmabuf(-1, 0, 4), None);
         assert_eq!(read_dmabuf(fd, usize::MAX, 2), None);
         let _ = std::fs::remove_file(&path);
+    }
+
+    fn frame(width: u32) -> RawFrame {
+        RawFrame {
+            width,
+            height: 1,
+            stride: width as usize * 4,
+            format: PixelFormat::BGRX,
+            data: vec![0; width as usize * 4],
+        }
+    }
+
+    #[test]
+    fn resize_does_not_mix_two_frames_in_one_capture() {
+        // public #1676: with no window size from the portal, bounds come
+        // from the frame; bounds and grab must use the same one even when
+        // the compositor resizes between the two.
+        let initial = Arc::new(frame(4));
+        let latest: Latest = Arc::new(Mutex::new(Some(initial.clone())));
+        let (stop, _rx) = pw::channel::channel();
+        let mut frames = PipeWireFrames {
+            latest: latest.clone(),
+            current: None,
+            stop,
+        };
+        frames.refresh();
+        let bounds = frames.current().unwrap().width;
+        *latest.lock().unwrap() = Some(Arc::new(frame(2)));
+        let grab = frames.current().unwrap();
+        assert_eq!(grab.width, bounds);
+        assert!(std::ptr::eq(grab, initial.as_ref()));
+
+        frames.refresh();
+        assert_eq!(frames.current().unwrap().width, 2);
+        // A stopped stream clears the slot: the next cycle has no frame.
+        *latest.lock().unwrap() = None;
+        frames.refresh();
+        assert!(frames.current().is_none());
     }
 }
