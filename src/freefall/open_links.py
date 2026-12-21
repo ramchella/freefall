@@ -26,6 +26,10 @@ def instant_link(name: str) -> str | None:
     # Preserve bundle identifiers and common local names such as Notes.app.
     local = domain.lower().startswith(("com.", "org.", "net.", "io.")) and domain.count(".") >= 2
     local |= domain.lower().endswith((".app", ".exe", ".txt", ".md", ".pdf", ".docx", ".xlsx"))
+    # .zip and .mov are real TLDs, but "invoice.zip" or "clip.mov" after open
+    # is a file, never a website anyone can register. An explicit https:// link
+    # still opens.
+    local |= domain.lower().endswith((".zip", ".mov"))
     real = domain.rpartition(".")[2].lower() in TLDS
     if not local and real and _DOMAIN.fullmatch(domain) and (not port or port.isdecimal()):
         return "https://" + name

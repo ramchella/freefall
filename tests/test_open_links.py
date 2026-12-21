@@ -139,3 +139,15 @@ def test_wire_opens_without_planner_and_refuses_unknown_scheme():
             await asyncio.wait_for(session.job, 2)
 
     asyncio.run(asyncio.wait_for(run(), 6))
+
+
+def test_a_file_name_with_a_tld_extension_is_never_a_website():
+    # upstream #1816: .zip and .mov are real TLDs, so "open invoice.zip" became
+    # https://invoice.zip, a site anyone can register.
+    for name in ["invoice.zip", "Invoice.ZIP", "clip.mov", "photos.2024.zip"]:
+        assert instant.match(f"open {name}").text == name
+        assert instant.match(f"open {name}.").text == name
+        quoted = instant.match(f'open "{name}"')
+        assert quoted is None or not quoted.text.startswith("https://")
+    assert instant.match("open https://example.zip").text == "https://example.zip"
+    assert instant.match("open claude.ai").text == "https://claude.ai"
