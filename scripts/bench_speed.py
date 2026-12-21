@@ -49,6 +49,7 @@ import array
 import asyncio
 import copy
 import json
+import math
 import os
 import platform
 import random
@@ -822,6 +823,18 @@ def main() -> int:
         help="end of speech only: replay every fixture (plus a fan and a cough) through the energy endpoint",
     )
     args = ap.parse_args()
+    if args.runs < 1:
+        ap.error("--runs must be at least 1")
+    for name in ("timeout", "busy_ms"):
+        value = getattr(args, name)
+        if not math.isfinite(value) or value <= 0:
+            ap.error(f"--{name.replace('_', '-')} must be positive and finite")
+    for name in ("stt_ms", "ttft_ms", "decide_ms", "exec_ms", "render_ms", "ax_ms", "codex_start_ms"):
+        value = getattr(args, name)
+        if not math.isfinite(value) or value < 0:
+            ap.error(f"--{name.replace('_', '-')} must be non-negative and finite")
+    if not 0 <= args.jitter <= 1:
+        ap.error("--jitter must be a fraction between 0 and 1")
     if args.endpoint != "vad":
         try:
             release_samples(args.endpoint)
