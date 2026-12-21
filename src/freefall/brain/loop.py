@@ -1389,6 +1389,7 @@ class Brain:
         mouse = cmd.verb in ("hold", "release") and cmd.args.get("key") == "mouse"
         hold_at = self._hold_points.pop(id(cmd), None) if mouse and cmd.verb == "hold" else None
         held = set(self.gate.held)  # restored if a stop skips this line after finalize
+        typed_before, overflow_before = self.gate.typed_line, self.gate.typed_overflow
         if mouse and cmd.verb == "hold" and hold_at is None:
             # With no known point, a refused release could not move back to
             # where the button went down: refuse the hold instead.
@@ -1447,6 +1448,12 @@ class Brain:
             # client did not fall back to a click or keys at the element's
             # centre (`ax_only`). Check the line the normal way (the decider,
             # and the user if it asks), then send it without the flag.
+            # The first finalize already counted this line; nothing was
+            # typed, so put that bookkeeping back before it is counted again.
+            if held != self.gate.held:
+                self.gate.held.clear()
+                self.gate.held.update(held)
+            self.gate.typed_line, self.gate.typed_overflow = typed_before, overflow_before
             self.print(f"  {cmd.raw}: AX focus failed, checking it the normal way")
             self._log("fast_path_fallback", line=cmd.raw)
             context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
