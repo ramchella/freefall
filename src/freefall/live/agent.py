@@ -28,7 +28,7 @@ from .. import draw
 from ..audio.utterance import confirm_answer, bare_answer, is_stop
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
-from ..instant import PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
+from ..instant import MAX_PAGES, PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
 from ..platforms import resolve_platform
 from ..types import Frame, ToolSpec
 from .base import PER_MINUTE, LiveBackend, LiveEvent, Usage
@@ -153,6 +153,30 @@ RAW_TOLERANCE_PX = 16
 # `click "Reply"`: a target named without its @ (Gemini wrote it after an
 # approval, and the line was refused as "not a command").
 _BARE_TARGET = re.compile(r"""^(click|double click|double|scroll|move|inspect)\s+("[^"]+"|'[^']+')(\s.*)?$""", re.IGNORECASE)
+
+
+_PAGE_COUNT_WORDS = {
+    "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "couple": 2, "few": 3, "several": 3,
+}
+_TO_THE_END = re.compile(r"\b(top|bottom|end|beginning|start|all the way|until|till|keep)\b")
+_PAGE_COUNT = re.compile(r"\b(\d{1,2}|" + "|".join(_PAGE_COUNT_WORDS) + r")\s+(?:of\s+)?(?:more\s+|full\s+|whole\s+)?(?:pages?|screens?|times)\b")
+
+
+def pages_asked(text: str) -> int:
+    """How many whole-page scrolls one spoken request allows: the number it
+    names ("five pages", "3 times"), up to MAX_PAGES for "to the top" or
+    "to the bottom", else one. Never from the model's own count: a misheard
+    "Roll down." got two pages from two scroll_page calls (final sanity run),
+    which moved the next target off screen."""
+    t = " ".join(text.casefold().split())
+    if _TO_THE_END.search(t):
+        return MAX_PAGES
+    m = _PAGE_COUNT.search(t)
+    if m:
+        n = m.group(1)
+        return max(1, min(MAX_PAGES, int(n) if n.isdigit() else _PAGE_COUNT_WORDS[n]))
+    return 1
 
 
 def with_target_ref(line: str) -> str:
@@ -345,6 +369,8 @@ class LiveAgent:
         # (speech turn, text) typed successfully: the same text is never typed twice for one request.
         self._typed_this_request: set[tuple[int, str]] = set()
         self._approval_seg = None  # Segmenter while an announced approval waits
+        self.page_scrolls: tuple[int, int] = (-1, 0)  # (speech turn, whole pages scrolled in it)
+        self.scroll_miss: tuple[int, str | None] = (-1, None)  # (speech turn, scroll target not on screen)
         self._answer_tasks: set[asyncio.Task] = set()
         self.declined_turn: int | None = None
         self.last_page_scroll = float("-inf")
@@ -1170,9 +1196,19 @@ class LiveAgent:
                     continue
                 parts.append(resolved[pos : m.start()])
                 desc = m.group(1) or m.group(2)
+                missed = self.scroll_miss[1] if self.scroll_miss[0] == self.speech_turn else None
+                if verb == "scroll" and missed is not None and (desc or "").casefold() != missed.casefold():
+                    # The named part was not on screen: scrolling other parts
+                    # of the page instead is a guess (final sanity run: after
+                    # "Changelog" was not found, paragraphs were scrolled).
+                    return None, f"{missed!r} is not on screen, so nothing else is scrolled instead. Tell the user."
                 if desc:
                     f = await self._find_target(desc, scroll=verb == "scroll")
                     if f is None:
+                        if verb == "scroll":
+                            self.scroll_miss = (self.speech_turn, desc)
+                            return None, (f"could not find {desc!r} on screen. Tell the user it is not visible; "
+                                          "do not scroll other parts of the page instead.")
                         return None, f"could not find {desc!r} on screen"
                     self._ref(f)
                 else:
@@ -1257,6 +1293,12 @@ class LiveAgent:
                             return {"ok": True, "done": done,
                                     "note": "That text was already typed for this request; it was not typed again."}
                     page_scroll = line in ("scroll up", "scroll down")
+                    if page_scroll and requested_turn == self.speech_turn:
+                        turn, done_pages = self.page_scrolls
+                        if turn == requested_turn and done_pages >= pages_asked(self.user_text):
+                            await self._diagnostic("action_skipped", outcome="pages_already_scrolled")
+                            return {"ok": True, "done": done,
+                                    "note": "The page already scrolled as far as the user asked. Wait for a new request."}
                     if page_scroll:
                         delay = self.last_page_scroll + PAGE_INTERVAL_S - time.monotonic()
                         if delay > 0:
@@ -1305,6 +1347,8 @@ class LiveAgent:
                         self.last_click = (requested_turn, name.casefold()) if name else None
                     if page_scroll and not act_failed(status):
                         self.last_page_scroll = time.monotonic()
+                        turn, done_pages = self.page_scrolls
+                        self.page_scrolls = (requested_turn, (done_pages if turn == requested_turn else 0) + 1)
                     done.append(status)
                     self.last_act_t = self.s.clock.now()
                     if act_failed(status):

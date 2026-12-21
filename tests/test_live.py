@@ -1901,3 +1901,63 @@ def test_a_spoken_yes_reaches_the_approval_when_the_provider_sends_no_words(monk
     answer = asyncio.run(run())
     answer.assert_awaited_once()
     assert answer.await_args.args[0] == "Yes." and answer.await_args.kwargs["path"] == "local_stt"
+
+
+def test_a_page_scroll_request_scrolls_only_the_pages_it_asks_for():
+    """Final sanity run: "Scroll down." heard as "Roll down." got two page-downs
+    from two scroll_page calls; the exact-phrase guard never matched it."""
+    from freefall.live.agent import pages_asked
+
+    assert pages_asked("Roll down.") == 1
+    assert pages_asked("scroll down please") == 1
+    assert pages_asked("Scroll down five pages.") == 5
+    assert pages_asked("scroll down 3 pages") == 3
+    assert pages_asked("go back to the top of the page") == 10
+    assert pages_asked("scroll down a couple of pages") == 2
+    assert pages_asked("two more pages") == 2
+
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        agent._resolve_line = AsyncMock(return_value=("press pagedown", None))
+        sent = []
+
+        async def live_act(lines):
+            sent.append(lines[0])
+            return [f"{lines[0]} (ok)"]
+
+        s.live_act = live_act
+        agent.user_text = "Roll down."
+        first = await agent.tool_scroll_page("down")
+        second = await agent.tool_scroll_page("down")
+        agent.speech_turn += 1
+        agent.user_text = "Scroll down five pages."
+        many = [await agent.tool_scroll_page("down") for _ in range(6)]
+        return first, second, many, sent
+
+    first, second, many, sent = asyncio.run(run())
+    assert first["ok"] and "already scrolled" in second.get("note", "")
+    assert len(sent) == 1 + 5, sent  # one page, then five, never a sixth
+    assert "already scrolled" in many[-1].get("note", "")
+
+
+def test_a_scroll_target_not_on_screen_is_not_replaced_by_another():
+    from freefall.live.resolve import Found
+
+    """Final sanity run: "Changelog" was off screen, and paragraphs were scrolled instead."""
+    async def run():
+        s, _ = local_session()
+        agent = LiveAgent(s, FakeLiveBackend(), Resolver(None, None, s.ring.newest), None)
+        found = {"Paragraph 8": Found(10, 20, "Paragraph 8", "ax", 1.0)}
+        agent._find_target = AsyncMock(side_effect=lambda desc, **kw: found.get(desc))
+        missing = await agent._resolve_line('scroll @"Changelog" 0 300')
+        other = await agent._resolve_line('scroll @"Paragraph 8" 0 300')
+        click = await agent._resolve_line('click @"Paragraph 8"')  # clicks are not scrolls
+        agent.speech_turn += 1  # a new request may scroll anything again
+        later = await agent._resolve_line('scroll @"Paragraph 8" 0 300')
+        return missing, other, click, later
+
+    missing, other, click, later = asyncio.run(run())
+    assert missing[0] is None and "do not scroll other parts" in missing[1]
+    assert other[0] is None and "'Changelog' is not on screen" in other[1]
+    assert click[1] is None and later[1] is None
