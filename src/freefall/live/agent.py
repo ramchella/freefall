@@ -25,7 +25,7 @@ from typing import Any
 from PIL import Image, ImageChops
 
 from .. import draw
-from ..audio.utterance import is_stop
+from ..audio.utterance import confirm_answer, bare_answer, is_stop
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..instant import PAGE_INTERVAL_S, browser_voice_key, is_browser, match as instant_match
@@ -358,7 +358,16 @@ class LiveAgent:
         self.vad_start: float | None = None
         self.text_run: float | None = None
         self.voice_run_t: float | None = None  # first voiced chunk after a pause
-        self._voice_checked = -1  # utterance_no already answered or refused
+        # (utterance_no, text) already answered or refused: a final transcript
+        # and the VAD end of the same words answer once.
+        self._voice_checked: tuple[int, str] | None = None
+        # When the app finished saying the waiting approval out loud
+        # (confirm_announced): (utterance_no, user_text then). Only words
+        # after that text count when the same utterance goes on, and they
+        # began with the microphone's run of speech they came from
+        # (after_ann_run).
+        self.ann: tuple[int, str] | None = None
+        self.after_ann_run: float | None = None
         # Full duplex: the call waiting on the approval, not cancelled by the
         # user starting to talk until their words show whether they answer it.
         self._barge_deferred: str | None = None
@@ -613,8 +622,6 @@ class LiveAgent:
                     self._cancelled_calls.add(cid_str)
                     task.cancel()
         elif ev.kind == "transcript_in":
-            if self.declined_turn is not None and self.speech_turn > self.declined_turn and ev.text.strip():
-                self.declined_turn = None
             fresh = not self.user_text.strip()
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
             if fresh and self.user_text.strip() and self.vad_start is None:
@@ -622,6 +629,24 @@ class LiveAgent:
                 # with the microphone's current run of speech.
                 self.utterance_no += 1
                 self.text_run = self.voice_run_t
+            if (
+                self.after_ann_run is None
+                and self.ann is not None
+                and self.ann[0] == self.utterance_no
+                and self.ann[1].strip()
+                and self.user_text.startswith(self.ann[1])
+                and self.user_text[len(self.ann[1]) :].strip()
+            ):
+                # The first words after the approval was said out loud, in an
+                # utterance that began before it.
+                self.after_ann_run = self.voice_run_t
+            if self.declined_turn is not None and self.speech_turn > self.declined_turn and ev.text.strip():
+                # A new utterance lets the model act again after a decline,
+                # but not a bare "yes" / "ok" just after an approval closed:
+                # it answers nothing (Session.voice_answer says so).
+                just_closed = getattr(s, "just_closed_confirm", None)
+                if not (just_closed is not None and just_closed() is not None and bare_answer(self.user_text)):
+                    self.declined_turn = None
             text = self.user_text.strip().casefold().strip(".!?").strip()
             exact = {
                 "scroll down": "scroll down",
@@ -647,7 +672,13 @@ class LiveAgent:
             await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
             # Some Gemini Live input transcripts are complete punctuated
             # sentences without a finished flag. Never match a partial prefix.
-            answered = await self._voice_answer() if complete and self.user_text.strip() else None
+            # An approval is answered only by a final transcript (or the VAD
+            # end below): "Yes." may go on as "Yes. No wait, don't".
+            # A decline also counts from a complete-looking partial (review): saying
+            # no early is always the safe direction, and some providers send no
+            # final flag or VAD end, so a "no" would otherwise wait for the countdown.
+            early_no = complete and confirm_answer(self.user_text) is False
+            answered = await self._voice_answer() if (ev.final or early_no) and self.user_text.strip() else None
             if self.duplex and ev.final:
                 self._finish_barge(answered)
             if complete and is_stop(self.user_text):
@@ -672,7 +703,7 @@ class LiveAgent:
             if ev.active:
                 self.utterance_no += 1
                 self.vad_start = s.clock.now()
-                self.text_run = None
+                self.text_run = self.after_ann_run = None
                 self.last_utterance = ""
                 self.speech_turn += 1
                 self.target_misses = 0
@@ -709,6 +740,7 @@ class LiveAgent:
                     self.last_utterance = self.user_text.strip()
                 self.user_text = ""
                 self.vad_start = self.text_run = None
+                self.after_ann_run = None
             if self.agent_text.strip():
                 self.trace.append({"t": round(s.clock.now(), 3), "agent": self.agent_text[-200:]})
                 await s.emit("live.transcript", role="agent", text=self.agent_text[-400:], final=True)
@@ -766,26 +798,41 @@ class LiveAgent:
         await s.emit("live.activity", who="agent", active=False, interrupted=True)
         await s.stop()
 
+    def confirm_announced(self) -> None:
+        """The app finished saying the waiting approval out loud. Words of
+        the current utterance said before this never answer it."""
+        self.ann = (self.utterance_no, self.user_text)
+        self.after_ann_run = None
+
     async def _voice_answer(self) -> str | None:
-        """The user's finished utterance while an approval pill waits: a yes
-        or no answers it (Session.voice_answer), once per utterance. It counts
-        only when the utterance began after the pill was requested (the
-        provider's VAD start, else the microphone's run of speech the first
-        words came from) and never when Freefall's own voice was playing at
-        any time since it began."""
+        """The user's finished utterance (a final transcript or VAD end) for
+        the approval pill (Session.voice_answer), once per utterance. Its
+        start is the provider's VAD start, else the microphone's run of
+        speech the first words came from, moved earlier to the microphone's
+        own onset of the same speech. When the utterance began before the app
+        said the line out loud and goes on after it, only the words after
+        count, from the run of speech they came from. Freefall's own voice
+        playing at any time since the start makes a yes not count."""
         answer = getattr(self.s, "voice_answer", None)
-        if answer is None or self._voice_checked == self.utterance_no:
+        text = self.user_text
+        key = (self.utterance_no, " ".join(text.split()))
+        if answer is None or self._voice_checked == key:
             return None
         start = self.vad_start if self.vad_start is not None else self.text_run
         run = self.voice_run_t
         if start is not None and run is not None and start - VAD_LAG_S <= run < start:
             start = run
+        if self.ann is not None and self.ann[0] == self.utterance_no and self.ann[1].strip():
+            if text.startswith(self.ann[1]):
+                text, start = text[len(self.ann[1]) :], self.after_ann_run
+            # Otherwise the provider rewrote the utterance: the whole of it
+            # counts, and it began before the line was said.
         speaking = None
         if start is not None and start < self.voice_out_until + PLAYBACK_SLACK_S:
             speaking = "freefall_speaking"
-        result = await answer(self.user_text, start, self.s.clock.now(), speaking=speaking, path="live")
+        result = await answer(text, start, self.s.clock.now(), speaking=speaking, path="live")
         if result is not None:
-            self._voice_checked = self.utterance_no
+            self._voice_checked = key
             self.trace.append({"t": round(self.s.clock.now(), 3), "voice_approval": result})
         return result
 
@@ -794,7 +841,8 @@ class LiveAgent:
         its approval. A spoken answer settled it; anything else cancels it
         now, as talking over it would have at once."""
         cid, self._barge_deferred = self._barge_deferred, None
-        if cid is None or answered == "answered":
+        # A yes that did not count leaves the pill up for a fresh answer.
+        if cid is None or answered in ("answered", "ignored"):
             return
         task = self._tool_tasks.get(cid)
         if task is not None and not task.done():

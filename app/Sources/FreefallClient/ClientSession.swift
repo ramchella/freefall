@@ -24,6 +24,12 @@ public struct SessionConfig {
     public var confirmCountdown: Double = SessionConfig.defaultConfirmCountdown
     /// Long enough to answer by voice or key without a hand on the mouse.
     public static let defaultConfirmCountdown: Double = 30
+    /// Voice approvals: each approval the pill shows is also said out loud
+    /// with the on-device voice ("Freefall needs your OK: <the line>. Say yes
+    /// or no."), and only then can a spoken yes approve it (the brain checks
+    /// that the speech began after `confirm.announced`). Off by default; the
+    /// app turns it on (tests and freefall-client speak nothing).
+    public var voiceApprovals = false
     public var capture = CaptureOptions()
     /// Private mode with a target app: frames, element tables, AX answers and
     /// the reported frontmost app stay limited to that app.
@@ -215,6 +221,17 @@ public final class ClientSession {
 
     /// Speaks `say` lines and shown answer cards; nil = silent. Replaceable (tests use a fake).
     public var speaker: SpeechEngine? { didSet { refreshSpeakingSource() } }
+    /// Says waiting approvals out loud (voice approvals). Made on first use;
+    /// replaceable (tests use a fake).
+    public var announcer: AnnouncementVoice?
+    /// The approval being said out loud and how many of its lines are still
+    /// to finish; Live voice from the brain is dropped meanwhile.
+    var announcing: (id: String, lines: Int)?
+    /// Approvals this client closed itself, and whether it approved them
+    /// (a brain's later spoken answer for one is a conflict: `confirmResolved`).
+    var closedConfirms: [String: Bool] = [:]
+    /// When the talk keys went down (systemUptime), for input.audio.end's talk_ms.
+    var talkStart: Double?
 
     /// For a drawing at a point: the window under it (the drawing follows it)
     /// and the password fields of the app to check (frames only). Tests
@@ -369,6 +386,7 @@ public final class ClientSession {
     /// Esc twice still stops everything.
     func escapePressed() {
         stopSpeaking(reason: "escape")
+        stopAnnouncing(reason: "escape")
         overlay?.model.clearInk()
         overlay?.drawing.store.clear(byUser: true)
     }
@@ -395,6 +413,13 @@ public final class ClientSession {
         connection.onEvent = { [weak self] in self?.handle($0) }
         connection.onMedia = { [weak self] m in
             guard let self, self.mayTalk, m.kind == .voice else { return }
+            if self.announcing != nil {
+                // Freefall is saying an approval out loud: the model's voice
+                // waits (dropped), so the line is heard alone.
+                self.voiceDropped += m.payload.count
+                if self.voiceDropped == m.payload.count { self.events.trace("speech.live_chunk_dropped", ["why": "confirm_announcement"]) }
+                return
+            }
             guard self.speakLive, !self.stopped else {
                 self.voiceDropped += m.payload.count
                 if self.voiceDropped == m.payload.count {
@@ -451,11 +476,8 @@ public final class ClientSession {
             self?.events.log(line)
             self?.events.trace("overlay.log", ["line": String(line.prefix(160))])
         }
-        overlay?.model.onConfirmDecision = { [weak self] id, decision in self?.events.confirmDecision(id, decision) }
+        wireConfirmations()
         overlay?.model.onNotApproved = { [weak self] line in self?.notApproved(line) }
-        overlay?.model.onConfirm = { [weak self] id, ok in
-            self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
-        }
         overlay?.drawing.store.onEvent = { [weak self] e in
             guard let self, !self.stopped else { return }
             self.send(EventType.drawEvent, e)
@@ -740,6 +762,7 @@ public final class ClientSession {
     /// Push to talk pressed (not Live, which streams continuously).
     public func beginTalk() {
         talk.begin(keeping: config.onDeviceSpeech != nil)
+        talkStart = ProcessInfo.processInfo.systemUptime
     }
 
     /// Push to talk released. Carries the pointer at that moment, so a spoken
@@ -750,7 +773,12 @@ public final class ClientSession {
         spokenSays = []
         spokenAnswers = []
         let p = Displays.pointer
-        send(EventType.inputAudioEnd, ["pointer": ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded())])
+        // How long the talk keys were held: the brain takes a spoken answer
+        // to have begun no later than that.
+        let held = talkStart.map { max(0, (ProcessInfo.processInfo.systemUptime - $0) * 1000).rounded() }
+        talkStart = nil
+        send(EventType.inputAudioEnd, InputAudioEnd(pointer: ClientState.Point(x: Double(p.x).rounded(), y: Double(p.y).rounded()),
+                                                    talkMs: held))
     }
 
     public func taskAction(_ type: String, id: String) { send(type, ["task_id": id]) }
@@ -1166,12 +1194,7 @@ public final class ClientSession {
             guard !takeoverPending else { return }
             if let r = try? env.payload(ConfirmRequest.self) { confirm(r) }
         case EventType.confirmResolved:
-            if let r = try? env.payload(ConfirmResolved.self) {
-                events.trace("client.approval.resolved", ["confirm": String(r.confirm_id.prefix(12)),
-                                                          "approved": String(r.approved), "source": r.source])
-                overlay?.model.resolveConfirm(id: r.confirm_id, approved: r.approved,
-                                              source: BuddyModel.ConfirmSource(rawValue: r.source) ?? .voice)
-            }
+            if let r = try? env.payload(ConfirmResolved.self) { confirmResolved(r) }
         case EventType.inkDraw:
             if let i = try? env.payload(InkDraw.self) { ink(i) }
         case EventType.say:
@@ -1223,12 +1246,16 @@ public final class ClientSession {
                     }
                 }
                 if e.code == "insert" || e.code == "bad_event" { insertPending = false }  // that Insert will not come down
-                if overlay?.model.confirm != nil, Self.keepsApproval(e.code) {
+                if let c = overlay?.model.confirm, Self.keepsApproval(e.code) {
                     // A push to talk problem while an approval waits ("Not
                     // counted", "No speech heard"): the bubble says it and the
                     // pill stays for the answer. Showing it as an error
                     // would leave the waiting state, which declines.
                     overlay?.model.say(CompanionNotice.error(code: e.code, message: e.message).short)
+                    // A spoken yes that did not count: said out loud too,
+                    // then confirm.announced again (the brain counts no yes
+                    // said over this line either).
+                    if e.code == "voice_answer" { announce(id: c.id, e.message) }
                     events.error(e)
                     return
                 }
@@ -1263,7 +1290,7 @@ public final class ClientSession {
     /// Errors that leave a waiting approval pill up: push to talk problems,
     /// which are no answer to it.
     static func keepsApproval(_ code: String) -> Bool {
-        ["audio", "audio_empty", "audio_busy"].contains(code)
+        ["audio", "audio_empty", "audio_busy", "voice_answer"].contains(code)
     }
 
     /// The pill waits the shorter of the brain's countdown and Settings.
@@ -1282,10 +1309,115 @@ public final class ClientSession {
             o.model.requestConfirm(id: r.confirm_id, summary: r.summary,
                                    countdown: Self.confirmWait(requested: r.countdown_s, limit: confirmCountdown),
                                    cmdID: r.cmd_id)
+            announce(id: r.confirm_id, Self.announcement(r.summary))
         } else {
             events.log("Confirmation denied because no confirmation panel is available")
             send(EventType.confirmReply, ConfirmReply(confirmID: r.confirm_id, approved: false))
         }
+    }
+
+    // MARK: - Approvals said out loud
+
+    /// What Freefall says for a waiting approval: a fixed template around the
+    /// brain's own summary of the line (the gate's line and its target),
+    /// never anything a model wrote. A very long line is cut; the pill shows
+    /// all of it.
+    static func announcement(_ summary: String) -> String {
+        var line = summary.split(whereSeparator: \.isNewline).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if line.count > 300 { line = String(line.prefix(300)) + "…, and more on the screen" }
+        return "Freefall needs your OK: \(line). Say yes or no."
+    }
+
+    /// Say `text` for approval `id` (voice approvals on, its pill showing).
+    /// The pill's countdown and Live's voice wait while it plays; once every
+    /// line said for it finished, the brain hears confirm.announced. Stopped
+    /// (Esc, the pill closed): nothing is sent.
+    func announce(id: String, _ text: String) {
+        guard config.voiceApprovals, !stopped, let m = overlay?.model, m.confirm?.id == id else { return }
+        let voice: AnnouncementVoice
+        if let a = announcer {
+            voice = a
+        } else {
+            let s = config.speech
+            voice = SystemAnnouncer(voice: s?.engine == .system ? s?.voice : nil, rate: s?.rate ?? 0.5)
+            announcer = voice
+        }
+        if announcing?.id != id {
+            if let other = announcing?.id { m.holdConfirm(id: other, false) }
+            // The line is heard alone: Live's voice and say lines stop.
+            self.voice.flush(reason: "confirm_announcement")
+            stopSpeaking(reason: "confirm_announcement")
+            announcing = (id, 0)
+        }
+        announcing?.lines += 1
+        m.holdConfirm(id: id, true)
+        events.trace("client.approval.announce", ["confirm": String(id.prefix(12)), "chars": String(text.count)])
+        voice.announce(text) { [weak self] spoken in self?.announced(id: id, spoken: spoken) }
+    }
+
+    func announced(id: String, spoken: Bool) {
+        guard var a = announcing, a.id == id else { return }
+        a.lines -= 1
+        if spoken, a.lines > 0 { announcing = a; return }
+        announcing = nil
+        voiceDropped = 0
+        guard let m = overlay?.model, m.confirm?.id == id else { return }  // closed meanwhile: nothing to answer
+        m.holdConfirm(id: id, false)
+        guard spoken, let c = m.confirm else {
+            events.trace("client.approval.announce_stopped", ["confirm": String(id.prefix(12))])
+            return
+        }
+        let left = c.remaining(at: m.clock())
+        events.trace("client.approval.announced", ["confirm": String(id.prefix(12)), "remaining_s": String(format: "%.1f", left)])
+        send(EventType.confirmAnnounced, ConfirmAnnounced(confirmID: id, remainingS: (left * 10).rounded(.down) / 10))
+    }
+
+    /// The pill's answers go to the brain (confirm.reply), and its closing
+    /// stops the line being said.
+    func wireConfirmations() {
+        overlay?.model.onConfirmDecision = { [weak self] id, decision in
+            guard let self else { return }
+            self.confirmClosed(id: id, approved: decision.hasPrefix("approved"))
+            self.events.confirmDecision(id, decision)
+        }
+        overlay?.model.onConfirm = { [weak self] id, ok in
+            self?.send(EventType.confirmReply, ConfirmReply(confirmID: id, approved: ok))
+        }
+    }
+
+    /// Stop saying an approval out loud (Esc, the pill closed).
+    func stopAnnouncing(reason: String) {
+        guard let a = announcing else { return }
+        events.trace("client.approval.announce_stop", ["confirm": String(a.id.prefix(12)), "reason": reason])
+        announcing = nil
+        voiceDropped = 0
+        overlay?.model.holdConfirm(id: a.id, false)
+        announcer?.stop()
+    }
+
+    /// The pill closed (answered, declined, timed out, left Waiting).
+    func confirmClosed(id: String, approved: Bool) {
+        if announcing?.id == id { stopAnnouncing(reason: "closed") }
+        closedConfirms[id] = approved
+        if closedConfirms.count > 32, let old = closedConfirms.keys.first(where: { $0 != id }) { closedConfirms[old] = nil }
+    }
+
+    /// The brain answered an approval by voice. The pill closes; when this
+    /// client had already declined it (a click on Cancel, its countdown) the
+    /// two answers crossed: the decline stands, so everything stops.
+    func confirmResolved(_ r: ConfirmResolved) {
+        events.trace("client.approval.resolved", ["confirm": String(r.confirm_id.prefix(12)),
+                                                  "approved": String(r.approved), "source": r.source])
+        if r.approved, overlay?.model.confirm?.id != r.confirm_id, closedConfirms[r.confirm_id] == false {
+            events.trace("client.approval.conflict", ["confirm": String(r.confirm_id.prefix(12))])
+            events.log("approval \(r.confirm_id.prefix(12)) declined here but approved by voice on the brain: stopping")
+            userStop()
+            overlay?.model.say("Stopped: that approval had closed.")
+            return
+        }
+        overlay?.model.resolveConfirm(id: r.confirm_id, approved: r.approved,
+                                      source: BuddyModel.ConfirmSource(rawValue: r.source) ?? .voice)
     }
 
     func ink(_ i: InkDraw) {

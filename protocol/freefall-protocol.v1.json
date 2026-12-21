@@ -72,7 +72,7 @@
       "properties": {
         "type": {"enum": [
           "session.create", "input.text.append", "input.audio.end", "computer.command.results", "computer.input.nack",
-          "task.activate", "task.dismiss", "task.finish", "confirm.reply", "client.state", "media.frame.meta",
+          "task.activate", "task.dismiss", "task.finish", "confirm.reply", "confirm.announced", "client.state", "media.frame.meta",
           "live.start", "live.stop", "ax.result", "ax.elements", "memory.set", "answer.insert", "draw.event", "routines.set",
           "handsfree.set",
           "session.created", "computer.label.updated", "computer.commands", "computer.safety.started",
@@ -87,11 +87,12 @@
       "allOf": [
         {"if": {"properties": {"type": {"const": "session.create"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/SessionCreate"}}}},
         {"if": {"properties": {"type": {"const": "input.text.append"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputTextAppend"}}}},
-        {"if": {"properties": {"type": {"const": "input.audio.end"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/Empty"}}}},
+        {"if": {"properties": {"type": {"const": "input.audio.end"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputAudioEnd"}}}},
         {"if": {"properties": {"type": {"const": "computer.command.results"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/CommandResults"}}}},
         {"if": {"properties": {"type": {"const": "computer.input.nack"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputNack"}}}},
         {"if": {"properties": {"type": {"enum": ["task.activate", "task.dismiss", "task.finish"]}}}, "then": {"properties": {"data": {"$ref": "#/$defs/TaskAction"}}}},
         {"if": {"properties": {"type": {"const": "confirm.reply"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ConfirmReply"}}}},
+        {"if": {"properties": {"type": {"const": "confirm.announced"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ConfirmAnnounced"}}}},
         {"if": {"properties": {"type": {"const": "client.state"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/ClientState"}}}},
         {"if": {"properties": {"type": {"const": "media.frame.meta"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/FrameMeta"}}}},
         {"if": {"properties": {"type": {"const": "live.start"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/LiveStart"}}}},
@@ -127,9 +128,20 @@
       "required": ["type", "id", "session", "ts", "data"]
     },
     "Empty": {
-      "x-events": ["input.audio.end", "live.stop"], "x-direction": "client-to-brain",
+      "x-events": ["live.stop"], "x-direction": "client-to-brain",
       "type": "object", "additionalProperties": false, "properties": {},
       "examples": [{}]
+    },
+    "InputAudioEnd": {
+      "x-events": ["input.audio.end"], "x-direction": "client-to-brain", "x-swift": "InputAudioEnd",
+      "description": "Push to talk released. pointer: where the pointer was then, in global points (a spoken click lands there). talk_ms: how long the talk keys were held; the brain takes the speech to have begun no later than that long before this event arrived, for a spoken answer to an approval. Without it, it uses the first PCM's arrival less a margin.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "pointer": {"type": "object", "required": ["x", "y"], "additionalProperties": false,
+                    "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
+        "talk_ms": {"type": "number", "minimum": 0}
+      },
+      "examples": [{}, {"pointer": {"x": 600, "y": 400}, "talk_ms": 850}]
     },
     "Rect": {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4},
     "Size": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
@@ -473,9 +485,16 @@
       },
       "examples": [{"confirm_id": "0004", "cmd_id": "0004", "summary": "press return (send)", "countdown_s": 60}]
     },
+    "ConfirmAnnounced": {
+      "x-events": ["confirm.announced"], "x-direction": "client-to-brain", "x-swift": "ConfirmAnnounced",
+      "description": "The app finished saying the waiting confirm.request out loud with its own on-device voice, from the request's summary only (\"Freefall needs your OK: <summary>. Say yes or no.\"), and again after each \"Not counted\" line it speaks. The brain stamps it on arrival. A spoken yes approves only after this, and only speech that began at least 0.3 s after it counts. remaining_s: seconds left on the app's own countdown, after which the app declines (confirm.reply approved false); a spoken yes in the last second of it does not count.",
+      "type": "object", "required": ["confirm_id"], "additionalProperties": false,
+      "properties": {"confirm_id": {"type": "string"}, "remaining_s": {"type": "number", "minimum": 0}},
+      "examples": [{"confirm_id": "0004", "remaining_s": 9.5}]
+    },
     "ConfirmResolved": {
       "x-events": ["confirm.resolved"], "x-direction": "brain-to-client", "x-swift": "ConfirmResolved",
-      "description": "The brain answered a waiting confirm.request itself: the user said yes or no out loud (source \"voice\") after the pill appeared, while Freefall was not speaking. The client closes that pill without sending confirm.reply, says how it was answered, and takes back its preview when declined. A client that does not know this event can ignore it: a later confirm.reply for the same id changes nothing.",
+      "description": "The brain answered a waiting confirm.request itself: the user said no out loud, or yes after the app said the line out loud (confirm.announced) while Freefall was not speaking (source \"voice\"). The first answer wins: a confirm.reply the brain got earlier settles it instead, and one that comes later changes nothing. The client closes that pill without sending confirm.reply, says how it was answered, and takes back its preview when declined. A client that does not know this event can ignore it: a later confirm.reply for the same id changes nothing.",
       "type": "object", "required": ["confirm_id", "approved", "source"], "additionalProperties": false,
       "properties": {
         "confirm_id": {"type": "string"},

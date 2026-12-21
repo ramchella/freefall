@@ -141,6 +141,25 @@ pub struct ConfirmReply {
     pub approved: bool,
 }
 
+/// The app finished saying a waiting confirmation out loud.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmAnnounced {
+    pub confirm_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remaining_s: Option<f64>,
+}
+
+/// Push to talk released: the pointer then, and how long the keys were held.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct InputAudioEnd {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<Point>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk_ms: Option<f64>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Point {
@@ -387,6 +406,7 @@ pub enum ClientEvent {
     TaskDismiss(TaskAction),
     TaskFinish(TaskAction),
     ConfirmReply(ConfirmReply),
+    ConfirmAnnounced(ConfirmAnnounced),
     ClientState(ClientState),
     FrameMeta(FrameMeta),
     LiveStart(LiveStart),
@@ -419,13 +439,14 @@ impl ClientEvent {
         Ok(match kind {
             ev::SESSION_CREATE => ClientEvent::SessionCreate(d(kind, data)?),
             ev::INPUT_TEXT_APPEND => ClientEvent::InputTextAppend(d(kind, data)?),
-            ev::INPUT_AUDIO_END => d::<Empty>(kind, data).map(|_| ClientEvent::InputAudioEnd)?,
+            ev::INPUT_AUDIO_END => d::<InputAudioEnd>(kind, data).map(|_| ClientEvent::InputAudioEnd)?,
             ev::COMMAND_RESULTS => ClientEvent::CommandResults(d(kind, data)?),
             ev::INPUT_NACK => ClientEvent::InputNack(d(kind, data)?),
             ev::TASK_ACTIVATE => ClientEvent::TaskActivate(d(kind, data)?),
             ev::TASK_DISMISS => ClientEvent::TaskDismiss(d(kind, data)?),
             ev::TASK_FINISH => ClientEvent::TaskFinish(d(kind, data)?),
             ev::CONFIRM_REPLY => ClientEvent::ConfirmReply(d(kind, data)?),
+            ev::CONFIRM_ANNOUNCED => ClientEvent::ConfirmAnnounced(d(kind, data)?),
             ev::CLIENT_STATE => ClientEvent::ClientState(d(kind, data)?),
             ev::FRAME_META => ClientEvent::FrameMeta(d(kind, data)?),
             ev::LIVE_START => ClientEvent::LiveStart(d(kind, data)?),
@@ -454,6 +475,7 @@ impl ClientEvent {
             ClientEvent::TaskDismiss(_) => ev::TASK_DISMISS,
             ClientEvent::TaskFinish(_) => ev::TASK_FINISH,
             ClientEvent::ConfirmReply(_) => ev::CONFIRM_REPLY,
+            ClientEvent::ConfirmAnnounced(_) => ev::CONFIRM_ANNOUNCED,
             ClientEvent::ClientState(_) => ev::CLIENT_STATE,
             ClientEvent::FrameMeta(_) => ev::FRAME_META,
             ClientEvent::LiveStart(_) => ev::LIVE_START,

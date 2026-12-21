@@ -130,7 +130,7 @@ async def handsfree_session(stt="parakeet:v3", provider=None):
 def record_listen(session):
     heard = []
 
-    async def listen(pcm, early=None, transcript=None, diag_turn=None, handsfree=False):
+    async def listen(pcm, early=None, transcript=None, diag_turn=None, handsfree=False, span=None):
         heard.append((len(pcm), handsfree, session.request_pointer))
 
     session.listen = listen
@@ -318,7 +318,7 @@ def test_escape_drops_what_was_queued():
         release = asyncio.Event()
         heard = []
 
-        async def listen(pcm, early=None, transcript=None, diag_turn=None, handsfree=False):
+        async def listen(pcm, early=None, transcript=None, diag_turn=None, handsfree=False, span=None):
             heard.append(len(pcm))
             await release.wait()
 

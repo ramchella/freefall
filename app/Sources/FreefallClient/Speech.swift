@@ -302,3 +302,45 @@ public final class OpenAISpeech: SpeechEngine {
         }
     }
 }
+
+// MARK: - Approvals said out loud
+
+/// Says a waiting approval out loud (voice approvals), with the on-device
+/// voice whatever Settings > Voice says: before a spoken "yes" can count, the
+/// user must have heard from Freefall itself, not from a model, exactly which
+/// line it approves.
+public protocol AnnouncementVoice: AnyObject {
+    /// Queue `text`; `done(true)` once it was spoken to the end,
+    /// `done(false)` when it was stopped first. Called on the main queue.
+    func announce(_ text: String, done: @escaping (Bool) -> Void)
+    /// Stop now and drop everything queued (each queued line gets done(false)).
+    func stop()
+}
+
+public final class SystemAnnouncer: NSObject, AnnouncementVoice, AVSpeechSynthesizerDelegate {
+    let synth = AVSpeechSynthesizer()
+    let line: SystemSpeech
+    private var waiting: [ObjectIdentifier: (Bool) -> Void] = [:]
+
+    public init(voice: String? = nil, rate: Double = 0.5) {
+        line = SystemSpeech(voice: voice, rate: rate)
+        super.init()
+        synth.delegate = self
+    }
+
+    public func announce(_ text: String, done: @escaping (Bool) -> Void) {
+        guard let u = line.utterance(text) else { done(false); return }
+        waiting[ObjectIdentifier(u)] = done
+        synth.speak(u)
+    }
+
+    public func stop() { synth.stopSpeaking(at: .immediate) }
+
+    private func finish(_ u: AVSpeechUtterance, _ spoken: Bool) {
+        let id = ObjectIdentifier(u)
+        DispatchQueue.main.async { [weak self] in self?.waiting.removeValue(forKey: id)?(spoken) }
+    }
+
+    public func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finish(u, true) }
+    public func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { finish(u, false) }
+}

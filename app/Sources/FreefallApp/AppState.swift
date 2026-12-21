@@ -939,6 +939,8 @@ final class AppState: ObservableObject {
         cfg.targetApp = captureMode == .app ? sharedApp : nil  // Private mode: input and capture stay in that app
         cfg.confirmations = true
         cfg.confirmCountdown = Double(countdown)
+        // Each approval is said out loud, so a spoken yes can answer it.
+        cfg.voiceApprovals = !quietSessions
         cfg.captureEnabled = disclosureAccepted
         cfg.pointerTolerance = pointerTolerance
         cfg.capture.includeOwnWindows = letModelSeeFreefall

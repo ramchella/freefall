@@ -12,6 +12,8 @@ public enum EventType {
     public static let taskDismiss = "task.dismiss"
     public static let taskFinish = "task.finish"
     public static let confirmReply = "confirm.reply"
+    /// The app finished saying a waiting confirmation out loud (voice approvals).
+    public static let confirmAnnounced = "confirm.announced"
     public static let clientState = "client.state"
     public static let mediaFrameMeta = "media.frame.meta"
     public static let liveStart = "live.start"
@@ -439,6 +441,29 @@ public struct ConfirmReply: Codable, Equatable, Sendable {
     public init(confirmID: String, approved: Bool) {
         self.confirm_id = confirmID
         self.approved = approved
+    }
+}
+
+/// The app finished saying confirmation `confirm_id` out loud with its own
+/// voice; only a spoken yes that began after this can approve it.
+/// `remaining_s`: seconds left on the pill's own countdown.
+public struct ConfirmAnnounced: Codable, Equatable, Sendable {
+    public var confirm_id: String
+    public var remaining_s: Double?
+    public init(confirmID: String, remainingS: Double?) {
+        self.confirm_id = confirmID
+        self.remaining_s = remainingS
+    }
+}
+
+/// Push to talk released: the pointer then (a spoken click lands there) and
+/// how long the talk keys were held (when a spoken answer began).
+public struct InputAudioEnd: Codable, Equatable, Sendable {
+    public var pointer: ClientState.Point?
+    public var talk_ms: Double?
+    public init(pointer: ClientState.Point?, talkMs: Double?) {
+        self.pointer = pointer
+        self.talk_ms = talkMs
     }
 }
 

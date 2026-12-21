@@ -59,11 +59,21 @@ on one side and not here fails the tests.
   that draws clears its drawings on one Esc and says so (`draw.event` cleared).
 - Drawings never post input and are never drawn over a password field.
 - A client without UI denies every `confirm.request`.
-- A spoken answer can settle a waiting `confirm.request`: a whole utterance that
-  is only "yes" or "no" (push to talk or Live) that began after the request was
-  sent, while Freefall was not speaking. The brain resolves it like a
-  `confirm.reply` and sends `confirm.resolved` (source `voice`) so the client
-  closes its pill without replying. Typed text never answers one.
+- A spoken answer can settle a waiting `confirm.request`. A whole utterance
+  that is only "no" (or "cancel", "stop") always declines it. One that is only
+  "yes" approves it only when the client said the line out loud itself first,
+  from the request's `summary` alone ("Freefall needs your OK: <summary>. Say
+  yes or no.", on-device voice, Live voice paused) and sent `confirm.announced`
+  when that finished; the speech must begin at least 0.3 s after it arrived
+  (push to talk: the talk keys' `talk_ms` in `input.audio.end`; Live: a final
+  transcript or VAD end, never a partial), while Freefall was not speaking and
+  not in the last second of the client's countdown. Anything else is "Not
+  counted, say it again after the question." The brain resolves it like a
+  `confirm.reply` (the first answer wins; a later one is logged and changes
+  nothing) and sends `confirm.resolved` (source `voice`) so the client closes
+  its pill without replying. For 5 s after an approval closes, a bare "yes",
+  "no" or "ok" answers nothing and starts no task ("No question is waiting.").
+  Typed text never answers one.
 - The brain listens on loopback only unless the user opts into a remote brain.
 
 ## Saved routines

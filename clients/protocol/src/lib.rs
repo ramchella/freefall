@@ -26,6 +26,9 @@ pub mod ev {
     pub const TASK_DISMISS: &str = "task.dismiss";
     pub const TASK_FINISH: &str = "task.finish";
     pub const CONFIRM_REPLY: &str = "confirm.reply";
+    /// The app said a waiting confirmation out loud (voice approvals). This
+    /// client shows no pill and speaks none, so it never sends it.
+    pub const CONFIRM_ANNOUNCED: &str = "confirm.announced";
     pub const CLIENT_STATE: &str = "client.state";
     pub const FRAME_META: &str = "media.frame.meta";
     pub const LIVE_START: &str = "live.start";
@@ -74,6 +77,7 @@ pub const CLIENT_TO_BRAIN: [&str; 20] = [
     ev::TASK_DISMISS,
     ev::TASK_FINISH,
     ev::CONFIRM_REPLY,
+    ev::CONFIRM_ANNOUNCED,
     ev::CLIENT_STATE,
     ev::FRAME_META,
     ev::LIVE_START,

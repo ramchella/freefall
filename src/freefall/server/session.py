@@ -22,7 +22,7 @@ from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.early import EarlyTranscriber, early_enabled
 from ..audio.handsfree import ECHO_TAIL_S, Segmenter
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
-from ..audio.utterance import clean_transcript, confirm_answer, heard_speech, is_stop
+from ..audio.utterance import bare_answer, clean_transcript, confirm_answer, heard_speech, is_stop
 from ..brain import BrainConfig, RunResult
 from ..brain.loop import FOCUS_REPEAT_STUCK, REFUSED_STUCK
 from ..brain.prompt import BACKGROUND_HINT
@@ -65,18 +65,38 @@ SAY_LEAD_S = 0.5
 SAY_CHARS_PER_S = 12.0
 VOICE_SLACK_S = 1.0
 SAYS_KEPT = 8
+# A spoken yes counts only when the app said the line out loud first
+# (confirm.announced) and the speech began this long after that ended.
+ANSWER_AFTER_S = 0.3
+# Push to talk without the client's talk-key time: the speech may have begun
+# this long before its first PCM arrived.
+PCM_START_MARGIN_S = 0.3
+# A spoken yes this close to the end of the app's own countdown does not
+# count: the app may already have declined it on its way here.
+CLIENT_DEADLINE_MARGIN_S = 1.0
+# For this long after an approval closed, a bare "yes" / "no" / "ok" answers
+# nothing and starts no task (the user answered a question that is gone).
+AFTER_CONFIRM_S = 5.0
+CONFIRMS_KEPT = 16
+NOT_COUNTED = "Not counted, say it again after the question."
+NO_QUESTION = "No question is waiting."
 
 
 class ConfirmWait:
     """A confirm.request the user has not answered yet. `sent_t` (session
-    clock) is taken before the request is sent: only speech that began after
-    it can answer it, so nothing said before the pill appeared approves it.
-    `task`: the asyncio task waiting on the answer."""
+    clock) is taken before the request is sent. `announced_t`: when the app
+    said that it had finished speaking the line out loud (confirm.announced,
+    stamped on arrival here, so never earlier than it really ended); only
+    speech that began after it can approve by voice. `client_deadline`: when
+    the app's own pill declines it by itself. `task`: the asyncio task
+    waiting on the answer."""
 
-    __slots__ = ("key", "sent_t", "cmd_id", "task")
+    __slots__ = ("key", "sent_t", "cmd_id", "task", "announced_t", "client_deadline")
 
     def __init__(self, key, sent_t, cmd_id, task):
         self.key, self.sent_t, self.cmd_id, self.task = key, sent_t, cmd_id, task
+        self.announced_t = None
+        self.client_deadline = None
 
 
 class LiveStartError(ValueError):
@@ -331,6 +351,11 @@ class Session:
         self.talk_span = None
         # The confirm.request waiting for the user (ConfirmWait), or None.
         self.confirming = None
+        # Approvals that closed: confirm_id -> (session clock, how, by whom),
+        # newest last. How: approved, declined, expired (no answer in time),
+        # withdrawn (the act was stopped). By: voice, client, or None.
+        self.confirms_closed: dict[str, tuple[float, str, str | None]] = {}
+        self.confirm_by: dict[str, str] = {}
         # (start, estimated end) of the newest `say` lines the client may speak.
         self.says: deque[tuple[float, float]] = deque(maxlen=SAYS_KEPT)
         # Push to talk ran past MAX_TALK_S: the rest is dropped and input.audio.end says so.
@@ -508,6 +533,7 @@ class Session:
             # Taken before the pill can show: speech must begin after this.
             self.confirming = ConfirmWait(key, self.clock.now(), data.get("cmd_id"), asyncio.current_task())
         outcome = "cancelled"
+        value = None
         try:
             await self.emit(kind, **data)
             async with asyncio.timeout(timeout):
@@ -519,19 +545,81 @@ class Session:
             return None
         finally:
             self.pending.pop(key, None)
-            if self.confirming is not None and self.confirming.key == key:
-                self.confirming = None
+            if kind == "confirm.request":
+                if self.confirming is not None and self.confirming.key == key:
+                    self.confirming = None
+                how = {"answered": "approved" if value is True else "declined", "timeout": "expired"}.get(
+                    outcome, "withdrawn"
+                )
+                self.confirms_closed[key] = (self.clock.now(), how, self.confirm_by.pop(key, None))
+                while len(self.confirms_closed) > CONFIRMS_KEPT:
+                    self.confirms_closed.pop(next(iter(self.confirms_closed)))
             self.diag.request_finished(key, outcome)
 
-    def voice_answer_refusal(self, c, started, ended, speaking):
-        """Why a spoken yes or no cannot answer the waiting approval `c`, or None."""
+    def voice_answer_refusal(self, c, started, ended, speaking, now):
+        """Why a spoken yes cannot approve the waiting approval `c`, or None.
+        A spoken no is never refused."""
+        if c.announced_t is None:
+            # Nothing Freefall controls said the line out loud: the user may
+            # only have heard the model, which can name something else.
+            return "not_announced"
         if started is None or ended is None:
             return "speech_start_unknown"
-        if started <= c.sent_t:
-            return "began_before_the_approval"  # said before the pill appeared
+        if started < c.announced_t + ANSWER_AFTER_S:
+            return "began_before_the_question_ended"
         if speaking:
             return speaking
+        if c.client_deadline is not None and now > c.client_deadline - CLIENT_DEADLINE_MARGIN_S:
+            return "pill_closing"  # the app may have declined it already
         return None
+
+    def answer_confirm(self, key, approved, by):
+        """The one way an approval is answered: the first answer wins. Returns
+        False (and records it) when `key` is not waiting any more, so a later
+        answer, a click or a voice, changes nothing."""
+        future = self.pending.get(key)
+        if future is None or future.done():
+            closed = self.confirms_closed.get(key) if isinstance(key, str) else None
+            if closed is not None:
+                log(f"approval: {by} {'yes' if approved else 'no'} for {key[:8]} after it closed ({closed[1]})")
+                self.diag.ev("approval.answer_late", confirm=key, approved=approved, by=by, closed=closed[1],
+                             closed_by=closed[2], after_ms=round((self.clock.now() - closed[0]) * 1000))
+            return False
+        if self.confirming is not None and self.confirming.key == key:
+            self.confirm_by[key] = by
+        self.resolve(key, approved)
+        return True
+
+    def confirm_announced(self, d):
+        """confirm.announced: the app finished saying the waiting line out
+        loud. Stamped on arrival (never earlier than it really ended)."""
+        key = d.get("confirm_id")
+        remaining = d.get("remaining_s")
+        if remaining is not None and (
+            isinstance(remaining, bool) or not isinstance(remaining, (int, float)) or not math.isfinite(remaining)
+        ):
+            raise ValueError("invalid remaining_s")
+        c = self.confirming
+        if not isinstance(key, str) or c is None or c.key != key or key not in self.pending:
+            self.diag.ev("approval.announced_late", confirm=key)
+            return
+        now = self.clock.now()
+        c.announced_t = now
+        if remaining is not None:
+            c.client_deadline = now + max(0.0, float(remaining))
+        live = getattr(self, "live", None)
+        if live is not None and hasattr(live, "confirm_announced"):
+            live.confirm_announced()
+        self.diag.ev("approval.announced", act=c.cmd_id, confirm=key, remaining_s=remaining)
+
+    def just_closed_confirm(self):
+        """(confirm_id, (t, how, by)) of an approval that closed under
+        AFTER_CONFIRM_S ago while none waits now, else None."""
+        if self.confirming is not None or not self.confirms_closed:
+            return None
+        key = next(reversed(self.confirms_closed))
+        closed = self.confirms_closed[key]
+        return (key, closed) if self.clock.now() - closed[0] < AFTER_CONFIRM_S else None
 
     def say_overlap(self, started, ended):
         """'freefall_speaking' when a say line the app may speak was playing
@@ -550,31 +638,53 @@ class Session:
         return None
 
     async def voice_answer(self, text, started, ended, *, speaking=None, path):
-        """A spoken utterance while an approval waits. Returns None when it is
-        not an answer or nothing waits (the caller handles it as before),
-        "answered" when it approved or declined the pill, "ignored" when it
-        was a yes or no that does not count: it began before the pill
-        appeared, its start is unknown, or Freefall was speaking (`speaking`:
-        why, from the caller, which knows its own voice output).
+        """A spoken utterance, for the approval pill. Returns None when it is
+        not an answer and nothing just closed (the caller handles it as
+        before); "answered" when it approved or declined the pill; "ignored"
+        when it was a yes that does not count; "stale" when it was a bare
+        reply word ("yes", "ok") just after an approval closed, which answers
+        nothing and starts no task.
 
-        The answer takes the same path as a click (the brain's pending future
-        for confirm_id), is recorded (approval.reply, source voice) and the
-        app is told (confirm.resolved) so the pill closes and says so. Typed
-        text never comes here: only the user's own voice answers by voice."""
+        A spoken no (or stop) always declines. A spoken yes approves only when
+        the app said the line out loud first (confirm.announced), the speech
+        began ANSWER_AFTER_S after that ended, Freefall was not speaking
+        (`speaking`: why, from the caller, which knows its own voice output)
+        and the app's countdown is not about to decline it. The answer takes
+        the same path as a click (answer_confirm, first answer wins), is
+        recorded (approval.reply, source voice) and the app is told
+        (confirm.resolved). Typed text never comes here."""
         answer = confirm_answer(text)
         c = self.confirming
         future = self.pending.get(c.key) if c is not None else None
-        if answer is None or future is None or future.done():
+        if future is None or future.done():
+            closed = self.just_closed_confirm()
+            if closed is None or not bare_answer(text) or is_stop(text):
+                return None
+            key, (t, how, by) = closed
+            log(f"approval: spoken answer after {key[:8]} closed ({how}): no question is waiting")
+            self.diag.ev("approval.voice_late", confirm=key, approved=answer, closed=how, closed_by=by, path=path,
+                         after_ms=round((self.clock.now() - t) * 1000))
+            await self.emit("say", text=NO_QUESTION)
+            return "stale"
+        if answer is None:
             return None
-        why = self.voice_answer_refusal(c, started, ended, speaking)
+        now = self.clock.now()
+        why = None if answer is False else self.voice_answer_refusal(c, started, ended, speaking, now)
         if why is not None:
-            log(f"approval: spoken {'yes' if answer else 'no'} not counted ({why})")
-            self.diag.ev("approval.voice_ignored", act=c.cmd_id, confirm=c.key, approved=answer, why=why, path=path)
+            log(f"approval: spoken yes not counted ({why})")
+            self.diag.ev("approval.voice_ignored", act=c.cmd_id, confirm=c.key, approved=answer, why=why, path=path,
+                         since_announced_ms=None if c.announced_t is None else round((now - c.announced_t) * 1000))
+            if c.announced_t is not None:
+                # The app says NOT_COUNTED out loud, then confirm.announced
+                # again: a yes said over that line does not count either.
+                c.announced_t = None
+            await self.emit("error", code="voice_answer", message=NOT_COUNTED)
             return "ignored"
         waited = self.diag._waited(c.key)
         # Resolved before anything is sent: a click that arrives while the
         # event goes out finds the approval answered and changes nothing.
-        self.resolve(c.key, answer)
+        if not self.answer_confirm(c.key, answer, "voice"):
+            return None
         log(f"approval: {'approved' if answer else 'declined'} by voice ({path})")
         self.diag.ev("approval.reply", act=c.cmd_id, confirm=c.key, approved=answer, source="voice", path=path,
                      waited_ms=waited)
@@ -879,9 +989,9 @@ class Session:
             answered = await self.voice_answer(
                 text, started, ended, speaking=self.say_overlap(started, ended), path="push_to_talk"
             )
-            if answered == "ignored" and not is_stop(text):
-                # Never a new task named "yes": the pill stays for a fresh answer.
-                await self.emit("error", code="audio", message="Not counted. Say it again now.")
+            if answered in ("ignored", "stale"):
+                # Never a new task named "yes": a refused yes leaves the pill
+                # up for a fresh answer; after one closed it answers nothing.
                 return
             if answered == "answered" and not is_stop(text):
                 return
@@ -1093,6 +1203,14 @@ class Session:
                 # its capture time is known (_settle, ring.shows_after).
                 self.ring.notify()
             case "input.audio.end":
+                talk_ms = d.get("talk_ms")
+                if talk_ms is not None and (
+                    isinstance(talk_ms, bool)
+                    or not isinstance(talk_ms, (int, float))
+                    or not math.isfinite(talk_ms)
+                    or talk_ms < 0
+                ):
+                    raise ValueError("invalid talk_ms")
                 if self.audio_overflow:
                     self.audio_overflow = False
                     self.drop_audio()
@@ -1122,9 +1240,13 @@ class Session:
                 length = len(self.audio) / 2 / 24000
                 # The earliest the speech can have begun: its first PCM, or
                 # the release less the recording's length (a client that sends
-                # it all at the end).
+                # it all at the end), and the talk keys going down when the
+                # app says how long they were held. Without that, the speech
+                # may have begun a little before its first PCM got here.
                 first = self.audio_first_t if self.audio_first_t is not None else now - length
-                self.talk_span = (min(first, now - length), now)
+                first = min(first, now - length)
+                start = min(first, now - talk_ms / 1000) if talk_ms is not None else first - PCM_START_MARGIN_S
+                self.talk_span = (start, now)
                 self.audio_first_t = None
                 self.transcription = asyncio.create_task(
                     self.listen(bytes(self.audio), early, diag_turn=self.diag.turn, span=self.talk_span)
@@ -1197,7 +1319,11 @@ class Session:
                         self.resolve(current, r)
             case "confirm.reply":
                 if d["confirm_id"] != getattr(self, "cmd_id", None):
-                    self.resolve(d["confirm_id"], d["approved"] is True)
+                    # The first answer wins: a reply for an approval a spoken
+                    # answer already settled (or that closed) changes nothing.
+                    self.answer_confirm(d["confirm_id"], d["approved"] is True, "client")
+            case "confirm.announced":
+                self.confirm_announced(d)
             case "computer.input.nack":
                 await self.stop(why="client_input_" + str(d.get("scope")))
                 if d.get("scope") == "escape":

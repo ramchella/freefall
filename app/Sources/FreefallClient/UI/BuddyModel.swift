@@ -61,8 +61,10 @@ public final class BuddyModel: ObservableObject {
         /// The line the brain asks about (`ConfirmRequest.cmd_id`): a
         /// `computer.safety.finished` withdrawing it withdraws the question.
         public var cmdID: String?
+        /// While Freefall says the line out loud, the countdown waits.
+        public var heldStart: Double?
         public func remaining(at time: Double) -> Double {
-            let paused = pausedFor + (hoverStart.map { time - $0 } ?? 0)
+            let paused = pausedFor + (hoverStart.map { time - $0 } ?? 0) + (heldStart.map { time - $0 } ?? 0)
             return max(0, total - (time - start - paused))
         }
     }
@@ -305,6 +307,16 @@ public final class BuddyModel: ObservableObject {
         bubble = Bubble(text: line, style: .say, start: Self.now)  // fades like a say line, never spoken
         onShown?("confirm.resolved", line)
         Announcer.shared.announce(line)
+    }
+
+    /// Freefall is saying confirmation `id` out loud: its countdown waits
+    /// until it is done, so the time to answer starts once it was heard.
+    public func holdConfirm(id: String, _ on: Bool) {
+        guard var c = confirm, c.id == id else { return }
+        let t = clock()
+        if on, c.heldStart == nil { c.heldStart = t }
+        if !on, let h = c.heldStart { c.pausedFor += t - h; c.heldStart = nil }
+        confirm = c
     }
 
     public func hoverConfirm(_ inside: Bool) {

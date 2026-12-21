@@ -13,6 +13,10 @@
                             "stop"), None for anything else: while an approval
                             waits, the session answers it with this
                             (Session.voice_answer)
+  bare_answer(text)         True for any short reply word with nothing to
+                            do on its own ("yes", "no", "ok", "sure"): just
+                            after an approval closed, the session ignores it
+                            instead of starting a task named "yes"
 
 Stop words and answers are whole utterances only, so "stop the timer" stays a
 task and "yes, and then open Mail" is not an answer.
@@ -201,18 +205,50 @@ _ANSWER_LEAD = re.compile(rf"^(?:(?:{_FILLER})\s+)+")
 _ANSWER_TRAIL = re.compile(rf"(?:\s+(?:{_FILLER}))+$")
 
 
-def confirm_answer(text: str) -> bool | None:
-    """True: the whole utterance approves ("yes", "go ahead", "ok, do it").
-    False: it declines ("no", "nope", "don't", or any stop word: "stop",
-    "cancel", "arrête"). None: anything else, which is not an answer."""
+# Reply words that mean nothing on their own: after an approval closed they
+# answer nothing (Session.voice_answer), and are never a task.
+_BARE_WORDS = {
+    "ok",
+    "okay",
+    "ok then",
+    "okay then",
+    "alright",
+    "all right",
+    "fine",
+    "right",
+    "correct",
+    "sure thing",
+    "of course",
+    "thanks",
+    "thank you",
+}
+_BARE_WORDS = {_norm(w) for w in _BARE_WORDS}
+
+
+def _answer_core(text: str) -> str:
+    """The utterance without fillers around it, a repeat ("yes yes") as one word."""
     s = _norm(clean_transcript(text))
     s = _ANSWER_TRAIL.sub("", _ANSWER_LEAD.sub("", s)).strip()
-    if not s:
-        return None
     # "yes yes", "no, no, no"
     parts = s.split()
     if len(parts) in (2, 3) and len(set(parts)) == 1:
         s = parts[0]
+    return s
+
+
+def bare_answer(text: str) -> bool:
+    """True when the whole utterance is only a reply word: an answer
+    (confirm_answer) or an acknowledgement ("ok", "sure thing", "thanks")."""
+    return confirm_answer(text) is not None or _answer_core(text) in _BARE_WORDS
+
+
+def confirm_answer(text: str) -> bool | None:
+    """True: the whole utterance approves ("yes", "go ahead", "ok, do it").
+    False: it declines ("no", "nope", "don't", or any stop word: "stop",
+    "cancel", "arrête"). None: anything else, which is not an answer."""
+    s = _answer_core(text)
+    if not s:
+        return None
     if s in _APPROVE_WORDS:
         return True
     if s in _DECLINE_WORDS or is_stop(text):
