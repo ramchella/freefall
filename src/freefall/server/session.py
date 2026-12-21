@@ -55,7 +55,6 @@ GUIDE_HISTORY = 6  # earlier question/answer pairs a Guide follow-up sees
 # app-server). HTTP providers already reuse one pooled connection.
 WARM_VENDORS = {"chatgpt", "codex"}
 TASK_HISTORY = 6  # earlier requests and how they ended, for follow-ups ("that game", "under that")
-HISTORY_TTL_S = 30 * 60  # an earlier task is context for half an hour
 MAX_MEMORY_CHARS = 2000
 # Spoken answers to the approval pill (Session.voice_answer). Freefall's own
 # voice is heard by the microphone: a say line counts as playing for
@@ -479,7 +478,7 @@ class Session:
         # "make it bigger" or "go back to the game" means something. Part of
         # the user's Memory: kept only while memory is on (memory.set with
         # text), dropped when it is cleared, when the mode changes and after
-        # HISTORY_TTL_S. In this session only; never in run logs.
+        # cfg.history_minutes. In this session only; never in run logs.
         self._history = []  # (brain clock, mode, request, result, from_user)
         self.guide_history = []  # Guide mode: (question, what was said and shown), oldest first
         self.planning = None  # the Brain of the running task, for draw.event feedback
@@ -1567,11 +1566,13 @@ class Session:
     def history(self):
         """(request, result, from_user) of earlier tasks that still count:
         none with Memory off, none from another mode, none older than
-        HISTORY_TTL_S. Whatever no longer counts is dropped for good."""
+        cfg.history_minutes (0 or less: no time limit). Whatever no longer
+        counts is dropped for good."""
         now = self.clock.now()
         if not self.memory:
             self._history.clear()
-        self._history = [h for h in self._history if h[1] == self.mode and now - h[0] <= HISTORY_TTL_S]
+        ttl = self.cfg.history_minutes * 60
+        self._history = [h for h in self._history if h[1] == self.mode and (ttl <= 0 or now - h[0] <= ttl)]
         return [(q, a, user) for _, _, q, a, user in self._history]
 
     def remember(self, t, outcome):

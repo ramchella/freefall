@@ -291,6 +291,8 @@ Restart the brain for the change to take effect (quit and reopen the app if it s
 
 The on-device Canary model uses this setting for English (`en`), French (`fr`), German (`de`) and Spanish (`es`). With `auto` or another language, Canary keeps its usual language preference. On-device Parakeet and Whisper still detect the language themselves.
 
+**Follow-ups.** Each request is its own task, but while Memory is on, the planner also sees your last 6 requests in the same mode and how they ended, so "make it bigger" or "go back to that game" works. A request counts for 8 hours. To change that, set `history_minutes` in the same file (`0` keeps them with no time limit) and restart the brain. Switching mode, clearing Memory or restarting the brain still starts fresh.
+
 **Permissions.** Onboarding walks you through each one and opens the right System Settings page.
 
 | Permission | Why |

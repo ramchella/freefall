@@ -292,6 +292,11 @@ class Config:
     # model only for the app they are written for. False: never sent. A
     # client can turn them off per session (session.create `app_notes: false`).
     app_notes: bool = True
+    # How long an earlier task stays context for follow-ups ("make it
+    # bigger", "go back to that game"), in minutes. 0 or less: no time limit
+    # (the last few tasks of the mode still count, until Memory is cleared,
+    # the mode changes or the brain restarts).
+    history_minutes: int = 8 * 60
 
     key_envs: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_KEY_ENVS.items()})
     base_urls: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BASE_URLS))
