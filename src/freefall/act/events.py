@@ -79,6 +79,29 @@ SCROLL_PX_PER_LINE = 40
 TYPE_CHUNK = 20  # CGEventKeyboardSetUnicodeString handles up to 20 UTF-16 units
 
 
+def type_chunks(text: str, limit: int = TYPE_CHUNK) -> list[str]:
+    """The `unicode` events one `type` posts: at most `limit` UTF-16 units
+    each (an emoji is two), and a CR LF never split, since the Windows
+    backend reads each event's CR LF as one Return but a CR ending one event
+    and the LF starting the next as two. Matches the Rust brain's events.rs."""
+    out: list[str] = []
+    current = ""
+    used = 0
+    i, n = 0, len(text)
+    while i < n:
+        piece = "\r\n" if text.startswith("\r\n", i) else text[i]
+        size = sum(2 if ord(ch) > 0xFFFF else 1 for ch in piece)
+        if used + size > limit and current:
+            out.append(current)
+            current, used = "", 0
+        current += piece
+        used += size
+        i += len(piece)
+    if current:
+        out.append(current)
+    return out
+
+
 def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[OSEvent]:
     """Translate one command. Mutates `held` for hold/release."""
     a = cmd.args
@@ -127,11 +150,7 @@ def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[
         return [OSEvent("mouse_move", x, y, flags=f), OSEvent("scroll", x, y, dx=lines_x, dy=lines_y, flags=f)]
 
     if v == "type":
-        text = a["text"]
-        evs = []
-        for i in range(0, len(text), TYPE_CHUNK):
-            evs.append(OSEvent("unicode", text=text[i : i + TYPE_CHUNK], flags=f))
-        return evs
+        return [OSEvent("unicode", text=chunk, flags=f) for chunk in type_chunks(a["text"])]
 
     if v == "press":
         keys = a["keys"]
