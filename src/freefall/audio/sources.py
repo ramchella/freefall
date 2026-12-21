@@ -15,7 +15,12 @@ CHUNK_MS = 30
 
 def read_wav(path: str | Path) -> tuple[bytes, int]:
     """Return (mono PCM16LE bytes, sample_rate). Reject incomplete frames before transcription."""
-    with wave.open(str(path), "rb") as w:
+    try:
+        w = wave.open(str(path), "rb")
+    except (EOFError, wave.Error) as exc:
+        # Cut off inside its headers: say so instead of an empty EOFError message.
+        raise ValueError(f"not a readable PCM WAV: {str(exc) or 'file ends inside its headers'}") from None
+    with w:
         if w.getsampwidth() != 2:
             raise ValueError("only 16-bit PCM WAV is supported")
         rate = w.getframerate()
