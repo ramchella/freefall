@@ -128,6 +128,30 @@ def normalize_gemini_key(raw: str) -> str | None:
     return "backspace" if sys.platform == "win32" and key == "delete" else key
 
 
+def _combo_keys(raw: str) -> list[str] | None:
+    """Split a `+`-joined combo into keys. A doubled `+` (or a lone one) is
+    the plus key itself: "Control++" is Control and plus, not just Control.
+    Any other empty part is malformed: None."""
+    tokens = raw.split("+")
+    keys: list[str] = []
+    i = 0
+    while i < len(tokens):
+        if tokens[i]:
+            keys.append(tokens[i])
+            i += 1
+        elif i + 1 < len(tokens) and not tokens[i + 1]:
+            keys.append("+")
+            i += 2
+        else:
+            return None
+    return keys
+
+
+def _key_word(key: str) -> str:
+    """The plus key as the parser reads it inside a combo or alone."""
+    return "plus" if key == "+" else key
+
+
 def _extract_xy(
     args: Mapping[str, Any], width: int, height: int, x_key: str = "x", y_key: str = "y"
 ) -> tuple[int, int] | None:
@@ -254,7 +278,8 @@ def action_to_lines(
 
     if action in {"type", "type_text_at"}:
         lines: list[str] = []
-        if "x" in data and "y" in data:
+        # Half a point is invalid, not a reason to type into whatever has focus.
+        if "x" in data or "y" in data:
             pt = _extract_xy(data, width, height)
             if pt is None:
                 return [_unsupported_say(action, data, "invalid x/y for type")]
@@ -277,12 +302,15 @@ def action_to_lines(
         norm = normalize_gemini_key(raw_key) if isinstance(raw_key, str) else None
         if norm is None:
             return [_unsupported_say(action, data, f"unknown key {raw_key!r}")]
-        return [f"press {norm}"]
+        return [f"press {_key_word(norm)}"]
 
     if action in {"hotkey", "key_combination"}:
         raw_keys = data.get("keys")
         if isinstance(raw_keys, str):
-            parts = [p for p in raw_keys.split("+") if p]
+            split = _combo_keys(raw_keys)
+            if split is None:
+                return [_unsupported_say(action, data, f"malformed keys {raw_keys!r}")]
+            parts = split
         elif isinstance(raw_keys, list):
             parts = [str(p) for p in raw_keys]
         else:
@@ -294,7 +322,7 @@ def action_to_lines(
             norm = normalize_gemini_key(p)
             if norm is None:
                 return [_unsupported_say(action, data, f"unknown key {p!r} in {raw_keys!r}")]
-            normalized.append(norm)
+            normalized.append(_key_word(norm))
         return [f"press {'+'.join(normalized)}"]
 
     if action == "key_down":

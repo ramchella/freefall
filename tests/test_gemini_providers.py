@@ -219,6 +219,13 @@ def test_grid_denormalize_points_and_bounds():
         ("press_key", {"key": " "}, ["press space"]),
         ("hotkey", {"keys": ["Meta", "Shift", "t"]}, ["press cmd+shift+t"]),
         ("key_combination", {"keys": "Control_L+c"}, ["press control+c"]),
+        # The plus key is not the separator (upstream #1137, #248): zoom in
+        # must not become a lone `press control`.
+        ("key_combination", {"keys": "Control++"}, ["press control+plus"]),
+        ("key_combination", {"keys": "cmd+shift++"}, ["press cmd+shift+plus"]),
+        ("key_combination", {"keys": "+"}, ["press plus"]),
+        ("hotkey", {"keys": ["Meta", "+"]}, ["press cmd+plus"]),
+        ("press_key", {"key": "+"}, ["press plus"]),
         ("key_down", {"key": "Shift_L"}, ["hold shift"]),
         ("key_up", {"key": "Shift_L"}, ["release shift"]),
         ("wait", {"seconds": 1.5}, ["wait 1500"]),
@@ -250,6 +257,12 @@ def test_action_to_lines_supported_actions(action, args, expected):
         ("hotkey", {"keys": ["cmd", "NotARealKey"]}),
         ("scroll", {"x": 500, "y": 500, "direction": "diagonal"}),
         ("type", {"text": ""}),
+        # Half a point: never type into whatever has focus instead.
+        ("type_text_at", {"x": 500, "text": "secret"}),
+        ("type_text_at", {"y": 500, "text": "secret"}),
+        # An empty part that is not a doubled `+` is malformed, not dropped.
+        ("key_combination", {"keys": "Control+"}),
+        ("key_combination", {"keys": "Control++c"}),
     ],
 )
 def test_unsupported_and_unknown_actions_become_say_lines(action, args):
