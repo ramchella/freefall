@@ -1112,7 +1112,7 @@ async def _run_async(args, cfg: Config) -> int:
             from .audio.voice import TranscriptionFailed, VoiceDecisionFailed
 
             try:
-                task_text = await _voice_start(args, cfg, decider, brain, out)
+                task_text = await _voice_start(args, cfg, decider, brain, out, stop)
             except TranscriptionFailed as exc:
                 out(
                     f"speech-to-text failed: {exc}; check the speech-to-text service, its key and the network. Nothing to do"
@@ -1127,6 +1127,11 @@ async def _run_async(args, cfg: Config) -> int:
             except Exception as exc:
                 out(f"voice input unavailable: {exc}")
                 return 2
+            if killswitch.stopped:
+                # Esc twice (or a lost monitor) while listening: a transcript
+                # that arrives after the stop never becomes a task.
+                out(f"stopped: {killswitch.reason}")
+                return 1
             if task_text is None:
                 out("no utterance addressed to the agent; nothing to do")
                 return 1
@@ -1154,6 +1159,8 @@ async def _run_async(args, cfg: Config) -> int:
             monitor.stop()
         if voice_task:
             voice_task.cancel()
+            # Let the microphone and recognizer close before the shared clients do.
+            await asyncio.gather(voice_task, return_exceptions=True)
         await aclose_all()
 
     if result.status == "unverified":
@@ -1185,9 +1192,10 @@ async def _run_async(args, cfg: Config) -> int:
     return 0 if result.status in ok else 1
 
 
-async def _voice_start(args, cfg: Config, decider, brain, out):
+async def _voice_start(args, cfg: Config, decider, brain, out, stop: asyncio.Event | None = None):
     """Start the voice pipeline; return the first utterance addressed to us
-    (possibly a partial, before the user finished speaking)."""
+    (possibly a partial, before the user finished speaking). Returns None,
+    with the pipeline closed, when the kill switch wakes `stop` first."""
     from .audio import VoicePipeline, make_stt, mic_chunks, wav_chunks
     from .audio.stt import missing_key
     from .audio.voice import TranscriptionFailed, VoiceDecisionFailed
@@ -1212,16 +1220,34 @@ async def _voice_start(args, cfg: Config, decider, brain, out):
             f"{KEY_ENV_FOR.get(vendor, 'an API key for ' + vendor)}, pick another --stt, or run freefall doctor."
         )
     first: asyncio.Future = asyncio.get_running_loop().create_future()
+    switch = getattr(brain, "killswitch", None)
+    first_final: str | None = None
+
+    def halted() -> bool:
+        return switch is not None and switch.stopped
 
     def on_intent(text: str) -> None:
+        if halted():
+            return
         out(f"voice intent: {text!r}")
-        brain.task_from_partial = True
         if not first.done():
+            # Only the request's own final transcript may refine it.
+            brain.task_from_partial = True
             first.set_result(text)
+        else:
+            # Later speech is never a correction of the running request,
+            # even when the recognizer never sent that request's final.
+            brain.task_from_partial = False
 
     def on_final(text: str) -> None:
+        nonlocal first_final
+        if halted():
+            return
         out(f"voice final: {text!r}")
+        if brain.task_from_partial:
+            first_final = text
         brain.add_utterance(text)
+        brain.task_from_partial = False
 
     pipe = VoicePipeline(
         stt,
@@ -1282,12 +1308,26 @@ async def _voice_start(args, cfg: Config, decider, brain, out):
 
     worker = asyncio.create_task(run_pipe())
     brain._voice_task = worker  # type: ignore[attr-defined]
+    request = None
     try:
-        return await first
-    except asyncio.CancelledError:
-        worker.cancel()
-        await asyncio.gather(worker, return_exceptions=True)
-        raise
+        if stop is not None and not first.done():
+            # A silent microphone may never yield another chunk: wake on the
+            # stop as well as on the first request.
+            stopped = asyncio.ensure_future(stop.wait())
+            try:
+                await asyncio.wait((first, stopped), return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                stopped.cancel()
+        if halted():
+            return None
+        request = await first
+        # The request's final can arrive before Brain.run has taken the task.
+        return first_final or request
+    finally:
+        # The caller owns the running pipeline only once it has a request.
+        if request is None:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
 
 
 def cmd_run(args) -> int:
