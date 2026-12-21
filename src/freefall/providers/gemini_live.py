@@ -305,7 +305,8 @@ class GeminiLiveSession:
             msg = _decode_ws_message(raw)
             self._handle_control_fields(msg)
             if "error" in msg:
-                status = msg["error"].get("status") or msg["error"].get("code") or "unknown"
+                err = msg["error"] if isinstance(msg["error"], Mapping) else {}
+                status = err.get("status") or err.get("code") or "unknown"
                 raise ProviderError(f"Gemini Live setup error: {redact(str(status), (self._key,))}")
             if "setupComplete" in msg or "setup_complete" in msg:
                 return
@@ -496,13 +497,19 @@ class GeminiLiveSession:
         self._cancel_event.clear()
 
     def _handle_control_fields(self, msg: Mapping[str, Any]) -> None:
-        update = msg.get("sessionResumptionUpdate") or msg.get("session_resumption_update")
+        update = msg.get("sessionResumptionUpdate", msg.get("session_resumption_update"))
         if isinstance(update, Mapping):
-            self.state.resumable = bool(update.get("resumable", False))
+            # A previous handle loses data during generation or tool calls.
+            # Even an empty update (the default false) invalidates it.
             handle = update.get("newHandle") or update.get("new_handle")
-            if isinstance(handle, str) and handle:
+            if update.get("resumable") is True and isinstance(handle, str) and handle:
+                self.state.resumable = True
                 self.state.resumption_handle = handle
                 self.state.resumption_handle_at = self._clock()
+            else:
+                self.state.resumable = False
+                self.state.resumption_handle = None
+                self.state.resumption_handle_at = None
 
         go_away = msg.get("goAway") or msg.get("go_away")
         if isinstance(go_away, Mapping):
@@ -531,17 +538,23 @@ class GeminiLiveSession:
             try:
                 recv_task = asyncio.create_task(self._ws.recv())
                 cancel_task = asyncio.create_task(self._cancel_event.wait())
-                done, pending = await asyncio.wait(
-                    {recv_task, cancel_task},
-                    timeout=self.config.recv_timeout_s,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                for task in pending:
-                    task.cancel()
-                    try:
-                        await task
-                    except BaseException:
-                        pass
+                try:
+                    done, _ = await asyncio.wait(
+                        {recv_task, cancel_task},
+                        timeout=self.config.recv_timeout_s,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    # Also when the consumer is cancelled mid-wait: asyncio.wait
+                    # leaves its tasks running, and a stray reader would keep
+                    # reading the socket after the turn ended.
+                    for task in (recv_task, cancel_task):
+                        if not task.done():
+                            task.cancel()
+                            try:
+                                await task
+                            except BaseException:
+                                pass
                 if not done:
                     raise ProviderError("Gemini Live receive timed out")
                 if cancel_task in done and self._cancel_event.is_set():
@@ -556,7 +569,8 @@ class GeminiLiveSession:
             self._handle_control_fields(msg)
 
             if "error" in msg:
-                status = msg["error"].get("status") or msg["error"].get("code") or "unknown"
+                err = msg["error"] if isinstance(msg["error"], Mapping) else {}
+                status = err.get("status") or err.get("code") or "unknown"
                 raise ProviderError(f"Gemini Live error: {status}")
 
             usage = msg.get("usageMetadata") or msg.get("usage_metadata")
@@ -596,7 +610,11 @@ class GeminiLiveSession:
                     if isinstance(inline, Mapping) and self.on_audio is not None:
                         b64 = inline.get("data")
                         if isinstance(b64, str) and b64:
-                            self.on_audio(base64.b64decode(b64))
+                            try:
+                                audio = base64.b64decode(b64)
+                            except ValueError as exc:
+                                raise ProviderError("Gemini Live sent invalid audio data") from exc
+                            self.on_audio(audio)
                     text = part.get("text")
                     if isinstance(text, str) and text:
                         if timing is not None:

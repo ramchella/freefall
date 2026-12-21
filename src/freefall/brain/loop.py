@@ -1628,6 +1628,7 @@ class Brain:
         mouse = cmd.verb in ("hold", "release") and cmd.args.get("key") == "mouse"
         hold_at = self._hold_points.pop(id(cmd), None) if mouse and cmd.verb == "hold" else None
         held = set(self.gate.held)  # restored if a stop skips this line after finalize
+        typed_before, overflow_before = self.gate.typed_line, self.gate.typed_overflow
         if mouse and cmd.verb == "hold" and hold_at is None:
             # With no known point, a refused release could not move back to
             # where the button went down: refuse the hold instead.
@@ -1689,6 +1690,12 @@ class Brain:
             # client did not fall back to a click or keys at the element's
             # centre (`ax_only`). Check the line the normal way (the decider,
             # and the user if it asks), then send it without the flag.
+            # The first finalize already counted this line; nothing was
+            # typed, so put that bookkeeping back before it is counted again.
+            if held != self.gate.held:
+                self.gate.held.clear()
+                self.gate.held.update(held)
+            self.gate.typed_line, self.gate.typed_overflow = typed_before, overflow_before
             self.print(f"  {cmd.raw}: AX focus failed, checking it the normal way")
             self._log("fast_path_fallback", line=cmd.raw)
             context = f"Task: {self.task}\nRecent: {'; '.join(self.confirmed[-4:])}"
@@ -2218,6 +2225,20 @@ class Brain:
                     self.feedback.append(
                         f"Your reply was cut off at the token limit, so its last line {cut[:80]!r} did not run. "
                         "Resend that command, and keep replies shorter."
+                    )
+                elif (
+                    getattr(getattr(self.provider, "timing", None), "finished", None) is False
+                    and parser.buffer.strip()
+                ):
+                    # The stream stopped before the model finished (a dropped
+                    # connection, a content filter): the same half line.
+                    cut = parser.buffer.strip()
+                    parser.buffer = ""
+                    self.print(f"reply ended early: {cut[:80]!r} did not run")
+                    self._log("reply_ended_early", turn=turn, raw=cut)
+                    self.feedback.append(
+                        f"Your reply ended before it was finished, so its last line {cut[:80]!r} did not run. "
+                        "Resend that command if it is still needed."
                     )
                 else:
                     handle(parser.flush(), self.clock.now(), line_start)

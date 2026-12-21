@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any, AsyncIterator
+from urllib.request import getproxies
 
 import httpx
 
+from .. import __version__
 from ..config import _is_loopback
 from ..redact import redact_provider_text
 from .base import ProviderError, StreamTiming, parse_retry_after
@@ -30,13 +33,23 @@ def timeout_for(url: str) -> httpx.Timeout:
     return LOCAL_TIMEOUT if host and _is_loopback(host) else DEFAULT_TIMEOUT
 
 
-USER_AGENT = "freefall/0.1"
+USER_AGENT = f"freefall/{__version__}"
 
-# base URL -> (event loop, pooled client). An httpx.AsyncClient belongs to
-# the loop that first used it (its pool holds loop-owned sockets and locks),
-# so a client from a finished loop must never be handed to the next one: the
-# CLI runs several asyncio.run() blocks in one process.
-_clients: dict[str, tuple[asyncio.AbstractEventLoop, httpx.AsyncClient]] = {}
+# base URL -> (event loop, proxy route, pooled client). An httpx.AsyncClient
+# belongs to the loop that first used it (its pool holds loop-owned sockets
+# and locks), so a client from a finished loop must never be handed to the
+# next one: the CLI runs several asyncio.run() blocks in one process.
+_clients: dict[str, tuple[asyncio.AbstractEventLoop, int | None, httpx.AsyncClient]] = {}
+# Clients replaced after a proxy change, closed by aclose_all(): a stream may
+# still be reading from one when it is replaced.
+_retired: list[tuple[asyncio.AbstractEventLoop, httpx.AsyncClient]] = []
+
+
+def _proxy_route() -> int:
+    """A process-local fingerprint of the proxy settings httpx reads when a
+    client is made (environment, and on macOS the system proxies). Only the
+    hash is kept, never the proxy URL or its credentials."""
+    return hash(tuple(sorted(getproxies().items())))
 
 
 def _origin(url: str) -> str:
@@ -45,20 +58,32 @@ def _origin(url: str) -> str:
     return f"{target.scheme}://{target.netloc.decode('ascii')}"
 
 
+def trusts_env(base_url: str) -> bool:
+    """False for a loopback base URL, so HTTP_PROXY cannot carry a local key off this machine."""
+    return not _is_loopback(httpx.URL(base_url).host)
+
+
 def client(base_url: str = "") -> httpx.AsyncClient:
-    """One pooled client per base URL and event loop so TLS sessions are reused."""
+    """One pooled client per base URL, event loop and proxy setting so TLS
+    sessions are reused. httpx fixes the proxy when the client is made, so a
+    proxy changed while the brain runs (a VPN, System Settings) gets a new
+    client instead of failing every later request through the old route."""
     loop = asyncio.get_running_loop()
+    trust = trusts_env(base_url)
+    route = _proxy_route() if trust else None
     entry = _clients.get(base_url)
-    if entry is None or entry[0] is not loop or entry[1].is_closed:
+    if entry is None or entry[0] is not loop or entry[1] != route or entry[2].is_closed:
+        if entry is not None and entry[0] is loop and not entry[2].is_closed:
+            _retired.append((loop, entry[2]))
         # Match doctor: a local model should not require NO_PROXY to be reachable.
         c = httpx.AsyncClient(
             timeout=timeout_for(base_url),
             headers={"user-agent": USER_AGENT},
-            trust_env=not _is_loopback(httpx.URL(base_url).host),
+            trust_env=trust,
         )
-        _clients[base_url] = (loop, c)
+        _clients[base_url] = (loop, route, c)
     else:
-        c = entry[1]
+        c = entry[2]
     return c
 
 
@@ -66,8 +91,12 @@ async def aclose_all() -> None:
     """Close this loop's pooled clients. Clients from another loop cannot be
     closed safely from here; they are dropped and reclaimed by the GC."""
     loop = asyncio.get_running_loop()
-    for key in [k for k, (owner, _) in _clients.items() if owner is loop]:
-        await _clients.pop(key)[1].aclose()
+    for key in [k for k, (owner, _, _) in _clients.items() if owner is loop]:
+        await _clients.pop(key)[2].aclose()
+    mine = [c for owner, c in _retired if owner is loop]
+    _retired[:] = [(owner, c) for owner, c in _retired if owner is not loop]
+    for c in mine:
+        await c.aclose()
 
 
 def _safe_error_text(body: bytes, limit: int = 400) -> str:
@@ -94,10 +123,40 @@ def _safe_error_text(body: bytes, limit: int = 400) -> str:
     return redact_provider_text(text)[:limit]
 
 
-async def _sse_data(resp: httpx.Response) -> AsyncIterator[str | None]:
+_SSE_EOL = re.compile(r"\r\n|\r|\n")
+
+
+async def sse_lines(resp: httpx.Response) -> AsyncIterator[str]:
+    """The SSE lines of `resp`, split only at CRLF, CR and LF as the SSE format
+    says. `aiter_lines` also splits at U+2028, U+2029 and NEL, which models
+    send raw inside JSON strings: the event was cut in two and dropped."""
+    buffer = ""
+    skip_lf = False
+    first = True
+    async for text in resp.aiter_text():
+        if first and text:
+            # The stream may begin with a byte order mark, which the SSE
+            # format says to drop: it would hide the first `data:` line.
+            text = text.removeprefix("\ufeff")
+            first = False
+        if not text:
+            continue
+        if skip_lf and text[0] == "\n":
+            # The LF of a CRLF split across chunks: the CR already ended the line.
+            text = text[1:]
+        buffer += text
+        skip_lf = buffer.endswith("\r")
+        *lines, buffer = _SSE_EOL.split(buffer)
+        for line in lines:
+            yield line
+    if buffer:
+        yield buffer
+
+
+async def _sse_data(resp: httpx.Response, timing: StreamTiming | None = None) -> AsyncIterator[str | None]:
     """Mark event boundaries with None, including a missing final blank line."""
     saw_data = False
-    async for line in resp.aiter_lines():
+    async for line in sse_lines(resp):
         if not line:
             yield None
         elif line.startswith("data:"):
@@ -106,6 +165,8 @@ async def _sse_data(resp: httpx.Response) -> AsyncIterator[str | None]:
                 continue
             saw_data = True
             if data == "[DONE]":
+                if timing:
+                    timing.sse_done = True
                 break
             yield data
     if not saw_data:
@@ -151,7 +212,7 @@ async def sse_json(
                 retry_after=parse_retry_after(resp.headers.get("retry-after")),
             )
         pending: list[str] = []
-        async for data in _sse_data(resp):
+        async for data in _sse_data(resp, timing):
             if data is None:
                 if not pending:
                     continue

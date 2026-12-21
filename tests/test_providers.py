@@ -436,6 +436,24 @@ def test_gemini_reuses_encoded_frames_only_within_a_retry(mock, monkeypatch, gem
     assert encoded == [FRAME, FRAME]
 
 
+@pytest.mark.parametrize(
+    "spec",
+    ["gemini:gemini-2.5-flash", "gemini:gemini-3.5-flash-lite", "gemini-computer-use:gemini-3.5-flash-lite"],
+)
+def test_gemini_retry_gets_the_same_thinking_budget_as_the_next_turn(mock, monkeypatch, spec):
+    provider = get_provider(spec, cfg_with(monkeypatch, GEMINI_API_KEY="g"))
+    replies = iter([httpx.Response(400), gemini_reply("ready"), gemini_reply("ready")])
+    seen = mock(lambda request: next(replies))
+
+    assert collect(provider)
+    assert len(seen) == 2
+    assert collect(provider)
+    first, retry, later = (json.loads(request.content)["generationConfig"] for request in seen)
+    assert "thinkingConfig" in first and "thinkingConfig" not in retry
+    assert retry == later
+    assert retry["maxOutputTokens"] > first["maxOutputTokens"]
+
+
 def test_gemini_thinking_defaults_and_400_retry(mock, monkeypatch):
     from freefall.providers.gemini import default_thinking
 
@@ -481,3 +499,63 @@ def test_anthropic_reports_invalid_text_delta_as_a_provider_error(mock, monkeypa
     with pytest.raises(ProviderError, match="invalid content block delta"):
         collect(provider, images=())
     assert provider.timing.done_at is None
+
+
+def test_anthropic_non_object_event_fields_are_not_raw_errors(mock, monkeypatch):
+    """Upstream #1430: a non-object message/usage/delta/error raised AttributeError."""
+    mock(
+        lambda _: sse(
+            [
+                {"type": "message_start", "message": "junk"},
+                {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "click 1 2\n"}},
+                {"type": "message_delta", "usage": [], "delta": "junk"},
+                {"type": "message_stop"},
+            ]
+        )
+    )
+    provider = get_provider("anthropic:test-model", cfg_with(monkeypatch, ANTHROPIC_API_KEY="fake-test-key"))
+    assert "".join(collect(provider, images=())) == "click 1 2\n"
+    mock(lambda _: sse([{"type": "error", "error": "overloaded"}]))
+    with pytest.raises(ProviderError, match="Anthropic error: unknown"):
+        collect(provider, images=())
+
+
+def test_openai_compatible_omits_temperature_for_claude_models():
+    from freefall.providers.openai_compatible import build_payload
+
+    for model in ("claude-haiku-5-5", "anthropic/claude-haiku-5.5", "Claude-Opus-5-5"):
+        assert "temperature" not in build_payload(model, MSGS, (FRAME,), 256)
+    assert build_payload("qwen/qwen3.5-9b", MSGS, (FRAME,), 256)["temperature"] == 0.2
+
+
+def test_openai_compatible_uses_unit_temperature_for_kimi_models():
+    from freefall.providers.openai_compatible import build_payload
+
+    assert build_payload("kimi-k2.5", MSGS, (FRAME,), 256)["temperature"] == 1
+    assert build_payload("moonshotai/kimi-k2.7-code-highspeed", MSGS, (FRAME,), 256)["temperature"] == 1
+    assert build_payload("qwen/qwen3.5-9b", MSGS, (FRAME,), 256)["temperature"] == 0.2
+
+
+def test_gemini_blocked_prompt_names_the_block(mock, monkeypatch):
+    # upstream #232, #995, #2636: a blocked prompt came back as an empty turn.
+    mock(lambda r: sse([{"promptFeedback": {"blockReason": "SAFETY"}}]))
+    p = get_provider("gemini:gemini-3.1-flash-lite", cfg_with(monkeypatch, GEMINI_API_KEY="g"))
+    with pytest.raises(ProviderError, match="SAFETY"):
+        collect(p)
+
+
+def test_anthropic_delta_without_usage_keeps_the_output_count(mock, monkeypatch):
+    # upstream #236: a later message_delta without usage reset the count to None.
+    mock(
+        lambda r: sse(
+            [
+                {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "done\n"}},
+                {"type": "message_delta", "usage": {"output_tokens": 4}},
+                {"type": "message_delta", "delta": {"stop_reason": "end_turn"}},
+                {"type": "message_stop"},
+            ]
+        )
+    )
+    p = get_provider("anthropic:claude-haiku-5-5", cfg_with(monkeypatch, ANTHROPIC_API_KEY="k"))
+    collect(p)
+    assert p.timing.output_tokens == 4

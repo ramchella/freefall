@@ -21,7 +21,7 @@ from ..commands import quote
 from ..redact import redact_provider_text
 from ._http import sse_json
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
-from .openai_compatible import OpenAICompatibleProvider
+from .openai_compatible import OpenAICompatibleProvider, finish_reason, mark_finished
 
 BASE_URL = "https://ai-gateway.vercel.sh/v1"
 KEY_ENV = "AI_GATEWAY_API_KEY"
@@ -98,6 +98,7 @@ class VercelProvider(OpenAICompatibleProvider):
             raise ProviderError("no base URL for vercel")
         self.timing = StreamTiming()
         calls: dict[int, dict[str, str]] = {}  # index -> {"name", "arguments"}
+        reasons: set[str] = set()
         async for ev in sse_json(
             f"{self.base_url}/chat/completions",
             headers=self.headers(),
@@ -110,25 +111,42 @@ class VercelProvider(OpenAICompatibleProvider):
                 err = ev["error"]
                 msg = err.get("message", "") if isinstance(err, dict) else str(err)
                 raise ProviderError(f"vercel error: {redact_provider_text(msg)[:200]}")
-            for choice in ev.get("choices") or []:
-                delta = choice.get("delta") or {}
+            choices = ev.get("choices")
+            for choice in choices if isinstance(choices, list) else []:
+                if not isinstance(choice, dict):
+                    continue
+                delta = choice.get("delta")
+                if not isinstance(delta, dict):
+                    delta = {}
                 text = delta.get("content")
-                if text:
+                if isinstance(text, str) and text:
                     self.timing.mark_token()
                     yield text
-                for tc in delta.get("tool_calls") or []:
-                    slot = calls.setdefault(int(tc.get("index", len(calls))), {"name": "", "arguments": ""})
-                    fn = tc.get("function") or {}
+                tool_calls = delta.get("tool_calls")
+                for tc in tool_calls if isinstance(tool_calls, list) else []:
+                    if not isinstance(tc, dict):
+                        continue
+                    index = tc.get("index")
+                    # A missing, null or non-integer index starts a new slot.
+                    if not isinstance(index, int) or isinstance(index, bool):
+                        index = len(calls)
+                    slot = calls.setdefault(index, {"name": "", "arguments": ""})
+                    fn = tc.get("function")
+                    if not isinstance(fn, dict):
+                        fn = {}
                     slot["name"] += fn.get("name") or ""
                     slot["arguments"] += fn.get("arguments") or ""
-                if choice.get("finish_reason"):
-                    self.timing.finish_reason = choice["finish_reason"]
-                if choice.get("finish_reason") == "length":
+                reason = finish_reason(choice)
+                if reason:
+                    reasons.add(reason)
+                    self.timing.finish_reason = reason
+                if reason == "length":
                     self.timing.truncated = True
             usage = ev.get("usage")
-            if usage:
+            if isinstance(usage, dict):
                 self.timing.input_tokens = usage.get("prompt_tokens")
                 self.timing.output_tokens = usage.get("completion_tokens")
+        mark_finished(self.timing, reasons)
         for _, call in sorted(calls.items()):
             if call["name"]:
                 self.timing.mark_token()

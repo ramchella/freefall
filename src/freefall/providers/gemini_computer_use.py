@@ -17,6 +17,7 @@ from typing import Any, AsyncIterator, Mapping, Sequence
 
 from ..act.keys import command_key, normalize_key
 from ..commands import MAX_TYPE_CHARS, MAX_WAIT_MS
+from ..platforms import resolve_platform
 from ._http import sse_json
 from .gemini import output_budget
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
@@ -91,7 +92,7 @@ def denormalize_coord(value: int | float, size: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError(f"invalid coordinate: {value!r}")
     clamped = max(0.0, min(float(GRID_SIZE - 1), float(value)))
-    px = int((clamped / float(GRID_SIZE)) * size)
+    px = int(clamped * size / GRID_SIZE)  # multiply first: 350/1000*1440 is 503.99...
     return max(0, min(size - 1, px))
 
 
@@ -128,6 +129,30 @@ def normalize_gemini_key(raw: str) -> str | None:
     return command_key(key) if key is not None else None
 
 
+def _combo_keys(raw: str) -> list[str] | None:
+    """Split a `+`-joined combo into keys. A doubled `+` (or a lone one) is
+    the plus key itself: "Control++" is Control and plus, not just Control.
+    Any other empty part is malformed: None."""
+    tokens = raw.split("+")
+    keys: list[str] = []
+    i = 0
+    while i < len(tokens):
+        if tokens[i]:
+            keys.append(tokens[i])
+            i += 1
+        elif i + 1 < len(tokens) and not tokens[i + 1]:
+            keys.append("+")
+            i += 2
+        else:
+            return None
+    return keys
+
+
+def _key_word(key: str) -> str:
+    """The plus key as the parser reads it inside a combo or alone."""
+    return "plus" if key == "+" else key
+
+
 def _extract_xy(
     args: Mapping[str, Any], width: int, height: int, x_key: str = "x", y_key: str = "y"
 ) -> tuple[int, int] | None:
@@ -135,7 +160,7 @@ def _extract_xy(
         return None
     try:
         return denormalize_point(args[x_key], args[y_key], width, height)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
 
 
@@ -155,6 +180,7 @@ def action_to_lines(
     *,
     width: int,
     height: int,
+    platform: str | None = None,
     require_confirmation_blocks: bool = True,
 ) -> list[str]:
     """Convert one Gemini Computer Use function call into Freefall command lines.
@@ -229,12 +255,16 @@ def action_to_lines(
         return [f"drag {start[0]} {start[1]} {end[0]} {end[1]}"]
 
     if action in {"scroll", "scroll_at", "scroll_document"}:
-        if action == "scroll_document" and "x" not in data and "y" not in data:
+        if args is not None and not isinstance(args, Mapping):
+            return [_unsupported_say(action, data, "invalid scroll arguments")]
+        if action != "scroll_at" and "x" not in data and "y" not in data:
+            # Only an untargeted scroll may default to the screen centre.
             pt = denormalize_point(500, 500, width, height)
         else:
+            # A bad target must not scroll whatever panel sits in the centre.
             pt = _extract_xy(data, width, height)
             if pt is None:
-                pt = denormalize_point(500, 500, width, height)
+                return [_unsupported_say(action, data, "missing or invalid scroll coordinates")]
         direction = str(data.get("direction", "down")).strip().lower()
         raw_mag = data.get("magnitude_in_pixels", data.get("magnitude", DEFAULT_SCROLL_MAGNITUDE))
         try:
@@ -248,19 +278,23 @@ def action_to_lines(
                 dx, dy = -denormalize_magnitude(raw_mag, width), 0
             else:
                 return [_unsupported_say(action, data, f"unknown scroll direction {direction!r}")]
+        except OverflowError:
+            return [_unsupported_say(action, data, "invalid scroll magnitude")]
         except ValueError as exc:
             return [_unsupported_say(action, data, str(exc))]
         return [f"scroll {pt[0]} {pt[1]} {dx} {dy}"]
 
     if action in {"type", "type_text_at"}:
         lines: list[str] = []
-        if "x" in data and "y" in data:
+        # Half a point is invalid, not a reason to type into whatever has focus.
+        if "x" in data or "y" in data:
             pt = _extract_xy(data, width, height)
             if pt is None:
                 return [_unsupported_say(action, data, "invalid x/y for type")]
             lines.append(f"click {pt[0]} {pt[1]}")
         if data.get("clear_before_typing"):
-            lines.append("press ctrl+a" if sys.platform == "win32" else "press cmd+a")
+            # The client's keyboard: on Windows and Linux `cmd` is the Windows/Super key.
+            lines.append("press cmd+a" if resolve_platform(platform) == "macos" else "press ctrl+a")
             lines.append("press delete")
         text = data.get("text")
         if isinstance(text, str) and text:
@@ -277,12 +311,15 @@ def action_to_lines(
         norm = normalize_gemini_key(raw_key) if isinstance(raw_key, str) else None
         if norm is None:
             return [_unsupported_say(action, data, f"unknown key {raw_key!r}")]
-        return [f"press {norm}"]
+        return [f"press {_key_word(norm)}"]
 
     if action in {"hotkey", "key_combination"}:
         raw_keys = data.get("keys")
         if isinstance(raw_keys, str):
-            parts = [p for p in raw_keys.split("+") if p]
+            split = _combo_keys(raw_keys)
+            if split is None:
+                return [_unsupported_say(action, data, f"malformed keys {raw_keys!r}")]
+            parts = split
         elif isinstance(raw_keys, list):
             parts = [str(p) for p in raw_keys]
         else:
@@ -294,7 +331,7 @@ def action_to_lines(
             norm = normalize_gemini_key(p)
             if norm is None:
                 return [_unsupported_say(action, data, f"unknown key {p!r} in {raw_keys!r}")]
-            normalized.append(norm)
+            normalized.append(_key_word(norm))
         return [f"press {'+'.join(normalized)}"]
 
     if action == "key_down":
@@ -424,6 +461,7 @@ class GeminiComputerUseProvider:
         base_url: str = DEFAULT_BASE_URL,
         *,
         environment: str = DEFAULT_ENVIRONMENT,
+        platform: str | None = None,
         default_width: int = 1280,
         default_height: int = 800,
         excluded_predefined_functions: Sequence[str] = (),
@@ -436,6 +474,7 @@ class GeminiComputerUseProvider:
         self._key = api_key
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self.environment = environment
+        self.platform = platform
         self.default_width = default_width
         self.default_height = default_height
         self.excluded_predefined_functions = tuple(excluded_predefined_functions)
@@ -500,7 +539,8 @@ class GeminiComputerUseProvider:
                     model_spec=self.name,
                 ):
                     if "error" in event:
-                        status = event["error"].get("status") or event["error"].get("code") or "unknown"
+                        err = event["error"] if isinstance(event["error"], Mapping) else {}
+                        status = err.get("status") or err.get("code") or "unknown"
                         raise ProviderError(f"Gemini Computer Use error: {status}")
 
                     usage = event.get("usageMetadata")
@@ -527,6 +567,7 @@ class GeminiComputerUseProvider:
                                     fc.get("args"),
                                     width=width,
                                     height=height,
+                                    platform=self.platform,
                                     require_confirmation_blocks=self.require_confirmation_blocks,
                                 )
                                 for line in lines:
@@ -538,13 +579,17 @@ class GeminiComputerUseProvider:
                             if isinstance(text, str) and text:
                                 text_buffer.append(text)
                                 if "\n" in text:
-                                    pending = flush_text_buffer()
-                                    if pending is not None:
-                                        self.timing.mark_token()
-                                        yielded = True
-                                        yield pending
+                                    # Speak each finished line; a part may also
+                                    # begin the next one, which waits for its end.
+                                    done, _, tail = "".join(text_buffer).rpartition("\n")
+                                    text_buffer[:] = [tail] if tail else []
+                                    for line in done.splitlines():
+                                        if line.strip():
+                                            self.timing.mark_token()
+                                            yielded = True
+                                            yield format_say(line) + "\n"
             except ProviderError as exc:
-                if not yielded and _drop_thinking_for_retry(payload, exc):
+                if not yielded and _drop_thinking_for_retry(payload, exc, max_tokens):
                     retried = True
                     self.timing = StreamTiming()
                     continue
@@ -561,9 +606,10 @@ class GeminiComputerUseProvider:
             return
 
 
-def create(model: str, config: Any) -> GeminiComputerUseProvider:
+def create(model: str, config: Any, *, platform: str | None = None) -> GeminiComputerUseProvider:
     return GeminiComputerUseProvider(
         model=model or DEFAULT_MODEL,
+        platform=platform,
         api_key=config.api_key("gemini"),
         base_url=config.base_url("gemini") or DEFAULT_BASE_URL,
     )

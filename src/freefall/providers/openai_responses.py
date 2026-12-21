@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 import httpx
 
-from ._http import _safe_error_text
+from ._http import _safe_error_text, sse_lines, trusts_env
 from .base import Frame, Message, ProviderError, StreamTiming, parse_retry_after
 
 
@@ -51,7 +51,7 @@ class OpenAIResponses:
         key = self.api_key or os.environ.get("OPENAI_API_KEY")
         if not key:
             raise ProviderError("no OpenAI API key (set OPENAI_API_KEY)")
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=60, trust_env=trusts_env(self.base_url)) as client:
             async with client.stream(
                 "POST",
                 f"{self.base_url}/responses",
@@ -70,10 +70,14 @@ class OpenAIResponses:
                         retry_after=parse_retry_after(response.headers.get("retry-after")),
                     )
                 saw_event = False
-                async for line in response.aiter_lines():
+                async for line in sse_lines(response):
                     if not line.startswith("data:"):
                         continue
                     data = line[5:].strip()
+                    if not data:
+                        # A `data:` line with no value is a keep-alive, not a
+                        # broken reply: providers/_http.py skips it the same way.
+                        continue
                     if data == "[DONE]":
                         self.timing.mark_done()
                         return
@@ -84,11 +88,27 @@ class OpenAIResponses:
                     saw_event = True
                     kind = event.get("type") if isinstance(event, dict) else None
                     if kind == "response.output_text.delta":
+                        delta = event.get("delta")
+                        if not isinstance(delta, str):
+                            raise ProviderError(f"{host} sent a text delta with no text")
                         self.timing.mark_token()
-                        yield event["delta"]
-                    elif kind == "response.completed":
+                        yield delta
+                    elif kind == "response.completed" or (kind == "response.incomplete" and _at_token_limit(event)):
+                        if kind == "response.incomplete":
+                            # The reply stopped at max_output_tokens: like a
+                            # cut at the limit on the other adapters, the
+                            # finished lines run and the cut last one does not.
+                            self.timing.truncated = True
                         self.timing.mark_done()
-                        usage = event["response"].get("usage") or {}
+                        done = event.get("response")
+                        # A nested value of any shape, as for the error field
+                        # below: usage has been seen as a list and as a string,
+                        # and `.get` on either raises where the stream was
+                        # otherwise fine. Anything that is not an object is no
+                        # usage report.
+                        usage = done.get("usage") if isinstance(done, dict) else None
+                        if not isinstance(usage, dict):
+                            usage = {}
                         self.timing.input_tokens = usage.get("input_tokens")
                         self.timing.output_tokens = usage.get("output_tokens")
                         return
@@ -105,12 +125,22 @@ class OpenAIResponses:
                 raise ProviderError("Responses stream ended prematurely")
 
 
+def _at_token_limit(event: dict) -> bool:
+    """A response.incomplete event whose reason is the output token limit."""
+    response = event.get("response")
+    details = response.get("incomplete_details") if isinstance(response, dict) else None
+    return isinstance(details, dict) and details.get("reason") == "max_output_tokens"
+
+
 def _event_reason(event: dict) -> str:
     """ ": <code>: <message>" of an error event, scrubbed, or ""."""
     err = event.get("error")
     if not isinstance(err, dict):
         response = event.get("response")
         err = response.get("error") or response.get("incomplete_details") if isinstance(response, dict) else None
+    if not isinstance(err, dict) and event.get("type") == "error":
+        # The Responses `error` event carries code and message at top level.
+        err = {k: event[k] for k in ("code", "message") if k in event} or None
     if not isinstance(err, dict):
         return ""
     text = _safe_error_text(json.dumps({"error": err}).encode(), limit=200)

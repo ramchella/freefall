@@ -8,7 +8,9 @@ gemini-3.8-flash and the Gemini 4 models, among others) and answer HTTP 400
 effort they all accept (`low`), its text excluded, and `max_tokens` raised by
 REASONING_HEADROOM: reasoning tokens count against `max_tokens`, so without it
 a 600-token turn can spend everything thinking and return no command. The
-provider remembers it for later turns.
+requirement is remembered per endpoint and model for the rest of the process:
+every task builds a new provider, and each would otherwise send the screen
+once more only to be refused.
 """
 
 from __future__ import annotations
@@ -23,6 +25,9 @@ from .openai_compatible import OpenAICompatibleProvider
 REASONING_HEADROOM = 2048
 MANDATORY_REASONING = {"effort": "low", "exclude": True}
 
+# (base_url, model) pairs OpenRouter refused to run with reasoning off.
+_reasoning_mandatory_models: set[tuple[str, str]] = set()
+
 
 def reasoning_mandatory(exc: ProviderError) -> bool:
     """OpenRouter refused `reasoning: {enabled: false}` for this model."""
@@ -34,6 +39,10 @@ class OpenRouterProvider(OpenAICompatibleProvider):
     vendor = "openrouter"
     # Set after OpenRouter said reasoning cannot be disabled for this model.
     reasoning_required = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.reasoning_required = (self.base_url, self.model) in _reasoning_mandatory_models
 
     def headers(self) -> dict[str, str]:
         if not self._key:
@@ -70,6 +79,7 @@ class OpenRouterProvider(OpenAICompatibleProvider):
             if self.reasoning_required or not reasoning_mandatory(exc):
                 raise
         self.reasoning_required = True
+        _reasoning_mandatory_models.add((self.base_url, self.model))
         async for text in super().stream(messages, images=images, tools=tools, max_tokens=max_tokens):
             yield text
 

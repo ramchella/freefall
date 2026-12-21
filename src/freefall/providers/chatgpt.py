@@ -9,7 +9,8 @@ What Freefall does and does not do here:
 - It finds `codex` in the usual install folders, then absolute PATH folders
   (never empty, relative or current-folder entries), or takes an absolute
   `codex_bin` / FREEFALL_CODEX_BIN. The file and its folder must be owned by
-  root or the user and not writable by others. It never installs or downloads
+  root or the user and not writable by others (group write only for
+  wheel/admin or the user's own private group). It never installs or downloads
   it, and every Codex command runs with that one path, a trimmed environment
   (no API keys) and the home or an empty folder as working folder.
 - It never reads, copies or forwards the user's Codex credentials. It only
@@ -47,16 +48,21 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Sequence
 
 from .. import __version__
+from ..commands import MAX_TYPE_CHARS, _clean
 from .base import Delta, Frame, Message, ProviderError, StreamTiming, ToolSpec
 from ..private_dirs import make_private_dirs
 
 TOOL_NAME = "freefall_commands"
 MAX_LINES_PER_CALL = 24
 MAX_LINE_CHARS = 2000
+# A full-length `type` line: one escape per character plus the verb, element
+# id, quotes and optional numbering. Cutting one at MAX_LINE_CHARS would drop
+# its closing quote (or type a prefix of the text).
+MAX_TYPE_LINE_CHARS = 2 * MAX_TYPE_CHARS + 32
 
 TOOL_DESCRIPTION = (
-    "Hand Freefall the next command lines to run on the user's Mac. Each string is one command in the "
-    'Freefall grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
+    "Hand Freefall the next command lines to run on the user's computer. Each string is one command in the "
+    'Freefall grammar from your instructions (for example: press return, click 412 230, type "hello", '
     'done "summary"). Freefall checks every line with its safety gate before anything happens.'
 )
 TOOL_SPEC: dict[str, Any] = {
@@ -195,8 +201,29 @@ def ownership_issue() -> str | None:
     return None
 
 
+def _own_private_group(gid: int) -> bool:
+    """True for this user's own private group: their primary group, named
+    after them, with no other member (listed, or by primary group). Debian,
+    Ubuntu, Fedora and their derivatives give every user one and default to
+    umask 0002, so files the user installs are group-writable, yet only the
+    user can write them."""
+    if gid != os.getgid():
+        return False
+    try:
+        import grp
+        import pwd
+
+        user = pwd.getpwuid(os.getuid()).pw_name
+        group = grp.getgrgid(gid)
+        others = [p.pw_name for p in pwd.getpwall() if p.pw_gid == gid and p.pw_name != user]
+    except (ImportError, KeyError, OSError):
+        return False
+    return group.gr_name == user and set(group.gr_mem) <= {user} and not others
+
+
 def _safe_owner(path: Path) -> bool:
-    """Owned by root or this user, not writable by others (or by a group that is not wheel/admin)."""
+    """Owned by root or this user, not writable by others, and group-writable
+    only for wheel/admin or the user's own private group."""
     if ownership_issue():
         return False
     try:
@@ -205,7 +232,7 @@ def _safe_owner(path: Path) -> bool:
         return False
     if st.st_uid not in (0, os.getuid()) or st.st_mode & 0o002:
         return False
-    return not (st.st_mode & 0o020) or st.st_gid in _TRUSTED_GIDS
+    return not (st.st_mode & 0o020) or st.st_gid in _TRUSTED_GIDS or _own_private_group(st.st_gid)
 
 
 def trusted_executable(path: str | Path) -> str | None:
@@ -319,7 +346,9 @@ def _run(argv: list[str], timeout: float = 15) -> subprocess.CompletedProcess | 
         return subprocess.run(
             argv,
             capture_output=True,
-            text=True,
+            # Codex writes UTF-8 whatever the locale (cp1252 on Windows).
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             stdin=subprocess.DEVNULL,
             env=child_env(argv[0]),
@@ -619,15 +648,24 @@ class CodexClient:
         rid = self._next
         fut = asyncio.get_running_loop().create_future()
         self._pending[rid] = fut
-        await self.t.send({"method": method, "id": rid, "params": params})
         try:
             # asyncio.timeout, not wait_for: on Python 3.11 wait_for drops a
-            # cancel that lands as the reply arrives (see stream()).
+            # cancel that lands as the reply arrives (see stream()). The write
+            # is inside the deadline too: a stalled child can block
+            # stdin.drain() before we start waiting for its reply.
             async with asyncio.timeout(timeout):
+                await self.t.send({"method": method, "id": rid, "params": params})
                 msg = await fut
         except TimeoutError as exc:
-            self._pending.pop(rid, None)
             raise ProviderError(f"the Codex CLI did not answer {method} in {timeout:.0f} s") from exc
+        finally:
+            # Always release the entry (timeout, cancel, failed write), so a
+            # late reply cannot resolve a future nobody awaits.
+            self._pending.pop(rid, None)
+            if not fut.done():
+                fut.cancel()
+            elif not fut.cancelled():
+                fut.exception()  # mark a reader-side failure as retrieved
         if "error" in msg:
             err = msg["error"] if isinstance(msg["error"], dict) else {}
             raise ProviderError(codex_error(f"Codex {method} failed", err, None))
@@ -719,9 +757,16 @@ def split_lines(raw: Any) -> list[str]:
             continue
         for line in item.replace("\r", "\n").split("\n"):
             line = line.strip()
-            if line:
-                out.append(line[:MAX_LINE_CHARS])
-    return out[:MAX_LINES_PER_CALL]
+            if not line:
+                continue
+            prefix = line[:MAX_LINE_CHARS]
+            if len(line) > MAX_LINE_CHARS and re.match(r"(?:type|write)\b", _clean(prefix.lstrip("`")), re.I):
+                # A cut `type` line can still parse as a shorter text: keep it
+                # whole, or drop it (keeping its slot) when it is too long.
+                out.append(line if len(line) <= MAX_TYPE_LINE_CHARS else "")
+            else:
+                out.append(prefix)
+    return [line for line in out[:MAX_LINES_PER_CALL] if line]
 
 
 def build_input(messages: Sequence[Message], images: Sequence[Frame], *, answer_only: bool = False) -> tuple[str, list[dict]]:
@@ -830,6 +875,7 @@ class ChatGPTProvider:
             raise ProviderError("Codex thread/start returned no thread id")
         queue = client.subscribe(thread_id)
         turn_id = ""
+        cancelled_start = False
         finished = False
         sent_lines = 0
         text: list[str] = []
@@ -845,7 +891,13 @@ class ChatGPTProvider:
             turn_params: dict[str, Any] = {"threadId": thread_id, "input": items}
             if self.effort:
                 turn_params["effort"] = self.effort
-            turn = await client.request("turn/start", turn_params)
+            try:
+                turn = await client.request("turn/start", turn_params)
+            except asyncio.CancelledError:
+                # This ephemeral thread has just one turn. Codex accepts an
+                # empty turnId to interrupt startup before we know its id.
+                cancelled_start = True
+                raise
             turn_id = str(((turn or {}).get("turn") or {}).get("id") or "")
             self.timing.mark_headers()
             # A deadline per read, never around the yields below: those would
@@ -928,6 +980,10 @@ class ChatGPTProvider:
                     if t.get("status") == "failed":
                         err = t.get("error") or {}
                         raise ProviderError(codex_error("Codex turn failed", err, self.model))
+                    if t.get("status") == "interrupted":
+                        # It stopped part way: its chat text can end in a
+                        # half-written line, so none of it is the reply.
+                        raise ProviderError("Codex turn was interrupted before it finished")
                     break
             if not sent_lines and "".join(text).strip():
                 # The model wrote its lines as chat text: the parser and the
@@ -938,7 +994,7 @@ class ChatGPTProvider:
             raise ProviderError(f"the Codex turn took longer than {self.turn_timeout_s:.0f} s") from exc
         finally:
             client.unsubscribe(thread_id)
-            if turn_id and not finished and not client.closed:
+            if (turn_id or cancelled_start) and not finished and not client.closed:
                 # Stopped (Esc twice, a new utterance, an error): stop Codex too.
                 # Fire and forget, so cancellation is never held up.
                 try:

@@ -21,6 +21,7 @@ from websockets.asyncio.client import unix_connect
 from websockets.asyncio.server import unix_serve
 
 from freefall.cli import _key_vendor, chatgpt_plan_check
+from freefall.commands import MAX_ELEMENT_ID, MAX_TYPE_CHARS, Rejected, parse_line, quote
 from freefall.config import Config
 from freefall.providers import chatgpt, get_provider
 from freefall.providers.base import Message, ProviderError
@@ -215,6 +216,49 @@ def test_codex_others_can_replace_is_refused(tmp_path, what):
     link.parent.mkdir()
     link.symlink_to(good)
     assert chatgpt.trusted_executable(link) == str(link)  # the path found is kept, not its target
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("group", "primary_of", "trusted"),
+    [
+        (("me", []), ["me"], True),  # the user's own private group (umask 0002 on Debian, Ubuntu, Fedora)
+        (("me", ["me"]), ["me"], True),
+        (("me", ["me", "mallory"]), ["me"], False),  # another listed member could swap the file
+        (("me", []), ["me", "mallory"], False),  # another user's primary group too
+        (("staff", []), ["me"], False),  # a shared primary group, named for no one
+    ],
+)
+def test_group_write_is_trusted_only_for_the_users_own_private_group(tmp_path, monkeypatch, group, primary_of, trusted):
+    """Upstream #963: a home-installed Codex under umask 0002 was refused."""
+    import grp
+    import pwd
+
+    name, members = group
+    gid = os.getgid()
+    real_getgrgid = grp.getgrgid
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: SimpleNamespace(pw_name="me"))
+    monkeypatch.setattr(pwd, "getpwall", lambda: [SimpleNamespace(pw_name=u, pw_gid=gid) for u in primary_of])
+    monkeypatch.setattr(
+        grp, "getgrgid", lambda g: SimpleNamespace(gr_name=name, gr_mem=members) if g == gid else real_getgrgid(g)
+    )
+    exe = make_exe(tmp_path / "bin/codex", 0o775)
+    exe.parent.chmod(0o775)
+    if os.stat(exe).st_gid != gid or os.stat(exe.parent).st_gid != gid:
+        pytest.skip("the temporary folder hands out another group")
+    try:
+        assert (chatgpt.trusted_executable(exe) == str(exe)) is trusted
+        nobody = tmp_path / "nobody"
+        assert (chatgpt.find_codex(None, env={"PATH": str(exe.parent)}, home=nobody) == str(exe)) is trusted
+    finally:
+        exe.parent.chmod(0o755)
+
+
+@posix_only
+def test_group_write_by_a_group_that_is_not_the_users_primary_group_is_refused(tmp_path, monkeypatch):
+    exe = make_exe(tmp_path / "bin/codex", 0o775)
+    monkeypatch.setattr(os, "getgid", lambda: os.stat(exe).st_gid + 1)
+    assert chatgpt.trusted_executable(exe) is None
 
 
 def test_doctor_with_a_hostile_path_runs_nothing(tmp_path, monkeypatch):
@@ -439,6 +483,27 @@ def test_tool_lines_are_cleaned_and_capped():
     assert chatgpt.split_lines({"nope": 1}) == [] and chatgpt.split_lines(None) == []
     assert len(chatgpt.split_lines({"lines": ["wait 1"] * 100})) == chatgpt.MAX_LINES_PER_CALL
     assert len(chatgpt.split_lines({"lines": ["x" * 5000]})[0]) == chatgpt.MAX_LINE_CHARS
+    note = "note " + "a" * 3000
+    assert chatgpt.split_lines({"lines": [note]}) == [note[:2000]]
+
+
+def test_tool_lines_preserve_full_length_type_commands():
+    # upstream #946: a 2000-character type lost its closing quote at the line cap.
+    plain = "a" * MAX_TYPE_CHARS
+    escaped = '"\\\t\n' * (MAX_TYPE_CHARS // 4)
+    lines = [f"type {quote(plain)}", f"1. type #{MAX_ELEMENT_ID} {quote(escaped)}"]
+    assert chatgpt.split_lines({"lines": lines}) == lines
+
+
+def test_oversized_type_never_becomes_a_shorter_command():
+    too_long = "type " + "a" * (MAX_TYPE_CHARS + 1)
+    (line,) = chatgpt.split_lines({"lines": [too_long]})
+    assert isinstance(parse_line(line), Rejected)
+
+    # Cutting inside the spaces would turn this into a valid command to type just "a".
+    padded = "type a" + " " * 5000 + "b"
+    batch = [padded, "wait 1\n" * 23, "press tab"]
+    assert chatgpt.split_lines({"lines": batch}) == ["wait 1"] * 23
 
 
 def test_input_keeps_images_in_memory_and_prompt_in_instructions():
@@ -505,6 +570,64 @@ def note(method, **params):
     return {"method": method, "params": {"threadId": "T", "turnId": "U", **params}}
 
 
+@pytest.mark.parametrize("block_write", [True, False])
+def test_codex_rpc_deadline_covers_write_and_reply(block_write):
+    class SlowTransport(MemoryTransport):
+        async def send(self, msg):
+            await super().send(msg)
+            if block_write and msg["method"] == "first":
+                await asyncio.Event().wait()  # stdin.drain() never becomes writable
+
+    async def run():
+        t = SlowTransport()
+        client = chatgpt.CodexClient(t)
+        reader = asyncio.create_task(client._read_loop())
+        try:
+            with pytest.raises(ProviderError, match="did not answer first"):
+                await client.request("first", {}, timeout=0.01)
+            first = await t.to_codex.get()
+            assert not client._pending
+            # A late reply to the timed-out request cannot resolve the next one.
+            second = asyncio.create_task(client.request("second", {}))
+            request = await t.to_codex.get()
+            assert request["method"] == "second"
+            await t.from_codex.put({"id": first["id"], "result": "late"})
+            await t.from_codex.put({"id": request["id"], "result": "ok"})
+            assert await second == "ok"
+        finally:
+            await t.close()
+            await reader
+
+    asyncio.run(asyncio.wait_for(run(), timeout=2))
+
+
+@pytest.mark.parametrize("stage", ["write", "reply", "send_error"])
+def test_codex_rpc_releases_pending_entry_on_cancel_or_send_failure(stage):
+    class Transport(MemoryTransport):
+        async def send(self, msg):
+            await super().send(msg)
+            if stage == "write":
+                await asyncio.Event().wait()
+            if stage == "send_error":
+                raise ProviderError("write failed")
+
+    async def run():
+        t = Transport()
+        client = chatgpt.CodexClient(t)
+        request = asyncio.create_task(client.request("first", {}))
+        await t.to_codex.get()
+        if stage == "send_error":
+            with pytest.raises(ProviderError, match="write failed"):
+                await request
+        else:
+            request.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await request
+        assert not client._pending
+
+    asyncio.run(asyncio.wait_for(run(), timeout=2))
+
+
 def test_tool_call_lines_stream_out_and_codex_gets_an_answer():
     async def turn(t):
         await t.from_codex.put(note("item/started", item={"type": "reasoning", "id": "r"}))
@@ -535,6 +658,28 @@ def test_tool_call_lines_stream_out_and_codex_gets_an_answer():
     init = next(m for m in t.sent if m.get("method") == "initialize")["params"]
     assert init["capabilities"] == {"experimentalApi": True}
     assert not any(m.get("method") == "turn/interrupt" for m in t.sent)  # completed turns are not interrupted
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_an_unfinished_codex_turn_does_not_release_its_chat_text(status):
+    """A turn Codex ended as interrupted stopped part way: its chat text can
+    end in a half-written line (`click 640 3` of `click 640 300`), so it is
+    not handed to the parser as the reply (upstream #693)."""
+
+    async def turn(t):
+        await t.from_codex.put(note("item/agentMessage/delta", itemId="a", delta="click 100 200\nclick 640 3"))
+        await t.from_codex.put(note("turn/completed", turn={"id": "U", "status": status}))
+
+    async def consume(p):
+        out = []
+        with pytest.raises(ProviderError, match="Codex turn"):
+            async for chunk in p.stream(MSGS):
+                out.append(chunk)
+        return out
+
+    chunks, t = run_memory(turn, consume)
+    assert chunks == []
+    assert not any(m.get("method") == "turn/interrupt" for m in t.sent)  # already over on Codex's side
 
 
 def test_a_cancelled_request_is_cancelled_at_every_loop_step():
@@ -704,6 +849,29 @@ def test_codex_error_keeps_plain_messages_and_cut_json():
     # A body cut short is not JSON: the raw text stays, and the hint still comes.
     cut = chatgpt.codex_error("Codex error", {"message": PLAN_MODEL_ERROR[:200]}, None)
     assert cut.startswith('Codex error: {"type":"error"') and 'Set the model to "default"' in cut
+
+
+def test_stop_before_the_turn_id_arrives_interrupts_startup():
+    reader = None
+    interrupted = asyncio.Event()
+
+    async def turn(t):
+        # fake_codex queued the turn/start reply, but the reader has not resumed.
+        reader.cancel()
+        request = await t.to_codex.get()
+        await t.from_codex.put({"id": request["id"], "result": {}})
+        interrupted.set()
+
+    async def consume(p):
+        nonlocal reader
+        reader = asyncio.ensure_future(anext(p.stream(MSGS)))
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(reader, 2)
+        await asyncio.wait_for(interrupted.wait(), 2)
+
+    _, t = run_memory(turn, consume)
+    interrupts = [m["params"] for m in t.sent if m.get("method") == "turn/interrupt"]
+    assert interrupts == [{"threadId": "T", "turnId": ""}]
 
 
 def test_stopping_mid_turn_interrupts_codex():
@@ -912,3 +1080,22 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
         f"\nDONE CHECK: {len(cmds)} dry-run command(s) {[c['line'] for c in cmds]}, "
         f"{len(safety)} safety check(s) allow, final state {final['state']}"
     )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX shell script")
+def test_codex_status_output_is_read_as_utf8_whatever_the_locale(tmp_path):
+    # upstream #1373: the locale codec (cp1252 on Windows) raised on UTF-8 output.
+    from freefall.providers import chatgpt
+
+    script = tmp_path / "codex"
+    script.write_bytes(b"#!/bin/sh\nprintf 'Connect\\303\\251 \\377\\n'\n")
+    script.chmod(0o755)
+    r = chatgpt._run([str(script)])
+    assert r is not None and r.stdout == "Connect\u00e9 \ufffd\n"
+
+
+def test_tool_description_names_no_platform():
+    # upstream #2517: "the user's Mac" and cmd+t contradicted the Linux/Windows prompt.
+    from freefall.providers import chatgpt
+
+    assert "Mac" not in chatgpt.TOOL_DESCRIPTION and "cmd+" not in chatgpt.TOOL_DESCRIPTION

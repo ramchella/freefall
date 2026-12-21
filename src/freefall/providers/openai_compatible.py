@@ -11,7 +11,7 @@ from ..commands import model_space
 from ..config import _is_loopback
 from ..redact import redact_provider_text
 from ._http import sse_json
-from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
+from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec, stream_status
 
 OLLAMA_PORT = 11434
 # Thinking off on Ollama. /v1/chat/completions reads `reasoning_effort`
@@ -19,6 +19,35 @@ OLLAMA_PORT = 11434
 # reads `think`. Ollama ignores fields it does not know, so both are sent and
 # whichever this Ollama version reads takes effect.
 OLLAMA_THINK_OFF = {"reasoning_effort": "none", "think": False}
+# Stop reasons that end a reply before the model finished writing it. The
+# token limit (`length`) is reported as truncated.
+CUT_REASONS = frozenset({"length", "content_filter", "insufficient_system_resource"})
+
+
+def finish_reason(choice: dict) -> str | None:
+    """The choice's stop reason; None for none or a placeholder ("", false)."""
+    reason = choice.get("finish_reason")
+    return reason if isinstance(reason, str) and reason else None
+
+
+def mark_finished(timing: StreamTiming, reasons: set[str]) -> None:
+    """Whether the reply ended because the model finished: a normal stop
+    reason, or [DONE] when the server sends no reason. A stream that just
+    stops (no reason, no [DONE]) was cut off on the way."""
+    timing.finished = not (reasons & CUT_REASONS) if reasons else timing.sse_done
+
+
+def temperature_for(model: str) -> float | None:
+    """The temperature to send, None to send none. Newer Claude models reject
+    `temperature` with HTTP 400, also behind an OpenAI-compatible gateway
+    (OpenRouter's anthropic/claude-*); Moonshot's Kimi models accept only 1."""
+    leaf = model.rsplit("/", 1)[-1].lower()
+    if leaf.startswith("claude"):
+        return None
+    if leaf.startswith("kimi-"):
+        return 1
+    return 0.2
+
 
 # Ollama's context window. A stock install gives a model 4096 tokens on a Mac
 # with less than 24 GiB of GPU memory (docs.ollama.com/context-length), and a
@@ -66,14 +95,17 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
         if text:
             parts.append({"type": "text", "text": text})
         out[-1]["content"] = parts
-    return {
+    payload = {
         "model": model,
         "messages": out,
         "stream": True,
         "max_tokens": max_tokens,
-        "temperature": 0.2,
         "stream_options": {"include_usage": True},
     }
+    temperature = temperature_for(model)
+    if temperature is not None:
+        payload["temperature"] = temperature
+    return payload
 
 
 class OpenAICompatibleProvider:
@@ -130,6 +162,7 @@ class OpenAICompatibleProvider:
         if not self.base_url:
             raise ProviderError(f"no base URL for {self.vendor}")
         self.timing = StreamTiming()
+        reasons: set[str] = set()
         try:
             async for ev in sse_json(
                 f"{self.base_url}/chat/completions",
@@ -139,23 +172,35 @@ class OpenAICompatibleProvider:
                 base_url=self.base_url,
                 model_spec=self.name,
             ):
-                if "error" in ev:
-                    err = ev["error"]
+                # Some servers send `"error": null` on every ordinary chunk: only
+                # an error value is an error.
+                err = ev.get("error")
+                if err is not None:
                     msg = err.get("message", "") if isinstance(err, dict) else str(err)
-                    raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
+                    raise ProviderError(
+                        f"{self.vendor} error: {redact_provider_text(msg)[:200]}",
+                        # OpenRouter reports a failed upstream inside the stream.
+                        status=stream_status(err.get("code")) if isinstance(err, dict) else None,
+                    )
                 for choice in ev.get("choices") or []:
                     text = (choice.get("delta") or {}).get("content")
                     if text:
                         self.timing.mark_token()
                         yield text
-                    if choice.get("finish_reason"):
-                        self.timing.finish_reason = choice["finish_reason"]
-                    if choice.get("finish_reason") == "length":
+                    reason = finish_reason(choice)
+                    if reason:
+                        reasons.add(reason)
+                        self.timing.finish_reason = reason
+                    if reason == "length":
                         self.timing.truncated = True
                 usage = ev.get("usage")
-                if usage:
-                    self.timing.input_tokens = usage.get("prompt_tokens")
-                    self.timing.output_tokens = usage.get("completion_tokens")
+                if isinstance(usage, dict):
+                    # A server can report the counts across several chunks: one
+                    # that leaves a count out (or null) keeps the one already seen.
+                    if usage.get("prompt_tokens") is not None:
+                        self.timing.input_tokens = usage["prompt_tokens"]
+                    if usage.get("completion_tokens") is not None:
+                        self.timing.output_tokens = usage["completion_tokens"]
         except ProviderError as exc:
             # Only Ollama: other compatible servers set their context their
             # own way, and the OLLAMA_CONTEXT_LENGTH fix would mislead there.
@@ -163,6 +208,7 @@ class OpenAICompatibleProvider:
             if better is None:
                 raise
             raise better from exc
+        mark_finished(self.timing, reasons)
         self.timing.mark_done()
 
 
@@ -178,12 +224,12 @@ def is_ollama(vendor: str, base_url: str) -> bool:
 
 
 def create(model: str, config, vendor: str = "openai-compatible") -> OpenAICompatibleProvider:
-    key_vendor = vendor if vendor in config.key_envs else "openai-compatible"
     base_url = config.base_url(vendor)
     think_off = is_ollama(vendor, base_url) and not config.ollama_think(model)
     return OpenAICompatibleProvider(
         model,
-        config.api_key(key_vendor),
+        # Each vendor reads only its own key mapping (never another server's key).
+        config.api_key(vendor),
         base_url,
         vendor=vendor,
         think_off=think_off,

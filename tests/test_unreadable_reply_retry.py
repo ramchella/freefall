@@ -60,6 +60,9 @@ def test_the_parse_error_is_recognised_and_nothing_else_is():
     assert not unreadable_reply(ProviderError("HTTP 500 from 127.0.0.1: model crashed"))
     assert not unreadable_reply(ProviderError("ollama error: model not found"))
     assert not unreadable_reply(RuntimeError(PARSE))  # not from a provider
+    # Upstream #2674: a refused key whose body quotes the parse error is not it.
+    assert not unreadable_reply(ProviderError("HTTP 403 from x: tool call parsing failed", status=403))
+    assert not unreadable_reply(ProviderError("HTTP 401 from x: tool call parsing failed"))
 
 
 def test_an_unreadable_reply_before_any_line_is_planned_once_more():

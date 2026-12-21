@@ -155,3 +155,12 @@ def test_the_rerun_command_leaves_default_timings_out(report):
     cmd = report.command(dict(stt_ms=300, ttft_ms=1200, decide_ms=400, jitter=0.15, exec_ms=20, render_ms=150,
                               ax_ms=100, timeout=30))
     assert "-ms" not in cmd and "--jitter" not in cmd and "--timeout" not in cmd
+
+
+def test_runs_without_a_frame_count_are_not_averaged_as_zero(report):
+    """Upstream #955/#956: a run recorded before frames were counted is left
+    out of the mean, as in the table, not counted as 0 frames."""
+    step = report.Step(run="r", title="t", what="w", watch=(("search", "model_frames"),))
+    before = {"results": {"search": [{"model_frames": 4}, {}]}}
+    now = {"results": {"search": [{}]}}
+    assert report.changes(step, now, before) == ["- `search` frames to model per run: 4.0 before, none now."]

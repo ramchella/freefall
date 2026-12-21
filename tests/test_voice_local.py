@@ -435,6 +435,38 @@ def test_doctor_says_whether_the_local_server_answers(offline, whisper):
     assert asyncio.run(probe_local("http://10.0.0.1:8178/v1")).startswith("REFUSED")
 
 
+@pytest.mark.parametrize(("code", "healthy"), [(503, False), (404, True)])
+def test_probe_local_does_not_treat_a_server_error_as_healthy(code, healthy):
+    # A 503 on every probe is a broken server; a 404 is a server without a GET
+    # route that may still transcribe (upstream #1328).
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(code)
+            self.send_header("content-length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    try:
+        status = asyncio.run(probe_local(url))
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert f"HTTP {code}" in status
+    assert status.startswith("answers") is healthy
+
+    async def probe(_url):
+        return status
+
+    line, fix = voice_check(Config(stt="whisper-local"), probe=probe)
+    assert (fix is None) is healthy
+
+
 def test_doctor_prints_the_voice_line(offline, whisper, capsys, monkeypatch):
     import freefall.cli as cli
 

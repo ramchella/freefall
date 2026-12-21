@@ -93,7 +93,16 @@ def test_a_working_log_keeps_every_record_in_order():
     store = FullDisk()
     errors, notes = _task(store, FakeProvider(script='click 10 10\ndone "opened"\n'))
     assert errors == [] and notes == ["opened"]
-    assert _types(store.kept) == ["turn", "turn_done", "decision", "timing", "timing", "run_done"]
+    assert _types(store.kept) == [
+        "turn",
+        "provider_request",
+        "provider_response",
+        "turn_done",
+        "decision",
+        "timing",
+        "timing",
+        "run_done",
+    ]
 
 
 @pytest.mark.parametrize("fail_from", ["timing", "run_done"])

@@ -10,7 +10,14 @@ import asyncio
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from freefall.providers._http import _origin, aclose_all, client, post_json, sse_json
+from freefall.providers._http import _origin, aclose_all, client, post_json, sse_json, trusts_env
+
+
+def test_trusts_env_is_false_only_for_loopback():
+    assert not trusts_env("http://127.0.0.1:11434/v1")
+    assert not trusts_env("http://[::1]:8080/v1")
+    assert trusts_env("https://api.openai.com/v1")
+    assert trusts_env("https://localhost.example.com/v1")
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -129,3 +136,34 @@ def test_loopback_forms_that_skip_the_proxy():
             await aclose_all()
 
     asyncio.run(check())
+
+
+def test_a_changed_proxy_gets_a_new_remote_client(monkeypatch):
+    # Upstream #980, #1049: httpx fixes the proxy when the client is made, so
+    # the pooled client kept sending through a proxy that had gone away.
+    from freefall.providers import _http
+
+    proxies = {"https": "http://127.0.0.1:9001"}
+    monkeypatch.setattr(_http, "getproxies", lambda: dict(proxies))
+
+    async def check():
+        remote = "https://api.example.com"
+        local = "http://127.0.0.1:11434"
+        first, first_local = client(remote), client(local)
+        assert client(remote) is first  # unchanged settings keep the pool
+        proxies["https"] = "http://127.0.0.1:9002"
+        second = client(remote)
+        assert second is not first and not first.is_closed  # a stream may still use it
+        assert client(local) is first_local  # loopback never uses a proxy
+        await aclose_all()
+        assert first.is_closed and second.is_closed and first_local.is_closed
+
+    asyncio.run(check())
+
+
+def test_the_user_agent_names_the_package_version():
+    """Upstream #1967: it was fixed at freefall/0.1."""
+    from freefall import __version__
+    from freefall.providers._http import USER_AGENT
+
+    assert USER_AGENT == f"freefall/{__version__}"

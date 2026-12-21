@@ -37,6 +37,7 @@ from freefall.providers.gemini_live import (
     DEFAULT_MODEL as LIVE_DEFAULT_MODEL,
     RESUMPTION_HANDLE_TTL_S,
     GeminiLiveProvider,
+    GeminiLiveSession,
     LiveSessionConfig,
     build_setup_message,
     build_ws_url,
@@ -132,6 +133,7 @@ def test_grid_denormalize_points_and_bounds():
 
     # Non-16:10 display dimensions.
     assert denormalize_point(250, 750, 1440, 900) == (360, 675)
+    assert denormalize_point(350, 145, 1440, 800) == (504, 116)  # upstream #2474
     assert denormalize_point(999, 999, 1440, 900) == (1438, 899)
 
     # Scroll magnitude scaling.
@@ -219,6 +221,13 @@ def test_grid_denormalize_points_and_bounds():
         ("press_key", {"key": " "}, ["press space"]),
         ("hotkey", {"keys": ["Meta", "Shift", "t"]}, ["press cmd+shift+t"]),
         ("key_combination", {"keys": "Control_L+c"}, ["press control+c"]),
+        # The plus key is not the separator (upstream #1137, #248): zoom in
+        # must not become a lone `press control`.
+        ("key_combination", {"keys": "Control++"}, ["press control+plus"]),
+        ("key_combination", {"keys": "cmd+shift++"}, ["press cmd+shift+plus"]),
+        ("key_combination", {"keys": "+"}, ["press plus"]),
+        ("hotkey", {"keys": ["Meta", "+"]}, ["press cmd+plus"]),
+        ("press_key", {"key": "+"}, ["press plus"]),
         ("key_down", {"key": "Shift_L"}, ["hold shift"]),
         ("key_up", {"key": "Shift_L"}, ["release shift"]),
         ("wait", {"seconds": 1.5}, ["wait 1500"]),
@@ -250,6 +259,12 @@ def test_action_to_lines_supported_actions(action, args, expected):
         ("hotkey", {"keys": ["cmd", "NotARealKey"]}),
         ("scroll", {"x": 500, "y": 500, "direction": "diagonal"}),
         ("type", {"text": ""}),
+        # Half a point: never type into whatever has focus instead.
+        ("type_text_at", {"x": 500, "text": "secret"}),
+        ("type_text_at", {"y": 500, "text": "secret"}),
+        # An empty part that is not a doubled `+` is malformed, not dropped.
+        ("key_combination", {"keys": "Control+"}),
+        ("key_combination", {"keys": "Control++c"}),
     ],
 )
 def test_unsupported_and_unknown_actions_become_say_lines(action, args):
@@ -260,6 +275,56 @@ def test_unsupported_and_unknown_actions_become_say_lines(action, args):
     assert isinstance(parsed, Command)
     assert parsed.verb == "say"
     assert action in parsed.args["text"]
+
+
+@pytest.mark.parametrize("action", ["scroll", "scroll_at", "scroll_document"])
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"x": 200},
+        {"y": 300},
+        {"x": None, "y": 300},
+        {"x": 200, "y": "300"},
+        {"x": True, "y": 300},
+        {"x": float("nan"), "y": 300},
+        {"x": 200, "y": float("inf")},
+        {"x": 10**400, "y": 300},
+    ],
+)
+def test_scroll_with_an_invalid_target_does_not_scroll_the_center(action, args):
+    lines = action_to_lines(action, args, width=1280, height=800)
+    assert len(lines) == 1
+    parsed = parse_line(lines[0], width=1280, height=800)
+    assert isinstance(parsed, Command)
+    assert parsed.verb == "say"
+    assert "invalid scroll coordinates" in parsed.args["text"]
+
+
+@pytest.mark.parametrize("action", ["scroll", "scroll_at", "scroll_document"])
+@pytest.mark.parametrize("args", [["x", 100], "down", {"x": 100, "y": 200, "magnitude": 10**400}])
+def test_malformed_scroll_arguments_do_not_produce_input(action, args):
+    lines = action_to_lines(action, args, width=1280, height=800)
+    assert len(lines) == 1
+    parsed = parse_line(lines[0], width=1280, height=800)
+    assert isinstance(parsed, Command) and parsed.verb == "say"
+
+
+def test_scroll_at_without_coordinates_is_not_a_document_scroll():
+    lines = action_to_lines("scroll_at", {"direction": "down"}, width=1280, height=800)
+    assert len(lines) == 1 and lines[0].startswith('say "')
+    assert "invalid scroll coordinates" in lines[0]
+
+
+@pytest.mark.parametrize("action", ["scroll", "scroll_document"])
+def test_untargeted_scroll_keeps_the_document_center_default(action):
+    assert action_to_lines(action, {"direction": "down"}, width=1280, height=800) == ["scroll 640 400 0 240"]
+
+
+@pytest.mark.parametrize("action", ["scroll", "scroll_at", "scroll_document"])
+def test_valid_scroll_target_uses_the_requested_point(action):
+    assert action_to_lines(action, {"x": 100, "y": 200, "direction": "down"}, width=1280, height=800) == [
+        "scroll 128 160 0 240"
+    ]
 
 
 def test_safety_decision_handling():
@@ -316,6 +381,33 @@ def test_normalize_gemini_key_aliases():
 # ---------------------------------------------------------------------------
 # Mocked HTTP SSE tests for GeminiComputerUseProvider
 # ---------------------------------------------------------------------------
+
+
+def test_computer_use_stream_refuses_bad_scroll_target_and_keeps_valid_scroll():
+    event = {
+        "candidates": [
+            {
+                "content": {
+                    "parts": [
+                        {"functionCall": {"name": "scroll_at", "args": {"x": 100, "direction": "down"}}},
+                        {"functionCall": {"name": "scroll_at", "args": {"x": 100, "y": 200, "direction": "down"}}},
+                    ]
+                }
+            }
+        ]
+    }
+
+    async def run():
+        provider = GeminiComputerUseProvider(api_key="test-key")
+        return [chunk async for chunk in provider.stream([Message("user", "Scroll the sidebar")], images=[FRAME_1280])]
+
+    with mock_http(lambda _: httpx.Response(200, text=f"data: {json.dumps(event)}\n\n")):
+        chunks = asyncio.run(run())
+    assert len(chunks) == 2
+    refused = parse_line(chunks[0].strip(), width=1280, height=800)
+    assert isinstance(refused, Command) and refused.verb == "say"
+    assert "invalid scroll coordinates" in refused.args["text"]
+    assert chunks[1] == "scroll 128 160 0 240\n"
 
 
 def test_computer_use_stream_sse_and_request_shape():
@@ -683,6 +775,71 @@ def test_live_frame_rate_cap_allows_after_one_second():
     asyncio.run(_run())
 
 
+def test_live_goaway_waits_for_a_new_resumable_checkpoint():
+    first, second = AsyncMock(), AsyncMock()
+    first.__aenter__.return_value.recv.side_effect = [
+        '{"setupComplete":{}}',
+        '{"sessionResumptionUpdate":{"newHandle":"old","resumable":true}}',
+        '{"sessionResumptionUpdate":{"resumable":false}}',
+        '{"goAway":{"timeLeft":"30s"}}',
+        '{"serverContent":{"turnComplete":true}}',
+        '{"sessionResumptionUpdate":{"newHandle":"current","resumable":true}}',
+    ]
+    replacement = second.__aenter__.return_value
+    replacement.recv.side_effect = [
+        '{"setupComplete":{}}',
+        '{"serverContent":{"outputTranscription":{"text":"after"}}}',
+    ]
+
+    async def run():
+        with patch("freefall.providers.gemini_live.connect", side_effect=[first, second]) as connect:
+            async with GeminiLiveProvider(api_key="k").open_session() as session:
+                for _ in range(3):
+                    await session.recv_message()
+                # Rotating now would omit the remainder of the current turn.
+                assert await session.recv_message() == {"serverContent": {"turnComplete": True}}
+                assert connect.call_count == 1
+                await session.recv_message()
+                assert (await session.recv_message())["serverContent"]["outputTranscription"]["text"] == "after"
+                assert connect.call_count == 2
+                setup = json.loads(replacement.send.await_args_list[0].args[0])["setup"]
+                assert setup["sessionResumption"] == {"handle": "current"}
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"sessionResumptionUpdate": {"resumable": False}},
+        {"sessionResumptionUpdate": {}},  # protobuf default values omitted
+        {"session_resumption_update": {"new_handle": "", "resumable": False}},
+    ],
+)
+def test_live_drop_does_not_resume_a_non_resumable_turn(update):
+    ws = AsyncMock()
+    ws.recv.side_effect = [
+        '{"setupComplete":{}}',
+        '{"sessionResumptionUpdate":{"newHandle":"old","resumable":true}}',
+        json.dumps(update),
+        ConnectionClosedOK(Close(1000, "closed"), None),
+        '{"setupComplete":{}}',
+        '{"serverContent":{"turnComplete":true}}',
+    ]
+
+    async def run():
+        provider = GeminiLiveProvider(api_key="k")
+        with patch("freefall.providers.gemini_live.connect") as connect:
+            connect.return_value.__aenter__.return_value = ws
+            with pytest.raises(ProviderError, match="WebSocket closed"):
+                async for _ in provider.stream([Message("user", "go")]):
+                    pass
+            assert connect.call_count == 1
+            assert provider.state.valid_handle() is None
+
+    asyncio.run(run())
+
+
 def test_live_server_barge_in_and_tool_cancellation():
     interrupted_flags: list[bool] = []
     ws = AsyncMock()
@@ -908,3 +1065,92 @@ def test_live_setup_timeout_closes_socket_and_raises_provider_error():
         assert session._ws is None
 
     asyncio.run(_run())
+
+
+def test_live_cancelled_turn_leaves_no_socket_reader_behind():
+    # upstream #738: cancelling the consumer while receive_turn waited left
+    # the recv and cancel-wait tasks running after the turn had ended.
+    class Blocked:
+        async def recv(self):
+            await asyncio.Event().wait()
+
+    async def run():
+        session = GeminiLiveSession(model="gemini-4-live", api_key="k")
+        session._ws = Blocked()
+
+        async def consume():
+            async for _ in session.receive_turn():
+                pass
+
+        consumer = asyncio.create_task(consume())
+        for _ in range(3):
+            await asyncio.sleep(0)
+        consumer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await consumer
+        await asyncio.sleep(0)
+        return [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+
+    assert asyncio.run(run()) == []
+
+
+@pytest.mark.parametrize("error", ["RESOURCE_EXHAUSTED", ["bad"], None])
+def test_computer_use_non_object_error_is_a_provider_error(error):
+    # upstream #2243: a string or list `error` raised AttributeError.
+    body = f"data: {json.dumps({'error': error})}\n\n"
+
+    async def _run():
+        provider = GeminiComputerUseProvider(api_key="k")
+        with pytest.raises(ProviderError):
+            async for _ in provider.stream([Message("user", "hi")], images=[FRAME_1280]):
+                pass
+
+    with mock_http(lambda _: httpx.Response(200, text=body)):
+        asyncio.run(_run())
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        {"error": "UNAVAILABLE"},
+        {"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": "abc"}}]}}},
+    ],
+)
+def test_live_bad_error_or_audio_is_a_provider_error(msg):
+    # upstream #1398: a string error or broken base64 audio raised raw exceptions.
+    class Ws:
+        async def recv(self):
+            return json.dumps(msg)
+
+    async def run():
+        session = GeminiLiveSession(model="gemini-4-live", api_key="k", on_audio=lambda _: None)
+        session._ws = Ws()
+        with pytest.raises(ProviderError):
+            async for _ in session.receive_turn():
+                pass
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        ["Ready.\nWhich report?"],
+        ["Ready.\nWhich re", "port?"],
+        ["Ready.\n", "Which report?"],
+        ["Rea", "dy.\r", "\n\nWhich re", "port?\n"],
+        ["Ready.\n  \nWhich report?\n\n"],
+    ],
+)
+def test_computer_use_speaks_complete_lines_across_parts(chunks):
+    # upstream #700: a part ending one line and starting the next was spoken
+    # as one wrong line and the rest as another.
+    events = [{"candidates": [{"content": {"parts": [{"text": t}]}}]} for t in chunks]
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
+
+    async def read():
+        provider = GeminiComputerUseProvider(api_key="k")
+        return [c async for c in provider.stream([Message("user", "hi")], images=[FRAME_1280])]
+
+    with mock_http(lambda _: httpx.Response(200, text=body)):
+        assert asyncio.run(read()) == ['say "Ready."\n', 'say "Which report?"\n']

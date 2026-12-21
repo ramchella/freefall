@@ -76,8 +76,8 @@ class ProviderError(RuntimeError):
 # A model blip: the server was busy or failed, or the connection did. Planning
 # the same turn once more usually works (fix for "a single network error ends
 # the task"). Anything else (a refused key, a bad request, a missing model) is
-# not retried.
-BLIP_STATUS = frozenset({429, 500, 502, 503, 504})
+# not retried. 529 is Anthropic's "overloaded".
+BLIP_STATUS = frozenset({429, 500, 502, 503, 504, 529})
 BLIP_WAIT_S = 1.0
 BLIP_MAX_WAIT_S = 5.0
 _HTTP_STATUS = re.compile(r"\bHTTP (\d{3})\b")
@@ -90,6 +90,14 @@ def parse_retry_after(value: str | None) -> float | None:
     except ValueError:
         return None
     return s if s >= 0 and math.isfinite(s) else None
+
+
+def stream_status(code: object) -> int | None:
+    """The status for an error event inside a stream that began with HTTP 200
+    (Gemini, Chat Completions servers such as OpenRouter): its numeric code,
+    only when that is a busy or failed server's (a 5xx in BLIP_STATUS). A 4xx,
+    a missing or a non-numeric code gives None: the event is not retried."""
+    return code if type(code) is int and code >= 500 and code in BLIP_STATUS else None
 
 
 def _chain(exc: BaseException):
@@ -114,9 +122,16 @@ def _network(e: BaseException) -> bool:
     # and a stream the server dropped part way. Imported here: the safety
     # gate imports this module, and the parity fixture generators import the
     # gate with the standard library only.
+    import ssl
+
     import httpx
 
-    return isinstance(e, (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError))
+    if isinstance(e, (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError)):
+        return True
+    # A TLS failure on an open connection (a bad record MAC, a dropped TLS
+    # stream) can reach the caller as a raw ssl.SSLError that httpx did not
+    # wrap (upstream #2049). A certificate that does not verify is no blip.
+    return isinstance(e, ssl.SSLError) and not isinstance(e, ssl.SSLCertVerificationError)
 
 
 def blip_delay(exc: BaseException) -> float | None:
@@ -154,7 +169,8 @@ def unreadable_reply(exc: BaseException) -> bool:
     error on line 3: unexpected EOF" ("qwen tool call parsing failed" in its
     log). The request itself was fine, so planning the turn once more can
     work. Any other provider error is not this."""
-    if not isinstance(exc, ProviderError):
+    if not isinstance(exc, ProviderError) or _status(exc) in (401, 403):
+        # A refused key is not an unreadable reply, whatever its body quotes.
         return False
     text = str(exc).lower()
     return "xml syntax error" in text or "tool call parsing failed" in text
@@ -174,6 +190,15 @@ class StreamTiming:
     # line may be cut in the middle, so the loop does not run it.
     truncated: bool = False
     finish_reason: str | None = None  # as the provider reported it ("stop", "length", "end_turn"...)
+    # Whether the server said the reply ended because the model finished.
+    # False when the stream just stopped (a dropped connection, a proxy that
+    # hung up: no stop reason and no [DONE]) or the model stopped for another
+    # reason (a content filter, Gemini SAFETY, an Anthropic refusal): like a
+    # cut at the limit, its last line may be half written, so the loop does
+    # not run it. None: this adapter does not report it.
+    finished: bool | None = None
+    # A Chat Completions server sent `data: [DONE]` (set by _http.sse_json).
+    sse_done: bool = False
 
     def mark_headers(self) -> None:
         if self.headers_at is None:
