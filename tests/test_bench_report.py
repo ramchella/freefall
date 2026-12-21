@@ -100,3 +100,12 @@ def test_check_rejects_drift_in_picks_alone(report, monkeypatch, tmp_path):
     assert report.main() == 1
     report.PICKS.write_text("{}")
     assert report.main() == 1
+
+
+def test_runs_without_a_frame_count_are_not_averaged_as_zero(report):
+    """Upstream #955/#956: a run recorded before frames were counted is left
+    out of the mean, as in the table, not counted as 0 frames."""
+    step = report.Step(run="r", title="t", what="w", watch=(("search", "model_frames"),))
+    before = {"results": {"search": [{"model_frames": 4}, {}]}}
+    now = {"results": {"search": [{}]}}
+    assert report.changes(step, now, before) == ["- `search` frames to model per run: 4.0 before, none now."]

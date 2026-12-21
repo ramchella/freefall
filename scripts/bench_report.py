@@ -249,8 +249,12 @@ def changes(step: Step, data: dict, before: dict) -> list[str]:
             out.append(f"- `{name}` {label}: {_count(old, key)} before, {_count(new, key)} now.")
             continue
         if key == "model_frames":  # a mean per run, as in the table
-            a, b = (sum(r.get(key, 0) for r in rs) / max(1, len(rs)) for rs in (old, new))
-            out.append(f"- `{name}` frames to model per run: {a:.1f} before, {b:.1f} now.")
+            # Runs recorded before frames were counted are left out, not 0.
+            a, b = (
+                "none" if not n else f"{sum(n) / len(n):.1f}"
+                for n in ([r[key] for r in rs if key in r] for rs in (old, new))
+            )
+            out.append(f"- `{name}` frames to model per run: {a} before, {b} now.")
             continue
         a, b = _p50(old, key), _p50(new, key)
         fmt = lambda v: "none" if v is None else f"{v:.0f} ms"  # noqa: E731
