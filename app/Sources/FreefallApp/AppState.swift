@@ -1515,6 +1515,14 @@ final class AppState: ObservableObject {
             showDisclosure()
             return
         }
+        // A denied or restricted microphone streams silence: say so instead
+        // of showing Live as listening, as push to talk does (upstream #451).
+        if !quietSessions, let problem = InputReadiness.microphone(currentPermissions().microphone) {
+            wantsLive = false
+            voiceTrace.record("live_refused", ["reason": "microphone_\(problem.id)"])
+            notify(CompanionNotice(short: problem.short, full: problem.full), state: .error)
+            return
+        }
         if listening { stopListening() }
         mic.deviceID = chosenMicrophone
         beginAudioCapture(requiresLive: true)

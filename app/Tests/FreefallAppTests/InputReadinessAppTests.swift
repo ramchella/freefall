@@ -92,6 +92,30 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(recorded().last?.microphone == .denied)
 }
 
+/// Upstream #451: Live opened the microphone without checking it, and showed
+/// a listening state with no usable input while access was denied.
+@MainActor @Test(arguments: [InputReadiness.Microphone.denied, .restricted])
+func liveWithTheMicrophoneBlockedDoesNotStart(_ state: InputReadiness.Microphone) {
+    let mic = CountingMic()
+    let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: state), mic: mic)
+    s.setLive(true)
+    #expect(mic.starts == 0)
+    #expect(!s.live && !s.wantsLive)
+    #expect(s.answerIsProblem)
+    #expect(s.answer?.contains("Freefall cannot hear you") == true)
+}
+
+@MainActor @Test func liveStartsTheMicrophoneWhenItIsAllowedOrNotAskedYet() {
+    for state in [InputReadiness.Microphone.allowed, .notAsked] {
+        let mic = CountingMic()
+        let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: state), mic: mic)
+        s.setLive(true)
+        #expect(mic.starts == 1, "not asked yet: starting the mic asks macOS")
+        #expect(s.live)
+        s.setLive(false)
+    }
+}
+
 @MainActor @Test func typingStillWorksWithTheMicrophoneOff() {
     let (s, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
     s.draft = "scroll down"
