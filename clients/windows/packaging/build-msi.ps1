@@ -61,6 +61,7 @@ $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".c
 # reads only the first flags source it finds, and the encoded one comes first,
 # so the C runtime flag goes in it too.
 $PreviousEncodedRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$PreviousConsoleOutputEncoding = [Console]::OutputEncoding
 try {
   $env:CARGO_ENCODED_RUSTFLAGS = @(
     "-C"
@@ -68,12 +69,25 @@ try {
     "--remap-path-prefix=$Root=freefall"
     "--remap-path-prefix=$CargoHome=cargo"
   ) -join [char]0x1f
-  cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows
+  # Cargo writes UTF-8 JSON on stdout. Windows PowerShell otherwise decodes
+  # native output with the caller's code page, which corrupts non-ASCII paths.
+  [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  # Cargo may put the release in a short CARGO_TARGET_DIR (the build guide
+  # recommends one) or a target-specific subfolder, and a stale client can sit
+  # in clients\target\release: only stage the executable this build reported.
+  $Client = @(
+    cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows --message-format=json-render-diagnostics |
+      ForEach-Object { $_ | ConvertFrom-Json } |
+      Where-Object { $_.reason -eq "compiler-artifact" -and $_.target.name -eq "freefall-windows" -and $_.executable } |
+      Select-Object -ExpandProperty executable
+  )
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
   $env:CARGO_ENCODED_RUSTFLAGS = $PreviousEncodedRustFlags
+  [Console]::OutputEncoding = $PreviousConsoleOutputEncoding
 }
-Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
+if ($Client.Count -ne 1) { throw "cargo did not report exactly one freefall-windows executable" }
+Copy-Item -LiteralPath $Client[0] -Destination (Join-Path $Stage "bin")
 & $HostPython -I (Join-Path $Root "scripts\ci\check_msi.py") imports (Join-Path $Stage "bin\freefall-windows.exe")
 if ($LASTEXITCODE -ne 0) { throw "the client needs a Visual C++ runtime DLL (see above)" }
 
