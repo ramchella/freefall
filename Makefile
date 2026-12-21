@@ -230,8 +230,13 @@ ci-style: tools-python venv
 	$(TPY)/ruff format --check .
 	$(CARGO) fmt --manifest-path $(CLIENTS) --all --check
 
+# The count is report only, but a mypy that could not run (exit 2 or more, or
+# killed by a signal) fails: "0 error(s)" for a run that never happened is wrong.
 ci-types: tools-python venv
-	@n=$$($(TPY)/mypy --python-executable $(PY) 2>&1 | grep -c ': error:' || true); \
+	@out=$$($(TPY)/mypy --python-executable $(PY) 2>&1); rc=$$?; \
+		if [ $$rc -gt 1 ]; then printf '%s\n' "$$out" | tail -n 20; \
+			echo "mypy did not run (exit $$rc), so its error count means nothing"; exit 1; fi; \
+		n=$$(printf '%s\n' "$$out" | grep -c ': error:'); \
 		echo "mypy (report only, not a gate yet): $$n error(s) in src/"
 
 # The protocol schema is valid JSON Schema and every example in it validates,
