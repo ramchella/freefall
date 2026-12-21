@@ -203,6 +203,34 @@ def test_the_catalog_is_pinned_and_each_spec_makes_a_recognizer():
         assert len(m.revision) == 40 and all(len(sha) == 64 and size > 0 for _, size, sha in m.files.values())
         assert make_stt(spec, Config()).name == spec
     assert len({m.folder for m in local_speech.MODELS.values()}) == len(local_speech.MODELS)
+    # Upstream #1720, #1724, #1809, #2147: the earlier revisions are gone from
+    # Hugging Face (404). Parakeet's files are unchanged; Canary was re-exported.
+    assert local_speech.MODELS["parakeet:v3"].revision == "676e7dfc730a954fba4463b3c03611ab513fa273"
+    canary = local_speech.MODELS["canary:180m-flash"]
+    assert canary.revision == "a5a8427ca53ed2a2f3e7ef61b7bb5fe9c77b50cb"
+    assert canary.files["decoder-model.mix.onnx"][1:] == (
+        85230868,
+        "ee46ef52e0c998483814808e6fac5e7bb004e1356aadd478b237fb15798fc5bd",
+    )
+    assert canary.files["encoder-model.mix.onnx"][1:] == (
+        497185209,
+        "26bb3b5d51019dc52ab2896204e39544b1df38612c36a9f653db44380fa37bff",
+    )
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_missing_upstream_model_files_report_not_found_not_connection(files, status):
+    """Upstream #2059, #2147: a 404/410 means the files are gone upstream, not a bad connection."""
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(status)))
+    with pytest.raises(local_speech.LocalSpeechError, match="not found upstream") as exc_info:
+        local_speech.install(SPEC, http=client)
+    assert "Check your connection" not in str(exc_info.value)
+
+
+def test_transient_http_error_still_suggests_checking_connection(files):
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    with pytest.raises(local_speech.LocalSpeechError, match="HTTP 503.*Check your connection"):
+        local_speech.install(SPEC, http=client)
 
 
 def test_language_follows_the_user(monkeypatch):
