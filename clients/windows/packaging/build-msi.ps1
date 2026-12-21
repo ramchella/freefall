@@ -201,10 +201,13 @@ Get-ChildItem -LiteralPath $SitePackages -Recurse -Filter "direct_url.json" | Re
 # Pythonwin, COM, ISAPI, the service host, demos, tests, headers and the other
 # extension modules go. The import check below proves what stays still loads.
 $Pruned = @()
+# The patterns are wildcards; the checkout path is not (a folder like
+# build[2026] would otherwise be a character class and match nothing).
+$SitePackagesPattern = [WildcardPattern]::Escape($SitePackages)
 foreach ($Pattern in @("setuptools", "setuptools-*.dist-info", "_distutils_hack", "distutils-precedence.pth",
     "adodbapi", "isapi", "pythonwin", "win32com", "win32comext", "pythoncom.py",
     "win32\Demos", "win32\test", "win32\scripts", "win32\include", "win32\libs")) {
-  foreach ($Item in @(Get-Item -Path (Join-Path $SitePackages $Pattern) -ErrorAction SilentlyContinue)) {
+  foreach ($Item in @(Get-Item -Path (Join-Path $SitePackagesPattern $Pattern) -ErrorAction SilentlyContinue)) {
     Remove-Item -LiteralPath $Item.FullName -Recurse -Force
     $Pruned += $Item.Name
   }
