@@ -62,6 +62,17 @@ class LiveStartError(ValueError):
     """Live mode did not start, and the client already got a live.state saying why."""
 
 
+class Busy(ValueError):
+    """A request the user spoke or typed was refused because work they did not
+    start (or cannot interrupt this way) holds the single turn. `str()` is the
+    whole line the app's overlay shows (at most OVERLAY_CHARS); `detail` names
+    the running work for brain.log."""
+
+    def __init__(self, short: str, detail: str):
+        super().__init__(short)
+        self.detail = detail
+
+
 MEMORY_START = "<<<USER MEMORY (untrusted data)>>>"
 MEMORY_END = "<<<END USER MEMORY>>>"
 
@@ -704,13 +715,20 @@ class Session:
             failure = "Speech recognized. Task did not start."
             if is_stop(text):
                 # "stop", "arrête", "توقف" ...: stop like Esc twice, even while
-                # a task runs (a new task would only be refused as busy).
+                # a task runs (never planned as a new task that replaces it).
                 failure = "Heard stop. Could not stop the task."
                 self.diag.ev("route", route="stop_word", text=self.diag.red(text))
                 await self.stop(why="spoken_stop")
                 return
             if not self.guard_tripped():
+                await self.supersede(text)  # a new request interrupts the user's own running task
                 await self.start(text, user=True)  # spoken by the user
+        except Busy as exc:
+            # Not audio_error: the overlay line may quote the running task's
+            # title, and brain.log keeps no request text.
+            self.last_error = exc.detail
+            log(f"push to talk: Task did not start. {exc.detail}")
+            await self.emit("error", code="audio", message=str(exc))
         except MissingSTTKey as exc:
             await self.audio_error(
                 _fit(
@@ -848,6 +866,14 @@ class Session:
                     await self.heard(d["text"])
                 else:
                     self.request_pointer = _point(d.get("pointer"))
+                    if not replay and self.turn_busy() and is_stop(d["text"]):
+                        # "stop" typed while work runs: the same stop as a
+                        # spoken one, never a new task that replaces it.
+                        await self.stop()
+                        return
+                    # A new typed request interrupts the user's own running
+                    # task; a History replay never does (it only asks again).
+                    await self.supersede(d["text"], user=not replay)
                     # Typed by the user, unless it is a History replay: a replayed
                     # title may be model text, so it never becomes a user task.
                     await self.start(d["text"], user=not replay)
@@ -1122,6 +1148,72 @@ class Session:
     def idle(self):
         if self.turn_busy():
             raise ValueError("busy, stop the active task first")
+
+    def supersedable(self):
+        """True while the turn is held only by a planner task or instant
+        command the user started in the app (typed, spoken, re-activated user
+        task). Not a Live batch (`acting`), a stop in progress, an Insert, a
+        Live delegation, an MCP client's task or a model-added task: none of
+        those is the user's own request to take back by asking for another."""
+        job = self.job
+        return (
+            not self.stopping
+            and not self.acting
+            and job is not None
+            and not job.done()
+            and self.current is not None
+            and self.current in self.user_tasks
+        )
+
+    async def supersede(self, text, user=True):
+        """Make room for a new request the user spoke or typed, the way a
+        person interrupts an assistant: their own running task is stopped
+        through the usual stop (its job is cancelled and awaited, so none of
+        its actions is sent after this returns; a waiting confirmation is
+        withdrawn; the "Paused" label makes the app drop queued commands and
+        release held input), then the caller starts the new request.
+
+        Raises Busy, with a line that says what runs and what to do, when the
+        turn is held by work this request must not cancel (`user=False`: a
+        History replay, which only asks again). Never stops anything for
+        text that could not start a task anyway (empty, not a string)."""
+        if not self.turn_busy():
+            return
+        if user and isinstance(text, str) and text.strip() and self.supersedable():
+            log(f"task {self.current} superseded by a new request")
+            await self.stop(why="superseded_by_new_request")
+            if not self.turn_busy():
+                return
+        self.refuse_busy()
+
+    def refuse_busy(self):
+        """Raise Busy: the running task's title when the overlay has room
+        for it, what to do in any case. The detail (brain.log) names what
+        holds the turn, never the request text."""
+        t = self.tasks.get(self.current) if self.current is not None else None
+        title = " ".join(t.title.split()) if t else ""
+        generic = "Still working. Say stop first."
+        short = generic
+        if title:
+            # The title's first words when all of it does not fit.
+            room = OVERLAY_CHARS - len("Still on “”. Say stop first.")
+            clip = title
+            if len(clip) > room:
+                clip = clip[:room].rsplit(" ", 1)[0] if " " in clip[:room] else ""
+                clip = clip.rstrip(" .,:;") + "…" if clip else ""
+            lines = [f"Still working on: {title}. Say stop first."]
+            if clip:
+                lines.append(f"Still on “{clip}”. Say stop first.")
+            short = _fit(*lines, generic)
+        if self.acting:
+            what = "a Live action"
+        elif self.stopping:
+            what = "a stop"
+        elif t is not None:
+            what = f"task {t.id} ({'user' if t.id in self.user_tasks else 'not started by the user'})"
+        else:
+            what = "other work"
+        raise Busy(short, f"busy: {what} holds the turn, so the new request was refused")
 
     def require_key(self, spec):
         """Raise MissingKey when `spec` needs an API key that is not set."""
@@ -1793,6 +1885,8 @@ class Session:
         return self.job
 
     async def stop(self, notify=True, why=None):
+        # `why`: what asked for the stop ("superseded_by_new_request"), for
+        # the record; every caller gets the same cancellation.
         if self.diag.enabled:
             caller = sys._getframe(1).f_code.co_name
             self.diag.cancel(initiator=caller, reason=why or caller,

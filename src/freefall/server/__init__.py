@@ -24,7 +24,7 @@ from websockets.asyncio.server import serve as listen
 from websockets.exceptions import ConnectionClosed, InvalidMessage, InvalidUpgrade
 
 from .dispatch import DryRunOnly, MissingKey
-from .session import Session
+from .session import Busy, Session
 
 
 def socket_path(port):
@@ -158,6 +158,11 @@ class Hub:
                     await s.emit("error", code="dry_run_only", message=str(exc))
                 except MissingKey as exc:
                     await s.emit("error", code="missing_key", message=str(exc))
+                except Busy as exc:
+                    # A typed request refused while other work runs: the
+                    # same code as before (the app closes an Insert note on
+                    # it), with a line that says what runs and what to do.
+                    await s.emit("error", code="bad_event", message=str(exc))
                 except (
                     ValueError,
                     TypeError,
