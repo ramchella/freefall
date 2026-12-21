@@ -350,8 +350,12 @@ _INVISIBLE_MARKS = (
     r"\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f"
 )
 _MARKS = re.compile(f"[{_INVISIBLE_MARKS}]")
+# PowerShell runs the command on the right of an assignment: `$x =
+# Remove-Item x` and `$x += rm x` delete x. A variable (`$x`, `${x}`,
+# `$env:x`) and an assignment operator start a command.
+_PS_ASSIGN = r"\$(?:\{[^\r\n{}]++\}|[\w:]++)\s*+(?:\?\?|[-+*/%])?=\s*+"
 WINDOWS_DENY_TEXT = re.compile(
-    rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL})(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
+    rf"""(?:(?:^|[;&|({{'\r\n"]|{_WIN_SHELL}|{_PS_ASSIGN})(?:\s|[{_INVISIBLE_MARKS}])*+{_WIN_START}"""
     rf"""|{_START_AFTER}{_WIN_START_WORD})"""
     r"""
         @?(?:(?:[a-z]:|\$env:\w++|\$\{env:\w++\})?[^\s;&|(){}<>'":]*[\\/])?

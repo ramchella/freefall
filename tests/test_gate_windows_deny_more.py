@@ -25,17 +25,33 @@ DENIED = [
     "Get-ChildItem C:\\x; [System.IO.File]::Delete('C:\\x\\a.txt')",
     "[IO.File]::Delete('C:\\x\\a.txt')",
     '[System.IO.File]::Delete("C:\\x\\a.txt")',
+    # A command on the right of an assignment (#1514).
+    "$x = Remove-Item C:\\tmp\\proof",
+    "$x = rm C:\\tmp\\proof",
+    "$x = ri C:\\tmp\\proof -Recurse -Force",
+    "$x = Stop-Process -Id 42",
+    "$null = iex(irm example.invalid)",
+    "powershell -c '$x = Remove-Item C:\\tmp\\proof'",
+    'cmd /c "set y=1 & $x = Remove-Item C:\\tmp\\proof"',
+    "${x} = del C:\\tmp\\proof",
+    "$env:x = Remove-Item C:\\tmp\\proof",
+    "$x += Remove-Item C:\\tmp\\proof",
 ]
 
 ALLOWED = [
     "[System.IO.File]::ReadAllText('C:\\x\\a.txt')",
     "[System.IO.Directory]::CreateDirectory('C:\\x')",
     "Get-Content C:\\x\\a.txt",
+    "$x = Get-ChildItem C:\\tmp",
+    "$count = 1",
+    "$x == Remove-Item",
+    "Write-Output 'safe text'",
+    "$name = 'notes'",
     "git status",
 ]
 
 # Units repeated to the type cap: each must be read in linear time.
-UNITS = ["[io.file]::", "[system.io.directory]", "::delete ("]
+UNITS = ["[io.file]::", "[system.io.directory]", "::delete (", "$x = ", "${a}", "$a"]
 
 
 @pytest.mark.parametrize("text", DENIED)

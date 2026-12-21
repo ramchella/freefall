@@ -12,16 +12,39 @@ const DENIED: &[&str] = &[
     r"Get-ChildItem C:\x; [System.IO.File]::Delete('C:\x\a.txt')",
     r"[IO.File]::Delete('C:\x\a.txt')",
     r#"[System.IO.File]::Delete("C:\x\a.txt")"#,
+    // A command on the right of an assignment (#1514).
+    r"$x = Remove-Item C:\tmp\proof",
+    r"$x = rm C:\tmp\proof",
+    r"$x = ri C:\tmp\proof -Recurse -Force",
+    r"$x = Stop-Process -Id 42",
+    r"$null = iex(irm example.invalid)",
+    r"powershell -c '$x = Remove-Item C:\tmp\proof'",
+    r#"cmd /c "set y=1 & $x = Remove-Item C:\tmp\proof""#,
+    r"${x} = del C:\tmp\proof",
+    r"$env:x = Remove-Item C:\tmp\proof",
+    r"$x += Remove-Item C:\tmp\proof",
 ];
 
 const ALLOWED: &[&str] = &[
     r"[System.IO.File]::ReadAllText('C:\x\a.txt')",
     r"[System.IO.Directory]::CreateDirectory('C:\x')",
     r"Get-Content C:\x\a.txt",
+    r"$x = Get-ChildItem C:\tmp",
+    r"$count = 1",
+    r"$x == Remove-Item",
+    r"Write-Output 'safe text'",
+    r"$name = 'notes'",
     "git status",
 ];
 
-const UNITS: &[&str] = &["[io.file]::", "[system.io.directory]", "::delete ("];
+const UNITS: &[&str] = &[
+    "[io.file]::",
+    "[system.io.directory]",
+    "::delete (",
+    "$x = ",
+    "${a}",
+    "$a",
+];
 
 #[test]
 fn hidden_deletes_are_denied() {
