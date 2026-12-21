@@ -383,4 +383,13 @@ import Testing
             }
         }
     }
+
+    /// Upstream #1855: our own tree is probed on main, never from the probe queue.
+    @Test func ourOwnTreeIsProbedOnMainOnly() {
+        let own = getpid()
+        #expect(SecureFieldMask.ownProbePid(.app(own)) == own)
+        #expect(SecureFieldMask.ownProbePid(.screen(front: own)) == own)
+        #expect(SecureFieldMask.ownProbePid(.app(own + 1)) == nil)
+        #expect(SecureFieldMask.ownProbePid(.screen(front: own + 1)) == nil)
+    }
 }

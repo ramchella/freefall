@@ -727,8 +727,35 @@ public final class SecureFieldMask: @unchecked Sendable {
             case .screen(let front): if let front { enableManualAccessibility(pid: front) }
             case .app(let pid): enableManualAccessibility(pid: pid)
             }
+            // Our own AX elements are served in-process: read from this queue
+            // they run SwiftUI off main and can deadlock with layout (upstream
+            // #1855). As with the scan, our own tree is probed on main, bounded:
+            // a busy main fails closed (unknown) instead of parking this queue.
+            if let own = ownProbePid(scope), !Thread.isMainThread {
+                return onMain(limit: focusWait, fallback: .unknown) { focusedField(.app(own), liveAX) }
+            }
             return focusedField(scope, liveAX)
         }
+    }
+
+    /// Our pid when the scope's probe would reach our own AX elements: the
+    /// scope's own pid, or the focused application's when `.screen` names no
+    /// front app. `AXUIElementGetPid` reads a value stored on the element.
+    static func ownProbePid(_ scope: Scope) -> pid_t? {
+        let pid: pid_t?
+        switch scope {
+        case .app(let p): pid = p
+        case .screen(let front):
+            if let front {
+                pid = front
+            } else if case .value(let el) = liveAX.focusedApp() {
+                var p: pid_t = 0
+                pid = AXUIElementGetPid(el, &p) == .success ? p : nil
+            } else {
+                pid = nil
+            }
+        }
+        return pid == ownPID ? pid : nil
     }
 
     /// The element at the start of a web area's selection (the caret):
