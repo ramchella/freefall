@@ -394,6 +394,13 @@ struct SettingsView: View {
                     }
                 }
                 .disabled(!HandsFree.shown(brainSupports: state.brainHandsFree, on: state.handsFree))
+                Toggle(isOn: $state.liveAtLaunch) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Start Live at launch")
+                        Text("Off by default. When Freefall opens and reaches its brain, Live turns on by itself: the microphone stays open and your voice and screen stream to the Live model until you turn Live off. Not while the voice stays on this Mac.")
+                            .font(T.callout).foregroundStyle(P.ink2)
+                    }
+                }
             }
             Section(header: FormHeader("Speech to text")) {
                 Toggle(isOn: Binding(get: { state.voiceLocal }, set: { on in state.setVoiceLocal(on) })) {
