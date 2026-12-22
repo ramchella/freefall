@@ -52,3 +52,18 @@ public struct EchoGate: Sendable, Equatable {
         return (true, changed)
     }
 }
+
+/// Start Live at launch (Settings > Voice): the user's choice, off by
+/// default. Once per app launch, on the first connection to a brain, Live
+/// turns on as if the user had switched it on, with the same consent and
+/// microphone checks. Never during onboarding or its first run, never when
+/// the voice stays on this Mac (Live streams it to its model).
+public enum LiveAtLaunch {
+    /// UserDefaults key of the user's choice.
+    public static let defaultsKey = "liveAtLaunch"
+
+    public static func shouldStart(wanted: Bool, onboarded: Bool, firstRun: Bool,
+                                   alreadyLive: Bool, voiceLocal: Bool) -> Bool {
+        wanted && onboarded && !firstRun && !alreadyLive && !voiceLocal
+    }
+}

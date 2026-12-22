@@ -363,6 +363,10 @@ final class AppState: ObservableObject {
     @Published var liveDetail: String?
     /// Hands-free (Settings > Voice, popover): the user's choice, off by default.
     @Published var handsFree = false { didSet { defaults.set(handsFree, forKey: HandsFree.defaultsKey) } }
+    /// Start Live at launch (Settings > Voice): the user's choice, off by default.
+    @Published var liveAtLaunch = false { didSet { defaults.set(liveAtLaunch, forKey: LiveAtLaunch.defaultsKey) } }
+    /// This launch has not yet reached a brain: the first connection may start Live (LiveAtLaunch).
+    var liveAtLaunchPending = true
     /// The microphone is open for hands-free (the brain said handsfree.state on).
     @Published var handsFreeMic = false
     /// The connected brain understands hands-free (session.created); nil before one says.
@@ -544,6 +548,7 @@ final class AppState: ObservableObject {
         voiceLocal = d.bool(forKey: "voiceLocal")
         voiceLanguage = d.string(forKey: "voiceLanguage") ?? ""
         handsFree = d.bool(forKey: HandsFree.defaultsKey)  // off unless turned on
+        liveAtLaunch = d.bool(forKey: LiveAtLaunch.defaultsKey)  // off unless turned on
         // Answers are written on screen; speaking them is opt-in (off until turned on).
         voiceOn = d.object(forKey: "voiceOn") as? Bool ?? false
         voiceEngine = SpeechSettings.Engine(rawValue: d.string(forKey: "voiceEngine") ?? "") ?? .system  // cloud is opt-in
@@ -1080,6 +1085,7 @@ final class AppState: ObservableObject {
             } else if self.live {
                 self.endLive(notify: false)
             }
+            self.startLiveAtLaunch()
             self.requestHandsFree()  // asks the brain; the mic opens on its yes
         }
         s.events.disconnected = { [weak self, weak s] why in
@@ -1528,6 +1534,18 @@ final class AppState: ObservableObject {
         if notify { session?.stopLive() }
         overlay.model.setMicLevel(0)
         overlay.model.set(state: .idle)
+    }
+
+    /// Once per launch, on the first connection: Live on when the user chose
+    /// Start Live at launch. setLive asks for consent and opens the mic as a
+    /// click on Live would.
+    func startLiveAtLaunch() {
+        guard liveAtLaunchPending else { return }
+        liveAtLaunchPending = false
+        guard LiveAtLaunch.shouldStart(wanted: liveAtLaunch, onboarded: onboarded, firstRun: forcedMode != nil,
+                                       alreadyLive: live, voiceLocal: voiceKeptLocal || voiceStaysLocal) else { return }
+        voiceTrace.record("live_at_launch", ["model": liveProvider])
+        setLive(true)
     }
 
     // MARK: - Hands-free
